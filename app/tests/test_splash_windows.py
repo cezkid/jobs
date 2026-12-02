@@ -35,6 +35,8 @@ def test_windows_launcher_shows_the_splash_before_update_and_closes_it_when_laun
         # a copy => update can rename app\ while the splash runs
         r"copy /y app\install\splash-windows.ps1 .data\ >nul & ",
         r'start "" /b powershell -NoProfile -ExecutionPolicy Bypass -File .data\splash-windows.ps1 "%CD%" & ',
+        # before any uv run: Smart App Control blocked uv's unsigned python.exe (os error 4551)
+        r"powershell -NoProfile -ExecutionPolicy Bypass -File app\install\venv-windows.ps1 & ",
         "uv run app/jobs.py update & ",
         # || binds tighter than &: ready signal only when launch fails, exit either way
         r"uv run app/jobs.py launch || type nul > .data\window-ready & ",

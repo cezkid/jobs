@@ -121,10 +121,15 @@ try {
     Set-Content -Path (Join-Path $Dir '.data\ai') -Value $Ai -Encoding ascii
 
     Step 4 'getting CEZ Job Finder ready...'
+    # .venv on python.org's signed Python first: Smart App Control blocked uv's own (os error 4551,
+    # window opened then closed); no signed one to be had => uv sync below makes it the usual way
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
     Push-Location $Dir
     uv sync --quiet
     Pop-Location
     Check 'get CEZ Job Finder ready'
+    # uv sync above may have made .venv => its launcher swapped for the signed one (no-op if done)
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
 
     Step 5 'adding the AI panel to VS Code...'
     # Job Finder's own VS Code profile + AI panel, PDF viewer, typo checker, its window (plain lines);
