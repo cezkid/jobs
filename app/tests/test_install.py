@@ -257,3 +257,41 @@ def test_mac_promises_the_desktop_icon_only_when_it_is_there():
     assert 'bash "$DIR/app/install/make-icon-mac.sh" || true' in body
     check = body[body.index('if [ -d "$HOME/Desktop/CEZ Job Finder.app" ]; then'):body.index("Opening CEZ Job Finder")]
     assert "double-click" in check and "paste the same line in Terminal again" in check
+
+
+def test_windows_install_puts_venv_on_a_signed_python_before_uv_sync():
+    # Smart App Control (on after a Windows update) blocked uv's unsigned python.exe in .venv:
+    # "Failed to spawn: `python` ... (os error 4551)", window opened then closed, reinstall no help
+    script = (INSTALL / "install-windows.ps1").read_text(encoding="utf-8")
+    first = script.index(r"app\install\venv-windows.ps1")
+    assert first < script.index("uv sync --quiet") < script.rindex(r"app\install\venv-windows.ps1")
+    assert first < script.index("uv run app/jobs.py window-setup")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows only")
+def test_windows_venv_launchers_swapped_for_the_signed_ones(tmp_path):
+    # signed stand-in: uv.exe carries its own signature (stays Valid when copied)
+    uv = shutil.which("uv")
+    signed = subprocess.run(["powershell", "-NoProfile", "-Command",
+                             f"(Get-AuthenticodeSignature -LiteralPath '{uv}').Status"],
+                            capture_output=True, text=True).stdout.strip() if uv else ""
+    if signed != "Valid":
+        pytest.skip("no signed uv.exe to stand in for python.org's Python")
+    home = tmp_path / "py"
+    nt = home / "Lib" / "venv" / "scripts" / "nt"
+    nt.mkdir(parents=True)
+    for name in "python.exe", "pythonw.exe":
+        shutil.copy(uv, home / name)
+    for name in "venvlauncher.exe", "venvwlauncher.exe":
+        shutil.copy(uv, nt / name)
+    root = tmp_path / "jobs"
+    (root / ".venv" / "Scripts").mkdir(parents=True)
+    (root / ".venv" / "pyvenv.cfg").write_text(f"home = {home}\nversion_info = 3.13\n", encoding="utf-8")
+    for name in "python.exe", "pythonw.exe":
+        (root / ".venv" / "Scripts" / name).write_bytes(b"uv's unsigned launcher")
+    run = lambda: subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                                  str(INSTALL / "venv-windows.ps1"), str(root)], capture_output=True, timeout=60)
+    assert run().returncode == 0
+    for name in "python.exe", "pythonw.exe":
+        assert (root / ".venv" / "Scripts" / name).read_bytes() == (nt / "venvlauncher.exe").read_bytes()
+    assert run().returncode == 0  # done => no-op, still fine
