@@ -268,7 +268,7 @@ def test_toast_escapes_text_and_opens_job_finder():
 def test_toast_switched_off_fails_instead_of_vanishing(monkeypatch):
     # measured 2026-09-28: account notifications off => Show() rc 0, toast in no history
     script = notify.windows_script("t", "b")
-    assert script.index("$n.Setting -ne 'Enabled'") < script.index("$n.Show(")
+    assert script.index("$s -ne 'Enabled'") < script.index("$n.Show(")
     failed = type("R", (), {"returncode": 3, "stderr": f"{notify.OFF_REASON} (DisabledForUser)\n"})
     monkeypatch.setattr(notify.sys, "platform", "win32")
     monkeypatch.setattr(notify.autorun, "powershell", lambda script: failed)
@@ -1484,9 +1484,15 @@ def test_toast_uses_our_name_only_when_shortcut_exists(tmp_path):
     assert notify.app_id(link) == notify.POWERSHELL_APP_ID
     link.write_bytes(b"x")
     assert notify.app_id(link) == notify.APP_ID
+
+
+def test_toast_first_under_our_name_is_not_read_as_switched_off():
+    # measured 2026-12-10: get_Setting threw 'Element not found' for our id until one toast showed; the
+    # property form swallowed it => '' => every first toast refused as off
     script = notify.windows_script("t", "b", notify.APP_ID)
-    assert script.index(f"'{notify.APP_ID}'") < script.index(f"'{notify.POWERSHELL_APP_ID}'")
-    assert "catch" in script
+    ours = script.index(f"CreateToastNotifier('{notify.APP_ID}')")
+    assert ours < script.index(f"catch {{ $s = [string]$m::CreateToastNotifier('{notify.POWERSHELL_APP_ID}').get_Setting()")
+    assert "$n.Setting" not in script
 
 
 def test_ai_still_found_when_the_new_profile_has_no_extensions_yet(tmp_path, monkeypatch):
