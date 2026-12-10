@@ -144,11 +144,15 @@ def test_later_check_fetches_but_sends_nothing(monkeypatch, capsys):
     monkeypatch.setattr(daily.store, "connect", lambda path: None)
     monkeypatch.setattr(daily.cfg, "db_path", lambda config: "x.db")
     monkeypatch.setattr(daily.freehire, "run", lambda config, conn, client: {})
-    monkeypatch.setattr(daily.freehire, "recheck_quietly", lambda *a: None)
-    monkeypatch.setattr(daily.companies, "refresh_quietly", lambda *a: None)
+    monkeypatch.setattr(daily.freehire, "links_quietly", lambda *a: steps.append("links"))
+    monkeypatch.setattr(daily.freehire, "recheck_quietly", lambda *a: steps.append("recheck"))
+    monkeypatch.setattr(daily.freehire.companies, "refresh_quietly", lambda *a: steps.append("companies"))
     monkeypatch.setattr(daily.alert, "run", lambda *a: (_ for _ in ()).throw(AssertionError("sent")))
+    steps = []
     daily.check({"api": {"timeout_s": 5, "base": "x"}}, None)
     assert capsys.readouterr().out.strip() == "later check, nothing sent"
+    # a check that skips the link lookup leaves Today's job titles with no link
+    assert steps == ["links", "recheck", "companies"]
 
 
 def test_failure_reported_once_a_day(tmp_path, monkeypatch):

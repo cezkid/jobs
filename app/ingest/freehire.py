@@ -323,6 +323,13 @@ def links_quietly(conn, client: httpx.Client, base: str) -> None:
         print(f"job links: skipped ({exc})", file=sys.stderr)
 
 
+def after_fetch(conn, client: httpx.Client, base: str, started: str) -> None:
+    """Every job check runs these after the fetch, scheduled or by hand: one list, so none is left out."""
+    links_quietly(conn, client, base)
+    recheck_quietly(conn, client, base, started)
+    companies.refresh_quietly(conn, client, base)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Poll freehire API into SQLite")
     ap.add_argument("--db", help="override config db path")
@@ -332,9 +339,7 @@ def main() -> None:
     with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
         started = store.utc_now()
         summary = run(config, conn, client)
-        links_quietly(conn, client, config["api"]["base"])
-        recheck_quietly(conn, client, config["api"]["base"], started)
-        companies.refresh_quietly(conn, client, config["api"]["base"])
+        after_fetch(conn, client, config["api"]["base"], started)
     for tier, s in summary.items():
         print(f"{tier}: fetched {s['fetched']} ({s['days']} days), closed {s['closed']}")
 
