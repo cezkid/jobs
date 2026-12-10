@@ -94,10 +94,14 @@ def import_env(tmp_path, monkeypatch):
     return config, tmp_path / config["resume"]["master"]
 
 
-def test_first_import_never_asks(import_env):
+def test_first_import_never_asks_and_prints_the_search_answers_it_gives(import_env, capsys):
     config, master_path = import_env
     import_pdf.finish(config)
     assert schema.load(master_path)["contact"]["name"] == MAPPED["contact"]["name"]
+    out = capsys.readouterr().out
+    assert "read from the resume" in out and f"town       {MAPPED['contact']['location']}" in out
+    import_pdf.guessed(config)
+    assert "read from the resume" in capsys.readouterr().out
 
 
 def test_reimport_writes_nothing_until_asked_then_keeps_the_ticked_groups(import_env, capsys):

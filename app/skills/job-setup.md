@@ -37,20 +37,33 @@ there = never ask it again, only confirm (owner 2026-10-08: setup asked too many
   morning time stays 08:00 unless they ask - say they can change it any time.
 - `resume` = path of the file they picked, inside `My Resume/` (the page already ran
   `resume-import prepare --file` on it here: its text came out, so it reads). Resume FIRST: do #3's
-  import + confirm before #1 - then take the job, career level, town or city and languages from it
-  for whatever the form left empty (the message says which: "read ... from it"), and say what you
-  took in the one confirm question. Never ask for the drag.
+  import before #1. `finish` ends with "read from the resume": job, career level, town, student,
+  languages, kinds of software work, clearance - each w/ its reason (`app/resume/guess.py`). Take
+  every line the form left empty from it (the message says which: "read ... from it"); read the
+  kinds of work inside a family (#2: compliance, risk, video, program management, security) off
+  their job titles + lines the same way. Never ask for the drag. Settings already exist ->
+  `resume-import guess` prints the same block.
+- Resume in hand, a field neither the form nor the resume answers -> the default that hides
+  nothing, said in the confirm, never a question: `hours` -> "doesn't matter" (student: internship
+  passes added, #2); `where` -> `remote_first` when a town is known, else `remote_only`; `pay` ->
+  no floor; `news` -> `popup`. They change any of it by clicking "Change something".
 - `no_resume: true` ("I don't have a resume yet") -> build the search from the form; at #3, no file
   to ask for: offer to make one together - ONE question at a time (latest job or school first:
   name, title, dates, then what they did), their words only, never a skill or number they didn't
   say (`AGENTS.md` #Lead, Hold); write `My Resume/Resume details.yml` in the shape of
   `app/resume/master.example.yml`, then on from #3's "Read `My Resume/Resume details.yml`".
   Skip -> search without one; tailoring needs it later, say so once.
-Then measure everything at once and confirm the whole search in ONE clickable question, with
-live counts: "Remote accounting jobs, full time, $60,000 a year or more, US citizen - about 170
-match (132 remote, 36 near Springfield). Looks right / Change something". Narrowing they chose
-still gets its "hides N, keeps M" in that same message (`AGENTS.md` #Lead, narrowing). Ask only
-what the form left empty, one at a time, in #1's order.
+Then measure everything at once and confirm resume + search in ONE clickable question, with
+live counts. The message lists, one line each: their jobs + dates and schools as read (#3's
+checks), what you took from the resume + each default, other languages (or "none on your
+resume" - the same line for everyone), then the search: "Remote accounting jobs, full time,
+$60,000 a year or more, US citizen - about 170 match (132 remote, 36 near Springfield)". Looks
+right / Change something. Narrowing they chose still gets its "hides N, keeps M" in that same
+message (`AGENTS.md` #Lead, narrowing). "Change something" -> ask only the part they name.
+After it, only the asks no file can answer, ONE question at a time, each only when it applies:
+work permit (form empty - never guessed), a language level the resume lacks, clearance (#1),
+`# assumed` dates, a break reason, the page fixes (#3). Everything else waits until they ask.
+No resume, form only -> ask what the form left empty, one at a time, in #1's order.
 
 Open w/ short paragraph: you'll ask what they're looking for, check how many jobs match, read
 their resume, then show first matches; ~10 minutes. Privacy in plain words (`AGENTS.md`
@@ -98,7 +111,9 @@ it or start over?
 
 Measure BEFORE asking so every option carries a live count: `uv run app/jobs.py probe --facets
 countries=us` gives all 47 categories + every other facet in one call. Then ask ONE question at
-a time, in this order (never batched - shows as tabs).
+a time, in this order (never batched - shows as tabs) - each only when neither the form nor the
+resume answers it, and w/ a resume never for the defaults #0 names (they go in its one confirm).
+The rules under each question still apply to an answer that came from the form or the resume.
 
 First, broad:
 - what kind of work - 4 grouped families of `category` values, `multiSelect`. Work with no
@@ -138,8 +153,8 @@ Then narrowing what they picked:
   (`app/software.py` KINDS): front-end, full-stack, back-end, mobile apps, systems / embedded, DevOps
   / cloud, data / AI, testing, customer-facing (sales, setup, support) - each w/ its category count (`probe --facets category <their place
   params>`). "Tick all you'd take - other kinds sort lower, never hidden. Tick all that fit, then
-  Submit" -> `rank.software_kinds`. Their words already say it ("front-end, can do full stack") ->
-  confirm in one line, no question. Why it matters: 58% of `software_engineering` jobs are titled
+  Submit" -> `rank.software_kinds`. Their words ("front-end, can do full stack") or the resume's
+  `software` line already say it -> one line in #0's confirm, no question. Why it matters: 58% of `software_engineering` jobs are titled
   plainly ("Senior Software Engineer") - back-end, embedded and front-end alike (`freehire.md`
   #Software engineering kinds).
 - which city - offer 4 real metros from THEIR timezone (`readlink /etc/localtime`), counts from
@@ -361,9 +376,10 @@ showing jobs from <company>" any time.
 - Probe base pass, then once per added filter. Facet w/ many nulls (`-` in tally) drops those
   rows, not only mismatches => outside tech skip `seniority`, `employment_type` unless tally
   shows few nulls. Keep total under 10k (pagination ceiling).
-- Tell user in plain numbers: "About 170 finance jobs match right now - 132 remote, 36 around
-  Springfield. Sample: <3 titles>." Ask as clicks: looks right / too many, narrow it / too few,
-  widen it - each option naming what you'd actually change. Adjust + re-probe.
+- The counts go in #0's one confirm: "About 170 finance jobs match right now - 132 remote, 36
+  around Springfield. Sample: <3 titles>." Too many or too few (they say so, or the total passes
+  10k) -> ask as clicks: too many, narrow it / too few, widen it - each option naming what you'd
+  actually change. Adjust + re-probe.
 - "Too many" + a named technology => search `skills=<tech>` alone, drop `category=`. Then read
   100 rows' `enrichment.category` and blocklist the non-role ones the tag leaks onto: measure it
   (`skills=react` 2026-09-20 leaked Sales Consultant, Payment Operations Analyst, Product
@@ -415,10 +431,10 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
   It backs up the old file first - say so.
 - Do printed task yourself (`AGENTS.md` #AI writing steps), then
   `uv run app/jobs.py resume-import finish`. Gate fails -> copy source text more exactly, rerun.
-  Read every "left out" line it prints to user; real facts go back in (awards, volunteering,
-  clearances -> `other`), never silently dropped.
-- Read `My Resume/Resume details.yml`; confirm w/ user in plain words: jobs + dates, schools,
-  contact details. A student's: degree in progress = `expected: true` + the expected `end` (page
+  Real facts in its "left out" lines go back in yourself (awards, volunteering, clearances ->
+  `other`), never silently dropped; name the rest in #0's confirm.
+- Read `My Resume/Resume details.yml`; its jobs + dates, schools and contact details go in #0's
+  one confirm, in plain words - no confirm of its own. A student's: degree in progress = `expected: true` + the expected `end` (page
   says "Expected May 2027" until they say they finished - lint `expected-date-passed` = ask
   "Did you finish your <degree>?" Finished -> remove `expected`; not yet -> the new date); `gpa` in
   quotes exactly as the transcript gives it (Hold: never rounded up, never converted from another
@@ -429,9 +445,11 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
   dates import couldn't read, or jobs re-sorted newest first - check each w/ user.
   Corrections -> edit that file yourself (wording theirs; employer, title, dates only to fix a
   real mistake - `AGENTS.md` #Lead, explain, push back).
-- Birth date, marital status or full street address came in -> push back once: US convention
-  leaves them off (invites bias; city + state is enough) - convention, not a study. Offer to
-  remove; their call. Photo asked for -> can't (`AGENTS.md` #Lead, explain, push back).
+- Page fixes - all in ONE clickable multiSelect after #0's confirm, each a recommendation w/ its
+  reason, "tick all that fit, then Submit"; none apply -> no question. Birth date, marital status
+  or full street address came in -> remove it: US convention leaves them off (invites bias; city +
+  state is enough) - convention, not a study; their call. Photo asked for -> can't (`AGENTS.md`
+  #Lead, explain, push back).
 - `gap` line from `finish` (6+ months; their search running now is no break - say nothing) ->
   privacy line first: "A few words is enough - no diagnosis or case details. What you type here
   goes to your AI account." Then raise it kindly, never as a fault, in `gap_note`'s words (6+
@@ -449,32 +467,28 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
   "Role cut in company-wide layoff, Jul 2025". Time in custody: the page needn't name it - real
   work, training or study done there under its real name; "personal leave" for it -> push back
   once (dates show on a background check). Facts: `app/docs/resume/fair-screening.md` #Work breaks.
-- Lint warns `street-address`, `personal-details` -> the push back above. `old-graduation-year`
-  / `old-certification-year` (15+ years) -> offer `hide_year`, their call; degree 20+ years
+- Lint warns `street-address`, `personal-details` -> the page fix above. `old-graduation-year`
+  / `old-certification-year` (15+ years) -> `hide_year` as a page fix, their call; degree 20+ years
   (detail says so) -> recommend the one bundle - graduation + certificate years, jobs that ended
   15+ years ago, long year counts ("25 years") - and name its possible small cost (some hiring
   managers want the full history - vendor survey; not measured in the US). Words: "this year lets a reader guess age", never
-  "because you're older". `abbreviated-school` -> ask the full name (forms say "Do not use
-  abbreviations").
-- Languages, every user, once (a fact in their file, same question for all): "Do you speak any
-  other languages?" Yes -> each one's level w/ choices (Native / Fluent / Professional /
-  Conversational / Basic) - their fact, never guessed - then one line each: `Spanish (Fluent)`.
-  `language-level` warns -> the same level question.
+  "because you're older". `abbreviated-school` -> write the full name yourself when the short form
+  names one school (UCLA), say it in #0's confirm; ask only when it could be two (forms say "Do
+  not use abbreviations").
+- Languages, every user, once (a fact in their file, the same line for all): the `languages`
+  line of "read from the resume" goes in #0's confirm - "Other languages: Spanish (Fluent)" or
+  "No other languages on your resume". They add one -> its level w/ choices (Native / Fluent /
+  Professional / Conversational / Basic) - their fact, never guessed - then one line each:
+  `Spanish (Fluent)`. "level not given" or `language-level` warns -> the same level question.
 - Names: no name question in setup. A legal-name split, initials or a name they go by come up at
   the first application (`job-apply` #Names) or when they ask.
-- Fill the gaps: `uv run app/jobs.py resume-gaps prepare`, do the task yourself (lists lines
-  with no number, lines saying "helped" or "we" - what was their own part? - and a leadership
-  question per recent job), asking the user in chat ONE question at a time - clickable "I know it /
-  skip" choices, the number as free text. Only what they say goes in; never guess or
-  round; skipping is fine. Then `uv run app/jobs.py resume-gaps finish` (FAIL = a number or
-  name not in their answer; fix the answer file). Tell them it kept a backup of the old file.
 - `uv run app/jobs.py resume-render` + `uv run app/jobs.py resume-lint`; fix failures w/ user.
   Lint warn `company-legal-id` = ignore (hospitals, schools, agencies carry no Inc./LLC).
   Open rendered PDF in `My Resume/` for them to look at.
-- `uv run app/jobs.py resume-feedback` -> `My Resume/Resume feedback.md`; open it and walk them
-  through "At a glance" in plain words. `Worth a look` on numbers or leadership -> offer
-  fill-the-gaps above; wording notes -> show each fix, their call. Page layout never in it
-  (render gates enforce it).
+- `uv run app/jobs.py resume-feedback` -> `My Resume/Resume feedback.md`; open it, say its "At a
+  glance" in one line - no walk-through, no question (they read it, or ask). `Worth a look` on
+  numbers or leadership -> #6 offers stronger lines. Page layout never in it (render gates
+  enforce it).
 
 ## 4. First matches
 
@@ -482,21 +496,20 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
 for any of these? Say number."
 
 Staffing firms: `uv run app/jobs.py rank --staffing`. 1 in 10 or more of their open jobs (judgement,
-not a measured cut-off; IT project manager searches run 1 in 3) -> ONE clickable question, after the
-list: "N of your M jobs were posted by staffing firms - they hire for another company, often unnamed.
-They now sort lower and say "staffing firm"." Sort lower (recommended) -> nothing to save /
-Hide them -> `blocklist.staffing: true` / Keep them as they are -> `rank.staffing: keep` (contract
-work often comes through them). Fewer -> no question; they sort lower either way. Basis:
-`app/docs/jobs/freehire.md` #Staffing firms.
+not a measured cut-off; IT project manager searches run 1 in 3) -> one line after the list, no
+question: "N of your M jobs were posted by staffing firms - they hire for another company, often
+unnamed. They sort lower and say "staffing firm"; say "hide recruiters" or "keep them as they are"
+any time." Hide -> `blocklist.staffing: true` (`job-find`, counted first); keep -> `rank.staffing:
+keep` (contract work often comes through them). Basis: `app/docs/jobs/freehire.md` #Staffing firms.
 
 ## 5. Daily check (on by default)
 
-`uv run app/jobs.py autorun on` w/o asking (08:00 from `app/defaults.yml`). Ask time, then email
-(time: keep 08:00 / 3 other times; email: popup only / email too).
+`uv run app/jobs.py autorun on` w/o asking (08:00 from `app/defaults.yml`). No time or email
+question: 08:00 + a pop-up unless the form's `news` says email or they ask (#6 says how to change).
 
-Ask BEFORE the first `uv run app/jobs.py daily`: that run marks every current match seen, so a
-later `email --dry-run` prints "0 new" and the user never sees their own digest. Order = ask ->
-write `.data/email.env` if they said yes -> `email --dry-run` (real preview + sign-in) -> `daily`
+Email set up BEFORE the first `uv run app/jobs.py daily`: that run marks every current match seen,
+so a later `email --dry-run` prints "0 new" and the user never sees their own digest. Order =
+write `.data/email.env` if they want email -> `email --dry-run` (real preview + sign-in) -> `daily`
 -> `uv run app/jobs.py autorun status`; log tail must show "notified"/"emailed" or "0 new".
 Tail says notifications switched off -> their own Windows setting: walk them through Settings >
 System > Notifications on, rerun `daily` (nothing marked seen while it failed).
@@ -507,7 +520,7 @@ It checks again every 2 hours until 10 pm: Today stays current, no more pop-ups 
 Computer must be on; missed run happens when it next starts (Windows) or wakes (Mac).
 - Different time -> `schedule.local_daily: "HH:MM"` in search settings, `autorun on` again.
 
-Email too (only if they say yes):
+Email too (only if the form or they ask):
 - Gmail recommended (Yahoo works too; others only if they support SMTP over SSL port 465 -
   sender uses implicit TLS only).
 - Gmail needs app password: 2-Step Verification on, then https://myaccount.google.com/apppasswords
@@ -527,8 +540,22 @@ Tell them: open "CEZ Job Finder" on Desktop any time and say things like "any ne
 "make my resume for job 3", "stop showing jobs from <company>", "change my search" - and ask
 "why?" about anything it does. Same line for everyone: "Worried about bias - your name, age or
 a break? Ask any time." And: "Anything that matters to you in a workplace, or how you like to
-sound - tell me and I can save it as a note. Ask 'what do you know about me?' to see it all." Next launch opens the Today page (what's waiting, newest jobs)
+sound - tell me and I can save it as a note. Ask 'what do you know about me?' to see it all."
+One line each, no question: "New jobs come at 8 in the morning as a pop-up - say 'email me too' or
+another time to change it"; resume feedback said `Worth a look` on numbers or leadership -> "Say
+'make my resume stronger' and I'll ask for the numbers your lines leave out" (#7). Next launch
+opens the Today page (what's waiting, newest jobs)
 instead of START HERE; `Guides/What you can ask.md` + `Guides/Who sees what.md` repeat this and
 show what's private.
+
+## 7. Stronger resume lines - after setup, when they ask
+
+Never inside setup: one question per line held the first matches back. "Make my resume stronger",
+a yes to #6's offer, or `job-tailor`'s offer -> `uv run app/jobs.py resume-gaps prepare`, do the
+task yourself (lists lines with no number, lines saying "helped" or "we" - what was their own part?
+- and a leadership question per recent job), asking the user in chat ONE question at a time -
+clickable "I know it / skip" choices, the number as free text. Only what they say goes in; never
+guess or round; skipping is fine. Then `uv run app/jobs.py resume-gaps finish` (FAIL = a number
+or name not in their answer; fix the answer file). Tell them it kept a backup of the old file.
 
 Defect in tracked code hit during setup -> `AGENTS.md` #Framework defects.

@@ -24,7 +24,7 @@ COMMANDS = {
     "email": ("alert", "email unseen matches; --dry-run prints instead"),
     "daily": ("daily", "poll + notify (or email if set up), as the daily schedule runs it"),
     "autorun": ("autorun", "daily schedule on | off | status"),
-    "resume-import": ("resume.import_pdf", "resume PDF or Word file -> resume details: prepare [--file F] | finish"),
+    "resume-import": ("resume.import_pdf", "resume PDF or Word file -> resume details: prepare [--file F] | finish | guess (search answers it gives)"),
     "resume-tidy": ("resume.tidy", "rewrite resume details as plain facts, notes out of sight"),
     "resume-render": ("resume.render", "render untailored resume PDF + checks"),
     "resume-lint": ("resume.lint", "wording + honesty lint on untailored resume"),

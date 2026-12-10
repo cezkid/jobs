@@ -261,7 +261,7 @@ to choose, but measure before advising, never opine:
 summarize its "At a glance" + next steps. Rerun after any change: it says what moved.
 
 Lint `specificity` or `lead-bullet-weak` on their own lines, or they ask how to make lines stronger
--> offer `resume-gaps` (`job-setup` step 3): asks them for the real numbers + leadership, merges
+-> offer `resume-gaps` (`job-setup` #7): asks them for the real numbers + leadership, merges
 only what they say. `spelling` / `compound-modifier` on their own words -> show the fix, their call
 (US employers read "theatre" as a typo; automated scorers count one error against the page).
 `overused-opening` -> vary the verb only where the fact supports another one.
