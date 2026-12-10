@@ -120,7 +120,7 @@ def upload_note(system, answers: list[dict]) -> str:
             return (f"{system.NAME}: the resume goes to the employer's site as soon as it is chosen, before Submit - "
                     "their Apply click was the yes (upload_on_apply); say so at handover, naming the file")
         return (f"{system.NAME}: a file goes to the employer's site as soon as it is chosen, before Submit - "
-                "say so in the question asking the user's yes to the named file")
+                "say so in the question asking the user's yes (the standing choices, or the named file)")
     return ""
 
 
@@ -133,34 +133,37 @@ def letter_note(answers: list[dict]) -> str:
     return ""
 
 
-def upload_ask(config: dict, answers: list[dict]) -> str:
-    """First form w/ a resume box: ask once whether Apply itself is the yes to upload (owner 2026-10-13)."""
-    if config.get("upload_on_apply") is None and any(a["kind"] == "file" and a.get("key") == "resume" for a in answers):
-        return ("ask once: when they click Apply, put their resume in the form without asking each time? (it reaches "
-                "the employer's site then - some sites before Submit) Yes (Recommended) -> upload_on_apply: true in "
-                "search settings, then prepare again; No -> false (a yes asked before each upload)")
-    return ""
+# setting -> (value when ticked, option the user reads). One question at the first application holds
+# every unset one, whether or not this form needs it: four questions spread over forms stalled the run
+STANDING = {
+    "upload_on_apply": (True, "Put my resume in the form when I click Apply - it reaches the employer's site then, "
+                              "some sites before Submit"),
+    "continue_on_apply": (True, "Click Next / Continue for me on a page with nothing left for me - each page's "
+                                "answers reach the employer's site as it's passed; Submit always stays mine"),
+    "text_messages": (False, "Leave every optional \"get text messages\" box unticked"),
+    "saved_answers": (True, "Keep my own answers for the next form - on this computer, named before Submit"),
+}
 
 
-def continue_ask(config: dict, system) -> str:
-    """First form spread over pages that fill can move through: ask once whether it may press Next /
-    Continue itself on a page with nothing left for the user (owner 2026-10-22)."""
-    if config.get("continue_on_apply") is None and getattr(system, "PER_PAGE", False) and hasattr(system, "NEXT"):
-        return ("ask once: when a page is filled and nothing on it is left for them, click its Next / Continue / "
-                "Save and Continue for them and go on, stopping at the first question only they can answer? (each "
-                "page's answers reach the employer's site as it is passed - before Submit; Submit always stays theirs) "
-                "Yes (Recommended) -> continue_on_apply: true in search settings; No -> false (they click each one)")
-    return ""
-
-
-def texts_ask(config: dict, answers: list[dict]) -> str:
-    """First form with a text-message opt-in: ask once whether every such box stays unticked (owner 2026-10-26)."""
-    if config.get("text_messages") is None and any(questions.signs(a["title"]) and questions.TEXTS.search(a["title"])
-                                                   for a in answers):
-        return ("ask once: text messages from employers - leave every optional \"get texts\" box unticked on every "
-                "form, never stopping for it? Yes, never opt in (Recommended) -> text_messages: false in search "
-                "settings, then prepare again; No, I'll decide on each -> true (they tick it on the page)")
-    return ""
+def standing_ask(config: dict, system=None) -> str:
+    """The choices that apply to every application and are not made yet, as one question; "" once made.
+    One left = a Yes / No question: the question tool needs 2-4 options."""
+    unset = [k for k in STANDING if config.get(k) is None]
+    if not unset:
+        return ""
+    option = {k: STANDING[k][1] for k in unset}
+    if "upload_on_apply" in option and getattr(system, "FILE_ON_CHOICE", False):
+        option["upload_on_apply"] += f" ({system.NAME}, this form: as soon as the file is chosen)"
+    if len(unset) == 1:
+        (k,) = unset
+        return (f"ask once, ONE clickable question - \"{option[k]}, on every application?\" Yes (Recommended) -> "
+                f"{k}: {str(STANDING[k][0]).lower()} / No -> {str(not STANDING[k][0]).lower()}; save it in search "
+                "settings, then prepare again")
+    lines = [f"  - {option[k]} -> ticked {k}: {str(STANDING[k][0]).lower()}, unticked "
+             f"{str(not STANDING[k][0]).lower()}" for k in unset]
+    return ("ask once, ONE clickable multiSelect (recommended: tick all; none ticked or \"none\" typed = all "
+            "unticked) - \"Do these for you on every application? Tick all that fit, then Submit\":\n"
+            + "\n".join(lines) + "\n  save each in search settings, then prepare again")
 
 
 def typed_note(system, answers: list[dict]) -> str:
@@ -291,15 +294,8 @@ def prepare(slug: str, url: str, in_window: bool = False) -> None:
               "transgender, disability, armed forces) on forms, named before "
               "Submit? Yes -> self_identification.fill_on_forms: true in search settings, then prepare again; "
               "No -> false (asked on each form as now)")
-    if system and (ask := upload_ask(config, answers)):
+    if ask := standing_ask(config, system):
         print(ask)
-    if system and (ask := continue_ask(config, system)):
-        print(ask)
-    if ask := texts_ask(config, answers):
-        print(ask)
-    if config.get("saved_answers") is None:
-        print("ask once: keep the user's own answers for the next form (named before Submit, on this computer)? "
-              "Yes -> saved_answers: true in search settings, No -> false")
     print("Write answers into the file (file kind: answer = true only after the user said yes to uploading; a "
           f"question marked '{questions.YOURS}' or 'sensitive': the user's own answer, its source set to "
           f"'{questions.USER_SAID}'; one marked '{questions.SIGN_ON_PAGE}': left blank, the user ticks or signs it "

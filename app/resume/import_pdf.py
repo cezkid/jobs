@@ -14,7 +14,7 @@ import yaml
 
 import cfg
 import locks
-from resume import carry, facts, handoff, schema, tidy, word
+from resume import carry, facts, guess, handoff, schema, tidy, word
 
 ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
 # Word exports its 2nd-level bullet as a plain "o" (Courier New) and Symbol/Wingdings bullets as
@@ -495,6 +495,14 @@ def finish(config: dict, keep: str | None = None) -> None:
         print(f"  schema   {e}")
     if errors:
         sys.exit(f"schema errors above need hand edits in {master_path.name}")
+    print("\n".join(guess.report(master, today)))
+
+
+def guessed(config: dict) -> None:
+    path = cfg.resume_path(config, "master")
+    if not path.exists():
+        sys.exit(f"no {path.name} yet - import a resume first")
+    print("\n".join(guess.report(schema.load(path), date.today())))
 
 
 def left_out(dropped: list[str]) -> None:
@@ -511,8 +519,9 @@ def left_out(dropped: list[str]) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Resume file (PDF or Word .docx) -> structured resume details: prepare AI task, then finish")
-    ap.add_argument("step", choices=["prepare", "finish"])
+    ap = argparse.ArgumentParser(description="Resume file (PDF or Word .docx) -> structured resume details: prepare AI task, "
+                                             "then finish; guess = search answers the resume details give")
+    ap.add_argument("step", choices=["prepare", "finish", "guess"])
     ap.add_argument("--file", "--pdf", dest="file", type=Path,
                     help="prepare: resume PDF or Word (.docx) anywhere on disk; copied into My Resume first")
     ap.add_argument("--force", action="store_true", help="prepare: read a new resume file over existing resume details")
@@ -524,6 +533,8 @@ def main() -> None:
     config = cfg.load_or_defaults()
     if args.step == "prepare":
         prepare(config, args.file, args.force)
+    elif args.step == "guess":
+        guessed(config)
     else:
         finish(config, args.keep)
 

@@ -245,11 +245,23 @@ def test_cover_letter_never_empties_an_optional_box_and_writes_for_a_required_on
     assert questions.draft([required], CONTACT, kept, never)[0]["answer"] is True
 
 
-def test_first_form_with_a_resume_box_asks_once_whether_apply_uploads():
+def test_every_standing_choice_is_asked_in_one_question_at_the_first_form_then_never():
+    ask = form.standing_ask({})
+    assert ask.startswith("ask once, ONE clickable multiSelect") and ask.count("\n  - ") == len(form.STANDING)
+    assert "ticked text_messages: false" in ask and "ticked upload_on_apply: true" in ask
+    assert "continue_on_apply" not in form.standing_ask({"continue_on_apply": False})
+    assert form.standing_ask({"upload_on_apply": True, "continue_on_apply": False, "text_messages": True,
+                              "saved_answers": False}) == ""
+    # one left: a Yes / No question (a multiSelect needs 2-4 options)
+    one = form.standing_ask({"upload_on_apply": True, "continue_on_apply": False, "text_messages": True})
+    assert "multiSelect" not in one and "Yes (Recommended) -> saved_answers: true / No -> false" in one
+    # a form whose system takes the file when chosen: the upload option names it
+    assert f"{greenhouse.NAME}, this form: as soon as the file is chosen" in form.standing_ask({}, greenhouse)
+    assert "this form" not in form.standing_ask({})
+
+
+def test_apply_click_is_the_upload_yes_once_set():
     resume = [{**q("Resume/CV", "file", "resume"), "answer": None, "source": questions.ASK}]
-    assert form.upload_ask({"upload_on_apply": None}, resume).startswith("ask once: when they click Apply")
-    assert form.upload_ask({"upload_on_apply": True}, resume) == form.upload_ask({"upload_on_apply": False}, resume) == ""
-    assert form.upload_ask({"upload_on_apply": None}, [{**q("Name"), "answer": None, "source": "resume"}]) == ""
     told = [{**resume[0], "answer": True, "source": questions.UPLOAD_ON_APPLY}]
     assert "Apply click was the yes" in form.upload_note(greenhouse, told)
     assert "in the question asking" in form.upload_note(greenhouse, resume)
@@ -2432,16 +2444,6 @@ def test_continue_presses_only_a_next_or_continue_label():
         assert (form.next_button(page, Paged) is not None) is pressed, label
 
 
-def test_continue_ask_once_for_a_system_that_names_its_next_button():
-    assert form.continue_ask({"continue_on_apply": None}, Paged).startswith("ask once: when a page is filled")
-    assert form.continue_ask({"continue_on_apply": True}, Paged) == form.continue_ask({"continue_on_apply": False}, Paged) == ""
-
-    class OnePage:
-        PER_PAGE = False
-    assert form.continue_ask({"continue_on_apply": None}, OnePage) == ""
-    assert workday.NEXT and form.continue_ask({"continue_on_apply": None}, workday)
-
-
 def test_workday_start_and_experience_wait_for_their_own_step(monkeypatch):
     """The start choice re-clicked Apply on every later step: a 30 s FAIL that would stop every continue."""
     monkeypatch.setattr(workday, "inject", lambda page: None)
@@ -2524,8 +2526,6 @@ def test_text_message_opt_in_left_unticked_once_they_said_never_and_the_page_goe
     assert questions.SIGN_ON_PAGE in drafted[1]["source"] and form.for_the_user(drafted[1])  # terms: theirs
     assert questions.SIGN_ON_PAGE in drafted[2]["source"] and form.for_the_user(drafted[2])  # required texts: theirs
     assert not questions.on_page(drafted) and not questions.missing(drafted[:2])
-    assert "text_messages: false" in form.texts_ask({}, [sms]) and form.texts_ask({"text_messages": False}, [sms]) == ""
-    assert form.texts_ask({}, [terms]) == ""
 
 
 def test_optional_box_left_blank_on_their_word_never_stops_the_page():
