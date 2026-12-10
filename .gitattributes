@@ -1,3 +1,5 @@
+# LF in every checkout, Windows too: tests hash icon bytes + match code w/ line-end regexes
+* text=auto eol=lf
 *.bat text eol=crlf
 *.sh text eol=lf
 # site only (GitHub Pages serves main:/docs) => kept out of the main.zip every launch downloads.

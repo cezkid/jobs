@@ -2,7 +2,7 @@
 
 The full suite took 16:41 one at a time (2,295 tests, 2026-10-09), 75% browser form-filler tests. In
 parallel (6 workers, a file per worker, conftest xdist_groups; Chrome needs the real home - conftest
-JOBS_TEST_REAL_HOME) it takes ~5 min; the rest of the speed comes from running fewer. A test file is picked when it changed, or a file it imports (at the top or inside
+REAL_HOME) it takes ~5 min; the rest of the speed comes from running fewer. A test file is picked when it changed, or a file it imports (at the top or inside
 a function) changed, or a file one of those imports changed (DEPTH). Reaches past imports, each erring wide:
 - a command a test runs through jobs.py (argv "jobs.py", "today" or `jobs.py today`) -> that command's module;
   a test naming `app/launch.py` or another top-level file run as a process -> that module;

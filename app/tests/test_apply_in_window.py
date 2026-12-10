@@ -99,7 +99,7 @@ def tab(tmp_path_factory):
     proc = subprocess.Popen([exe, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile}",
                              "--no-first-run", "--no-default-browser-check", "about:blank"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            env={**os.environ, "HOME": REAL_HOME or os.environ["HOME"]})
+                            env={**os.environ, **REAL_HOME})
     try:
         port_file, deadline = profile / "DevToolsActivePort", time.monotonic() + 30
         while not (port_file.exists() and len(port_file.read_text().splitlines()) >= 2):
@@ -1415,7 +1415,7 @@ def test_in_window_multipage_fills_both_pages_on_one_held_tab_as_playwright_does
     # same answers files, same reports - the window's lines carry --in-window
     def plain(out):
         return (out.replace(" --in-window", "").replace("The Job Finder window shows", "Chrome is open on")
-                .replace(f"{tmp_path}/window/", f"{tmp_path}/chrome/"))
+                .replace(str(tmp_path / "window"), str(tmp_path / "chrome")))
     assert [plain(o) for o in inside[0]] == chrome[0]
     assert inside[1] == chrome[1]
     assert [(q["id"], q["page"]) for q in inside[1][1]["questions"]] == [("a", "Step 1"), ("b", "Step 2")]
