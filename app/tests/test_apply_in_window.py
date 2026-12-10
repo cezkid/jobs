@@ -87,32 +87,88 @@ FRAMES_PATH = "/dom/frames-shadow.html"
 HOLDING = re.compile(r"^http://127\.0\.0\.1:\d{1,5}/jf-[0-9a-f]{32}$")
 
 
+CHROME_START_S = 30
+DEVTOOLS_LISTENING = re.compile(r"^DevTools listening on ws://[^/]+:(\d+)/")
+
+
+def installed_chrome() -> str:
+    try:
+        return browser.chrome()
+    except SystemExit:
+        pytest.skip("Chrome not installed")
+
+
+def start_headless_chrome(exe: str, profile: Path) -> subprocess.Popen:
+    # real HOME: under the made-up one Chrome's first page load hangs
+    return subprocess.Popen([exe, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile}",
+                             "--no-first-run", "--no-default-browser-check", "about:blank"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
+                            env={**os.environ, **REAL_HOME})
+
+
+def watch_debug_port(proc: subprocess.Popen):
+    """-> a wait for the port Chrome's stderr names. Never DevToolsActivePort: Windows refuses a read while Chrome
+    writes it (PermissionError, 29 of 180 starts under 6 parallel workers, measured 2026-12-10)."""
+    found, ports, said = threading.Event(), [], []
+
+    def drain():  # to EOF: a full stderr pipe would block Chrome
+        for line in proc.stderr:
+            said.append(line)
+            if not ports and (m := DEVTOOLS_LISTENING.match(line)):
+                ports.append(int(m[1]))
+                found.set()
+        found.set()
+
+    threading.Thread(target=drain, daemon=True).start()
+
+    def port() -> int:
+        found.wait(CHROME_START_S)
+        if not ports:
+            pytest.fail(f"Chrome named no debug port in {CHROME_START_S} s; it said: {''.join(said[:20])!r}")
+        return ports[0]
+
+    return port
+
+
 @pytest.fixture(scope="module")
 def tab(tmp_path_factory):
     """One headless Chrome tab -> its CDP address, as the window's debugger proxy hands one over."""
+    proc = start_headless_chrome(installed_chrome(), tmp_path_factory.mktemp("chrome"))
     try:
-        exe = browser.chrome()
-    except SystemExit:
-        pytest.skip("Chrome not installed")
-    profile = tmp_path_factory.mktemp("chrome")
-    # started before conftest's per-test guard: under the made-up home Chrome's first page load hangs
-    proc = subprocess.Popen([exe, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile}",
-                             "--no-first-run", "--no-default-browser-check", "about:blank"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            env={**os.environ, **REAL_HOME})
-    try:
-        port_file, deadline = profile / "DevToolsActivePort", time.monotonic() + 30
-        while not (port_file.exists() and len(port_file.read_text().splitlines()) >= 2):
-            if time.monotonic() > deadline:
-                pytest.skip("Chrome didn't start")
-            time.sleep(0.1)
-        port = int(port_file.read_text().splitlines()[0])
+        port = watch_debug_port(proc)()
         targets = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=10).read())
         page = next(t for t in targets if t["type"] == "page")
         yield {"host": "127.0.0.1", "port": port, "path": urlsplit(page["webSocketDebuggerUrl"]).path}
     finally:
         proc.terminate()
         proc.wait(10)
+
+
+PARALLEL_CHROME_STARTS = 2
+
+
+def test_parallel_chrome_starts_each_get_their_debug_port_and_never_read_its_file(tmp_path, monkeypatch):
+    real_open = Path.open
+
+    def refuse_port_file(self, *args, **kw):
+        if self.name == "DevToolsActivePort":
+            raise PermissionError(13, "held by Chrome", str(self))
+        return real_open(self, *args, **kw)
+
+    monkeypatch.setattr(Path, "open", refuse_port_file)
+    exe = installed_chrome()
+    procs = [start_headless_chrome(exe, tmp_path / f"chrome{n}") for n in range(PARALLEL_CHROME_STARTS)]
+    try:
+        waits = [watch_debug_port(p) for p in procs]
+        ports = [wait() for wait in waits]
+        assert len(set(ports)) == len(procs)
+        for port in ports:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=10).read()
+    finally:
+        for p in procs:
+            p.terminate()
+        for p in procs:
+            p.wait(10)
 
 
 # the form's own request that readies its file box: answered after this many seconds (Greenhouse asks
