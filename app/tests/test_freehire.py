@@ -293,7 +293,8 @@ def test_a_row_without_a_link_gets_the_employers_own_from_the_pass_through(conn)
 
 
 @pytest.mark.parametrize("answer", [httpx.Response(404), httpx.Response(200), httpx.Response(302),
-                                    to("https://api.test/jobs/somewhere"), to("javascript:alert(1)"), to("/jobs/x")])
+                                    to("https://api.test/jobs/somewhere"), to("javascript:alert(1)"), to("/jobs/x"),
+                                    to("https://[x/y"), to("https://acme.test/a b")])
 def test_no_employer_link_there_stays_blank_and_waits_before_the_next_ask(conn, answer):
     store.upsert(conn, [{**make_job("blank"), "url": ""}], days_ago(0))
     with go({"blank": answer}) as c:
@@ -311,6 +312,18 @@ def test_links_stop_asking_at_the_rate_limit_and_ask_again_next_check(conn):
         assert freehire.links(conn, c, "https://api.test") == (0, 0)
     assert len(asked) <= freehire.RECHECK_WORKERS
     assert len(freehire.links_due(conn, datetime.now(timezone.utc))) == 20
+
+
+def test_links_stop_asking_at_the_first_timeout(conn):
+    store.upsert(conn, [{**make_job(f"j{i}"), "url": ""} for i in range(40)], days_ago(0))
+    asked = []
+
+    def slow(request):
+        asked.append(request)
+        raise httpx.ReadTimeout("slow", request=request)
+    with httpx.Client(transport=httpx.MockTransport(slow)) as c:
+        assert freehire.links(conn, c, "https://api.test") == (0, 0)
+    assert len(asked) <= freehire.RECHECK_WORKERS
 
 
 def test_links_failure_never_stops_the_check(conn):

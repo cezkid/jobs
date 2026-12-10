@@ -287,17 +287,20 @@ def own_link(client: httpx.Client, base: str, slug: str, limited: threading.Even
         return None
     try:
         resp = client.head(f"{base}/go/{quote(slug, safe='')}", follow_redirects=False)
-    except httpx.InvalidURL:  # a Location httpx can't read as a link: none we would store
+    except (httpx.InvalidURL, httpx.RemoteProtocolError):  # a Location httpx can't read: none we would store
         return ""
+    except httpx.TimeoutException:  # stops the batch: a slow search must not hold the check past its run limit
+        limited.set()
+        return None
     except httpx.HTTPError:
         return None
     if resp.status_code == 429:
         limited.set()
         return None
-    to = urlsplit(resp.headers.get("location", "")) if resp.status_code in (301, 302, 303, 307, 308) else None
-    if not to or to.scheme not in ("http", "https") or not to.hostname or to.hostname == urlsplit(base).hostname:
+    to = companies.website(resp.headers.get("location")) if resp.status_code in (301, 302, 303, 307, 308) else None
+    if not to or urlsplit(to).hostname == urlsplit(base).hostname:
         return ""
-    return to.geturl()
+    return to
 
 
 def links(conn, client: httpx.Client, base: str, now: datetime | None = None) -> tuple[int, int]:
@@ -324,7 +327,7 @@ def links_quietly(conn, client: httpx.Client, base: str) -> None:
 
 
 def after_fetch(conn, client: httpx.Client, base: str, started: str) -> None:
-    """Every job check runs these after the fetch, scheduled or by hand: one list, so none is left out."""
+    """Links first: the alert and the Today page read them."""
     links_quietly(conn, client, base)
     recheck_quietly(conn, client, base, started)
     companies.refresh_quietly(conn, client, base)
