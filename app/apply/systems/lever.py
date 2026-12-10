@@ -6,6 +6,7 @@ import html
 import json
 import re
 from html.parser import HTMLParser
+from pathlib import Path
 
 import httpx
 
@@ -203,7 +204,7 @@ def put_file(page, field, path: str) -> str:
     """Lever reads the resume as soon as it is chosen and fills boxes from it: upload first (fill_page
     does), then wait for its own verdict before anything is typed."""
     field.set_input_files(path)
-    if field.evaluate("e => e.files[0] ? e.files[0].name : ''") != path.rsplit("/", 1)[-1]:
+    if field.evaluate("e => e.files[0] ? e.files[0].name : ''") != Path(path).name:
         return "ASK upload not confirmed on page - check the box"
     label = page.locator("#application-form .resume-upload-success, #application-form .resume-upload-failure")
     try:

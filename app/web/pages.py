@@ -37,6 +37,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -1153,8 +1154,9 @@ def rewrite(href: str, src: Source, by_name: dict[str, Source], root: Path, site
     if url.scheme or url.netloc or href.startswith("/"):
         raise ValueError(f"{href}: link to research pages as x.md, to this site as {home}..., to other sites through sources"
                          f" (body links outside the site: {ISSUES}, {', '.join(OWN_LINKS)})")
-    target = (src.path.parent / url.path).resolve()
-    sources = (root / SOURCES).resolve()
+    # abspath, not resolve(): resolve() hands back the disk's letter case (Windows, macOS) => SITE.md passed for site.md
+    target = Path(os.path.abspath(src.path.parent / url.path))
+    sources = Path(os.path.abspath(root / SOURCES))
     if target.parent == sources and target.suffix == ".md":
         dest = by_name.get(target.stem)
         if dest is None or not dest.built:
@@ -1163,7 +1165,7 @@ def rewrite(href: str, src: Source, by_name: dict[str, Source], root: Path, site
             raise ValueError(f"no heading #{url.fragment} in {url.path}")
         return dest.url + (f"#{url.fragment}" if url.fragment else "")
     try:
-        rel = target.relative_to(root.resolve()).as_posix()
+        rel = target.relative_to(os.path.abspath(root)).as_posix()
     except ValueError:
         raise ValueError(f"{href} points outside the repo") from None
     if rel not in repo_files and not any(f.startswith(rel + "/") for f in repo_files):

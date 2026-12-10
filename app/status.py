@@ -493,8 +493,9 @@ def sort_folders(conn, jobs_dir: Path, key: str | None = None,
     merged, overwritten or deleted. Can't move now (a file open on Windows, name taken) => stays
     whole where it is, said why, tried again next time. Deepest first => a job folder dragged
     inside another is filed before the outer one moves. Emptied stage folders stay."""
+    # str: WindowsPath == ignores letter case, so a case-only rename was never queued
     todo = [(f["dir"], to) for f in sorted(folders(jobs_dir), key=lambda f: -len(f["dir"].parts))
-            if key in (None, folder_key(f)) and (to := placed(conn, f, jobs_dir)) and to != f["dir"]]
+            if key in (None, folder_key(f)) and (to := placed(conn, f, jobs_dir)) and str(to) != str(f["dir"])]
     moved, stuck = [], []
     if not todo:
         if key is None:

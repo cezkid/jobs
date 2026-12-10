@@ -6,6 +6,7 @@ Measured facts and why each rule exists: app/docs/apply/recruiterflow.md.
 """
 import json
 import re
+from pathlib import Path
 
 import httpx
 
@@ -261,7 +262,7 @@ def picked(box) -> str | None:
 def put_file(page, path: str, resume: bool, box=None) -> str:
     """Chosen = sent to Recruiterflow at once. The box then shows the file's name (cut at 35 letters + "...");
     the resume is read and fills name, email, phone + LinkedIn - waited for, so typed answers come after it."""
-    name = path.rsplit("/", 1)[-1]
+    name = Path(path).name
     field = (box or page.locator("form").first).locator("input[type=file]").first
     first = page.locator('[name="personal_info.first_name"]').first
     before = first.input_value() if first.count() else ""
