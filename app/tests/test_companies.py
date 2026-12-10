@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 
+import asks
 import companies
 import store
 from conftest import make_job
@@ -89,11 +90,13 @@ def test_batch_per_check(conn):
     assert len(asked) == 3 and len(companies.due(conn, NOW)) == 2
 
 
-# a broken company lookup never stops the morning job check
-def test_refresh_quietly_never_raises(conn, monkeypatch):
-    listed(conn, "notion")
-    monkeypatch.setattr(companies, "refresh", lambda *a, **k: 1 / 0)
-    companies.refresh_quietly(conn, client({}), BASE)
+# a 429 or a timeout stops the lookup: the rest wait for the next check, never past the run limit
+@pytest.mark.parametrize("failure", [429, httpx.ReadTimeout("slow")])
+def test_rate_limit_or_timeout_stops_asking(conn, failure):
+    listed(conn, *[f"c{i:02}" for i in range(40)])
+    asked = []
+    assert companies.refresh(conn, client({f"c{i:02}": failure for i in range(40)}, asked), BASE, NOW) == 0
+    assert len(asked) <= asks.WORKERS and len(companies.due(conn, NOW)) == 40
 
 
 # a company without a website on record shows as plain words: no web search, no link from its id
@@ -107,8 +110,8 @@ def test_link_none_without_a_website(conn):
 @pytest.mark.live
 def test_live_companies_endpoint_has_a_website():
     with httpx.Client(timeout=30) as c:
-        ok, site, nonprofit, staffing = companies.ask(c, "https://freehire.me/api/v1", "notion")
-    assert ok and site and site.startswith("http"), site
+        site, nonprofit, staffing = companies.ask(c, "https://freehire.me/api/v1", "notion", asks.Budget())
+    assert site and site.startswith("http"), site
     assert nonprofit is False and staffing is False
 
 
@@ -116,8 +119,8 @@ def test_live_companies_endpoint_has_a_website():
 @pytest.mark.live
 def test_live_companies_endpoint_names_a_nonprofit():
     with httpx.Client(timeout=30) as c:
-        ok, _, nonprofit, _ = companies.ask(c, "https://freehire.me/api/v1", "american-red-cross")
-    assert ok and nonprofit
+        _, nonprofit, _ = companies.ask(c, "https://freehire.me/api/v1", "american-red-cross", asks.Budget())
+    assert nonprofit
 
 
 # the record's own word: organization_type Non-Profit or industry nonprofit; anything else isn't one
@@ -148,8 +151,8 @@ def test_company_cached_before_nonprofit_column_is_asked_again(conn):
 @pytest.mark.live
 def test_live_companies_endpoint_names_a_staffing_firm():
     with httpx.Client(timeout=30) as c:
-        ok, _, _, staffing = companies.ask(c, "https://freehire.me/api/v1", "system-one")
-    assert ok and staffing
+        _, _, staffing = companies.ask(c, "https://freehire.me/api/v1", "system-one", asks.Budget())
+    assert staffing
 
 
 # outstaff on the record = a staffing firm, unless it's a government contractor or names an industry

@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 
+import asks
+import companies
 import store
 from conftest import make_job
 from ingest import freehire
@@ -229,9 +231,9 @@ def test_recheck_closes_older_jobs_the_job_search_closed_or_dropped(conn):
     store.upsert(conn, [make_job(s) for s in ("closed", "gone", "open", "unanswered")], days_ago(5))
     started = days_ago(0)
     store.upsert(conn, [make_job("fetched-now")], started)
-    asks = {"closed": (200, {"closed_at": days_ago(1)}), "gone": (404, {}), "open": (200, {"closed_at": None})}
-    with detail(asks) as c:
-        assert freehire.recheck(conn, c, "https://api.test", since=started) == (3, 2)
+    answers = {"closed": (200, {"closed_at": days_ago(1)}), "gone": (404, {}), "open": (200, {"closed_at": None})}
+    with detail(answers) as c:
+        assert freehire.recheck(conn, c, "https://api.test", fetch_started=started) == (3, 2)
     assert {j["public_slug"] for j in store.all_jobs(conn)} == {"open", "unanswered", "fetched-now"}
     # asked rows wait RECHECK_DAYS; the unanswered one is asked again next check
     assert freehire.recheck_due(conn, started, datetime.now(timezone.utc)) == ["unanswered"]
@@ -246,22 +248,18 @@ def test_recheck_asks_never_asked_then_most_recently_seen(conn):
     assert due == ["recent", "old", "asked-long-ago"]
 
 
-def test_recheck_failure_never_stops_the_check(conn, capsys):
-    store.upsert(conn, [make_job("a")], days_ago(5))
-    with httpx.Client(transport=httpx.MockTransport(lambda r: (_ for _ in ()).throw(RuntimeError("boom")))) as c:
-        freehire.recheck_quietly(conn, c, "https://api.test", days_ago(0))
-    assert "a" in {j["public_slug"] for j in store.all_jobs(conn)}
-
-
-def test_recheck_stops_asking_at_the_rate_limit(conn):
+@pytest.mark.parametrize("answer", [httpx.Response(429), httpx.ReadTimeout("slow")])
+def test_recheck_stops_asking_at_the_rate_limit_or_a_timeout(conn, answer):
     store.upsert(conn, [make_job(f"j{i}") for i in range(20)], days_ago(5))
     asked = []
     def handler(request):
         asked.append(request.url.path)
-        return httpx.Response(429)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
     with httpx.Client(transport=httpx.MockTransport(handler)) as c:
-        assert freehire.recheck(conn, c, "https://api.test", since=days_ago(0)) == (0, 0)
-    assert len(asked) <= freehire.RECHECK_WORKERS
+        assert freehire.recheck(conn, c, "https://api.test", fetch_started=days_ago(0)) == (0, 0)
+    assert len(asked) <= asks.WORKERS
     assert len(store.all_jobs(conn)) == 20
 
 
@@ -310,7 +308,7 @@ def test_links_stop_asking_at_the_rate_limit_and_ask_again_next_check(conn):
     asked = []
     with go({f"j{i}": httpx.Response(429) for i in range(20)}, asked) as c:
         assert freehire.links(conn, c, "https://api.test") == (0, 0)
-    assert len(asked) <= freehire.RECHECK_WORKERS
+    assert len(asked) <= asks.WORKERS
     assert len(freehire.links_due(conn, datetime.now(timezone.utc))) == 20
 
 
@@ -323,14 +321,54 @@ def test_links_stop_asking_at_the_first_timeout(conn):
         raise httpx.ReadTimeout("slow", request=request)
     with httpx.Client(transport=httpx.MockTransport(slow)) as c:
         assert freehire.links(conn, c, "https://api.test") == (0, 0)
-    assert len(asked) <= freehire.RECHECK_WORKERS
+    assert len(asked) <= asks.WORKERS
 
 
-def test_links_failure_never_stops_the_check(conn):
+def test_a_spent_budget_asks_nothing(conn):
     store.upsert(conn, [{**make_job("a"), "url": ""}], days_ago(0))
-    with httpx.Client(transport=httpx.MockTransport(lambda r: (_ for _ in ()).throw(RuntimeError("boom")))) as c:
-        freehire.links_quietly(conn, c, "https://api.test")
-    assert store.all_jobs(conn)[0]["url"] == ""
+    asked = []
+    with go({"a": to("https://acme.test/job")}, asked) as c:
+        assert freehire.links(conn, c, "https://api.test", budget=asks.Budget(0)) == (0, 0)
+    assert asked == []
+
+
+# --- after the fetch: every job check, scheduled or by hand (freehire.check) ---
+
+def test_a_failed_step_never_stops_the_check(conn, monkeypatch, capsys):
+    ran = []
+    monkeypatch.setattr(freehire, "links", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(companies, "refresh", lambda *a, **k: ran.append("companies") or 0)
+    monkeypatch.setattr(freehire, "recheck_and_drop", lambda *a: ran.append("older jobs") or "")
+    freehire.after_fetch(conn, httpx.Client(), "https://api.test", days_ago(0))
+    assert ran == ["companies", "older jobs"]
+    assert "job links: skipped" in capsys.readouterr().err
+
+
+def test_a_rate_limit_in_one_step_stops_the_later_steps(conn):
+    store.upsert(conn, [{**make_job(f"j{i}", company_slug=f"c{i}"), "url": ""} for i in range(20)], days_ago(5))
+    asked = []
+
+    def limited(request):
+        asked.append(request.url.path)
+        return httpx.Response(429)
+    with httpx.Client(transport=httpx.MockTransport(limited)) as c:
+        freehire.after_fetch(conn, c, "https://api.test", days_ago(0))
+    assert len(asked) <= asks.WORKERS and all("/go/" in path for path in asked)
+
+
+def test_check_fills_a_blank_link_before_anything_reads_the_list(conn, monkeypatch):
+    def fetched(config, conn, client):
+        store.upsert(conn, [{**make_job("blank"), "url": ""}], store.utc_now())
+        return {}
+    monkeypatch.setattr(freehire, "run", fetched)
+
+    def answer(request):
+        if "/go/" in request.url.path:
+            return to("https://acme.test/job/1")
+        return httpx.Response(404)
+    with httpx.Client(transport=httpx.MockTransport(answer)) as c:
+        freehire.check({"api": {"base": "https://api.test"}}, conn, c)
+    assert store.all_jobs(conn)[0]["url"] == "https://acme.test/job/1"
 
 
 def test_a_refetched_row_keeps_the_link_it_had_when_the_job_search_sends_none(conn):

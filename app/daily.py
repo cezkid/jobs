@@ -36,17 +36,17 @@ def check(config: dict, send: Sender | None) -> None:
     """send None = a later check of the day: the job list + Today catch up, nothing is sent - the
     next day's first check tells them about these jobs too (still unseen)."""
     conn = store.connect(cfg.db_path(config))
-    with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
-        started = store.utc_now()
-        for tier, s in freehire.run(config, conn, client).items():
-            print(f"{tier}: fetched {s['fetched']} ({s['days']} days), closed {s['closed']}" + (" (cut at ceiling)" if s["truncated"] else ""))
-        freehire.after_fetch(conn, client, config["api"]["base"], started)
-    if send is None:
-        print("later check, nothing sent")
-        return
-    with alert.lock(cfg.db_path(config)):
-        new = alert.run(conn, config, send[0])
-    print(f"{new} new, {send[1]}" if new else "0 new, nothing sent")
+    try:
+        with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
+            freehire.check(config, conn, client)
+        if send is None:
+            print("later check, nothing sent")
+            return
+        with alert.lock(cfg.db_path(config)):
+            new = alert.run(conn, config, send[0])
+        print(f"{new} new, {send[1]}" if new else "0 new, nothing sent")
+    finally:
+        conn.close()
 
 
 def refresh_today(config: dict) -> None:
@@ -162,7 +162,10 @@ def work() -> None:
     # the count is decoration: it must never fail a finished check
     try:
         conn = store.connect(cfg.db_path(config))
-        n = conn.execute("SELECT COUNT(*) FROM jobs WHERE closed_at IS NULL").fetchone()[0]
+        try:
+            n = conn.execute("SELECT COUNT(*) FROM jobs WHERE closed_at IS NULL").fetchone()[0]
+        finally:
+            conn.close()
         tail = f" {n} jobs"
     except Exception:
         tail = ""
