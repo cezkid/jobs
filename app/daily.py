@@ -12,7 +12,6 @@ from dotenv import load_dotenv
 
 import alert
 import cfg
-import companies
 import notify
 import store
 import today
@@ -41,8 +40,7 @@ def check(config: dict, send: Sender | None) -> None:
         started = store.utc_now()
         for tier, s in freehire.run(config, conn, client).items():
             print(f"{tier}: fetched {s['fetched']} ({s['days']} days), closed {s['closed']}" + (" (cut at ceiling)" if s["truncated"] else ""))
-        freehire.recheck_quietly(conn, client, config["api"]["base"], started)
-        companies.refresh_quietly(conn, client, config["api"]["base"])
+        freehire.after_fetch(conn, client, config["api"]["base"], started)
     if send is None:
         print("later check, nothing sent")
         return
