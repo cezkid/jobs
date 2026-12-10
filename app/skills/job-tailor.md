@@ -81,10 +81,13 @@ Never values / personal here (`AGENTS.md` #About me).
    resume" (each need shown by a certificate or degree, a link to their work, a line with a number,
    a line, or the Skills list only), "What the application asks" (read ahead: questions, written answers,
    topics like pay or sponsorship, a cover letter box), "Asked for, not shown", "In your Skills list only", "Soft skills they ask
-   for", "Wording notes", "What changed from your resume". Walk them through "To confirm - is each of these true?" item by item, mirrored title
-   + a "Senior" top line included: "New version says you 'led team of 5'; your resume says 'coordinated 5 nurses'. Is
-   'led' accurate?" No -> fix `tailored.json` or `My Resume/Resume details.yml`, rerun check;
-   never leave unconfirmed claim. Each "why:" on a left-out line is a suggestion - they can
+   for", "Wording notes", "What changed from your resume". "To confirm - is each of these true?",
+   mirrored title + a "Senior" top line included: ONE clickable multiSelect per 4 items (the
+   question tool's limit), "Tick each one that is true as written, then Submit" - each option the
+   new wording, its description their own line ("Led a team of 5 - your resume: 'coordinated 5
+   nurses'"). Never pre-tick, never "tick the false ones": an unticked item is not confirmed.
+   Unticked -> ask what is true for that item alone, fix `tailored.json` or `My Resume/Resume
+   details.yml`, rerun check; never leave unconfirmed claim. Each "why:" on a left-out line is a suggestion - they can
    overrule it; put it back and rerun check.
 4. "In your Skills list only" (a must-have no line shows them doing) -> ask where they used it;
    their own sentence goes in, through `Resume details.yml` (never a line you write for them).
@@ -109,19 +112,25 @@ Never values / personal here (`AGENTS.md` #About me).
    resume only. Yes -> free text: "In one sentence, in your own words: why this job or this company?
    It goes in exactly as you write it." Save it word for word to `.data/letter-why.txt` in the job
    folder; `uv run app/jobs.py letter prepare 12`, do the task, `uv run app/jobs.py letter check 12`
-   (FAIL -> fix `letter.json`, rerun; check prints STOP -> pass its lines on, stop). Then per paragraph, ONE
-   question: "The letter says '...'. It rests on your line '...'. True as written?" Yes / Change it.
+   (FAIL -> fix `letter.json`, rerun; check prints STOP -> pass its lines on, stop). Then the
+   paragraphs the same way as step 3: ONE multiSelect per 4, "Tick each paragraph that is true as
+   written", each option a paragraph's claim, its description the line it rests on. Unticked ->
+   "Change it" for that paragraph alone.
    Why each rule: `app/docs/resume/cover-letter.md`.
 7. Came from "apply to job 12" (Today's Apply button, `job-apply` step 1) -> no question here: one
    line ("Resume ready - filling the form now"), then straight back to `job-apply`; it opens the
    PDF + form at handover. Otherwise:
    Open PDF for them; say it's in My Jobs, in the To apply folder, under its job number - private
    to this computer, ready to upload. Passing check already marked it "resume made" - nothing
-   for them to record. Then ONE clickable question (after step 6's letter question, never with it):
+   for them to record. `fill_after_resume: true` in search settings -> no question: one line
+   ("Resume ready - filling the form now; say 'stop' to apply yourself"), then `job-apply`. Unset
+   -> ONE clickable question (after step 6's letter question, never with it):
    "Job 12 - Acme: resume ready. Fill the application now?"
    - Fill it now (Recommended) - "I fill what I can, you check + click Submit"; name when that
      system gets their details (Ashby: each box as filled, before Submit; `job-apply` #Hard limits)
      -> `job-apply`; its last step asks whether they sent it.
+   - Always fill it right after the resume -> `fill_after_resume: true` in search settings, then
+     as Fill it now. "Ask me again" later -> back to null.
    - I'll apply myself -> `jobs.py open` the posting link; name the resume's folder.
    - Later -> nothing; it stays on Today under best to apply next.
    Several jobs in one ask: all resumes first, then this question per job, one after another.

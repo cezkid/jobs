@@ -13,8 +13,12 @@ can be taught (`apply-systems.md` #Add a system).
 **Apply = one run** ("apply to job 12", Today's Apply button; owner 2026-10-13): resume made for
 the job, form filled, user checks the page + clicks Submit. Carry straight through - no "shall I
 go on?" between steps. Stop only where a rule below needs the user: tailored lines to confirm
-(`job-tailor` step 3), the upload yes (none when Apply carries it - below), answers only they can give. Several needed -> one after
+(`job-tailor` step 3), the standing choices (once, below), answers only they can give. Several needed -> one after
 another, one question each, all before `fill`, so the form fills in one go.
+**Standing choices - one question, once.** `prepare` prints "ask once, ONE clickable multiSelect" while
+any of `upload_on_apply`, `continue_on_apply`, `text_messages`, `saved_answers` is unset - at the first
+application, whether or not this form needs them. Ask it as printed (its options name what leaves the
+computer and when), save each ticked / unticked value, `prepare` again. Never ask one of them alone.
 User not technical - `AGENTS.md` #User = not technical binds. Why each rule exists (measured):
 `app/docs/apply/workday.md`. New tenant quirk found -> add it there, same PR as the fix.
 
@@ -28,17 +32,14 @@ form over, fix the program after.
   (Workday, Taleo, UKG: `prepare` types `account_email` from search settings, else the resume's, into the
   page's email box and says so; owner 2026-10-26) - tell them to type the password and click Sign In /
   Create Account, then `prepare` again.
-- Text-message opt-ins ("SMS Opt-in", "receive text updates"): `prepare` prints "ask once" at the first
-  one -> ONE clickable question: "Text messages from employers: leave those boxes unticked on every form?"
-  - Yes, never opt in (Recommended) -> `text_messages: false` (optional ones left unticked, the page goes
-  on) / No, I'll decide on each -> true (theirs on the page). A required one is theirs either way.
+- Text-message opt-ins ("SMS Opt-in", "receive text updates"): `text_messages: false` (standing
+  choices) -> optional ones left unticked, the page goes on; true -> theirs on the page. A required
+  one is theirs either way.
 - An optional box they said to leave blank: source "you said", answer blank - `fill` goes on past it.
 - Never click **Submit**, or anything irreversible. **Save and Continue** / **Next** / **Continue**
-  only through `fill` with `continue_on_apply: true` in search settings (owner 2026-10-22): `prepare`
-  prints "ask once" on the first form over pages whose system names its button (Workday; iCIMS's start box, its later buttons read Submit and stay theirs) -> ONE clickable
-  question: "When a page is filled and nothing on it is left for you, click Next / Continue for you and
-  go on? Each page's answers reach the employer's site as it's passed. Submit always stays yours." -
-  Yes, keep going for me (Recommended) -> true / No, I'll click each one -> false. `fill` then presses
+  only through `fill` with `continue_on_apply: true` in search settings (owner 2026-10-22; standing
+  choices), on a system that names its button (Workday; iCIMS's start box, its later buttons read
+  Submit and stay theirs). `fill` then presses
   only a Next / Continue / Save and Continue label, and stops on the first page holding a blank required
   or user-only question (sensitive, voluntary, pay, consent), an answer that didn't take, or the page's own
   error - printing `stopped on this page: <why>`: ask, write the answers, `fill` again (no `prepare`
@@ -46,14 +47,11 @@ form over, fix the program after.
   "click it for me" -> still ask once per click.
 - Upload the resume PDF only after they say yes (name the file). `upload_on_apply: true` in search
   settings = their Apply click is that yes, resume box only (`prepare` answers it; Workday step 6
-  the same): no question, name the file + when it reached the employer at handover. Not yet asked
-  -> `prepare` prints "ask once" -> ONE clickable question before `fill`: "When you click Apply,
-  put your resume in the form without asking each time? It reaches the employer's site then -
-  some sites before Submit." - Yes, upload when I click Apply (Recommended) -> true / No, ask me
-  each time -> false; `prepare` again. "Stop uploading without asking" / "upload without asking"
+  the same): no question, name the file + when it reached the employer at handover. Not yet set
+  -> the standing choices question; false -> a yes before each upload. "Stop uploading without asking" / "upload without asking"
   later -> false / true, confirm in one line. Cover letter + any other file: a yes each time (a required
   cover letter box under `cover_letter: never`: their setting is the yes, named at handover). Greenhouse, Ashby, Lever, Workable, BambooHR, Paylocity,
-  SmartRecruiters and Recruiterflow send the file to the employer the moment it is chosen, before Submit (`prepare` says so) - say so in that same question.
+  SmartRecruiters and Recruiterflow send the file to the employer the moment it is chosen, before Submit (`prepare` says so) - say so at handover.
   Ashby also takes each answer as its box is filled, and the town or school letter by letter in its location and school boxes - say so before `fill`.
 - Likely answers, not stops (owner 2026-10-23): an everyday question (worked here before, commuting
   distance from their home address, a yes/no their resume or settings settle, a list option naming
@@ -67,8 +65,7 @@ form over, fix the program after.
   race, veteran, disability) - except their own saved answers
   (`app/docs/apply/answers.md` #Saved answers): how you heard, 18 or older, notice period and the
   same question filled + named before Submit; pay, relocation, start date only offered as the
-  first choice. `prepare` says "ask once: keep the user's own answers" -> one clickable question,
-  save `saved_answers` in search settings. "Forget my answer to ..." -> `answers list`, `answers forget N`. Ask each with clickable choices; disclosures
+  first choice, while `saved_answers` is true (standing choices). "Forget my answer to ..." -> `answers list`, `answers forget N`. Ask each with clickable choices; disclosures
   always offer "I don't wish to answer". User asks to reuse a disclosure answer -> save it under
   `self_identification` in search settings: `gender`, `sexual_orientation` (their word), and
   true / false for `hispanic_latino`, `protected_veteran`, `armed_forces` (served or serving at

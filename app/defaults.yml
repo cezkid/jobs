@@ -87,11 +87,12 @@ follow_up:
   interview: 12
 
 # keep the user's own answers from application forms for the next one (My Settings/Saved answers.yml,
-# each named before Submit; never work permit, pay filled, or sensitive). null = ask once.
+# each named before Submit; never work permit, pay filled, or sensitive). null = ask once (STANDING).
 saved_answers: null
 
 # Apply (Today's button, "apply to job N") = the yes to put the resume in the form's resume box: no
-# question before the upload. Asked once at the first Apply (null), on unless they say no; false =
+# question before the upload. Asked once at the first application (null), in the one question holding every
+# unset choice here (apply/form.py STANDING), on unless they say no; false =
 # a yes asked before each upload. Named at handover either way (owner 2026-10-13).
 upload_on_apply: null
 
@@ -99,15 +100,19 @@ upload_on_apply: null
 # question: an optional box stays empty, a required one gets a letter (each paragraph still confirmed).
 cover_letter: ask
 
+# A resume made for one job: true = fill its application right after, no question (Submit stays theirs);
+# null = job-tailor step 7 asks, its "Always" option sets true; false = never asked again, they apply.
+fill_after_resume: null
+
 # A form spread over pages (Workday): fill presses the page's own Next / Continue / Save and Continue and
 # goes on, stopping at the first page holding something only the user answers, an answer that didn't
 # take, or the page's own error - never Submit. Each passed page's answers reach the employer's site then.
-# Asked once at the first such form (null); false = the user clicks each one (owner 2026-10-22).
+# Asked once at the first application (null, STANDING); false = the user clicks each one (owner 2026-10-22).
 continue_on_apply: null
 
 # An optional "get text messages" box (SMS opt-in) on an application: false = left unticked on every
 # form, never stopping the page for it; true = the user decides each one on the page. Asked once at the
-# first form showing one (null). A required one stays theirs either way (owner 2026-10-26).
+# first application (null, STANDING). A required one stays theirs either way (owner 2026-10-26).
 text_messages: null
 
 # The email typed into an employer's sign-in or new-account page (Workday, Taleo, UKG); null = the one on
