@@ -6,6 +6,7 @@ Measured facts and why each rule exists: app/docs/apply/rippling.md.
 import json
 import re
 from datetime import date
+from pathlib import Path
 
 import httpx
 
@@ -289,7 +290,7 @@ def put_file(page, box, path: str, resume: bool) -> str:
     """Chosen = sent to Rippling's storage at once. The resume is then read and fills name, email, phone and
     Location: waited for (up to PARSE_MS), so typed answers come after it - never under it."""
     box.locator("input[type=file]").first.set_input_files(path)
-    name = path.rsplit("/", 1)[-1]
+    name = Path(path).name
     try:  # the box shows "Preview file : <name, cut short>" once it holds the file
         box.locator("button[aria-label^='Preview file'], button:has-text('Preview file')").or_(
             box.get_by_text(name[:12])).first.wait_for(timeout=10000)

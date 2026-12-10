@@ -50,10 +50,11 @@ def windows_script(title: str, body: str, ours: str = POWERSHELL_APP_ID) -> str:
 $x = New-Object Windows.Data.Xml.Dom.XmlDocument
 $x.LoadXml('{xml}')
 $m = [Windows.UI.Notifications.ToastNotificationManager]
-# our id refused (shortcut not picked up yet; unmeasured) => PowerShell's, never no toast
-try {{ $n = $m::CreateToastNotifier('{ours}'); $null = $n.Setting }} catch {{ $n = $m::CreateToastNotifier('{POWERSHELL_APP_ID}') }}
+$n = $m::CreateToastNotifier('{ours}')
+# id w/o a first toast => get_Setting throws until Show() registers it: PowerShell's id reads the account switch
+try {{ $s = [string]$n.get_Setting() }} catch {{ $s = [string]$m::CreateToastNotifier('{POWERSHELL_APP_ID}').get_Setting() }}
 # switched off => Show() discards toast w/o error
-if ($n.Setting -ne 'Enabled') {{ [Console]::Error.WriteLine("{OFF_REASON} ($($n.Setting))"); exit 3 }}
+if ($s -ne 'Enabled') {{ [Console]::Error.WriteLine("{OFF_REASON} ($s)"); exit 3 }}
 $n.Show([Windows.UI.Notifications.ToastNotification]::new($x))
 """
 

@@ -268,7 +268,7 @@ def test_toast_escapes_text_and_opens_job_finder():
 def test_toast_switched_off_fails_instead_of_vanishing(monkeypatch):
     # measured 2026-09-28: account notifications off => Show() rc 0, toast in no history
     script = notify.windows_script("t", "b")
-    assert script.index("$n.Setting -ne 'Enabled'") < script.index("$n.Show(")
+    assert script.index("$s -ne 'Enabled'") < script.index("$n.Show(")
     failed = type("R", (), {"returncode": 3, "stderr": f"{notify.OFF_REASON} (DisabledForUser)\n"})
     monkeypatch.setattr(notify.sys, "platform", "win32")
     monkeypatch.setattr(notify.autorun, "powershell", lambda script: failed)
@@ -629,7 +629,8 @@ def test_scratch_vscode_keeps_every_path_and_call_off_the_owners(tmp_path, monke
 
 def test_without_scratch_paths_follow_the_home_folder(tmp_path, monkeypatch):
     # paths fixed at import => a home folder changed later (tests, another user) still hit the old one
-    monkeypatch.setenv("HOME", str(tmp_path))
+    for name in ("HOME", "USERPROFILE"):  # Path.home() reads USERPROFILE on Windows
+        monkeypatch.setenv(name, str(tmp_path))
     monkeypatch.setattr(launch.sys, "platform", "darwin")
     paths = launch.vscode_paths()
     assert paths.claude_state == tmp_path / ".claude.json" and paths.extensions == tmp_path / ".vscode" / "extensions"
@@ -1401,7 +1402,7 @@ def test_folder_trusted_so_a_dock_open_still_runs_the_ai_panel(tmp_path, monkeyp
     launch.ensure_folder_trusted(root, paths)
     # VS Code never started: default db, VS Code moves it to its shared store on first read
     default = paths.global_storage / "state.vscdb"
-    assert trust_list(default) == [{"uri": {"$mid": 1, "path": str(root), "scheme": "file"}, "trusted": True}]
+    assert trust_list(default) == [{"uri": launch.trust_uri(root), "trusted": True}]
     launch.ensure_folder_trusted(root, paths)  # once only
     assert len(trust_list(default)) == 1
     # VS Code already moved the key into the shared store => written there, other folders kept
@@ -1409,7 +1410,7 @@ def test_folder_trusted_so_a_dock_open_still_runs_the_ai_panel(tmp_path, monkeyp
     state_db(shared_state(paths), [(launch.MIGRATED_KEY, json.dumps([launch.TRUST_KEY])),
                                    (launch.TRUST_KEY, json.dumps({"uriTrustInfo": [other]}))])
     launch.ensure_folder_trusted(root, paths)
-    assert trust_list(shared_state(paths)) == [other, {"uri": {"$mid": 1, "path": str(root), "scheme": "file"}, "trusted": True}]
+    assert trust_list(shared_state(paths)) == [other, {"uri": launch.trust_uri(root), "trusted": True}]
 
 
 def test_trust_written_where_vscode_reads_it(tmp_path, monkeypatch):
@@ -1418,14 +1419,14 @@ def test_trust_written_where_vscode_reads_it(tmp_path, monkeypatch):
     root = tmp_path / "jobs"
     state_db(shared_state(paths), [(launch.MIGRATED_KEY, json.dumps([launch.TRUST_KEY]))])
     launch.ensure_folder_trusted(root, paths)
-    assert trust_list(shared_state(paths))[0]["uri"]["path"] == str(root)
+    assert trust_list(shared_state(paths))[0]["uri"] == launch.trust_uri(root)
     assert not (paths.global_storage / "state.vscdb").exists()
     # shared store there but key not moved yet => default db, so the folders it holds move together
     shared_state(paths).unlink()
     state_db(shared_state(paths), [(launch.MIGRATED_KEY, "[]")])
     launch.ensure_folder_trusted(root, paths)
     assert launch.TRUST_KEY not in state_rows(shared_state(paths))
-    assert trust_list(paths.global_storage / "state.vscdb")[0]["uri"]["path"] == str(root)
+    assert trust_list(paths.global_storage / "state.vscdb")[0]["uri"] == launch.trust_uri(root)
 
 
 def test_trust_never_touches_a_running_or_unreadable_store(tmp_path, monkeypatch):
@@ -1484,9 +1485,15 @@ def test_toast_uses_our_name_only_when_shortcut_exists(tmp_path):
     assert notify.app_id(link) == notify.POWERSHELL_APP_ID
     link.write_bytes(b"x")
     assert notify.app_id(link) == notify.APP_ID
+
+
+def test_toast_first_under_our_name_is_not_read_as_switched_off():
+    # measured 2026-12-10: get_Setting threw 'Element not found' for our id until one toast showed; the
+    # property form swallowed it => '' => every first toast refused as off
     script = notify.windows_script("t", "b", notify.APP_ID)
-    assert script.index(f"'{notify.APP_ID}'") < script.index(f"'{notify.POWERSHELL_APP_ID}'")
-    assert "catch" in script
+    ours = script.index(f"CreateToastNotifier('{notify.APP_ID}')")
+    assert ours < script.index(f"catch {{ $s = [string]$m::CreateToastNotifier('{notify.POWERSHELL_APP_ID}').get_Setting()")
+    assert "$n.Setting" not in script
 
 
 def test_ai_still_found_when_the_new_profile_has_no_extensions_yet(tmp_path, monkeypatch):

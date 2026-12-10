@@ -76,6 +76,9 @@ def load(path: Path | None = None) -> dict:
         raise ValueError(f"blocklist.max_level: {config['blocklist']['max_level']!r} - entry, mid, senior or null")
     if bad := [s for s in config["rank"].get("avoid_skills") or [] if not (isinstance(s, str) and s.strip())]:
         raise ValueError(f"rank.avoid_skills {bad} - skill names as words, e.g. [Java]")
+    floor = config["rank"].get("salary_floor_usd")
+    if isinstance(floor, bool) or not isinstance(floor, (int, float)) or floor < 0:
+        raise ValueError(f"rank.salary_floor_usd: {floor!r} - a yearly USD number, 0 = no floor")
     if config["rank"].get("engineer_background") not in (None, True, False):
         raise ValueError(f"rank.engineer_background: {config['rank']['engineer_background']!r} - true, false or null")
     if config["rank"].get("staffing", "lower") not in ("lower", "keep"):

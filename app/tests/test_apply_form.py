@@ -2,6 +2,7 @@ import importlib
 import inspect
 import json
 import pkgutil
+import sys
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -895,6 +896,7 @@ def test_chrome_refusing_the_attach_is_closed_so_a_fresh_one_starts(tmp_path, mo
     # 2026-10-29: a Job Finder Chrome open ~6 h answered its port but refused Playwright's attach -
     # every fill failed until the user closed it by hand
     from apply import browser
+    monkeypatch.setattr(browser.sys, "platform", "darwin")  # the ps + SIGTERM path; Windows lists + closes via subprocess
     monkeypatch.setattr(browser, "PROFILE", tmp_path)
     monkeypatch.setattr(browser, "PORT_FILE", tmp_path / "job-finder-port")
     (tmp_path / "job-finder-port").write_text("55211")
@@ -925,6 +927,10 @@ def test_another_profiles_chrome_is_never_closed(tmp_path, monkeypatch):
     browser.restart()
 
 
+# the watcher (browser.watch) runs on a Mac only: it locks w/ fcntl, which Windows lacks
+MAC_WATCHER = pytest.mark.skipif(sys.platform == "win32", reason="Mac-only Chrome watcher (fcntl)")
+
+
 def watch_files(monkeypatch, tmp_path):
     monkeypatch.setattr(browser, "PROFILE", tmp_path / "apply-browser")
     monkeypatch.setattr(browser, "PORT_FILE", tmp_path / "apply-browser" / "job-finder-port")
@@ -932,6 +938,7 @@ def watch_files(monkeypatch, tmp_path):
     monkeypatch.setattr(browser.time, "sleep", lambda s: None)
 
 
+@MAC_WATCHER
 def test_chrome_with_no_window_left_is_quit_found_by_profile_not_process_id(tmp_path, monkeypatch):
     # 2026-11-20: Job Finder's Chrome sat windowless ~10 days (Chrome's own update relaunched it
     # 2026-11-10, a new process id) - the Mac's Chrome button went to it and no window came up
@@ -947,6 +954,7 @@ def test_chrome_with_no_window_left_is_quit_found_by_profile_not_process_id(tmp_
     assert closed == [True] and not seen and not pids
 
 
+@MAC_WATCHER
 def test_watch_ends_when_the_user_quits_chrome_and_never_closes_one_with_a_window(tmp_path, monkeypatch):
     watch_files(monkeypatch, tmp_path)
     found = [(4331, 55211)] * 5
@@ -957,6 +965,7 @@ def test_watch_ends_when_the_user_quits_chrome_and_never_closes_one_with_a_windo
     assert not found
 
 
+@MAC_WATCHER
 def test_one_watcher_at_a_time(tmp_path, monkeypatch):
     import fcntl
     import os
@@ -990,6 +999,7 @@ def test_watcher_starts_on_mac_only_and_once(tmp_path, monkeypatch):
     assert args[-2:] == ["apply-form", "chrome-watch"] and kw["start_new_session"]
 
 
+@MAC_WATCHER
 @pytest.mark.loopback
 def test_real_chrome_left_with_no_tab_is_quit(tmp_path, monkeypatch):
     import subprocess

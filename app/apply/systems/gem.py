@@ -3,6 +3,7 @@
 Measured facts and why each rule exists: app/docs/apply/gem.md.
 """
 import re
+from pathlib import Path
 
 import httpx
 
@@ -225,7 +226,7 @@ def put_file(box, path: str) -> str:
     """The box shows the chosen file's name above it (gem.md "Resume box"); Gem keeps the file in the
     page until Apply - nothing is sent when it is chosen (read in its script, 2026-10-26)."""
     box.locator("input[type=file]").first.set_input_files(path)
-    name = path.rsplit("/", 1)[-1]
+    name = Path(path).name
     try:
         box.get_by_text(name).first.wait_for(timeout=5000)
     except Exception:

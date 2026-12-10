@@ -7,10 +7,12 @@ from pathlib import Path
 
 # before any app module is imported: paths built from the home folder at import time land in a
 # throwaway one, never the owner's ~/.claude.json, VS Code settings or Desktop icon
-# a parallel worker (pytest-xdist) starts from the main process's env, HOME already the throwaway one: the real
-# home comes down through JOBS_TEST_REAL_HOME - else Chrome under the throwaway home hangs (8 of 8, 2026-10-09)
-REAL_HOME = os.environ.get("JOBS_TEST_REAL_HOME") or os.environ.get("HOME", "")
-os.environ["JOBS_TEST_REAL_HOME"] = REAL_HOME
+# xdist worker env already holds the throwaway home => real one via JOBS_TEST_REAL_<name>. A browser under the
+# throwaway home fails: Chrome hangs (2026-10-09), Windows Edge quits at start w/o USERPROFILE (2026-12-10)
+REAL_HOME = {}
+for _name in ("HOME", "USERPROFILE"):
+    if _value := os.environ.get(f"JOBS_TEST_REAL_{_name}") or os.environ.get(_name):
+        REAL_HOME[_name] = os.environ[f"JOBS_TEST_REAL_{_name}"] = _value
 FAKE_HOME = Path(tempfile.mkdtemp(prefix="jobs-test-home-"))
 for _name in ("HOME", "USERPROFILE"):
     os.environ[_name] = str(FAKE_HOME)
@@ -21,6 +23,17 @@ import pytest  # noqa: E402
 
 import store  # noqa: E402
 from apply import browser as _browser  # noqa: E402
+
+try:
+    from playwright.sync_api import BrowserType as _BrowserType
+except ImportError:
+    _BrowserType = None
+if _BrowserType is not None:
+    # Playwright's driver starts the browser w/ the env it is given, never through Popen; module-scoped
+    # browser fixtures start before any per-test fixture => patched once, here
+    _real_launch = _BrowserType.launch
+    _BrowserType.launch = lambda self, *a, env=None, **kw: _real_launch(
+        self, *a, env={**os.environ, **REAL_HOME} if env is None else env, **kw)
 
 REAL_START_WATCH = _browser.start_watch
 CODE_NAMES = {"code", "code.cmd", "code.exe"}
@@ -65,7 +78,7 @@ def no_real_vscode(request, monkeypatch, tmp_path_factory):
             pytest.fail(f"test guard: {why}: {args!r}", pytrace=False)
         argv0 = args if isinstance(args, str) else (args[0] if args else "")
         if Path(str(argv0)).name.lower() in BROWSER_NAMES and kw.get("env") is None and REAL_HOME:
-            kw["env"] = {**os.environ, "HOME": REAL_HOME}
+            kw["env"] = {**os.environ, **REAL_HOME}
         _real_popen_init(self, args, *rest, **kw)
 
     monkeypatch.setattr(shutil, "which", which)
