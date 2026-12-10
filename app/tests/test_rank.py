@@ -353,6 +353,16 @@ def test_max_level_unknown_refused(tmp_path):
         cfg.load(path)
 
 
+@pytest.mark.parametrize("floor", [None, "60k", -1, True])
+def test_pay_floor_not_a_number_refused(tmp_path, floor):
+    # measured 2026-12-10: setup wrote null for "no floor"; check-settings passed it, then rank crashed
+    path = tmp_path / "s.yml"
+    path.write_text(yaml.safe_dump({**yaml.safe_load((cfg.PROFILES / "frontend.yml").read_text()),
+                                    "rank": {"salary_floor_usd": floor}}))
+    with pytest.raises(ValueError, match="salary_floor_usd"):
+        cfg.load(path)
+
+
 def test_company_blocklist_matches_name_as_well_as_slug():
     config = cfg.merge(CONFIG, {"blocklist": {"companies": ["Staffing Pros"]}})
     jobs = [make_job("a", company="Staffing Pros LLC", company_slug="staffingpros-2"), make_job("b")]
