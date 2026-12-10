@@ -120,7 +120,7 @@ def upload_note(system, answers: list[dict]) -> str:
             return (f"{system.NAME}: the resume goes to the employer's site as soon as it is chosen, before Submit - "
                     "their Apply click was the yes (upload_on_apply); say so at handover, naming the file")
         return (f"{system.NAME}: a file goes to the employer's site as soon as it is chosen, before Submit - "
-                "say so in the question asking the user's yes to the named file")
+                "say so in the question asking the user's yes (the standing choices, or the named file)")
     return ""
 
 
@@ -145,16 +145,25 @@ STANDING = {
 }
 
 
-def standing_ask(config: dict) -> str:
-    """The choices that apply to every application and are not made yet, as one multiSelect; "" once made."""
+def standing_ask(config: dict, system=None) -> str:
+    """The choices that apply to every application and are not made yet, as one question; "" once made.
+    One left = a Yes / No question: the question tool needs 2-4 options."""
     unset = [k for k in STANDING if config.get(k) is None]
     if not unset:
         return ""
-    lines = [f"  - {STANDING[k][1]} -> ticked {k}: {str(STANDING[k][0]).lower()}, unticked "
+    option = {k: STANDING[k][1] for k in unset}
+    if "upload_on_apply" in option and getattr(system, "FILE_ON_CHOICE", False):
+        option["upload_on_apply"] += f" ({system.NAME}, this form: as soon as the file is chosen)"
+    if len(unset) == 1:
+        (k,) = unset
+        return (f"ask once, ONE clickable question - \"{option[k]}, on every application?\" Yes (Recommended) -> "
+                f"{k}: {str(STANDING[k][0]).lower()} / No -> {str(not STANDING[k][0]).lower()}; save it in search "
+                "settings, then prepare again")
+    lines = [f"  - {option[k]} -> ticked {k}: {str(STANDING[k][0]).lower()}, unticked "
              f"{str(not STANDING[k][0]).lower()}" for k in unset]
-    return ("ask once, ONE clickable multiSelect (recommended: tick all) - \"Do these for you on every "
-            "application? Tick all that fit, then Submit\":\n" + "\n".join(lines)
-            + "\n  save each in search settings, then prepare again")
+    return ("ask once, ONE clickable multiSelect (recommended: tick all; none ticked or \"none\" typed = all "
+            "unticked) - \"Do these for you on every application? Tick all that fit, then Submit\":\n"
+            + "\n".join(lines) + "\n  save each in search settings, then prepare again")
 
 
 def typed_note(system, answers: list[dict]) -> str:
@@ -285,7 +294,7 @@ def prepare(slug: str, url: str, in_window: bool = False) -> None:
               "transgender, disability, armed forces) on forms, named before "
               "Submit? Yes -> self_identification.fill_on_forms: true in search settings, then prepare again; "
               "No -> false (asked on each form as now)")
-    if ask := standing_ask(config):
+    if ask := standing_ask(config, system):
         print(ask)
     print("Write answers into the file (file kind: answer = true only after the user said yes to uploading; a "
           f"question marked '{questions.YOURS}' or 'sensitive': the user's own answer, its source set to "

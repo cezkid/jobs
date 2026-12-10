@@ -11,8 +11,8 @@ saves the answers to `.data/setup-form.json`, then puts them in the chat in plai
 "Set me up with my answers:" (the user sees what they send). Read that file before anything else
 (no search settings yet, or the file newer than them) - it holds the exact values; the message is
 their summary. Fields + values:
-`app/vscode/setup-form.json`. Every field is optional - a field missing = ask it as below; a field
-there = never ask it again, only confirm (owner 2026-10-08: setup asked too many questions).
+`app/vscode/setup-form.json`. Every field is optional - a field missing = the resume's answer or
+#0's default (resume in hand), else asked as below; a field there = never ask it again, only confirm (owner 2026-10-08: setup asked too many questions).
 - `training` there (`switched_off` / `already_off` / `leave_on`) -> skip the AI-training question
   below; never re-open the guide.
 - `work` = their words for the job -> measure it (#1 "which exact roles": every way the title is
@@ -31,8 +31,8 @@ there = never ask it again, only confirm (owner 2026-10-08: setup asked too many
 - `work_permit` -> `work_authorization` per the table in #1: `citizen_or_green_card`,
   `other_no_sponsorship`, `f1_student` (+ `student_visa: true`), `visa_sponsorship_later`,
   `needs_sponsorship`, `ask_each_time` (all null).
-- `languages` -> the languages question in #3 is answered; still ask the level when they gave
-  none, never guess it.
+- `languages` -> #3's languages line is answered; still ask the level when they gave none, never
+  guess it.
 - `news` -> `popup` = no email question in #5; `email` = walk them through email in #5. The
   morning time stays 08:00 unless they ask - say they can change it any time.
 - `resume` = path of the file they picked, inside `My Resume/` (the page already ran
@@ -45,7 +45,8 @@ there = never ask it again, only confirm (owner 2026-10-08: setup asked too many
   `resume-import guess` prints the same block.
 - Resume in hand, a field neither the form nor the resume answers -> the default that hides
   nothing, said in the confirm, never a question: `hours` -> "doesn't matter" (student: internship
-  passes added, #2); `where` -> `remote_first` when a town is known, else `remote_only`; `pay` ->
+  passes added, #2); `where` -> `remote_first` (no town on the form or the resume -> ask
+  the town: a remote-only search hides every on-site job); `pay` ->
   no floor; `news` -> `popup`. They change any of it by clicking "Change something".
 - `no_resume: true` ("I don't have a resume yet") -> build the search from the form; at #3, no file
   to ask for: offer to make one together - ONE question at a time (latest job or school first:
@@ -445,8 +446,8 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
   dates import couldn't read, or jobs re-sorted newest first - check each w/ user.
   Corrections -> edit that file yourself (wording theirs; employer, title, dates only to fix a
   real mistake - `AGENTS.md` #Lead, explain, push back).
-- Page fixes - all in ONE clickable multiSelect after #0's confirm, each a recommendation w/ its
-  reason, "tick all that fit, then Submit"; none apply -> no question. Birth date, marital status
+- Page fixes - asked together after #0's confirm, each a recommendation w/ its reason, "tick all
+  that fit, then Submit", in groups of 2-4 options (the question tool's limit), never a group of one: 5 = 3 + 2; one item alone -> single-choice "Change this? Yes / No"; none apply -> no question. Birth date, marital status
   or full street address came in -> remove it: US convention leaves them off (invites bias; city +
   state is enough) - convention, not a study; their call. Photo asked for -> can't (`AGENTS.md`
   #Lead, explain, push back).
@@ -472,9 +473,8 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
   (detail says so) -> recommend the one bundle - graduation + certificate years, jobs that ended
   15+ years ago, long year counts ("25 years") - and name its possible small cost (some hiring
   managers want the full history - vendor survey; not measured in the US). Words: "this year lets a reader guess age", never
-  "because you're older". `abbreviated-school` -> write the full name yourself when the short form
-  names one school (UCLA), say it in #0's confirm; ask only when it could be two (forms say "Do
-  not use abbreviations").
+  "because you're older". `abbreviated-school` -> ask the full name (forms say "Do not use
+  abbreviations"; a name written from memory can rename the school - `AGENTS.md` Hold).
 - Languages, every user, once (a fact in their file, the same line for all): the `languages`
   line of "read from the resume" goes in #0's confirm - "Other languages: Spanish (Fluent)" or
   "No other languages on your resume". They add one -> its level w/ choices (Native / Fluent /
@@ -541,8 +541,8 @@ Tell them: open "CEZ Job Finder" on Desktop any time and say things like "any ne
 "why?" about anything it does. Same line for everyone: "Worried about bias - your name, age or
 a break? Ask any time." And: "Anything that matters to you in a workplace, or how you like to
 sound - tell me and I can save it as a note. Ask 'what do you know about me?' to see it all."
-One line each, no question: "New jobs come at 8 in the morning as a pop-up - say 'email me too' or
-another time to change it"; resume feedback said `Worth a look` on numbers or leadership -> "Say
+One line each, no question: "New jobs come at 8 in the morning as a pop-up (by email, when they
+chose it) - say another time, or 'email me too', to change it"; resume feedback said `Worth a look` on numbers or leadership -> "Say
 'make my resume stronger' and I'll ask for the numbers your lines leave out" (#7). Next launch
 opens the Today page (what's waiting, newest jobs)
 instead of START HERE; `Guides/What you can ask.md` + `Guides/Who sees what.md` repeat this and

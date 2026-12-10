@@ -82,10 +82,11 @@ Never values / personal here (`AGENTS.md` #About me).
    a line, or the Skills list only), "What the application asks" (read ahead: questions, written answers,
    topics like pay or sponsorship, a cover letter box), "Asked for, not shown", "In your Skills list only", "Soft skills they ask
    for", "Wording notes", "What changed from your resume". "To confirm - is each of these true?",
-   mirrored title + a "Senior" top line included: ONE clickable multiSelect per 4 items (the
-   question tool's limit), "Tick each one that is true as written, then Submit" - each option the
+   mirrored title + a "Senior" top line included: clickable multiSelects in groups of 2-4 options (the question tool's limit), never a group of one: 5 = 3 + 2; one item alone -> single-choice
+   "True as written / Change it". "Tick each one that is true as written, then Submit" - each option the
    new wording, its description their own line ("Led a team of 5 - your resume: 'coordinated 5
-   nurses'"). Never pre-tick, never "tick the false ones": an unticked item is not confirmed.
+   nurses'"). Never pre-tick, never "tick the false ones": an unticked item is not confirmed; none ticked or
+   "none" typed under Other = every item unticked.
    Unticked -> ask what is true for that item alone, fix `tailored.json` or `My Resume/Resume
    details.yml`, rerun check; never leave unconfirmed claim. Each "why:" on a left-out line is a suggestion - they can
    overrule it; put it back and rerun check.
@@ -113,7 +114,7 @@ Never values / personal here (`AGENTS.md` #About me).
    It goes in exactly as you write it." Save it word for word to `.data/letter-why.txt` in the job
    folder; `uv run app/jobs.py letter prepare 12`, do the task, `uv run app/jobs.py letter check 12`
    (FAIL -> fix `letter.json`, rerun; check prints STOP -> pass its lines on, stop). Then the
-   paragraphs the same way as step 3: ONE multiSelect per 4, "Tick each paragraph that is true as
+   paragraphs the same way as step 3 (same groups, same lone-item rule), "Tick each paragraph that is true as
    written", each option a paragraph's claim, its description the line it rests on. Unticked ->
    "Change it" for that paragraph alone.
    Why each rule: `app/docs/resume/cover-letter.md`.
@@ -123,7 +124,8 @@ Never values / personal here (`AGENTS.md` #About me).
    Open PDF for them; say it's in My Jobs, in the To apply folder, under its job number - private
    to this computer, ready to upload. Passing check already marked it "resume made" - nothing
    for them to record. `fill_after_resume: true` in search settings -> no question: one line
-   ("Resume ready - filling the form now; say 'stop' to apply yourself"), then `job-apply`. Unset
+   ("Resume ready - filling the form now; say 'stop' to apply yourself", naming when that system
+   gets their details - Ashby: each box as filled, before Submit), then `job-apply`. Unset
    -> ONE clickable question (after step 6's letter question, never with it):
    "Job 12 - Acme: resume ready. Fill the application now?"
    - Fill it now (Recommended) - "I fill what I can, you check + click Submit"; name when that
@@ -133,7 +135,8 @@ Never values / personal here (`AGENTS.md` #About me).
      as Fill it now. "Ask me again" later -> back to null.
    - I'll apply myself -> `jobs.py open` the posting link; name the resume's folder.
    - Later -> nothing; it stays on Today under best to apply next.
-   Several jobs in one ask: all resumes first, then this question per job, one after another.
+   Several jobs in one ask: all resumes first, then this question per job, one after another
+   (`fill_after_resume: true`: each form in turn, its one line first, no question).
 
 Wording the user asks about:
 - Industry term: keep it spelled exactly as the field writes it - screeners match the string. Put its

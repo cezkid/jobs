@@ -101,7 +101,7 @@ upload_on_apply: null
 cover_letter: ask
 
 # A resume made for one job: true = fill its application right after, no question (Submit stays theirs);
-# null = job-tailor step 7 asks, its "Always" option sets true; false = never asked again, they apply.
+# null = job-tailor step 7 asks; its "Always" option sets true, "ask me again" sets null.
 fill_after_resume: null
 
 # A form spread over pages (Workday): fill presses the page's own Next / Continue / Save and Continue and

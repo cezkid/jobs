@@ -252,6 +252,12 @@ def test_every_standing_choice_is_asked_in_one_question_at_the_first_form_then_n
     assert "continue_on_apply" not in form.standing_ask({"continue_on_apply": False})
     assert form.standing_ask({"upload_on_apply": True, "continue_on_apply": False, "text_messages": True,
                               "saved_answers": False}) == ""
+    # one left: a Yes / No question (a multiSelect needs 2-4 options)
+    one = form.standing_ask({"upload_on_apply": True, "continue_on_apply": False, "text_messages": True})
+    assert "multiSelect" not in one and "Yes (Recommended) -> saved_answers: true / No -> false" in one
+    # a form whose system takes the file when chosen: the upload option names it
+    assert f"{greenhouse.NAME}, this form: as soon as the file is chosen" in form.standing_ask({}, greenhouse)
+    assert "this form" not in form.standing_ask({})
 
 
 def test_apply_click_is_the_upload_yes_once_set():

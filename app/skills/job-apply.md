@@ -18,7 +18,7 @@ another, one question each, all before `fill`, so the form fills in one go.
 **Standing choices - one question, once.** `prepare` prints "ask once, ONE clickable multiSelect" while
 any of `upload_on_apply`, `continue_on_apply`, `text_messages`, `saved_answers` is unset - at the first
 application, whether or not this form needs them. Ask it as printed (its options name what leaves the
-computer and when), save each ticked / unticked value, `prepare` again. Never ask one of them alone.
+computer and when; one left = a Yes / No question), save each value, `prepare` again.
 User not technical - `AGENTS.md` #User = not technical binds. Why each rule exists (measured):
 `app/docs/apply/workday.md`. New tenant quirk found -> add it there, same PR as the fix.
 
@@ -51,7 +51,8 @@ form over, fix the program after.
   -> the standing choices question; false -> a yes before each upload. "Stop uploading without asking" / "upload without asking"
   later -> false / true, confirm in one line. Cover letter + any other file: a yes each time (a required
   cover letter box under `cover_letter: never`: their setting is the yes, named at handover). Greenhouse, Ashby, Lever, Workable, BambooHR, Paylocity,
-  SmartRecruiters and Recruiterflow send the file to the employer the moment it is chosen, before Submit (`prepare` says so) - say so at handover.
+  SmartRecruiters and Recruiterflow send the file to the employer the moment it is chosen, before Submit (`prepare` says so) - its standing
+  question names the system when this form is one; say it again at handover.
   Ashby also takes each answer as its box is filled, and the town or school letter by letter in its location and school boxes - say so before `fill`.
 - Likely answers, not stops (owner 2026-10-23): an everyday question (worked here before, commuting
   distance from their home address, a yes/no their resume or settings settle, a list option naming
