@@ -5,21 +5,17 @@ record (`GET /companies/<its listing id>` -> `data.company.company_info.website`
 guessed path, never a link built from the slug. The same record says whether it is a nonprofit or a
 staffing firm (rank.posting_says, rank.staffing).
 """
-import sys
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlsplit
 
 import httpx
 
+import asks
 import store
 
 MAX_AGE_DAYS = 30
-# this many per check, the rest wait for the next one: a first check's whole list in one go (595
-# employers of 1,000 project / program manager rows, 2026-10-13: 13.7 s at WORKERS, 0 failures;
-# the job search allows 600 a second) - a staffing firm unasked is a staffing firm unmarked
-BATCH = 1000
-WORKERS = 8
+# per check when called alone; the job check passes what freehire.RECORD_ASKS leaves. The rest wait
+BATCH = 250
 
 
 def website(value) -> str | None:
@@ -37,13 +33,14 @@ def website(value) -> str | None:
 
 
 def due(conn, now: datetime, limit: int = BATCH) -> list[str]:
-    """Companies on the open list w/ no answer yet, or one older than MAX_AGE_DAYS."""
+    """Companies on the open list w/ no answer yet, or one older than MAX_AGE_DAYS: newest fetched
+    job first, so the top of a new list is marked first."""
     old = (now - timedelta(days=MAX_AGE_DAYS)).strftime(store.ISO)
     return [r[0] for r in conn.execute(
-        "SELECT DISTINCT j.company_slug FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug"
+        "SELECT j.company_slug FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug"
         " WHERE j.closed_at IS NULL AND j.company_slug IS NOT NULL AND j.company_slug != ''"
         " AND (c.fetched_at IS NULL OR c.fetched_at < ? OR c.nonprofit IS NULL OR c.staffing IS NULL)"
-        " ORDER BY j.company_slug LIMIT ?",
+        " GROUP BY j.company_slug ORDER BY MAX(j.fetched_at) DESC, j.company_slug LIMIT ?",
         (old, limit))]
 
 
@@ -74,45 +71,47 @@ def staffing(company: dict) -> bool:
     return "outstaff" in types and "government" not in types and not industries - STAFFING_INDUSTRIES
 
 
-def ask(client: httpx.Client, base: str, slug: str) -> tuple[bool, str | None, bool, bool]:
-    """(answered, website, nonprofit, staffing). 404 = no record => answered, none. Any other
-    failure => not answered: try again next check."""
+def ask(client: httpx.Client, base: str, slug: str, budget: asks.Budget) -> tuple[str | None, bool, bool] | None:
+    """(website, nonprofit, staffing). 404 = no record => none. Any other failure => None: try again
+    next check; a 429 also stops the budget, a timeout counts toward it."""
     try:
         resp = client.get(f"{base}/companies/{quote(slug, safe='')}")
-        if resp.status_code == 404:
-            return True, None, False, False
+    except httpx.TimeoutException:
+        budget.timed_out()
+        return None
+    except httpx.HTTPError:
+        return None
+    budget.answered()
+    if resp.status_code == 404:
+        return None, False, False
+    if resp.status_code == 429:
+        budget.stop("rate limit")
+        return None
+    try:
         resp.raise_for_status()
         company = ((resp.json() or {}).get("data") or {}).get("company") or {}
         info = company.get("company_info") or {}
         np, staff = nonprofit(company), staffing(company)
     except (httpx.HTTPError, ValueError, AttributeError):
-        return False, None, False, False
-    return True, website(info.get("website") if isinstance(info, dict) else None), np, staff
+        return None
+    return website(info.get("website") if isinstance(info, dict) else None), np, staff
 
 
-def refresh(conn, client: httpx.Client, base: str, now: datetime | None = None, limit: int = BATCH) -> int:
-    """Asks for each due company, WORKERS at a time; stored here, one thread. Companies answered."""
+def refresh(conn, client: httpx.Client, base: str, now: datetime | None = None, limit: int = BATCH,
+            budget: asks.Budget | None = None) -> int:
+    """Asks for each due company; stored here, one thread. Companies answered."""
     now = now or datetime.now(timezone.utc)
     stamp = now.strftime(store.ISO)
     slugs = due(conn, now, limit)
-    with ThreadPoolExecutor(WORKERS) as pool:
-        answers = list(pool.map(lambda slug: ask(client, base, slug), slugs))
-    answered = [(slug, site, stamp, int(np), int(staff)) for slug, (ok, site, np, staff) in zip(slugs, answers) if ok]
+    budget = budget or asks.Budget()
+    answers = asks.ask_all(lambda slug: ask(client, base, slug, budget), slugs, budget)
+    got = [(slug, answer) for slug, answer in zip(slugs, answers) if answer is not None]
+    answered = [(slug, site, stamp, int(np), int(staff)) for slug, (site, np, staff) in got]
     with conn:
         conn.executemany("INSERT INTO companies (slug, website, fetched_at, nonprofit, staffing) VALUES (?, ?, ?, ?, ?)"
                          " ON CONFLICT (slug) DO UPDATE SET website = excluded.website, fetched_at = excluded.fetched_at,"
                          " nonprofit = excluded.nonprofit, staffing = excluded.staffing", answered)
     return len(answered)
-
-
-def refresh_quietly(conn, client: httpx.Client, base: str) -> None:
-    """At the job check: jobs were found either way, so a failure here is logged, never raised."""
-    try:
-        n = refresh(conn, client, base)
-        if n:
-            print(f"company websites: {n} looked up")
-    except Exception as exc:  # noqa: BLE001 - never stops the job check
-        print(f"company websites: skipped ({exc})", file=sys.stderr)
 
 
 def slug_of(conn, row: dict) -> str | None:

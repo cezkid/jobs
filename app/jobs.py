@@ -292,6 +292,9 @@ def main() -> None:
     name, args = sys.argv[1], sys.argv[2:]
     if name == "find":
         run_module("ingest.freehire", [])
+        import cfg
+        import daily
+        daily.refresh_today(cfg.load())
         run_module("rank", args)
     elif name == "check-settings":
         check_settings()

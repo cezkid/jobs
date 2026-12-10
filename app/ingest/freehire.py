@@ -1,13 +1,13 @@
 import argparse
 import re
 import sys
-import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlsplit
 
 import httpx
 
+import asks
 import cfg
 import companies
 import paytext
@@ -20,23 +20,13 @@ API_OFFSET_CEILING = 10000
 SEARCH = "/agent/jobs/search"
 # posted_at compared against local clock; margin keeps window-edge rows from false close
 WINDOW_EDGE_MARGIN = timedelta(hours=1)
-# Listed jobs this check didn't return, asked about one by one (recheck): close_missing only sees
-# rows posted inside the fetch window, so a job filled after it aged out stayed on the list looking
-# open until rank.stale_days. 2026-10-27, real list: 83 of 219 open rows outside the window marked
-# closed or gone by the job search; 8 of the first 70 shown, their links 404 or "position closed".
-# Asked again every RECHECK_DAYS. The job search allows 600 asks a minute, search + company records
-# included (x-ratelimit-reset 50 s; 81 of 300 detail asks at 8 at once answered 429, 2026-10-27):
-# RECHECK_BATCH leaves room for the rest, a 429 leaves what's left for the next check
+# Older listed jobs asked about one by one (recheck), and the limit job + company records share:
+# why + measurements in app/docs/jobs/freehire.md#rate-limit
 RECHECK_DAYS = 2
-RECHECK_BATCH = 400
-RECHECK_WORKERS = 8
-# The job search stopped sending a job's own link: `url` blank on search rows and on a job's record
-# (26 of 281 new rows 2026-11-23, 149 of 157 on 2026-11-25; Workday, Greenhouse, Ashby, Lever 50 of 50
-# each). `apply_url` = <base>/go/<listing id> (100 of 100 rows) answers 302 with the employer's link in
-# Location, tagged utm_source=freehire.me as `url` was. Asked header-only, never followed: the listing id
-# alone goes out, nothing reaches the employer. One asked link left its `applied_count` at 0 (n = 1).
-# Shares the 600-a-minute allowance with the rest of the check: a 429 leaves the rest for the next one.
-# No answer -> asked again after LINK_RETRY_DAYS, so dead ones never crowd out new rows
+RECHECK_BATCH = 150
+RECORD_ASKS = 250
+# Jobs sent without their own link, asked of the pass-through /go/ link (links): app/docs/jobs/freehire.md
+# "url blank". No link there -> asked again after LINK_RETRY_DAYS, so dead ones never crowd out new rows
 LINK_BATCH = 300
 LINK_RETRY_DAYS = 2
 
@@ -78,6 +68,9 @@ def fetch_pass(client: httpx.Client, base: str, params: dict, page_limit: int) -
     while True:
         limit = min(page_limit, API_OFFSET_CEILING - offset)
         resp = client.get(f"{base}{SEARCH}", params={**query_params(params), "limit": limit, "offset": offset})
+        if resp.status_code == 429:  # rows past here unseen, as past the ceiling: nothing closed for it
+            print("warning: job search rate limit hit, rest of this search next check", file=sys.stderr)
+            return rows, True
         resp.raise_for_status()
         body = understood(resp.json())
         rows += body["data"]
@@ -212,29 +205,34 @@ def run(config: dict, conn, client: httpx.Client) -> dict[str, dict]:
     return summary
 
 
-def recheck_due(conn, since: str, now: datetime, limit: int = RECHECK_BATCH) -> list[str]:
-    """Open rows no fetch since `since` returned, not asked in RECHECK_DAYS: never asked first,
+def recheck_due(conn, fetch_started: str, now: datetime, limit: int = RECHECK_BATCH) -> list[str]:
+    """Open rows no fetch since `fetch_started` returned, not asked in RECHECK_DAYS: never asked first,
     most recently seen of them first (still near the top of the list), then longest since asked."""
     asked = (now - timedelta(days=RECHECK_DAYS)).strftime(store.ISO)
     return [r[0] for r in conn.execute(
         "SELECT public_slug FROM jobs WHERE closed_at IS NULL AND fetched_at < ?"
         " AND (checked_at IS NULL OR checked_at < ?)"
-        " ORDER BY COALESCE(checked_at, ''), fetched_at DESC LIMIT ?", (since, asked, limit))]
+        " ORDER BY COALESCE(checked_at, ''), fetched_at DESC LIMIT ?", (fetch_started, asked, limit))]
 
 
-def listed_open(client: httpx.Client, base: str, slug: str, limited: threading.Event) -> bool | None:
+def listed_open(client: httpx.Client, base: str, slug: str, budget: asks.Budget) -> bool | None:
     """The job search's word on one listed job, by its listing id - nothing about the user, never
     the employer's page (as status.ask_job_search). False = marked closed, or gone (404); True =
     open; None = no answer, asked again next check."""
-    if limited.is_set():
-        return None
     try:
         resp = client.get(f"{base}/jobs/{quote(slug, safe='')}")
-        if resp.status_code == 429:
-            limited.set()
-            return None
-        if resp.status_code == 404:
-            return False
+    except httpx.TimeoutException:
+        budget.timed_out()
+        return None
+    except httpx.HTTPError:
+        return None
+    budget.answered()
+    if resp.status_code == 429:
+        budget.stop("rate limit")
+        return None
+    if resp.status_code == 404:
+        return False
+    try:
         resp.raise_for_status()
         data = resp.json().get("data")
     except (httpx.HTTPError, ValueError, AttributeError):
@@ -242,13 +240,14 @@ def listed_open(client: httpx.Client, base: str, slug: str, limited: threading.E
     return not data.get("closed_at") if isinstance(data, dict) else None
 
 
-def recheck(conn, client: httpx.Client, base: str, since: str, now: datetime | None = None) -> tuple[int, int]:
+def recheck(conn, client: httpx.Client, base: str, fetch_started: str, now: datetime | None = None,
+            budget: asks.Budget | None = None) -> tuple[int, int]:
     """Closes listed jobs the job search says are closed or gone. (asked, closed)."""
     now = now or datetime.now(timezone.utc)
     stamp = now.strftime(store.ISO)
-    slugs, limited = recheck_due(conn, since, now), threading.Event()
-    with ThreadPoolExecutor(RECHECK_WORKERS) as pool:
-        answers = list(pool.map(lambda slug: listed_open(client, base, slug, limited), slugs))
+    slugs = recheck_due(conn, fetch_started, now)
+    budget = budget or asks.Budget()
+    answers = asks.ask_all(lambda slug: listed_open(client, base, slug, budget), slugs, budget)
     asked = [(stamp, s) for s, ok in zip(slugs, answers) if ok is not None]
     gone = [(stamp, s) for s, ok in zip(slugs, answers) if ok is False]
     with conn:
@@ -257,45 +256,39 @@ def recheck(conn, client: httpx.Client, base: str, since: str, now: datetime | N
     return len(asked), len(gone)
 
 
-def recheck_quietly(conn, client: httpx.Client, base: str, since: str) -> None:
-    """At the job check: jobs were found either way, so a failure here is logged, never raised.
-    Then drops jobs closed DROP_CLOSED_DAYS ago the user never acted on (store.drop_closed)."""
-    try:
-        asked, closed = recheck(conn, client, base, since)
-        before = (datetime.now(timezone.utc) - timedelta(days=store.DROP_CLOSED_DAYS)).strftime(store.ISO)
-        with conn:
-            removed = store.drop_closed(conn, before)
-        if asked or removed:
-            print(f"older jobs: {asked} asked, {closed} closed, {removed} long closed removed")
-    except Exception as exc:  # noqa: BLE001 - never stops the job check
-        print(f"older jobs: skipped ({exc})", file=sys.stderr)
+def drop_long_closed(conn) -> int:
+    """Jobs closed DROP_CLOSED_DAYS ago the user never acted on (store.drop_closed)."""
+    before = (datetime.now(timezone.utc) - timedelta(days=store.DROP_CLOSED_DAYS)).strftime(store.ISO)
+    with conn:
+        return store.drop_closed(conn, before)
 
 
 def links_due(conn, now: datetime, limit: int = LINK_BATCH) -> list[str]:
-    """Open rows with no link, not asked in LINK_RETRY_DAYS: newest fetched first (top of the list)."""
+    """Open rows with no link, not asked in LINK_RETRY_DAYS: newest fetch first, then newest posted
+    (a fetch stamps all its rows alike)."""
     asked = (now - timedelta(days=LINK_RETRY_DAYS)).strftime(store.ISO)
     return [r[0] for r in conn.execute(
         "SELECT public_slug FROM jobs WHERE closed_at IS NULL AND url = ''"
-        " AND (link_asked_at IS NULL OR link_asked_at < ?) ORDER BY fetched_at DESC LIMIT ?", (asked, limit))]
+        " AND (link_asked_at IS NULL OR link_asked_at < ?)"
+        " ORDER BY fetched_at DESC, COALESCE(posted_at, '') DESC LIMIT ?", (asked, limit))]
 
 
-def own_link(client: httpx.Client, base: str, slug: str, limited: threading.Event) -> str | None:
+def own_link(client: httpx.Client, base: str, slug: str, budget: asks.Budget) -> str | None:
     """Where the job search's pass-through link for one listed job leads: the employer's own posting.
     Header-only, the redirect read and never followed. '' = no link there; None = no answer (429,
     network), asked again next check."""
-    if limited.is_set():
-        return None
     try:
         resp = client.head(f"{base}/go/{quote(slug, safe='')}", follow_redirects=False)
     except (httpx.InvalidURL, httpx.RemoteProtocolError):  # a Location httpx can't read: none we would store
         return ""
-    except httpx.TimeoutException:  # stops the batch: a slow search must not hold the check past its run limit
-        limited.set()
+    except httpx.TimeoutException:
+        budget.timed_out()
         return None
     except httpx.HTTPError:
         return None
+    budget.answered()
     if resp.status_code == 429:
-        limited.set()
+        budget.stop("rate limit")
         return None
     to = companies.website(resp.headers.get("location")) if resp.status_code in (301, 302, 303, 307, 308) else None
     if not to or urlsplit(to).hostname == urlsplit(base).hostname:
@@ -303,34 +296,49 @@ def own_link(client: httpx.Client, base: str, slug: str, limited: threading.Even
     return to
 
 
-def links(conn, client: httpx.Client, base: str, now: datetime | None = None) -> tuple[int, int]:
+def links(conn, client: httpx.Client, base: str, now: datetime | None = None,
+          budget: asks.Budget | None = None) -> tuple[int, int]:
     """Fills the link of listed jobs that came without one. (asked, found)."""
     now = now or datetime.now(timezone.utc)
     stamp = now.strftime(store.ISO)
-    slugs, limited = links_due(conn, now), threading.Event()
-    with ThreadPoolExecutor(RECHECK_WORKERS) as pool:
-        answers = list(pool.map(lambda slug: own_link(client, base, slug, limited), slugs))
+    slugs = links_due(conn, now)
+    budget = budget or asks.Budget()
+    answers = asks.ask_all(lambda slug: own_link(client, base, slug, budget), slugs, budget)
     got = [(stamp, url, s) for s, url in zip(slugs, answers) if url is not None]
     with conn:
         conn.executemany("UPDATE jobs SET link_asked_at = ?, url = ? WHERE public_slug = ? AND url = ''", got)
     return len(got), sum(1 for _, url, _ in got if url)
 
 
-def links_quietly(conn, client: httpx.Client, base: str) -> None:
-    """At the job check, before anything reads the list: a failure is logged, never raised."""
-    try:
-        asked, found = links(conn, client, base)
-        if asked:
-            print(f"job links: {found} of {asked} found")
-    except Exception as exc:  # noqa: BLE001 - never stops the job check
-        print(f"job links: skipped ({exc})", file=sys.stderr)
+def after_fetch(conn, client: httpx.Client, base: str, fetch_started: str, budget: asks.Budget) -> None:
+    """Links first: the alert and the Today page read them. Company records next, before the older jobs:
+    they take the record asks the recheck leaves (RECORD_ASKS), so a first check's list is marked. Jobs
+    were found either way, so a step that fails is logged and the next one runs."""
+    now = datetime.now(timezone.utc)
+    company_asks = RECORD_ASKS - len(recheck_due(conn, fetch_started, now))
+    steps = (("job links", "{1} of {0} found", lambda: links(conn, client, base, now, budget)),
+             ("company websites", "{0} looked up",
+              lambda: (companies.refresh(conn, client, base, now, company_asks, budget),)),
+             ("older jobs", "{0} asked, {1} closed", lambda: recheck(conn, client, base, fetch_started, now, budget)),
+             ("long closed jobs", "{0} removed", lambda: (drop_long_closed(conn),)))
+    for name, line, step in steps:
+        try:
+            counts = step()
+            if any(counts):
+                print(f"{name}: {line.format(*counts)}")
+        except Exception as exc:  # noqa: BLE001 - never stops the job check
+            print(f"{name}: skipped ({exc})", file=sys.stderr)
+    if budget.stopped_by:
+        print(f"asks stopped early ({budget.stopped_by}): the rest wait for the next check")
 
 
-def after_fetch(conn, client: httpx.Client, base: str, started: str) -> None:
-    """Links first: the alert and the Today page read them."""
-    links_quietly(conn, client, base)
-    recheck_quietly(conn, client, base, started)
-    companies.refresh_quietly(conn, client, base)
+def check(config: dict, conn, client: httpx.Client) -> None:
+    """One job check: fetch, then the asks after it. fetch_started is taken before the fetch, else
+    recheck_due counts every row fetched now as not returned."""
+    budget, fetch_started = asks.Budget(), store.utc_now()
+    for tier, s in run(config, conn, client).items():
+        print(f"{tier}: fetched {s['fetched']} ({s['days']} days), closed {s['closed']}" + (" (cut short)" if s["truncated"] else ""))
+    after_fetch(conn, client, config["api"]["base"], fetch_started, budget)
 
 
 def main() -> None:
@@ -339,12 +347,11 @@ def main() -> None:
     args = ap.parse_args()
     config = cfg.load()
     conn = store.connect(args.db or cfg.db_path(config))
-    with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
-        started = store.utc_now()
-        summary = run(config, conn, client)
-        after_fetch(conn, client, config["api"]["base"], started)
-    for tier, s in summary.items():
-        print(f"{tier}: fetched {s['fetched']} ({s['days']} days), closed {s['closed']}")
+    try:
+        with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
+            check(config, conn, client)
+    finally:
+        conn.close()
 
 
 if __name__ == "__main__":

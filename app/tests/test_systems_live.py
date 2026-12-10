@@ -2,12 +2,12 @@
 each of its SOURCES, matched live. A system whose questions() is a plain HTTP read
 (QUESTIONS_OVER_HTTP) reads one open posting's form, contact boxes found. Hits freehire.me + the
 system's own job board (a read; only the listing id goes out)."""
-import threading
 from urllib.parse import urlsplit
 
 import httpx
 import pytest
 
+import asks
 from apply import systems
 from ingest import freehire
 
@@ -23,14 +23,14 @@ def newest(source: str):
     fill the newest 10 alone, all on its own careers domain (17 Roku links on www.weareroku.com in a row
     on Greenhouse, 2026-10-03). The job search sends `url` blank since 2026-11-23: each link is asked of
     its pass-through link as the job check does (freehire.own_link, header-only), only as far down the
-    list as the test reads - the allowance is 600 asks a minute for the whole run."""
+    list as the test reads."""
     r = httpx.get(SEARCH, params={"countries": "us", "source": source, "limit": 50, "sort": "posted_at",
                                   "order": "desc"}, timeout=30)
     r.raise_for_status()
-    limited = threading.Event()
+    budget = asks.Budget()
     with httpx.Client(timeout=30) as client:
         for row in r.json()["data"]:
-            if link := row.get("url") or freehire.own_link(client, BASE, row["public_slug"], limited):
+            if link := row.get("url") or freehire.own_link(client, BASE, row["public_slug"], budget):
                 yield link
 
 

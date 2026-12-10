@@ -1,3 +1,7 @@
+import contextlib
+
+import pytest
+
 import daily
 
 
@@ -139,22 +143,27 @@ def test_only_the_days_first_check_sends(tmp_path, monkeypatch):
     assert sent == [("email", "emailed"), None]
 
 
-def test_later_check_fetches_but_sends_nothing(monkeypatch, capsys):
-    import httpx
-    monkeypatch.setattr(daily.store, "connect", lambda path: None)
-    monkeypatch.setattr(daily.cfg, "db_path", lambda config: "x.db")
-    monkeypatch.setattr(daily.freehire, "run", lambda config, conn, client: {})
-    import companies
+class FakeConn:
+    def __init__(self, steps):
+        self.steps = steps
+
+    def close(self):
+        self.steps.append("closed")
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_check_runs_the_whole_job_check_then_alerts_on_the_first_only(monkeypatch, capsys, first):
     steps = []
-    monkeypatch.setattr(daily.freehire, "links_quietly", lambda conn, client, base: steps.append(("links", base)))
-    monkeypatch.setattr(daily.freehire, "recheck_quietly",
-                        lambda conn, client, base, since: steps.append(("recheck", base, bool(since))))
-    monkeypatch.setattr(companies, "refresh_quietly", lambda conn, client, base: steps.append(("companies", base)))
-    monkeypatch.setattr(daily.alert, "run", lambda *a: (_ for _ in ()).throw(AssertionError("sent")))
-    daily.check({"api": {"timeout_s": 5, "base": "x"}}, None)
-    assert capsys.readouterr().out.strip() == "later check, nothing sent"
-    # a check that skips the link lookup leaves Today's job titles with no link
-    assert steps == [("links", "x"), ("recheck", "x", True), ("companies", "x")]
+    monkeypatch.setattr(daily.store, "connect", lambda path: FakeConn(steps))
+    monkeypatch.setattr(daily.cfg, "db_path", lambda config: "x.db")
+    monkeypatch.setattr(daily.alert, "lock", lambda path: contextlib.nullcontext())
+    # freehire.check owns the link lookup: a check without it leaves Today's job titles with no link
+    monkeypatch.setattr(daily.freehire, "check", lambda config, conn, client: steps.append("check"))
+    monkeypatch.setattr(daily.alert, "run", lambda conn, config, send: steps.append("alert") or 0)
+    daily.check({"api": {"timeout_s": 5, "base": "x"}}, (lambda msg: None, "notified") if first else None)
+    assert steps == (["check", "alert", "closed"] if first else ["check", "closed"])
+    if not first:
+        assert capsys.readouterr().out.strip() == "later check, nothing sent"
 
 
 def test_failure_reported_once_a_day(tmp_path, monkeypatch):
@@ -175,3 +184,16 @@ def test_failure_reported_once_a_day(tmp_path, monkeypatch):
             pass
         daily.sys.stdout.close()
     assert len(got) == 1
+
+
+# a job check by hand ("find") leaves the Today page as fresh as a scheduled one; the server's poll writes none
+def test_find_rebuilds_today_and_poll_does_not(monkeypatch):
+    import jobs
+    calls = []
+    monkeypatch.setattr(jobs, "run_module", lambda module, args: calls.append(module))
+    monkeypatch.setattr(daily, "refresh_today", lambda config: calls.append("today"))
+    monkeypatch.setattr(daily.cfg, "load", lambda: {})
+    for command in ("find", "poll"):
+        monkeypatch.setattr("sys.argv", ["jobs.py", command])
+        jobs.main()
+    assert calls == ["ingest.freehire", "today", "rank", "ingest.freehire"]
