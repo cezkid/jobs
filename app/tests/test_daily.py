@@ -184,3 +184,16 @@ def test_failure_reported_once_a_day(tmp_path, monkeypatch):
             pass
         daily.sys.stdout.close()
     assert len(got) == 1
+
+
+# a job check by hand ("find") leaves the Today page as fresh as a scheduled one; the server's poll writes none
+def test_find_rebuilds_today_and_poll_does_not(monkeypatch):
+    import jobs
+    calls = []
+    monkeypatch.setattr(jobs, "run_module", lambda module, args: calls.append(module))
+    monkeypatch.setattr(daily, "refresh_today", lambda config: calls.append("today"))
+    monkeypatch.setattr(daily.cfg, "load", lambda: {})
+    for command in ("find", "poll"):
+        monkeypatch.setattr("sys.argv", ["jobs.py", command])
+        jobs.main()
+    assert calls == ["ingest.freehire", "today", "rank", "ingest.freehire"]

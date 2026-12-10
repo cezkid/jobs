@@ -14,9 +14,8 @@ import asks
 import store
 
 MAX_AGE_DAYS = 30
-# this many per check, the rest wait for the next one: shares the job search's limit with the fetch and
-# freehire.RECHECK_BATCH (freehire.py). A first check's 595 employers take 6 checks, about 12 hours
-BATCH = 100
+# per check when called alone; the job check passes what freehire.RECORD_ASKS leaves. The rest wait
+BATCH = 250
 
 
 def website(value) -> str | None:
@@ -34,13 +33,14 @@ def website(value) -> str | None:
 
 
 def due(conn, now: datetime, limit: int = BATCH) -> list[str]:
-    """Companies on the open list w/ no answer yet, or one older than MAX_AGE_DAYS."""
+    """Companies on the open list w/ no answer yet, or one older than MAX_AGE_DAYS: newest fetched
+    job first, so the top of a new list is marked first."""
     old = (now - timedelta(days=MAX_AGE_DAYS)).strftime(store.ISO)
     return [r[0] for r in conn.execute(
-        "SELECT DISTINCT j.company_slug FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug"
+        "SELECT j.company_slug FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug"
         " WHERE j.closed_at IS NULL AND j.company_slug IS NOT NULL AND j.company_slug != ''"
         " AND (c.fetched_at IS NULL OR c.fetched_at < ? OR c.nonprofit IS NULL OR c.staffing IS NULL)"
-        " ORDER BY j.company_slug LIMIT ?",
+        " GROUP BY j.company_slug ORDER BY MAX(j.fetched_at) DESC, j.company_slug LIMIT ?",
         (old, limit))]
 
 
@@ -73,21 +73,25 @@ def staffing(company: dict) -> bool:
 
 def ask(client: httpx.Client, base: str, slug: str, budget: asks.Budget) -> tuple[str | None, bool, bool] | None:
     """(website, nonprofit, staffing). 404 = no record => none. Any other failure => None: try again
-    next check; a 429 or a timeout also stops the budget."""
+    next check; a 429 also stops the budget, a timeout counts toward it."""
     try:
         resp = client.get(f"{base}/companies/{quote(slug, safe='')}")
-        if resp.status_code == 404:
-            return None, False, False
-        if resp.status_code == 429:
-            budget.stop()
-            return None
+    except httpx.TimeoutException:
+        budget.timed_out()
+        return None
+    except httpx.HTTPError:
+        return None
+    budget.answered()
+    if resp.status_code == 404:
+        return None, False, False
+    if resp.status_code == 429:
+        budget.stop("rate limit")
+        return None
+    try:
         resp.raise_for_status()
         company = ((resp.json() or {}).get("data") or {}).get("company") or {}
         info = company.get("company_info") or {}
         np, staff = nonprofit(company), staffing(company)
-    except httpx.TimeoutException:
-        budget.stop()
-        return None
     except (httpx.HTTPError, ValueError, AttributeError):
         return None
     return website(info.get("website") if isinstance(info, dict) else None), np, staff

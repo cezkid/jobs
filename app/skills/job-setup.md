@@ -495,7 +495,7 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
 `uv run app/jobs.py find --limit 10`. Show as `AGENTS.md` list. Offer: "Want resume tailored
 for any of these? Say number."
 
-Staffing firms: `uv run app/jobs.py rank --staffing`. 1 in 10 or more of their open jobs (judgement,
+Staffing firms: `uv run app/jobs.py rank --staffing` (counts the employers looked up so far; a first list's last ones get looked up at the next checks). 1 in 10 or more of their open jobs (judgement,
 not a measured cut-off; IT project manager searches run 1 in 3) -> one line after the list, no
 question: "N of your M jobs were posted by staffing firms - they hire for another company, often
 unnamed. They sort lower and say "staffing firm"; say "hide recruiters" or "keep them as they are"

@@ -5,7 +5,7 @@ before trusting count.
 
 ## Contract (2026-09-15)
 
-- Base `https://freehire.me/api/v1`, keyless. Search, job records and company records each answer `x-ratelimit-limit: 300`, `x-ratelimit-reset: 60` (measured 2026-12-10); `/go/` carries no limit header and left their remaining count as it was. All one-by-one asks after a check's fetch (links, company records, older jobs) share one stop: a 429, a timeout or `asks.AFTER_FETCH_S` ends every later ask; the rest wait for the next check.
+- Base `https://freehire.me/api/v1`, keyless. Rate limit: below.
 - `GET /jobs/search` -> `{"data":[...],"meta":{"total":N,"limit":L,"offset":O}}`.
 - Pagination ceiling `offset+limit <= 10000` => pass wider than 10k rows truncates silently;
   narrow it w/ `posted_within_days`. Truncated pass closes nothing (`ingest/freehire.py`): rows
@@ -33,6 +33,18 @@ before trusting count.
   `q` w/ `q_fields=title` ([Title search](#title-search)), `requires_clearance`,
   `open_within_days` (first-seen date; posted<=7d 76,484 vs open<=7d 67,666 US - not used yet),
   `<facet>_exclude` (null-safe: `category_exclude=marketing` = 798,143 - 27,237 exactly).
+
+## Rate limit (2026-12-10)
+
+- Search answers `x-ratelimit-limit: 300`, `x-ratelimit-reset: 60` and counts on its own. Job records
+  (`/jobs/<slug>`) and company records (`/companies/<slug>`) share a second count of 300 (two runs, 13
+  asks). `/go/` carries no limit header and lowers neither count.
+- A 429 in the fetch ends that search pass as cut short: nothing closed for it, the rest next check.
+- The asks after a fetch (links, company records, older jobs) share one `asks.Budget`: a 429, a run of
+  `asks.WORKERS` timeouts, or `asks.CHECK_ASKS_S` from the start of the check stops every later ask. The
+  rest wait for the next check; the log says why (`asks stopped early (...)`).
+- Record asks per check: `freehire.RECORD_ASKS`, older jobs (`RECHECK_BATCH`) first, company records get
+  the rest. A first check has no older jobs, so all of it goes to company records.
 
 ## Category slugs (2026-09-19, `countries=us`)
 
@@ -90,8 +102,7 @@ hiding a still-open job costs a chance, showing a closed one costs a click.
 Rows the window no longer reaches are asked about one by one after each check
 (`freehire.recheck`): `GET /jobs/<slug>` (listing id only; privacy table row), `closed_at` set or
 404 -> closed here; open -> asked again in `RECHECK_DAYS` (2); no answer -> next check. Never asked
-first (most recently seen of them first), then longest since asked; `RECHECK_BATCH` a check, so the
-fetch, company records and this stay under the limit (top of this file). Measured 2026-10-27 on a real list (3,368 open):
+first (most recently seen of them first), then longest since asked; `RECHECK_BATCH` a check (#Rate limit). Measured 2026-10-27 on a real list (3,368 open):
 of 219 sampled open rows outside the window, 83 marked closed or gone - 11 of 45 last seen 5-7
 days ago, 15 of 52 at 8-14 days (not yet stale-demoted); 8 of the first 70 shown, links 404 or
 "Position Closed". `reality.age_days` is as of the fetch that stored it: `rank.age` adds the days
@@ -159,8 +170,7 @@ AWS, Vanguard, Ford, Booz Allen) => no source block.
   143 shown named "staffing firm", 4 of 8 founding rows. Left: reposters under a name not theirs
   (`urban-ridge-supplies` lists Auth0 + Noto jobs, `nsimechanical` an AI startup's) - `rank
   --suspects` lists them for a blocklist.
-- `companies.BATCH` a check, `asks.WORKERS` at once (limit: top of this file). Measured 2026-10-13: 1,000
-  records in 13.7 s at 8 at once, 0 failures.
+- What #Rate limit leaves a check, newest fetched job's employer first; `asks.WORKERS` at once.
 - => "staffing firm" named on every such job, sorted lower (`rank.staffing: lower`, default) - a
   demerit like a level mismatch, never hidden unasked: some contract work only comes through them.
   `keep` = named only; `blocklist.staffing: true` hides (`job-setup` #4 asks when 1 in 10+);
@@ -206,7 +216,7 @@ AWS, Vanguard, Ford, Booz Allen) => no source block.
   Workday, Greenhouse, Ashby, Lever. New field `apply_url` = `<base>/go/<public_slug>` (100 of 100; some
   end `?src=web`): 302, the employer's link in `Location`, tagged `utm_source=freehire.me` as `url` was.
   `ingest/freehire.py` `links()` asks it header-only at each job check for open rows with no link
-  (`LINK_BATCH` a check, newest fetch first, newest posted first inside one; no answer -> again after `LINK_RETRY_DAYS`), stores `Location`,
+  (`LINK_BATCH` a check, newest fetch first, newest posted first inside one; no link there -> again after `LINK_RETRY_DAYS`, no answer -> next check), stores `Location`,
   never follows it. A refetched row keeps the link it had (`store.upsert`): before, every refetch blanked it
   (312 of 6,701 rows on one list). `applied_count` read 0 after one header-only ask (n = 1) - whether a
   GET counts is unmeasured. `external_id` (`host/site:/job/...` on Workday, `board:id` on Greenhouse) could

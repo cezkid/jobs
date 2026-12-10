@@ -90,13 +90,21 @@ def test_batch_per_check(conn):
     assert len(asked) == 3 and len(companies.due(conn, NOW)) == 2
 
 
-# a 429 or a timeout stops the lookup: the rest wait for the next check, never past the run limit
-@pytest.mark.parametrize("failure", [429, httpx.ReadTimeout("slow")])
-def test_rate_limit_or_timeout_stops_asking(conn, failure):
+# a 429 or a run of timeouts stops the lookup: the rest wait for the next check, never past the run limit
+@pytest.mark.parametrize("failure, most", [(429, asks.WORKERS), (httpx.ReadTimeout("slow"), 2 * asks.WORKERS - 1)])
+def test_rate_limit_or_timeouts_stop_asking(conn, failure, most):
     listed(conn, *[f"c{i:02}" for i in range(40)])
     asked = []
     assert companies.refresh(conn, client({f"c{i:02}": failure for i in range(40)}, asked), BASE, NOW) == 0
-    assert len(asked) <= asks.WORKERS and len(companies.due(conn, NOW)) == 40
+    assert len(asked) <= most and len(companies.due(conn, NOW)) == 40
+
+
+# a new list's top employers are looked up first: their jobs came in with the newest fetch
+def test_newest_fetched_employer_asked_first(conn):
+    store.upsert(conn, [make_job("j-old", company="Old", company_slug="zeta")], stamp(3))
+    store.upsert(conn, [make_job("j-new", company="New", company_slug="alpha2")], stamp(0))
+    store.upsert(conn, [make_job("j-new2", company="New2", company_slug="beta")], stamp(0))
+    assert companies.due(conn, NOW) == ["alpha2", "beta", "zeta"]
 
 
 # a company without a website on record shows as plain words: no web search, no link from its id

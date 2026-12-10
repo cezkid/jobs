@@ -56,7 +56,9 @@ def refresh_today(config: dict) -> None:
     try:
         today.write(config)
         print("Today page updated")
-    except (Exception, SystemExit):
+    except SystemExit as exc:  # a plain reason, such as another chat holding the page
+        print(f"Today page not updated: {exc}")
+    except Exception:
         traceback.print_exc()
 
 
