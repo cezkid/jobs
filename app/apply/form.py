@@ -321,7 +321,7 @@ def drafted(config: dict, master: dict, asked: list[dict], before: list[dict], r
     keeping = config.get("saved_answers")
     answers = questions.draft(asked, master["contact"], before, config, master.get("career_break"),
                               saved_answers.load() if keeping else [], master.get("education") or [],
-                              any(questions.names_no_country(q) for q in asked) and job_in_us(config, slug))
+                              any(questions.JOB_COUNTRY.search(q["title"].casefold()) for q in asked) and job_in_us(config, slug))
     return questions.merge(before, answers) if reads else answers
 
 

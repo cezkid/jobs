@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import httpx
 
-from apply.questions import MONTHS, key_from_title, question
+from apply.questions import MONTHS, key_from_title, name_key, question
 from text import html_to_text
 
 NAME = "Ashby"
@@ -125,8 +125,8 @@ def from_form(job: dict, schools: int = 1) -> list[dict]:
 
 def field_key(path: str, title: str, kind: str) -> str | None:
     key = SYSTEM_KEY.get(path)
-    # an employer can retitle the name box "First Name" and add its own Last Name box (Proxima, 2026-12-11)
-    if key == "name" and (titled := key_from_title(title, kind)) in ("first_name", "last_name"):
+    # an employer can retitle the name box ("First Name" beside its own Last Name box: ashby.md #Tenant notes)
+    if key == "name" and (titled := name_key(title)) and titled != "other_names":
         return titled
     return key or key_from_title(title, kind)
 
