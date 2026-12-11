@@ -1,0 +1,225 @@
+{
+ "COMPANY_DATA": {
+  "name": "Acme",
+  "application_form_settings": {
+   "applicant_fields": {
+    "email": true,
+    "phone": true,
+    "resume": false,
+    "website": false,
+    "coverletter": true,
+    "require_profile": "resume"
+   },
+   "employee_fields": {},
+   "referral_fields": {}
+  }
+ },
+ "POSITION_DATA": {
+  "name": "Software Engineer",
+  "uid": "A1.234",
+  "company_name": "Acme",
+  "is_consent_needed": false,
+  "is_sms_consent_needed": false
+ },
+ "QUESTIONNAIRES_DATA": [
+  {
+   "id": 1001,
+   "specific_type": 0,
+   "name": "Application",
+   "show_name_in_form": true,
+   "questions": [
+    {
+     "title": "Street Address",
+     "uid": 11,
+     "type": 1,
+     "answers": [],
+     "options": [],
+     "is_required": true,
+     "show_title_error": false
+    },
+    {
+     "title": "State",
+     "uid": 12,
+     "type": 4,
+     "answers": [],
+     "options": [
+      {
+       "title": "AL",
+       "uid": 121,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "AK",
+       "uid": 122,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "FL",
+       "uid": 123,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": true,
+     "show_title_error": false
+    },
+    {
+     "title": "Are you legally eligible to work in the United States?",
+     "uid": 13,
+     "type": 3,
+     "answers": [],
+     "options": [
+      {
+       "title": "Yes",
+       "uid": 131,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "No",
+       "uid": 132,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": true,
+     "show_title_error": false
+    },
+    {
+     "title": "Do you have a valid driver's licence?",
+     "uid": 14,
+     "type": 3,
+     "answers": [],
+     "options": [
+      {
+       "title": "Yes",
+       "uid": 141,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "No",
+       "uid": 142,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "Not sure",
+       "uid": 143,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": true,
+     "show_title_error": false
+    },
+    {
+     "title": "Work History",
+     "uid": 15,
+     "type": 2,
+     "answers": [],
+     "options": [],
+     "is_required": true,
+     "show_title_error": false
+    },
+    {
+     "title": "Which of these tools do you use?",
+     "uid": 16,
+     "type": 5,
+     "answers": [],
+     "options": [
+      {
+       "title": "Alpha",
+       "uid": 161,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "Beta",
+       "uid": 162,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "Gamma",
+       "uid": 163,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": false,
+     "show_title_error": false
+    },
+    {
+     "title": "I certify that all statements made in this application are true.",
+     "uid": 17,
+     "type": 5,
+     "answers": [],
+     "options": [
+      {
+       "title": "I Acknowledge",
+       "uid": 171,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": true,
+     "show_title_error": false
+    }
+   ]
+  },
+  {
+   "id": 1002,
+   "specific_type": 1,
+   "name": "Equal opportunity",
+   "questions": [
+    {
+     "title": "Gender",
+     "uid": 21,
+     "type": 4,
+     "answers": [],
+     "options": [
+      {
+       "title": "Male",
+       "uid": 211,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "Female",
+       "uid": 212,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "Prefer not to say",
+       "uid": 213,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": null,
+     "show_title_error": false,
+     "isRequired": false
+    }
+   ]
+  }
+ ]
+}

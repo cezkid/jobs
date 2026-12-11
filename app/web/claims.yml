@@ -128,6 +128,7 @@ privacy-employers:
     - '| Town you type in the location box | that employer''s Rippling site (the box asks Google for place suggestions) | Google, letter by letter as it''s typed - before Apply |'
     - '| Contact details, answers you apply with | that employer''s Rippling site | That employer, once you click Apply |'
     - '| Contact details, answers, resume you apply with | that employer''s Dover site | That employer, once you click Apply (Dover''s Submit) |'
+    - '| Contact details, answers, resume you apply with | that employer''s Comeet site | That employer, once you click Submit |'
     - '| Each page''s answers, when you let Job Finder go on for you (`continue_on_apply`, asked once) | that employer''s site (Workday; on iCIMS only its start box''s Next, your email) | That employer, as Job Finder clicks Next / Continue / Save and Continue on a page with nothing left for you - before Submit, which stays yours |'
     - '| Which posting you''re applying to (its public page read once, nothing about you) | that employer''s careers site (Radancy, Jibe ...) | That employer, when an application starts from its posting link (to find where Apply leads) |'
 privacy-email:
