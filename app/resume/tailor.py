@@ -846,15 +846,18 @@ def say_hidden(count: int) -> None:
               "Tell the user in one line.")
 
 
-def posting(text_file: Path, url: str) -> None:
-    then = f'uv run app/jobs.py tailor prepare --posting "{text_file}"' + (f' --url "{url}"' if url else "")
+def posting(text_file: Path, url: str, command: str = "tailor") -> None:
+    """`command` = the step that reads the posting next: its own `prepare --posting` follows."""
+    then = f'uv run app/jobs.py {command} prepare --posting "{text_file}"' + (f' --url "{url}"' if url else "")
     text, hidden = strip_hidden(text_file.read_text(encoding="utf-8"))
+    # the stop line offers the untailored resume only on the way to a tailored one
+    fallback = untailored(cfg.load_or_defaults()) if command == "tailor" else ""
     handoff.write_task(*posting_files(text_file), jd.EXTRACT_SYSTEM, jd.EXTRACT_SCHEMA, text.strip(), then,
-                       untailored(cfg.load_or_defaults()), "the rules for reading the posting")
+                       fallback, "the rules for reading the posting")
     say_hidden(hidden)
 
 
-def from_listing(job: dict) -> None:
+def from_listing(job: dict, command: str = "tailor") -> None:
     """A listed posting w/o a requirement list: its own text saved as a pasted posting, the AI reads
     the requirements off it (`posting`). The row's own link => `prepare --posting` keeps its job number."""
     text_file = cfg.ROOT / ".data" / "postings" / f"{job['public_slug']}.txt"
@@ -863,12 +866,13 @@ def from_listing(job: dict) -> None:
     text_file.write_text(f"{head}\n\n{job['text']}\n", encoding="utf-8")
     print("the job search lists no requirements for this posting - its text is saved as a pasted posting, "
           "read them off it:")
-    posting(text_file, job.get("url") or "")
+    posting(text_file, job.get("url") or "", command)
 
 
-def by_number(config: dict, job: str) -> str:
+def by_number(config: dict, job: str, command: str = "tailor") -> str:
     """Job number ("12", "job 12") -> its slug; slug or link as is. Numbers are stored, so any
-    chat, the email and the Today page name the same job by the same number."""
+    chat, the email and the Today page name the same job by the same number. `command` = the step
+    whose `posting` route an exit names."""
     conn = store.connect(cfg.db_path(config))
     try:
         key = store.key_for(conn, job)
@@ -878,13 +882,13 @@ def by_number(config: dict, job: str) -> str:
         conn.close()
     if key.startswith("outside:"):
         sys.exit(f"{job}: no posting on file for this job. Save the posting page's text to a file, then run:\n"
-                 f'  uv run app/jobs.py tailor posting "<text file>" --url "<posting url>"')
+                 f'  uv run app/jobs.py {command} posting "<text file>" --url "<posting url>"')
     return key
 
 
-def slug_for(config: dict, job: str) -> str:
+def slug_for(config: dict, job: str, command: str = "tailor") -> str:
     """Job number, slug or the row's own link -> slug; a link the user copied works as well."""
-    job = by_number(config, job)
+    job = by_number(config, job, command)
     if not job.startswith(("http://", "https://")):
         return job
     conn = store.connect(cfg.db_path(config))
@@ -894,13 +898,15 @@ def slug_for(config: dict, job: str) -> str:
         conn.close()
     if row is None:
         sys.exit(f"{job}: not a job on your list. Save the posting page's text to a file, then run:\n"
-                 f'  uv run app/jobs.py tailor posting "<text file>" --url "{job}"')
+                 f'  uv run app/jobs.py {command} posting "<text file>" --url "{job}"')
     return row["public_slug"]
 
 
-def prepare(config: dict, slug: str | None, posting_file: Path | None, url: str) -> None:
-    master = schema.load(cfg.resume_path(config, "master"))
-    form = None
+def read_job(config: dict, slug: str | None, posting_file: Path | None, url: str,
+             client: httpx.Client | None = None, command: str = "tailor") -> dict | None:
+    """The posting one AI step works against: pasted (its `posting` answer) or listed (the job search's
+    detail read, listing id only). None = no requirement list: its text went to the pasted-posting path,
+    whose task is printed and returns to `command`."""
     if posting_file:
         got = handoff.read_answer(posting_files(posting_file)[1], jd.EXTRACT_SCHEMA)
         job = jd.from_text(posting_file.read_text(encoding="utf-8"), url, got)
@@ -913,23 +919,38 @@ def prepare(config: dict, slug: str | None, posting_file: Path | None, url: str)
             conn.close()
         if row is not None:
             job["public_slug"] = row["public_slug"]
+        return job
+    if client is None:
+        with httpx.Client(timeout=config["api"]["timeout_s"]) as own:
+            return read_job(config, slug, None, url, own, command)
+    try:
+        return jd.fetch(client, config["api"]["base"], slug)
+    except jd.NoRequirements as e:
+        # every gate downstream scores against requirements, so there is no degraded
+        # tailoring to fall back to - only the pasted-posting path, which reads them
+        # off the posting's text. The job search's copy of that text came back with it
+        # => handed to that path here (2026-11-05: 13 KB of posting, no list);
+        # none => the user's page. Never a traceback.
+        if e.job and e.job.get("text"):
+            from_listing(e.job, command)
+            return None
+        sys.exit(f"{slug}: this posting lists no requirements, so there is nothing to "
+                 f"read it against. Save the posting page's text to a file, then run:\n"
+                 f'  uv run app/jobs.py {command} posting "<text file>" --url "<posting url>"')
+
+
+def prepare(config: dict, slug: str | None, posting_file: Path | None, url: str) -> None:
+    master = schema.load(cfg.resume_path(config, "master"))
+    form = None
+    if posting_file:
+        job = read_job(config, None, posting_file, url)
     else:
         with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
             # what the application asks: same request family as the posting, its listing id only
             form = readahead.fetch(client, config["api"]["base"], slug)
-            try:
-                job = jd.fetch(client, config["api"]["base"], slug)
-            except jd.NoRequirements as e:
-                # every gate downstream scores against requirements, so there is no degraded
-                # tailoring to fall back to - only the pasted-posting path, which reads them
-                # off the posting's text. The job search's copy of that text came back with it
-                # => handed to that path here (2026-11-05: 13 KB of posting, no list);
-                # none => the user's page. Never a traceback.
-                if e.job and e.job.get("text"):
-                    return from_listing(e.job)
-                sys.exit(f"{slug}: this posting lists no requirements, so there is nothing to "
-                         f"tailor against. Save the posting page's text to a file, then run:\n"
-                         f'  uv run app/jobs.py tailor posting "<text file>" --url "<posting url>"')
+            job = read_job(config, slug, None, url, client)
+    if job is None:
+        return
     import status  # status files job folders; it reads them through this module
     jobs_dir = cfg.resume_path(config, "jobs_dir")
     conn = store.connect(cfg.db_path(config))

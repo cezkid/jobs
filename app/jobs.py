@@ -31,6 +31,7 @@ COMMANDS = {
     "resume-feedback": ("resume.feedback", "plain-words feedback on the user's resume -> My Resume/Resume feedback.md"),
     "resume-gaps": ("resume.gaps", "ask the user for numbers + leadership their lines leave out: prepare | finish"),
     "resume-fit": ("resume.fit", "does this wording fit a line? candidates, or every bullet"),
+    "job-fit": ("resume.jobfit", "what one job asks vs what the resume shows, before any resume work: posting | prepare | check JOB"),
     "tailor": ("resume.tailor", "tailored resume for one job: posting | prepare | check"),
     "letter": ("resume.letter", "cover letter for one job, checked like the resume: prepare | check JOB"),
     "today": ("today", "write Today.md: waiting on you, follow up, new since last check, not finished"),
