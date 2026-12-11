@@ -227,8 +227,8 @@ rank:
   # company spanning this many enrichment categories -> printed by `rank --suspects`
   suspect_min_categories: 5
   # "Best to apply next" (app/best.py): Today page, chat brief, morning email order. Fit leads: each
-  # factor scores 0-1, weighted mean, less `demerit` per demerit. Pay and how much a posting asks are
-  # said in the why line, never weighed. Why + basis: app/docs/jobs/best-next.md
+  # factor scores 0-1, weighted mean, less `demerit` per demerit. Pay is said in the why line,
+  # never weighed; how much a posting asks is not weighed either. Why + basis: app/docs/jobs/best-next.md
   best_next:
     # share of the posting's required asks their resume backs (word overlap, years, degree);
     # weighs most - an ask they can't show is where most applications stop
@@ -279,8 +279,7 @@ rank:
     # loses (0.92 => 0.84 / 0.95 => 0.82). 3 ties held out, 7 loses. null = every job in window order
     fresh_first: 5
     fresh_enough: 5
-    # taken off per demerit: listed pay under salary_floor_usd, a level 2+ rungs above career_level, and
-    # each one rank already counts (likely ghost, level/hours mismatch, no sponsor,
+    # taken off per demerit: listed pay under salary_floor_usd, and each one rank already counts (likely ghost, level/hours mismatch, no sponsor,
     # clearance they can't hold, staffing firm - rank.demerits)
     demerit: 0.15
     # taken off per job from the same employer placed above it, so one employer doesn't fill the

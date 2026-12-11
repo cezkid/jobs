@@ -320,6 +320,15 @@ def test_score_snapshot_made_uses_db_row(conn):
                    "total": want["best"]}
 
 
+# a total stored when pay still weighed read a well-paid poor fit as "higher-scored" (2026-12-11)
+def test_progress_compares_sent_jobs_by_fit_never_by_the_stored_total(conn):
+    for key, match, title_fit, total in (("paid", 0.2, 0.2, 0.9), ("fit", 0.9, 1.0, 0.5), ("pasted", None, None, None)):
+        conn.execute("INSERT INTO score_snapshots VALUES (?, 'applied', ?, ?, ?, ?)", (key, NOW, match, title_fit, total))
+    conn.execute("INSERT INTO score_snapshots VALUES ('made', 'resume_made', ?, 1, 1, 1)", (NOW,))
+    fit = status._fit_when_sent(conn)
+    assert set(fit) == {"paid", "fit"} and fit["fit"] > fit["paid"]
+
+
 def test_status_progress_zero_replies_no_market_claim(conn, tmp_path):
     sent_job(conn, tmp_path, 1, 1)
     out = " ".join(status.progress(conn))

@@ -1,5 +1,5 @@
 """Best to apply next: one score per open job the user hasn't acted on, from how well their resume
-backs the posting's asks, how like their work the title is, how much it asks, pay, where, and how fresh it is. Orders the Today
+backs the posting's asks, how like their work the title is, where, and how fresh it is (fit leads; pay is said, never weighed). Orders the Today
 page's "Best to apply next", the chat brief and the morning email - one order everywhere.
 
 Weights: settings `rank.best_next`. Why each factor + its basis: app/docs/jobs/best-next.md.
@@ -422,13 +422,12 @@ def above_level(job: dict, config: dict, facts: dict | None = None) -> bool:
     return level is not None and rung is not None and rung >= level + 2
 
 
-def sorts_lower(job: dict, config: dict, facts: dict | None) -> int:
-    """Demerits only this order counts, each said in the why line: listed pay under their floor, a level 2+ rungs
-    above theirs that rank.mismatches has not already read off the title."""
-    floor = config["rank"]["salary_floor_usd"]
-    under = bool(floor) and rank.annual_usd(job) is not None and not rank.meets_floor(job, floor)
-    above = above_level(job, config, facts) and "title above your level" not in rank.mismatches(job, config["rank"])
-    return under + above
+def under_floor(job: dict, rc: dict) -> bool:
+    """Listed pay under their floor: one demerit, said in the why line ("below your pay"). Pay no floor
+    can be read against (rank.incomparable) is never low pay."""
+    floor = rc["salary_floor_usd"]
+    return bool(floor) and rank.annual_usd(job) is not None and not rank.meets_floor(job, floor) \
+        and not rank.incomparable(job, rc)
 
 
 def where(job: dict, tiers: list[str]) -> float:
@@ -610,7 +609,7 @@ def score(jobs: list[dict], config: dict, now: datetime, facts: dict | None, by_
     """Each job + `best` (0-1 weighted mean less demerits) + `best_parts`, freshest window first
     (`windows`), best first inside it, employers spread (`spread`). Ties: slug order, so the same
     list always reads the same. by_place = one of Today's two lists (`lists`): `where` read as
-    `place`, weighed by `place`. Fit leads: pay and how much a posting asks are said, never weighed."""
+    `place`, weighed by `place`. Fit leads: pay is said, never weighed."""
     bn = config["rank"]["best_next"]
     weights = {k: bn.get(k, 0) for k in ("match", "title", "where", "fresh")}
     if by_place:
@@ -628,7 +627,7 @@ def score(jobs: list[dict], config: dict, now: datetime, facts: dict | None, by_
                  "where": place(j, config, home, office and office[0]) if by_place else where(j, tiers),
                  "fresh": fresh(j, now, bn["fresh_days"])}
         total = sum(weights[k] * parts[k] for k in weights) / (sum(weights.values()) or 1)
-        total -= bn["demerit"] * (rank.demerits(j, config) + sorts_lower(j, config, facts))
+        total -= bn["demerit"] * (rank.demerits(j, config) + under_floor(j, config["rank"]))
         out.append(dict(j, best=round(total, 6), best_parts=parts,
                         best_facts={"matched": counted, "above": above_level(j, config, facts),
                                     "years_only": years_only(j, facts, counted), "office": office}))
@@ -728,11 +727,11 @@ def candidates(conn, config: dict, now: datetime, ranked: list[dict] | None = No
 
 
 def lists(jobs: list[dict], config: dict, now: datetime, facts: dict | None) -> dict[str, list[dict]]:
-    """Today's two lists, each scored on its own (freshness windows, employer spread inside it; pay placed
-    among every job), in their where-first order: remote first when their first tier searches remote. Empty ones left out."""
+    """Today's two lists, each scored on its own (freshness windows, employer spread inside it), in their
+    where-first order: remote first when their first tier searches remote. Empty ones left out."""
     first = next(iter(config["passes"]), {})
     keys = LISTS if (first.get("params") or {}).get("work_mode") in ("remote", ["remote"]) else LISTS[::-1]
-    out ={k: score([j for j in jobs if list_of(j) == k], config, now, facts, by_place=True) for k in keys}
+    out = {k: score([j for j in jobs if list_of(j) == k], config, now, facts, by_place=True) for k in keys}
     return {k: v for k, v in out.items() if v}
 
 
@@ -751,7 +750,7 @@ def ago(days: int | None) -> str:
 
 
 def reasons(job: dict, config: dict, now: datetime) -> str:
-    """The score in plain words, the order it weighs: match, a title far from theirs, pay, where, age, then
+    """The job in plain words: match, a title far from theirs, a level above theirs, pay, where, age, then
     anything that pulled it down."""
     rc, f = config["rank"], job["best_facts"]
     if f.get("years_only"):

@@ -91,16 +91,14 @@ def test_fit_outranks_pay_and_a_short_ask_list():
     assert "Asks a lot" not in best.reasons(best.score([long_fit], CONFIG, NOW, f)[0], CONFIG, NOW)
 
 
-# a level far above theirs listed as an easy pick
-def test_seniority_two_rungs_up_sorts_lower_and_says_so():
+# a level far above theirs listed as an easy pick: the why line says it. The title rule sorts it lower
+# (rank.mismatches); the seniority tag alone does not (best-next.md, tried 2026-10-12: no gain held out)
+def test_seniority_two_rungs_up_is_said():
     config = cfg.merge(CONFIG, {"rank": {"career_level": "mid"}})
-    lead, senior = (job(s, ["Excel"], seniority=level, title="Accountant") for s, level in (("a_lead", "director"), ("b_senior", "senior")))
-    assert order([lead, senior], config=config) == ["b_senior", "a_lead"]
-    assert "director level, above yours" in best.reasons(best.score([lead], config, NOW, None)[0], config, NOW)
-    # a title rank already reads as above their level counts once
-    titled = job("t", ["Excel"], seniority="director", title="Director of Accounting")
-    assert rank.mismatches(titled, config["rank"]) == ["title above your level"]
-    assert best.sorts_lower(titled, config, None) == 0 and best.sorts_lower(lead, config, None) == 1
+    lead = job("lead", ["Excel"], seniority="director", title="Accountant")
+    scored = best.score([lead, job("senior", ["Excel"], seniority="senior", title="Accountant")], config, NOW, None)
+    assert "director level, above yours" in best.reasons(scored[0], config, NOW)
+    assert scored[0]["best"] == scored[1]["best"]
 
 
 # their "remote first" ignored: an onsite job topped the list
@@ -147,6 +145,13 @@ def test_pay_under_their_floor_sorts_lower_and_higher_pay_never_leads():
     low, none, mid, hi = job("a_low", **pay(40000)), job("b_none"), job("c_mid", **pay(90000)), job("d_hi", **pay(150000))
     assert order([hi, mid, none, low]) == ["b_none", "c_mid", "d_hi", "a_low"]
     assert "(below your pay)" in best.reasons(best.score([low], CONFIG, NOW, None)[0], CONFIG, NOW)
+    # no floor, or a sum no floor can be read against (part-time yearly pay, hourly floor): never low pay
+    no_floor = cfg.merge(CONFIG, {"rank": {"salary_floor_usd": None}})
+    assert not best.under_floor(low, no_floor["rank"]) and best.under_floor(low, CONFIG["rank"])
+    hourly = cfg.merge(CONFIG, {"rank": {"salary_floor_usd": 45760, "salary_floor_unit": "hour"}})
+    part_time = job("pt", employment_type="part_time", **pay(25000))
+    assert rank.incomparable(part_time, hourly["rank"]) and not best.under_floor(part_time, hourly["rank"])
+    assert not best.under_floor(none, CONFIG["rank"])
 
 
 # the same list read in a different order each time: "job 3 was first a minute ago"
