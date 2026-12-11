@@ -101,13 +101,14 @@ def retry_busy(step, tries: int = 20, pause: float = 0.05):
             time.sleep(pause)
 
 
-def send_to_window(url: str, root: Path, wait: float = LINK_WAIT) -> bool:
+def send_to_window(url: str, root: Path, wait: float | None = None) -> bool:
     """Hand the link to Job Finder's window; True once its extension took it."""
     return send_request({"url": url}, root, wait) is not None
 
 
-def send_request(request: dict, root: Path, wait: float = LINK_WAIT) -> str | None:
+def send_request(request: dict, root: Path, wait: float | None = None) -> str | None:
     """Hand a request to Job Finder's window; its name once the extension took it, else None."""
+    wait = LINK_WAIT if wait is None else wait
     folder = root / LINK_DIR
     name = uuid.uuid4().hex
     temp, request_file = folder / f"{name}.tmp", folder / f"{name}.json"
@@ -166,7 +167,7 @@ CLEAR_WAIT = 10.0
 CLEARED = "cleared: sign-ins + site data of pages opened in the Job Finder window"
 
 
-def clear_signins(wait: float = LINK_WAIT, answer_wait: float = CLEAR_WAIT) -> None:
+def clear_signins(wait: float | None = None, answer_wait: float = CLEAR_WAIT) -> None:
     import cfg
     import launch
     name = launch.vscode_running() and send_request({"do": CLEAR_REQUEST}, cfg.ROOT, wait)
@@ -237,7 +238,7 @@ def open_all(targets: list[str], outside: bool = False) -> None:
         open_for_user(target, outside=outside)
 
 
-def open_for_user(target: str, outside: bool = False, wait: float = LINK_WAIT) -> None:
+def open_for_user(target: str, outside: bool = False, wait: float | None = None) -> None:
     import cfg
     import launch
     path = Path(target)
