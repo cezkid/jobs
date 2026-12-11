@@ -417,8 +417,8 @@ The morning email reads it too (`alert.unseen_ranked`): a relisted job never arr
   career-ops, InternPilot): most only collect jobs or ask an AI for a 1-10 score per job - no
   formula to copy. Taken: employer spread + copy detection (JobFunnel removes copies by
   description similarity), title fit (career-ops' title filter, here graded against the resume). Tried,
-  not kept: a capped bonus for preferred asks backed (2026-10-12, below). Not yet: a score-band vs
-  interview-rate report from their own statuses (career-ops `calibrate`, advisory, needs applications first).
+  not kept: a capped bonus for preferred asks backed (2026-10-12, below). career-ops' evidence table per
+  requirement: the fit read (`fit-read.md`).
 - Reply-rate report: built as `status progress` (on request only). Score band vs reply, plus speed,
   staffing and list-vs-pasted: a verdict only at p < 0.05 (Fisher's exact) with 5+ replies on each
   side, else "no clear difference yet". Waiting jobs are never no-reply; catch-up days left out.

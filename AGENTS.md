@@ -268,7 +268,7 @@ when asked, at setup, and before any step sending something new off computer.
 | Sign-ins + site data of pages opened in the Job Finder window | the window's own browser storage, kept by VS Code outside the folder (this folder only, not their usual browser or other VS Code windows; `uv run app/jobs.py clear-signins` empties it, `app/docs/app-window.md`) | Private - only this computer; the page's own site sees the visit, as in any browser |
 | CEZ Job Finder program | `app/` (hidden) | Public, open source - same for everyone |
 | Search filters (not resume, not work-permit answer) | freehire.me job search | Sent each time jobs are checked |
-| Which listed job you make a resume for, apply to or check on (its listing id, or a copied posting's title - nothing about you) | freehire.me job search | Each time you make a resume for it (fetching the posting + its application questions), apply to a job board's copy of it (to find the employer's own posting), or ask if it's still open |
+| Which listed job you make a resume for, apply to or check on (its listing id, or a copied posting's title - nothing about you) | freehire.me job search | Each time you make a resume for it (fetching the posting + its application questions), ask how it fits your resume (fetching the posting), apply to a job board's copy of it (to find the employer's own posting), or ask if it's still open |
 | Resume + answers you paste | that employer's site (Recruitee ...) | That employer, once you click Submit |
 | Resume + postings you work on; interview practice answers; a saved note about you, when it's used; Today summary (job numbers, titles, companies - Claude, as a chat opens); what browser history shows for jobs not marked sent (`status sent`, when asked); email app password, if they turn on email (typed in chat); files in Downloads / Desktop / Documents it opens to find a resume + pages from links they give it (both w/o asking each time) | this AI chat (Claude, ChatGPT or GitHub Copilot) | User's own AI account (Copilot: GitHub; may be shared with Microsoft); personal plans may train on it unless switched off |
 | Text + screenshots of pages Claude reads in Chrome (Claude in Chrome tools: Workday applications); titles + addresses of their open Chrome tabs | this AI chat (Claude) | User's own Claude account, each time Claude reads the page; personal plans may train on it unless switched off |
@@ -367,7 +367,7 @@ maintainer or other users - git ignores them, `/report-defect` gates check it.
 - `My Jobs/<stage>/N - Company - Title/` - one per tailored job, under where it stands
   (`1 To apply` ... `4 Closed`, `app/docs/jobs/job-folders.md`): `First_Last_Resume.pdf`,
   `Job posting.md`, `Check before sending.md`, `.data/` (AI task + answer files).
-- `.data/` - `jobs.db`, `daily.log`, `email.env`, `ai` (claude | chatgpt | copilot), `setup-form.json` (welcome page form answers, read by `job-setup` #0), `today.json` (Today as data for the window), `resume-source.json` (text the last import handed the AI), `What Job Finder knows about you.md` (`about show`), `start-page`
+- `.data/` - `jobs.db`, `daily.log`, `email.env`, `ai` (claude | chatgpt | copilot), `setup-form.json` (welcome page form answers, read by `job-setup` #0), `today.json` (Today as data for the window), `resume-source.json` (text the last import handed the AI), `fit/<job>/` (fit read: task, answer, result), `What Job Finder knows about you.md` (`about show`), `start-page`
   (launcher -> extension: page to open, then deleted), `splash-start` (loading splash began), `window-ready` (page up: splash closes), `window-running.json` (window extension version the open window runs), `window-installed` (version in its profile: newer => Today says restart), `program-files.json` (each shipped file's hash as last updated: an update that would wipe an edit made here skips, `update-skipped` lists it), `profile-migrated`, `vscode/` (built vsix), `vscode-ours` (installer downloaded VS Code => app-wide quiet settings ok), `resume-index.yml`, AI task files for import,
   pasted postings + `resume-gaps`.
 - `app/` - all code: `jobs.py` single entry, `launch.py` (Desktop launcher), `workspace.py` (VS Code settings per AI, written at launch, gitignored), `vscode/` (window
@@ -443,7 +443,8 @@ next import rewrites them.
 
 ## AI writing steps
 
-Resume import, pasted posting, tailoring, cover letter (`letter`) and `resume-gaps` (asks the user for the numbers +
+Resume import, pasted posting, the fit read (`job-fit`: what one job asks vs what their resume shows, before any
+resume work - `job-find` step 5), tailoring, cover letter (`letter`) and `resume-gaps` (asks the user for the numbers +
 leadership their lines leave out; only their answers go in): command writes task file (rules,
 input, answer format), you write answer JSON at the path it names, run the check it prints.
 Check fails -> fix JSON per violations, rerun. Program counts failed checks per task (reset by a

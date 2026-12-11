@@ -35,7 +35,7 @@ home-freehire:
     rows: ^\| .* \| freehire\.me job search \|
     are:
     - '| Search filters (not resume, not work-permit answer) | freehire.me job search | Sent each time jobs are checked |'
-    - '| Which listed job you make a resume for, apply to or check on (its listing id, or a copied posting''s title - nothing about you) | freehire.me job search | Each time you make a resume for it (fetching the posting + its application questions), apply to a job board''s copy of it (to find the employer''s own posting), or ask if it''s still open |'
+    - '| Which listed job you make a resume for, apply to or check on (its listing id, or a copied posting''s title - nothing about you) | freehire.me job search | Each time you make a resume for it (fetching the posting + its application questions), ask how it fits your resume (fetching the posting), apply to a job board''s copy of it (to find the employer''s own posting), or ask if it''s still open |'
     - '| Companies + jobs on your job list (their listing names + ids, nothing about you) | freehire.me job search | At each job check (morning, then every 2 hours until 22:00), to find each company''s website and whether it''s a staffing firm, each job''s own link when the search sent none, and whether each job the newest search no longer returns is still open |'
 home-ai:
   page: index.html
@@ -57,7 +57,7 @@ privacy-freehire:
     rows: ^\| .* \| freehire\.me job search \|
     are:
     - '| Search filters (not resume, not work-permit answer) | freehire.me job search | Sent each time jobs are checked |'
-    - '| Which listed job you make a resume for, apply to or check on (its listing id, or a copied posting''s title - nothing about you) | freehire.me job search | Each time you make a resume for it (fetching the posting + its application questions), apply to a job board''s copy of it (to find the employer''s own posting), or ask if it''s still open |'
+    - '| Which listed job you make a resume for, apply to or check on (its listing id, or a copied posting''s title - nothing about you) | freehire.me job search | Each time you make a resume for it (fetching the posting + its application questions), ask how it fits your resume (fetching the posting), apply to a job board''s copy of it (to find the employer''s own posting), or ask if it''s still open |'
     - '| Companies + jobs on your job list (their listing names + ids, nothing about you) | freehire.me job search | At each job check (morning, then every 2 hours until 22:00), to find each company''s website and whether it''s a staffing firm, each job''s own link when the search sent none, and whether each job the newest search no longer returns is still open |'
 privacy-ai:
   page: privacy.html

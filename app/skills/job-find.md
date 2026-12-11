@@ -84,6 +84,12 @@ missing -> `job-setup` skill instead.
    -> add `--where remote`; "show me more jobs near me to apply to" -> `--where nearby` (that list's order).
 5. "Why is job 12 here?" -> its row's `[reasons]`: what it matched, what put it at that spot.
    Reason is wrong -> step 4. "may be closed" -> say so before tailoring for it.
+   "Is job 12 worth my time?" / "how well do I fit job 12?" -> the fit read: `uv run app/jobs.py job-fit prepare 12`
+   (a link works; pasted text: `job-fit posting "<file>" --url "<link>"` first), do the printed task yourself, run the
+   check it prints, then say its lines in plain words: what their resume backs, what is missing, the pay and place
+   line. It makes no job folder and no resume. Never a number score, never what the employer will do, never "apply"
+   or "skip" from you - their call. Resume details only: never `about read values` / `workplace` / `personal` here
+   (`AGENTS.md` #About me). Check prints STOP -> pass its lines on word for word. Why + basis: `app/docs/jobs/fit-read.md`.
    "What do jobs ask that my resume doesn't show?" -> `uv run app/jobs.py rank --gaps`: per kind (licence,
    named tool, years, degree, language) how many open jobs ask it, once per job, plus jobs marked not
    sending. Say counts as they are; few jobs = rough. Tool they have -> `resume-gaps` w/ their own

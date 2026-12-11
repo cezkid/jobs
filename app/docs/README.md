@@ -34,6 +34,7 @@ before changing it: each records what was measured and rejected, so a retired ru
 | Jobs | [jobs/freehire.md](jobs/freehire.md) | Job API: filters, facets, measured pitfalls - read before touching search or ingest |
 | Jobs | [jobs/job-folders.md](jobs/job-folders.md) | My Jobs layout: stage folders by status, `N - Company - Title` names, when folders move, rename-only rules |
 | Jobs | [jobs/best-next.md](jobs/best-next.md) | "Best to apply next" order: Today, chat brief, email - each factor, weight, basis |
+| Jobs | [jobs/fit-read.md](jobs/fit-read.md) | Fit read (`job-fit`): one job's asks against the resume before any resume work - what the AI judges, what code refuses, how the result is counted, evidence graded |
 | Jobs | [jobs/pay-filter.md](jobs/pay-filter.md) | Jobs under their lowest pay hidden on every list; closest back in a thin week |
 | Applying | [apply/apply-systems.md](apply/apply-systems.md) | How application filling works, systems supported, adding one |
 | Applying | [apply/written-answers.md](apply/written-answers.md) | Written-answer boxes (why us, a recent project): `job-answers` rules, basis, owner decision 2026-10-28 |
