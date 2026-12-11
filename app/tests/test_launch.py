@@ -673,19 +673,25 @@ def test_open_names_job_finders_folder_with_the_file(tmp_path, monkeypatch):
     assert runs[0][-2:] == [str(cfg.ROOT), str(page.resolve())] and "-r" not in runs[0]
 
 
+# a claim under full-suite load came after 0.3 s; the window's real claim wait is SHOW_CLAIM_WAIT
+LATE_CLAIM_S = 0.5
+# only a window that never answers may get a short answer wait: an answer under load can come later
+SILENT_WINDOW_WAIT_S = 0.3
 POSTING = "https://boards.greenhouse.io/acme/jobs/123?gh_src=a%20b"
 
 
 class FakeWindow:
     """Job Finder's window as jobs.py sees it: claims each request by renaming it, as extension.js does."""
 
-    def __init__(self, root, clear_answer=None, show_answer=None):
+    def __init__(self, root, clear_answer=None, show_answer=None, claim_after=0.0):
         import jobs
+        self.claim_after = claim_after
         self.show_answer = {"ok": True} if show_answer is None else show_answer
         self.dir, self.opened, self.cleared, self.done = root / jobs.LINK_DIR, [], 0, None
         self.clear_answer = {"ok": True} if clear_answer is None else clear_answer
 
     def watch(self):
+        self.done.wait(self.claim_after)
         while not self.done.is_set():
             for request in sorted(self.dir.glob("*.json")) if self.dir.exists() else []:
                 taken = request.with_name(request.name + ".taken")
@@ -835,9 +841,8 @@ def test_open_resume_and_posting_falls_back_to_code_when_the_window_cannot_show_
     # a window still on the extension from before (takes the request, shows nothing), one that
     # never answers, or one that couldn't open the file: the resume still opens, once, then the page
     jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch, version)
-    monkeypatch.setattr(jobs, "SHOW_WAIT", 0.3)
-    monkeypatch.setattr(jobs, "SHOW_CLAIM_WAIT", 0.3)
-    with FakeWindow(tmp_path, show_answer=answer) as window:
+    monkeypatch.setattr(jobs, "SHOW_WAIT", SILENT_WINDOW_WAIT_S)
+    with FakeWindow(tmp_path, show_answer=answer, claim_after=LATE_CLAIM_S) as window:
         jobs.main()
     assert by_code == [str(resume.resolve())] and window.opened[-1] == POSTING and browser == []
     assert window.opened[:-1] == ([] if version != "0.38.0" else [[str(resume.resolve())]])
@@ -933,7 +938,7 @@ def test_clear_signins_runs_in_the_window_and_says_so_only_once_done(tmp_path, m
 def test_clear_signins_never_claims_a_clear_that_did_not_happen(tmp_path, monkeypatch, capsys, running, answer, said):
     jobs, browser = link_setup(tmp_path, monkeypatch, running=running)
     with FakeWindow(tmp_path, answer) as window, pytest.raises(SystemExit) as stop:
-        jobs.clear_signins(wait=5, answer_wait=0.3)
+        jobs.clear_signins(wait=5, answer_wait=SILENT_WINDOW_WAIT_S if answer == "silent" else jobs.CLEAR_WAIT)
     assert str(stop.value).startswith(said) and capsys.readouterr().out == "" and browser == []
     assert window.cleared == int(running)
     assert not (tmp_path / jobs.LINK_DIR).exists() or list((tmp_path / jobs.LINK_DIR).iterdir()) == []
