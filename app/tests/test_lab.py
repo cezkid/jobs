@@ -284,3 +284,6 @@ def test_canary_still_blocks_every_kind_with_named_reads(page):
     # Dover: one host, the tenant after /apply/ - the platform's name and "app" are none (2026-10-26)
     assert lab.tenants("https://app.dover.com/apply/acmetest/00000000-0000-4000-8000-000000000001", ["Dover"],
                        {"controls": []}) == ["acmetest"]
+    # Comeet: the tenant after /jobs/ - the platform's name and "jobs" are none (2026-12-11)
+    assert lab.tenants("https://www.comeet.com/jobs/acmetest/00.000/software-engineer/A1.234", ["Comeet"],
+                       {"controls": []}) == ["acmetest"]

@@ -1,0 +1,53 @@
+<!doctype html><html><body>
+<form id="applyForm" name="applyForm" novalidate>
+<div>Fields marked with <span>*</span> are mandatory.</div>
+<div><label for="inputFirstName">First name <span>*</span></label><div><input type="text" id="inputFirstName" name="firstName" required autocomplete="given-name"></div></div>
+<div><label for="inputLastName">Last name <span>*</span></label><div><input type="text" id="inputLastName" name="lastName" required autocomplete="family-name"></div></div>
+<div><label for="inputEmail">Email <span>*</span></label><div><input type="email" id="inputEmail" name="email" required autocomplete="email"></div></div>
+<div><label for="inputTel">Phone <span>*</span></label><div><div><button type="button" aria-label="Selected country" role="combobox" title="United States"><span id="country">United States +1</span></button><input type="text" placeholder="Search" role="combobox" aria-label="Search"></div><input type="tel" id="inputTel" name="phone" placeholder="201-555-0123" required></div></div>
+<div><label for="cv">Resume <span>*</span></label><div><input id="cv" type="file" name="cv" required><label for="cv">Attach Resume</label><div id="cv-name"></div></div></div>
+<div><label for="linkedin">LinkedIn profile</label><div><input id="linkedin" type="url" name="linkedin"></div></div>
+<div><label for="inputLink">Personal website</label><div><input type="url" name="websiteUrl" id="inputLink"></div></div>
+<div><label for="coverLetter">Cover Letter</label><div><input type="file" id="coverLetter" name="coverLetter"><label for="coverLetter">Attach Cover Letter</label><div id="cl-name"></div></div></div>
+<div><label for="portfolio">Portfolio</label><div><input type="file" id="portfolio" name="portfolio"><label for="portfolio">Attach Portfolio</label></div></div>
+<div><label for="inputNote"><span>Personal note</span></label><div><textarea id="inputNote" name="comment"></textarea></div></div>
+<ng-form name="questionnairesForm"><ul>
+<li><fieldset><div><legend>Street Address <span title="Required">*</span></legend></div><div><input type="text" name="Street Address" id="Street Address" required></div></fieldset></li>
+<li><fieldset><div><legend>State <span title="Required">*</span></legend></div><div>
+  <div dropdown><label><a dropdown-toggle href="" name="State" id="State" aria-label="Choose answer for State">Choose</a></label>
+  <ul><li><a href=""><div>AL</div></a></li><li><a href=""><div>AK</div></a></li><li><a href=""><div>FL</div></a></li></ul></div></div></fieldset></li>
+<li><fieldset><div><legend>Are you legally eligible to work in the United States? <span title="Required">*</span></legend></div><div><ul>
+  <li><input type="radio" id="1001_13_131" name="q1001_13" value="131" required><label for="1001_13_131"><span><i></i><i></i></span><span>Yes</span></label></li>
+  <li><input type="radio" id="1001_13_132" name="q1001_13" value="132" required><label for="1001_13_132"><span><i></i><i></i></span><span>No</span></label></li></ul></div></fieldset></li>
+<li><fieldset><div><legend>Do you have a valid driver's licence? <span title="Required">*</span></legend></div><div><ul>
+  <li><input type="radio" id="1001_14_141" name="q1001_14" value="141" required><label for="1001_14_141"><span><i></i><i></i></span><span>Yes</span></label></li>
+  <li><input type="radio" id="1001_14_142" name="q1001_14" value="142" required><label for="1001_14_142"><span><i></i><i></i></span><span>No</span></label></li>
+  <li><input type="radio" id="1001_14_143" name="q1001_14" value="143" required><label for="1001_14_143"><span><i></i><i></i></span><span>Not sure</span></label></li></ul></div></fieldset></li>
+<li><fieldset><div><legend>Work History <span title="Required">*</span></legend></div><div><textarea name="Work History" id="Work History" required></textarea></div></fieldset></li>
+<li><fieldset><div><legend>Which of these tools do you use?</legend></div><div><ul>
+  <li><input type="checkbox" name="q1001_16_0" id="1001_16_161"><label for="1001_16_161"><span><i></i><i></i></span><span>Alpha</span></label></li>
+  <li><input type="checkbox" name="q1001_16_1" id="1001_16_162"><label for="1001_16_162"><span><i></i><i></i></span><span>Beta</span></label></li>
+  <li><input type="checkbox" name="q1001_16_2" id="1001_16_163"><label for="1001_16_163"><span><i></i><i></i></span><span>Gamma</span></label></li></ul></div></fieldset></li>
+<li><fieldset><div><legend>I certify that all statements made in this application are true. <span title="Required">*</span></legend></div><div><ul>
+  <li><input type="checkbox" name="q1001_17_0" id="1001_17_171" required><label for="1001_17_171"><span><i></i><i></i></span><span>I Acknowledge</span></label></li></ul></div></fieldset></li>
+<li><fieldset><div><legend>Gender</legend></div><div>
+  <div dropdown><label><a dropdown-toggle href="" name="Gender" id="Gender" aria-label="Choose answer for Gender">Choose</a></label>
+  <ul><li><a href=""><div>Male</div></a></li><li><a href=""><div>Female</div></a></li><li><a href=""><div>Prefer not to say</div></a></li></ul></div></div></fieldset></li>
+</ul></ng-form>
+<div><input type="checkbox" id="smsOptIn" aria-label="Text me"><label for="smsOptIn">I agree to receive SMS updates.</label></div>
+<div><input type="checkbox" id="gdprConsent" aria-label="Keep my data"><label for="gdprConsent">I agree that you can keep my data.</label></div>
+<div><button type="submit">Submit application</button></div>
+</form>
+<script>
+// stands in for the page's own scripts: a dropdown shows the picked option, the phone box drops its country code
+for (const a of document.querySelectorAll('[dropdown] ul a')) a.addEventListener('click', e => {
+  e.preventDefault(); a.closest('[dropdown]').querySelector('[dropdown-toggle]').textContent = a.firstElementChild.textContent; });
+for (const a of document.querySelectorAll('[dropdown-toggle]')) a.addEventListener('click', e => e.preventDefault());
+document.querySelector('#inputTel').addEventListener('change', e => {
+  const m = /^[+](1|44)\s*(.*)$/.exec(e.target.value);
+  if (!m) return;
+  document.querySelector('#country').textContent = m[1] === '1' ? 'United States +1' : 'United Kingdom +44';
+  e.target.value = m[1] === '1' ? m[2].replace(/\D/g, '').replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3') : m[2]; });
+for (const [id, out] of [['cv', 'cv-name'], ['coverLetter', 'cl-name']])
+  document.getElementById(id).addEventListener('change', e => { document.getElementById(out).textContent = e.target.files[0].name; });
+</script></body></html>

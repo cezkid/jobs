@@ -1,0 +1,152 @@
+{
+ "COMPANY_DATA": {
+  "name": "Acme",
+  "application_form_settings": {
+   "applicant_fields": {
+    "email": true,
+    "phone": false,
+    "resume": false,
+    "linkedin": false,
+    "require_profile": "resume-linkedin"
+   },
+   "employee_fields": {},
+   "referral_fields": {}
+  }
+ },
+ "POSITION_DATA": {
+  "name": "Software Engineer",
+  "uid": "A1.234",
+  "is_consent_needed": true,
+  "is_sms_consent_needed": true
+ },
+ "QUESTIONNAIRES_DATA": [
+  {
+   "id": 3001,
+   "specific_type": 0,
+   "name": "Screening",
+   "show_collapsed_in_application_form": false,
+   "questions": [
+    {
+     "title": "Do you hold a licence?",
+     "uid": 41,
+     "type": 3,
+     "options": [
+      {
+       "title": "Yes",
+       "uid": 411
+      },
+      {
+       "title": "No",
+       "uid": 412
+      }
+     ],
+     "is_required": true,
+     "explanation": "<p>By answering you agree to the terms &amp; conditions.</p>"
+    },
+    {
+     "title": "Years of experience",
+     "uid": 42,
+     "type": 1,
+     "options": [],
+     "is_required": false,
+     "fineprint": "  Numbers only  "
+    },
+    {
+     "title": "Odd one",
+     "uid": 43,
+     "type": 6,
+     "options": [],
+     "is_required": false
+    },
+    {
+     "title": "Pick a date",
+     "uid": 44,
+     "type": 7,
+     "options": [],
+     "is_required": false
+    },
+    {
+     "title": "Words only",
+     "uid": 45,
+     "type": 8,
+     "options": [],
+     "is_required": false
+    },
+    {
+     "title": null,
+     "uid": 46,
+     "type": 1,
+     "options": null,
+     "is_required": false
+    },
+    {
+     "title": "No uid",
+     "type": 1
+    },
+    {
+     "title": "Only one tick",
+     "uid": 47,
+     "type": 5,
+     "options": [
+      {
+       "title": "Yes I do",
+       "uid": 471
+      }
+     ],
+     "is_required": true
+    }
+   ]
+  },
+  {
+   "id": 3002,
+   "specific_type": 0,
+   "name": "Extra",
+   "show_collapsed_in_application_form": true,
+   "questions": [
+    {
+     "title": "Anything else?",
+     "uid": 51,
+     "type": 2,
+     "options": [],
+     "is_required": false
+    }
+   ]
+  },
+  {
+   "id": 3003,
+   "specific_type": 1,
+   "name": "Survey",
+   "questions": [
+    {
+     "title": "Favourite colour",
+     "uid": 61,
+     "type": 4,
+     "options": [
+      {
+       "title": "Red",
+       "uid": 611
+      },
+      {
+       "title": "Blue",
+       "uid": 612
+      }
+     ],
+     "is_required": false
+    }
+   ]
+  },
+  {
+   "specific_type": 0,
+   "name": "No id",
+   "questions": [
+    {
+     "title": "Lost",
+     "uid": 71,
+     "type": 1,
+     "options": [],
+     "is_required": false
+    }
+   ]
+  }
+ ]
+}

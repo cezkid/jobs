@@ -295,6 +295,11 @@ Ashby's own "Autofill from resume" fills contact boxes only - tell a user who th
    which sends nothing until Apply. Its page records the visit for PostHog, Dover's analytics company:
    every box as typed and the resume's file name go there during the fill, before Apply - say so before
    `fill` (prepare prints it). The Cloudflare check above Apply is theirs. `app/docs/apply/dover.md`.
+   Comeet (`www.comeet.com/jobs/...`): one page; `fill` opens the form with the posting's Apply button
+   itself. Everything, resume too, goes at Submit ("Submit application"): theirs. Boxes differ by employer
+   (`prepare` lists them); a Portfolio file box, the data-keeping and text-message ticks, a lone tick
+   ("I Acknowledge") and a voluntary survey are theirs. A folded questionnaire: they open it on the page. Phone
+   and the other rules: `app/docs/apply/comeet.md`.
 4. `uv run app/jobs.py apply-form fill <job number>` -> opens the form in Job Finder's Chrome,
    fills, prints one line per question + "required answered X of Y". "the posting says it's
    closed" -> nothing filled; ask, then `status set <job> closed`. `FAIL`/`ASK` -> tell the user plainly, fix, record the

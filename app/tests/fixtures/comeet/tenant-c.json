@@ -1,0 +1,105 @@
+{
+ "COMPANY_DATA": {
+  "name": "Acme",
+  "application_form_settings": {
+   "applicant_fields": {},
+   "employee_fields": {},
+   "referral_fields": {}
+  }
+ },
+ "POSITION_DATA": {
+  "name": "Software Engineer",
+  "uid": "A1.234",
+  "company_name": "Acme",
+  "is_consent_needed": false,
+  "is_sms_consent_needed": false
+ },
+ "QUESTIONNAIRES_DATA": [
+  {
+   "id": 2001,
+   "specific_type": 0,
+   "name": "Screening",
+   "questions": [
+    {
+     "title": "I hold an active licence.",
+     "uid": 31,
+     "type": 3,
+     "answers": [],
+     "options": [
+      {
+       "title": "Yes",
+       "uid": 311,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "No",
+       "uid": 312,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "I have applied for one",
+       "uid": 313,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": true,
+     "show_title_error": false
+    },
+    {
+     "title": "I have at least 6 months of experience.",
+     "uid": 32,
+     "type": 3,
+     "answers": [],
+     "options": [
+      {
+       "title": "Yes",
+       "uid": 321,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "No",
+       "uid": 322,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": true,
+     "show_title_error": false
+    },
+    {
+     "title": "SMS Consent: Do you agree to receive mobile messages from us?",
+     "uid": 33,
+     "type": 3,
+     "answers": [],
+     "options": [
+      {
+       "title": "Yes",
+       "uid": 331,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      },
+      {
+       "title": "No",
+       "uid": 332,
+       "is_new": true,
+       "get_focus": false,
+       "show_error": ""
+      }
+     ],
+     "is_required": true,
+     "show_title_error": false
+    }
+   ]
+  }
+ ]
+}

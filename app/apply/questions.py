@@ -676,7 +676,7 @@ def draft(qs: list[dict], contact: dict, old: list[dict] | None = None, config: 
         if texts_off(q, config or {}):
             out.append({**q, "answer": None, "source": TEXTS_OFF})
             continue
-        if signs(q["title"]):
+        if signs(q["title"]) or q.get("on_page"):  # on_page: a system marked it the user's (a lone tick, a voluntary survey)
             out.append({**q, "answer": None, "source": f"{ASK} - {SIGN_ON_PAGE}: {why_on_page(q['title'])}"})
             continue
         tag = sensitive(q, contact)
@@ -922,7 +922,7 @@ def too_long(answers: list[dict]) -> list[dict]:
 def missing(answers: list[dict]) -> list[dict]:
     """Required and blank - not counting the ones the user ticks, signs or chose to type on the page
     (source marked SIGN_ON_PAGE: 2026-10-08, a user writing their own "why join us" on the page)."""
-    return [a for a in answers if a["required"] and blank(a.get("answer")) and not signs(a["title"])
+    return [a for a in answers if a["required"] and blank(a.get("answer")) and not signs(a["title"]) and not a.get("on_page")
             and SIGN_ON_PAGE not in (a.get("source") or "")]
 
 

@@ -1,0 +1,18 @@
+{
+ "COMPANY_DATA": {
+  "name": "Acme",
+  "application_form_settings": {
+   "applicant_fields": {},
+   "employee_fields": {},
+   "referral_fields": {}
+  }
+ },
+ "POSITION_DATA": {
+  "name": "Software Engineer",
+  "uid": "A1.234",
+  "company_name": "Acme",
+  "is_consent_needed": false,
+  "is_sms_consent_needed": false
+ },
+ "QUESTIONNAIRES_DATA": []
+}
