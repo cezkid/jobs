@@ -1,110 +1,116 @@
 # Comeet application forms - measured facts
 
-Comeet (also Spark Hire Recruit) hosts careers pages at `www.comeet.com/jobs/<company>/<company uid>/<slug>/<job uid>`.
-Measured 2026-12-11: 4 postings on 4 tenants (A-D) read over plain HTTP; `apply-form try` on tenant B (1 page
-load, canary ok, 9 of 9 blocked, 0 writes); the form opened and filled in headless Chrome on tenant A (no
-request after typing, none after choosing a file). Tenant named by letter, never by company. Saved reads:
-`app/tests/fixtures/comeet/tenant-<a-c>.json` (the page's three data objects, anonymised to Acme); saved form:
-`fixtures/comeet/form.html` (the measured parts, words anonymised, a small script in place of Comeet's Angular).
+Comeet (also Spark Hire Recruit) hosts careers pages. Measured 2026-12-11 on 4 tenants (A-D, never named): the
+posting data read over plain HTTP on all 4; the form opened and filled in headless Chrome on A; `apply-form try`
+(canary ok, 0 writes sent, 8-9 blocked each) on B, C and D. Page templates + script read from `www.comeet.co`
+the same day. Saved reads: `app/tests/fixtures/comeet/tenant-*.json` (the three data objects, anonymised to Acme),
+`page-excerpt.html`, and `form.html` (the measured parts, words anonymised, a small script in place of Comeet's
+Angular).
 
 ## Links
 
-`https://www.comeet.com/jobs/<company>/<company uid>/<slug>/<job uid>`, uids like `87.00B` and `C2.67B`. The slug
-can be anything: Comeet answers the same page (`.../x/<job uid>` read 2026-12-11). `comeet.co` serves the same
-page. freehire's `source` is `comeet`; its rows carry `utm_source=freehire.me`. Of the 30 newest US `comeet`
-rows read 2026-12-11, 10 led to `www.comeet.com`; the rest led to the employer's own site with Comeet's widget in
-it (`sunbit.com/careers/?job=<job uid>`, `<employer>/careers/co/<place>/<job uid>/<slug>/all`): those are not
-matched here.
+`https://www.comeet.com/jobs/<company>/<company uid>/<slug>/<job uid>`; a uid is two to five letters or digits,
+a dot, two to five more (`00.000`). The slug can be anything: Comeet answers the same page. `comeet.co` serves
+the same page. freehire's `source` is `comeet`, its rows carry `utm_source=freehire.me`. Of the 30 newest US rows
+read 2026-12-11, 10 led to `www.comeet.com`; 20 led to the employer's own site with Comeet's widget in it
+(`<employer>/careers/?job=<job uid>`, `<employer>/careers/co/<place>/<job uid>/<slug>/all`): those are not matched.
 
 ## Where the form comes from
 
-The posting page carries three JSON objects in its script: `COMPANY_DATA`, `POSITION_DATA`, `QUESTIONNAIRES_DATA`.
-`prepare` reads them with one GET (no cookie; the app's User-Agent passed Comeet's bot shield on 4 of 4).
+The posting page's script carries `COMPANY_DATA`, `POSITION_DATA` and `QUESTIONNAIRES_DATA`. `prepare` reads
+them with one GET (no cookie; the app's User-Agent passed Comeet's bot shield on every read). Each is found as a
+line that starts `NAME = ` (the page also holds `OLD_COMPANY_DATA` and employer prose with the same words).
 
-- A gone posting: Comeet answers 200 with the company's page, `POSITION_DATA = null` - read as "may have closed".
-- `COMPANY_DATA.application_form_settings.applicant_fields` = the tenant's switches for the form's own boxes.
-  `{}` on tenants A, C, D: every box below shows, only the first five required. On tenant B it read
-  `{email, phone, resume: false, website: false, coverletter: true, require_profile}`: that form showed the
-  boxes listed, the cover letter required (`required` on the box), no Portfolio and no Personal note. Rule used:
-  a non-empty dict shows only the listed boxes, its value is "required" (website, cover letter). One tenant:
-  unmeasured beyond that. Resume is required on every form seen, whatever `resume` says.
-- `QUESTIONNAIRES_DATA` = each questionnaire's `id`, `name`, `specific_type` (1 = the voluntary survey), and
-  `questions`: `uid`, `title`, `type`, `options[].title`, `is_required` (the survey: `isRequired`). Every
-  questionnaire is drawn inside the one form, in order (4 of 4 on tenant B).
+- A gone posting: Comeet answers 200 with the company's page and `POSITION_DATA = null` - read as "may have
+  closed". A page with no data (a bot check) or data that does not parse is "can't tell", never "closed".
+- Which boxes (`COMPANY_DATA.application_form_settings.applicant_fields`, read in the page script's
+  `getDefaultConfigBySettings`): an empty dict shows First name, Last name, Email, Phone, Resume, Personal
+  website, Cover Letter, Portfolio and Personal note; required are the names, Email, Phone and Resume. A non-empty
+  dict shows a box only when its key is listed (`email`, `phone`, `resume`, `linkedin`, `website`, `coverletter`,
+  `portfolio`, `personalnote`) and that box is required when the value is `true`. Resume and LinkedIn are
+  required by `require_profile` (`none` when unset): `resume` or `resume-linkedin` for Resume, `linkedin` or
+  `resume-linkedin` for LinkedIn; `none` and `any` require neither box. Measured: tenant B listed its fields
+  (cover letter required, no Portfolio, no Personal note); the others had an empty dict. LinkedIn in the empty
+  case is unmeasured (no box on the 3 forms).
+- Two ticks, shown by `POSITION_DATA` flags: `#gdprConsent` when `is_consent_needed` (keep my data longer),
+  `#smsOptIn` when `is_sms_consent_needed` (it has no `name`). Both are the user's, never ticked.
+- `QUESTIONNAIRES_DATA` = each questionnaire's `id`, `name`, `specific_type` (1 = the voluntary survey),
+  `show_collapsed_in_application_form`, and `questions`: `uid`, `title`, `type`, `explanation`, `fineprint`,
+  `options[]` (`uid`, `title`), `is_required` (the survey: `isRequired`). Every questionnaire is drawn inside the
+  form, except a collapsed one with no required question: it is hidden behind its link (the widget template's
+  `ng-show`), so `fill` says "folded" and leaves it. The words under a question join its title, so what decides
+  a consent or a voluntary question sees them.
 
 | `type` | Widget | Shared kind |
 |---|---|---|
 | 1 | text box | text |
 | 2 | textarea | longtext |
 | 3 | radios | choice; Yes / No only -> yesno |
-| 4 | dropdown | choice |
-| 5 | ticks (one box per option) | multichoice; a lone "I Acknowledge" / "Confirmed" is an agreement - the user's |
+| 4 | dropdown (radios in the phone layout) | choice |
+| 5 | ticks, one per option | multichoice; a lone tick is an agreement or acknowledgement, left to the user |
+| 6 file, 7 date | no box in the template | text, native `comeet:unknown`, left to the user |
+| 8 | words only | skipped |
 
-Types 1-5 are the ones seen on 4 tenants (2026-12-11); another type is read as text, native `comeet:unknown`,
-and `fill` leaves it to the user. A questionnaire shown only after Submit (`postSubmitQuestionnaires` in the
-page's script) is never read. A tenant can add boxes the data does not name; `ids_on_page` lists them.
+Types 1-5 were seen on 4 tenants. A questionnaire shown only after Submit (`postSubmitQuestionnaires` in the
+script) is never read. A question without a `uid`, a questionnaire without an `id` and a null title are skipped or
+left empty; the page has nothing to address.
 
 ## Opening the form
 
-`#showApplyForm` ("APPLY FOR THIS JOB") is a toggle: a second press closes the form, so `recover` presses it only
-while no frame holds the boxes. The press adds an `iframe` named `comeet-applyform-<time>-<n>` (the name is made
-per load - never a hook), src on `www.comeet.co/jobs/<uid>/<uid>/apply?token=...` (the token is per page load).
-The form's boxes live in that frame, not the main frame, and on another host than the posting page, so
-`dom.snapshot` skips it. `form_frame` finds the frame by `#inputFirstName`. READY is the button or the frame:
-the main frame shows one of them before any click.
+The Apply button is `button[data-qa="applyButton"]` (`id=showApplyForm` is reused by two other buttons in the
+template). It is removed once the form is open. Pressing it draws an `iframe` named `comeet-applyform-<time>-<n>`
+on `www.comeet.co` (src `.../apply?token=...`; the name changes per load, the token was the same on two loads of
+one posting). `recover` presses the button only while no such frame exists; a frame already drawn is waited for.
+`READY` is the button or the frame. `form_frame` takes the frame by that name prefix plus `#inputFirstName`: the
+refer-a-friend form shares the template. `dom.snapshot` skips the frame (another host).
 
 ## Boxes
 
-Inside `form#applyForm`, by `name`:
+Inside `form#applyForm`, by `name` (shown as above):
 
-| name | id | Label | Kind / key | Required |
-|---|---|---|---|---|
-| firstName, lastName | inputFirstName, inputLastName | First name, Last name | text `first_name`, `last_name` | yes |
-| email | inputEmail | Email | email | yes (tenant default) |
-| phone | inputTel | Phone | phone - see below | yes (tenant default) |
-| cv | cv | Resume ("Attach Resume") | file `resume` | yes |
-| websiteUrl | inputLink | Personal website | url `website` (the resume's own site; no LinkedIn box seen) | tenant |
-| coverLetter | coverLetter | Cover Letter | file `cover_letter` | tenant |
-| portfolio | portfolio | Portfolio | file, no key: never the resume box, never drafted | no |
-| comment | inputNote | Personal note | longtext | no |
+| name | Label | Kind / key |
+|---|---|---|
+| firstName, lastName | First name, Last name | text `first_name`, `last_name` |
+| email, phone | Email, Phone | email, phone |
+| cv | Resume ("Attach Resume") | file `resume` |
+| linkedin (`#linkedin`, type url) | LinkedIn profile | url `linkedin`, from the resume's link |
+| websiteUrl | Personal website | url `website` |
+| coverLetter | Cover Letter | file `cover_letter` |
+| portfolio | Portfolio | file, no key: never the resume box |
+| comment | Personal note | longtext |
 
-Questionnaire boxes: text and textarea and dropdown boxes are named by their title (`name` = `id` = the title,
-spaces and quotes as typed); radios `input[name=q<questionnaire id>_<uid>]`, ids `<qn>_<uid>_<option uid>`;
-ticks `name=q<qn>_<uid>_<n>`. The question id used is `q<qn>_<uid>`. A bottom tick `#gdprConsent` ("keep my data
-for an extended time", 1 of 4 tenants) is in no data: `ids_on_page` lists it, never ticked.
+Questionnaire boxes: text, textarea and dropdown boxes are named by their title (`name` = `id` = the title); two
+with one title cannot be told apart, so `fill` asks. Radios are `input[name=q<questionnaire id>_<uid>]`, ticks
+`name=q<qn>_<uid>_<n>`; both have `id=<qn>_<uid>_<option uid>`, which is how an option is found (the label can
+carry an extra explanation span). Question id: `q<qn>_<uid>`.
 
 ## Widgets
 
-- Phone: intl-tel-input. The flag starts on United States +1 and the placeholder is `201-555-0123`. Filling
-  `(201) 555-0123`, `2015550123` and `201-555-0123` all left `201-555-0123`; filling `+44 20 7946 0958` switched
-  the flag to United Kingdom +44 and left `20 7946 0958` (headless Chrome, 2026-12-11). So ten digits (or 1 +
-  ten) go in as they are, `+<code> ...` as typed; anything else is ASK. Read back: the box's digits end the
-  answer's digits.
-- Text, textarea: `fill` + change + blur kept the value (try, every text box on tenant B).
-- Dropdown: `a[dropdown-toggle]` (`name` = title) inside a `[dropdown]` block; its list is `ul li a`, the first
-  `div` the option's words (later ones describe it). Click the toggle, click the link, the toggle shows the
-  words. Read back by the toggle's words: try showed all 9 on tenant B kept after the settle.
-- Radios, ticks: `input` + `label[for]` with the option words; `fill` clicks the input (hidden under the styled
-  label). Only the options offered; another answer is ASK.
-- Resume: `input#cv` takes `set_input_files`; the file's name then shows beside the box ("Resume *" over
-  `test_resume.pdf`). Cover Letter and Portfolio the same.
+- Phone: intl-tel-input, `initialCountry` = the server-detected country (United States on the test machine,
+  empty elsewhere). The number goes in as `+<country code><digits>`: ten digits are US / Canada (+1), `+<code> ...`
+  as given, anything else is ASK. Read back: the flag's `+<code>` plus the box's own digits equal the number
+  exactly (live 2026-12-11, tenant A: `(201) 555-0123` -> flag United States +1, box `201-555-0123`;
+  `+44 20 7946 0958` -> United Kingdom +44, `20 7946 0958`).
+- Text, textarea: `fill` + change + blur kept the value (try, every text box on B).
+- Dropdown: `a[dropdown-toggle]` inside a `[dropdown]` block; its list is `ul li a`, the first `div` the option's
+  words. Click the toggle, click the link, the toggle shows the words (try: all 9 on B kept after the settle).
+- Radios, ticks: `fill` clicks the input (hidden under the styled label).
+- Resume: `input#cv` takes `set_input_files`; the file's name then shows beside the box. Cover Letter the same.
 - Invisible reCAPTCHA (Google) loads in the form's frame while it is filled; its step is the page's own.
 
 ## What leaves the computer, when
 
-- Nothing about the applicant while boxes are filled or a file is chosen. Measured 2026-12-11: after typing
-  into every box on tenant A and choosing a PDF in Resume and Cover Letter, 6 s later the page had made only GETs
-  (fonts, reCAPTCHA scripts), no request with a body; try on tenant B (resume chosen, every box filled) saw one
-  request while filling, the address post named below, none for the file or the other boxes. Comeet's script appends the files to the Submit request
-  (`attachments` in `careers.js`). So `FILE_ON_CHOICE` stays off: the resume goes at Submit.
-- On open, the page's own scripts post to Google Analytics (page events, no typed text) and the LinkedIn
-  "Apply with LinkedIn" button posts its widget form; a posting opened under another slug than its own (tenant B, `.../x/<uid>`) also
-  posts the page's address to Comeet (`update-custom-url`, as the first box was filled). None carries a typed value.
-- At Submit: everything - contact, answers, files - in one POST to Comeet for the employer. Submit is the
-  button "SUBMIT APPLICATION"; Job Finder never presses it.
+- While boxes are filled or a file is chosen: 0 sent. Chrome with the real form (tenant A, a PDF in Resume and
+  Cover Letter): 6 s later only GETs (fonts, reCAPTCHA scripts), no request with a body. `try` on B, C and D:
+  every write blocked (8-9 per run), none of them the file or a box; the one that follows the form is
+  `update-custom-url`, which posts the posting's address and nothing about the applicant. Comeet's script
+  appends the files to the Submit request (`attachments`), so the resume goes at Submit and `FILE_ON_CHOICE` stays
+  off.
+- On open, the page's scripts post to Google Analytics and the LinkedIn "Apply with LinkedIn" widget posts its
+  own form: page events and nothing typed.
+- At Submit ("SUBMIT APPLICATION", never pressed): everything in one POST to Comeet for the employer.
 
 ## After Submit
 
-Unmeasured: no application was sent. Comeet's script shows a questionnaire shown after Submit in the same frame
-(`postSubmitQuestionnaires`) and a thank-you address some tenants set (`thankyou-url` in the frame's address).
-Browser history therefore may not tell a sent application (`sent.md`).
+Unmeasured: nothing was submitted. The script shows a questionnaire after Submit in the same frame
+(`postSubmitQuestionnaires`) and a thank-you address some tenants set (`thankyou-url`). `sent.md` has the row.

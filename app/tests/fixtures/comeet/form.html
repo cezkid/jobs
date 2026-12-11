@@ -6,6 +6,7 @@
 <div><label for="inputEmail">Email <span>*</span></label><div><input type="email" id="inputEmail" name="email" required autocomplete="email"></div></div>
 <div><label for="inputTel">Phone <span>*</span></label><div><div><button type="button" aria-label="Selected country" role="combobox" title="United States"><span id="country">United States +1</span></button><input type="text" placeholder="Search" role="combobox" aria-label="Search"></div><input type="tel" id="inputTel" name="phone" placeholder="201-555-0123" required></div></div>
 <div><label for="cv">Resume <span>*</span></label><div><input id="cv" type="file" name="cv" required><label for="cv">Attach Resume</label><div id="cv-name"></div></div></div>
+<div><label for="linkedin">LinkedIn profile</label><div><input id="linkedin" type="url" name="linkedin"></div></div>
 <div><label for="inputLink">Personal website</label><div><input type="url" name="websiteUrl" id="inputLink"></div></div>
 <div><label for="coverLetter">Cover Letter</label><div><input type="file" id="coverLetter" name="coverLetter"><label for="coverLetter">Attach Cover Letter</label><div id="cl-name"></div></div></div>
 <div><label for="portfolio">Portfolio</label><div><input type="file" id="portfolio" name="portfolio"><label for="portfolio">Attach Portfolio</label></div></div>
@@ -33,6 +34,7 @@
   <div dropdown><label><a dropdown-toggle href="" name="Gender" id="Gender" aria-label="Choose answer for Gender">Choose</a></label>
   <ul><li><a href=""><div>Male</div></a></li><li><a href=""><div>Female</div></a></li><li><a href=""><div>Prefer not to say</div></a></li></ul></div></div></fieldset></li>
 </ul></ng-form>
+<div><input type="checkbox" id="smsOptIn" aria-label="Text me"><label for="smsOptIn">I agree to receive SMS updates.</label></div>
 <div><input type="checkbox" id="gdprConsent" aria-label="Keep my data"><label for="gdprConsent">I agree that you can keep my data.</label></div>
 <div><button type="submit">Submit application</button></div>
 </form>
@@ -42,8 +44,10 @@ for (const a of document.querySelectorAll('[dropdown] ul a')) a.addEventListener
   e.preventDefault(); a.closest('[dropdown]').querySelector('[dropdown-toggle]').textContent = a.firstElementChild.textContent; });
 for (const a of document.querySelectorAll('[dropdown-toggle]')) a.addEventListener('click', e => e.preventDefault());
 document.querySelector('#inputTel').addEventListener('change', e => {
-  if (/^[+]44/.test(e.target.value)) { e.target.value = e.target.value.replace(/^[+]44\s*/, ''); document.querySelector('#country').textContent = 'United Kingdom +44'; }
-  else e.target.value = e.target.value.replace(/\D/g, '').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3'); });
+  const m = /^[+](1|44)\s*(.*)$/.exec(e.target.value);
+  if (!m) return;
+  document.querySelector('#country').textContent = m[1] === '1' ? 'United States +1' : 'United Kingdom +44';
+  e.target.value = m[1] === '1' ? m[2].replace(/\D/g, '').replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3') : m[2]; });
 for (const [id, out] of [['cv', 'cv-name'], ['coverLetter', 'cl-name']])
   document.getElementById(id).addEventListener('change', e => { document.getElementById(out).textContent = e.target.files[0].name; });
 </script></body></html>
