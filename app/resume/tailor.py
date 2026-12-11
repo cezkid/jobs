@@ -850,8 +850,10 @@ def posting(text_file: Path, url: str, command: str = "tailor") -> None:
     """`command` = the step that reads the posting next: its own `prepare --posting` follows."""
     then = f'uv run app/jobs.py {command} prepare --posting "{text_file}"' + (f' --url "{url}"' if url else "")
     text, hidden = strip_hidden(text_file.read_text(encoding="utf-8"))
+    # the stop line offers the untailored resume only on the way to a tailored one
+    fallback = untailored(cfg.load_or_defaults()) if command == "tailor" else ""
     handoff.write_task(*posting_files(text_file), jd.EXTRACT_SYSTEM, jd.EXTRACT_SCHEMA, text.strip(), then,
-                       untailored(cfg.load_or_defaults()), "the rules for reading the posting")
+                       fallback, "the rules for reading the posting")
     say_hidden(hidden)
 
 
@@ -867,9 +869,10 @@ def from_listing(job: dict, command: str = "tailor") -> None:
     posting(text_file, job.get("url") or "", command)
 
 
-def by_number(config: dict, job: str) -> str:
+def by_number(config: dict, job: str, command: str = "tailor") -> str:
     """Job number ("12", "job 12") -> its slug; slug or link as is. Numbers are stored, so any
-    chat, the email and the Today page name the same job by the same number."""
+    chat, the email and the Today page name the same job by the same number. `command` = the step
+    whose `posting` route an exit names."""
     conn = store.connect(cfg.db_path(config))
     try:
         key = store.key_for(conn, job)
@@ -879,13 +882,13 @@ def by_number(config: dict, job: str) -> str:
         conn.close()
     if key.startswith("outside:"):
         sys.exit(f"{job}: no posting on file for this job. Save the posting page's text to a file, then run:\n"
-                 f'  uv run app/jobs.py tailor posting "<text file>" --url "<posting url>"')
+                 f'  uv run app/jobs.py {command} posting "<text file>" --url "<posting url>"')
     return key
 
 
-def slug_for(config: dict, job: str) -> str:
+def slug_for(config: dict, job: str, command: str = "tailor") -> str:
     """Job number, slug or the row's own link -> slug; a link the user copied works as well."""
-    job = by_number(config, job)
+    job = by_number(config, job, command)
     if not job.startswith(("http://", "https://")):
         return job
     conn = store.connect(cfg.db_path(config))
@@ -895,7 +898,7 @@ def slug_for(config: dict, job: str) -> str:
         conn.close()
     if row is None:
         sys.exit(f"{job}: not a job on your list. Save the posting page's text to a file, then run:\n"
-                 f'  uv run app/jobs.py tailor posting "<text file>" --url "{job}"')
+                 f'  uv run app/jobs.py {command} posting "<text file>" --url "{job}"')
     return row["public_slug"]
 
 

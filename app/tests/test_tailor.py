@@ -259,7 +259,7 @@ def test_slug_for_matches_link_without_tracking(tmp_path, monkeypatch):
     conn.commit()
     conn.close()
     monkeypatch.setattr(cfg, "db_path", lambda config: db)
-    monkeypatch.setattr(tailor, "by_number", lambda config, job: job)
+    monkeypatch.setattr(tailor, "by_number", lambda config, job, command="tailor": job)
     assert tailor.slug_for({}, "https://jobs.ashbyhq.com/acme/1") == "vue-1"
 
 
