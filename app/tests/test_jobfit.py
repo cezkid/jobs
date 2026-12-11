@@ -104,6 +104,8 @@ def read_of(*asks) -> dict:
     ([("must", "no"), ("matters", "yes"), ("matters", "yes"), ("matters", "yes")], "some"),
     ([("must", "no"), ("must", "no"), ("matters", "yes"), ("matters", "yes"), ("matters", "yes")], "few"),
     ([("matters", "partly"), ("matters", "partly"), ("matters", "no")], "some"),
+    # "most" has to hold on the fully backed asks alone: 4 of 9 with 4 partly read "most ... 4 of 9" (2026-12-11)
+    ([("matters", "yes")] * 4 + [("matters", "partly")] * 4 + [("matters", "no")], "some"),
     ([("matters", "yes"), ("matters", "no"), ("matters", "no"), ("matters", "no")], "few"),
     # can't tell and minor lines are not counted either way
     ([("must", "yes"), ("must", "cant_tell"), ("minor", "no"), ("minor", "no")], "most"),

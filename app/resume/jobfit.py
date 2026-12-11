@@ -146,7 +146,7 @@ def result(job: dict, answer: dict) -> dict:
     if counted:
         share = (yes + PARTLY_COUNTS * partly) / len(counted)
         label = (FEW if share < FEW_SHARE or musts_missing >= MUSTS_MISSING_FEW
-                 else MOST if share >= MOST_SHARE and not musts_missing else SOME)
+                 else MOST if share >= MOST_SHARE and yes * 2 > len(counted) and not musts_missing else SOME)
     return {"label": label, "backed": yes, "partly": partly, "counted": len(counted),
             "musts_missing": musts_missing, "rows": rows}
 

@@ -43,7 +43,9 @@ Code counts. The AI never picks the label.
 
 - Counted asks: weight `must` or `matters`, and shown is not `cant_tell`.
 - Backed share = (`yes` + `PARTLY_COUNTS` x `partly`) / counted.
-- "most": share at or over `MOST_SHARE`, and no `must` is missing.
+- "most": share at or over `MOST_SHARE`, more than half of the counted asks are `yes`, and no
+  `must` is missing. First live read (2026-12-11, one full-stack posting, the owner's resume): 4
+  `yes` and 4 `partly` of 9 gave "most ... 4 of 9" before the half rule. The sentence did not agree with its count.
 - "few": share under `FEW_SHARE`, or `MUSTS_MISSING_FEW` musts are missing.
 - "some": all other cases. No counted ask: "too little to tell".
 
