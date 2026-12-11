@@ -286,6 +286,17 @@ def test_work_permit_only_for_the_same_us_question():
     assert [a["answer"] for a in questions.draft(other, CONTACT, config=config)] == [None, None]
     unset = questions.draft(same, CONTACT, config={"work_authorization": {"authorized_us": None}})
     assert unset[0]["answer"] is None and unset[0]["source"] == questions.ASK
+    unnamed = [q("Will you now or in the future require sponsorship for an immigration-related employment benefit, "
+                 "such as H-1B, E-3, TN, etc.?*", "yesno")]
+    assert questions.draft(unnamed, CONTACT, config=config)[0]["answer"] == "No"
+    visa = {"work_authorization": {"authorized_us": None, "needs_sponsorship": True}}
+    assert questions.draft(unnamed, CONTACT, config=visa)[0]["answer"] == "Yes"
+    # no visa class, no country: stays the user's (the job's other countries, an inverted wording)
+    unclear = [q("Are you able to work without sponsorship now and in the future?", "yesno"),
+               q("Will you now or in the future require Skilled Worker visa sponsorship?", "yesno"),
+               q("Are you able to work without H-1B sponsorship now and in the future?", "yesno")]
+    assert [a["answer"] for a in questions.draft(unclear, CONTACT, config=config)] == [None, None, "Yes"]
+    assert [a["answer"] for a in questions.draft(unclear, CONTACT, config=visa)] == [None, None, None]
 
 
 # a Workday form, 2026-11-04: green card holder asked on every form; its yes/no questions are menus, kind "choice"
@@ -698,6 +709,17 @@ def test_ashby_form_becomes_shared_questions():
     assert got["_systemfield_name"]["key"] == "name" and got["_systemfield_resume"]["kind"] == "file"
     assert got["abc"]["key"] == "linkedin" and got["def"]["options"] == ["10+"] and got["ghi"]["kind"] == "yesno"
     assert got["new"]["kind"] == "text" and got["new"]["native"] == "SomeNewType"  # unknown type: typed as text
+
+
+def test_ashby_retitled_name_box_takes_the_name_its_title_asks():
+    def keys(title):
+        form = {"applicationForm": {"sections": [{"fieldEntries": [
+            {"isRequired": True, "field": {"path": "_systemfield_name", "title": title, "type": "String"}},
+            {"isRequired": True, "field": {"path": "xyz", "title": "Last Name", "type": "String"}}]}]}}
+        return [x["key"] for x in ashby.from_form(form)]
+    assert keys("First Name") == ["first_name", "last_name"]
+    assert keys("Legal First Name") == ["legal_first", "last_name"]
+    assert keys("Full Name")[0] == keys("Name")[0] == "name"
 
 
 def test_ashby_types_from_real_forms_url_and_education_history():

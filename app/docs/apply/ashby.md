@@ -225,3 +225,4 @@ Shared w/ every system: `apply-systems.md`, `app/apply/browser.py`.
 | Tenant | Measured |
 |---|---|
 | tenant A | banner: one application per role per 60 days - tell user before they submit |
+| tenant I | `_systemfield_name` titled "First Name", its own custom "Last Name" box beside it (2026-12-11): the system box takes the key its title names (`ashby.field_key`), never the whole name |

@@ -415,7 +415,7 @@ def work_permit(q: dict, config: dict, job_in_us: bool = False):
     """Setup's work-permit answers, for the same US question however it is worded. "The country where the job is
     located" is that question when the job's on the US list (`job_in_us`); any other country stays asked."""
     wa, title = config.get("work_authorization") or {}, q["title"].casefold()
-    us = bool(US_NAMED.search(title) or re.search(r"\bUS\b", q["title"]) or (job_in_us and JOB_COUNTRY.search(title)))
+    us = bool(US_NAMED.search(title) or US_VISA.search(title) or re.search(r"\bUS\b", q["title"]) or (job_in_us and JOB_COUNTRY.search(title)))
     # Workday's yes/no questions are menus: kind "choice", options Yes + No
     if q["kind"] != "yesno" and {str(o).strip().casefold() for o in q.get("options") or []} != {"yes", "no"}:
         return None
@@ -464,6 +464,8 @@ REQUIRE_PERMIT = re.compile(r"\b(?:require|need)\b(?:\W+[\w-]+){0,2}?\W+(?:work 
                             r"authori[sz]ation to work)\b")
 OTHER_COUNTRY = re.compile(r"\b(?:canada|mexico|uk|united kingdom|england|ireland|europe|eu|germany|france|spain|"
                            r"netherlands|poland|portugal|india|australia|singapore|japan|brazil|israel|philippines)\b")
+# a US visa class names the US when the title names no country (an Ashby form, 2026-12-11: "such as H-1B, E-3, TN")
+US_VISA = re.compile(r"\bh-?1b\b|\be-3\b|\btn\b|\bo-1\b|\bl-1\b")
 US_NAMED = re.compile(r"\bu\.s\b|\busa\b|united states|\bin (?:the )?us\b")
 JOB_COUNTRY = re.compile(r"\bcountry (?:where|in which) (?:the|this) (?:position|job|role) (?:is|will be) (?:located|based)")
 WORK_RIGHT = re.compile(r"(?:authori[sz]ed|eligible|legally (?:able|permitted|entitled)) to (?:legally )?work\b|"

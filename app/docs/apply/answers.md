@@ -32,7 +32,8 @@ health, regulatory or disciplinary history, being let go from a job, credit or b
 `fair-screening.md`) are marked "ask the user" when prepared. An answer to one must come
 from the user, marked `source: "you said"`; `fill` and `paste` refuse any other - a guess at a
 salary is the user's number on the employer's file. Work permit + sponsorship come only from
-setup's answers, the US question asked the same way (`questions.work_permit`) - and "authorized
+setup's answers, the US question asked the same way (`questions.work_permit`; a US visa class such as
+H-1B, E-3 or TN named in a title with no country counts as the US) - and "authorized
 ... without restriction" is asked every time for a visa holder (`needs_sponsorship` or
 `student_visa`: a CPT/OPT or H-1B permit has limits; CMU + UCI international offices say No on F-1),
 even over a Yes an older setup saved. "Are you eligible to obtain a security clearance?" comes from setup's
