@@ -411,6 +411,12 @@ def form_roles(master: dict, tailored: dict | None = None, complete: bool = Fals
 PERMIT_SOURCE = "search settings - name it to the user"
 
 
+def names_no_country(q: dict) -> bool:
+    """A permit question that leaves the country to the job's (`work_permit` then asks where the job is)."""
+    title = q["title"].casefold()
+    return bool(JOB_COUNTRY.search(title) or REQUIRE_PERMIT.search(title) or "sponsorship" in title)
+
+
 def work_permit(q: dict, config: dict, job_in_us: bool = False):
     """Setup's work-permit answers, for the same US question however it is worded. "The country where the job is
     located" is that question when the job's on the US list (`job_in_us`); any other country stays asked."""
@@ -432,7 +438,8 @@ def work_permit(q: dict, config: dict, job_in_us: bool = False):
         if wa.get("student_visa") or wa.get("authorized_us") is None or wa.get("needs_sponsorship") is None:
             return None
         return wa["authorized_us"] and not wa["needs_sponsorship"]
-    if "sponsorship" in title and "future" in title and us:
+    # no country named = the job's (Proxima's Ashby form names only H-1B, E-3, TN, 2026-12-11)
+    if "sponsorship" in title and "future" in title and (us or (job_in_us and not OTHER_COUNTRY.search(title))):
         return wa.get("needs_sponsorship")
     # "Do you require work authorization?" (Octane's Greenhouse form, 2026-11-09): no country named = the
     # job's, so a US job only. No for someone free to work here (green card, citizen); a visa holder's

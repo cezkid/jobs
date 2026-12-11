@@ -286,6 +286,10 @@ def test_work_permit_only_for_the_same_us_question():
     assert [a["answer"] for a in questions.draft(other, CONTACT, config=config)] == [None, None]
     unset = questions.draft(same, CONTACT, config={"work_authorization": {"authorized_us": None}})
     assert unset[0]["answer"] is None and unset[0]["source"] == questions.ASK
+    unnamed = [q("Will you now or in the future require sponsorship for an immigration-related employment benefit, "
+                 "such as H-1B, E-3, TN, etc.?*", "yesno")]
+    assert questions.draft(unnamed, CONTACT, config=config, job_in_us=True)[0]["answer"] == "No"
+    assert questions.draft(unnamed, CONTACT, config=config)[0]["answer"] is None
 
 
 # a Workday form, 2026-11-04: green card holder asked on every form; its yes/no questions are menus, kind "choice"
@@ -697,6 +701,9 @@ def test_ashby_form_becomes_shared_questions():
     assert list(got) == ["_systemfield_name", "_systemfield_resume", "abc", "def", "ghi", "new"]
     assert got["_systemfield_name"]["key"] == "name" and got["_systemfield_resume"]["kind"] == "file"
     assert got["abc"]["key"] == "linkedin" and got["def"]["options"] == ["10+"] and got["ghi"]["kind"] == "yesno"
+    split = {"applicationForm": {"sections": [{"fieldEntries": [
+        entry("_systemfield_name", "First Name", "String"), entry("xyz", "Last Name", "String")]}]}}
+    assert [x["key"] for x in ashby.from_form(split)] == ["first_name", "last_name"]
     assert got["new"]["kind"] == "text" and got["new"]["native"] == "SomeNewType"  # unknown type: typed as text
 
 
