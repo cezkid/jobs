@@ -78,8 +78,8 @@ missing -> `job-setup` skill instead.
    - any narrowing (filter, city, blocked field) -> measure, state the cost BEFORE saving, do
      what they pick (`AGENTS.md` #Lead, explain, push back).
    "Show me more jobs to apply to" (Today's "Show more jobs") / "what should I apply to next?" ->
-   `uv run app/jobs.py rank --best --limit 15`: Today's "Best to apply next" order (resume match,
-   how much it asks, pay, where, how new - `app/docs/jobs/best-next.md`), its `[why]` says which.
+   `uv run app/jobs.py rank --best --limit 15`: Today's "Best to apply next" order (best fit for their resume first,
+   then where and how new; pay is said, never weighed - `app/docs/jobs/best-next.md`), its `[why]` says which.
    Today shows two lists when they have remote + nearby jobs: "show me more remote jobs to apply to"
    -> add `--where remote`; "show me more jobs near me to apply to" -> `--where nearby` (that list's order).
 5. "Why is job 12 here?" -> its row's `[reasons]`: what it matched, what put it at that spot.

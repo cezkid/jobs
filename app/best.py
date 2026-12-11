@@ -1,5 +1,5 @@
 """Best to apply next: one score per open job the user hasn't acted on, from how well their resume
-backs the posting's asks, how like their work the title is, how much it asks, pay, where, and how fresh it is. Orders the Today
+backs the posting's asks, how like their work the title is, where, and how fresh it is (fit leads; pay is said, never weighed). Orders the Today
 page's "Best to apply next", the chat brief and the morning email - one order everywhere.
 
 Weights: settings `rank.best_next`. Why each factor + its basis: app/docs/jobs/best-next.md.
@@ -9,7 +9,6 @@ it. Tailoring (job-tailor) judges each ask properly, with the user.
 import heapq
 import html
 import re
-from bisect import bisect_left
 from collections import deque
 from datetime import date, datetime, timezone
 
@@ -25,9 +24,6 @@ from resume import knockout, posting_years, schema, tailor
 SENIORITY = {"intern": 0, "junior": 1, "middle": 2, "senior": 3, "lead": 4, "staff": 4, "principal": 5,
              "director": 5, "c_level": 6}
 CAREER = {"entry": 1, "mid": 2, "senior": 3, "leader": 5}
-# a required ask that hands over a team or a whole area: weighs as two asks
-LEAD = re.compile(r"\b(?:lead|leads|leading|own|owns|ownership|manage|manages|managing|direct|directs|oversee|"
-                  r"oversees|oversight|supervis\w*|head)\b", re.I)
 # words every requirement uses: never what makes it this job's ask
 FILLER = set("""a an and or the of in on for to with within at by from as is are be being been this that these those
 your you our we their its it any all other such related relevant similar equivalent including include includes
@@ -426,30 +422,12 @@ def above_level(job: dict, config: dict, facts: dict | None = None) -> bool:
     return level is not None and rung is not None and rung >= level + 2
 
 
-def asks(job: dict, config: dict, bn: dict, facts: dict | None = None) -> tuple[float, int, int]:
-    """1 = light, 0 = heavy: required asks + lead/manage duties (each counts twice) between
-    asks_light and asks_heavy; a level 2+ rungs above theirs halves it. No asks listed => 0.5.
-    A leader (career_level) leads for a living: their lead duties count once, like any ask. 2026-10-09,
-    680 US director / VP / chief postings w/ required asks (HR-titled + chief searches): median 7 asks,
-    1 to lead; counted twice, 49 read heavy (16+), counted once 22."""
-    texts = required(job)
-    lead = 0 if config["rank"].get("career_level") == "leader" else sum(bool(LEAD.search(t)) for t in texts)
-    if not texts:
-        score = 0.5
-    else:
-        load = len(texts) + lead
-        score = min(1.0, max(0.0, (bn["asks_heavy"] - load) / (bn["asks_heavy"] - bn["asks_light"])))
-    return (score / 2 if above_level(job, config, facts) else score), len(texts), lead
-
-
-def pay(job: dict, ladder: list[float], floor: float) -> float:
-    """Place among the listed pay of the jobs scored (`ladder`, sorted; 0 lowest, 1 highest); under their floor
-    halves it. Not listed => 0.25: unknown, below a listed middle."""
-    annual = rank.annual_usd(job)
-    if annual is None:
-        return 0.25
-    place = 1.0 if len(ladder) < 2 else bisect_left(ladder, annual) / (len(ladder) - 1)
-    return place / 2 if floor and not rank.meets_floor(job, floor) else place
+def under_floor(job: dict, rc: dict) -> bool:
+    """Listed pay under their floor: one demerit, said in the why line ("below your pay"). Pay no floor
+    can be read against (rank.incomparable) is never low pay."""
+    floor = rc["salary_floor_usd"]
+    return bool(floor) and rank.annual_usd(job) is not None and not rank.meets_floor(job, floor) \
+        and not rank.incomparable(job, rc)
 
 
 def where(job: dict, tiers: list[str]) -> float:
@@ -627,34 +605,31 @@ def spread(jobs: list[dict], repeat: float, twin: float, seen: dict | None = Non
     return placed
 
 
-def score(jobs: list[dict], config: dict, now: datetime, facts: dict | None, by_place: bool = False,
-          ladder_of: list[dict] | None = None) -> list[dict]:
+def score(jobs: list[dict], config: dict, now: datetime, facts: dict | None, by_place: bool = False) -> list[dict]:
     """Each job + `best` (0-1 weighted mean less demerits) + `best_parts`, freshest window first
     (`windows`), best first inside it, employers spread (`spread`). Ties: slug order, so the same
     list always reads the same. by_place = one of Today's two lists (`lists`): `where` read as
-    `place`, weighed by `place`. ladder_of = jobs whose listed pay places each one's (default: these)."""
+    `place`, weighed by `place`. Fit leads: pay is said, never weighed."""
     bn = config["rank"]["best_next"]
-    weights = {k: bn.get(k, 0) for k in ("match", "title", "asks", "pay", "where", "fresh")}
+    weights = {k: bn.get(k, 0) for k in ("match", "title", "where", "fresh")}
     if by_place:
         weights["where"] = bn.get("place", 0)
-    tiers, floor = cfg.tier_order(config), config["rank"]["salary_floor_usd"]
+    tiers = cfg.tier_order(config)
     home = home_states(config, facts)
     here = places.home(config, facts)
     kinds = config["rank"].get("software_kinds")
-    ladder = sorted(a for j in (jobs if ladder_of is None else ladder_of) if (a := rank.annual_usd(j)) is not None)
     out = []
     for j in jobs:
         m, counted = match(j, facts, bn.get("match_prior", 0))
-        a, n_asks, lead = asks(j, config, bn, facts)
         title = title_fit(j, facts) * (bn.get("plain_title", 1) if plain_unnamed(j, kinds) else 1)
         office = None if list_of(j) == "remote" else places.distance(j, here, tier_states(j, config, home))
-        parts = {"match": m, "title": title, "asks": a, "pay": pay(j, ladder, floor),
+        parts = {"match": m, "title": title,
                  "where": place(j, config, home, office and office[0]) if by_place else where(j, tiers),
                  "fresh": fresh(j, now, bn["fresh_days"])}
         total = sum(weights[k] * parts[k] for k in weights) / (sum(weights.values()) or 1)
-        total -= bn["demerit"] * rank.demerits(j, config)
+        total -= bn["demerit"] * (rank.demerits(j, config) + under_floor(j, config["rank"]))
         out.append(dict(j, best=round(total, 6), best_parts=parts,
-                        best_facts={"matched": counted, "asks": n_asks, "lead": lead, "above": above_level(j, config, facts),
+                        best_facts={"matched": counted, "above": above_level(j, config, facts),
                                     "years_only": years_only(j, facts, counted), "office": office}))
     # a title naming a skill they avoid goes after every other job, whatever its score (rank.title_avoided):
     # taken out before the freshest window's lead picks, or it can hold one
@@ -752,14 +727,11 @@ def candidates(conn, config: dict, now: datetime, ranked: list[dict] | None = No
 
 
 def lists(jobs: list[dict], config: dict, now: datetime, facts: dict | None) -> dict[str, list[dict]]:
-    """Today's two lists, each scored on its own (freshness windows, employer spread inside it; pay placed
-    among every job), in their where-first order: remote first when their first tier searches remote. Empty ones left out."""
+    """Today's two lists, each scored on its own (freshness windows, employer spread inside it), in their
+    where-first order: remote first when their first tier searches remote. Empty ones left out."""
     first = next(iter(config["passes"]), {})
     keys = LISTS if (first.get("params") or {}).get("work_mode") in ("remote", ["remote"]) else LISTS[::-1]
-    # pay placed among every job, not the list's own: remote and nearby pay apart (NYC offices pay more),
-    # and a list's own ladder ranked a remote job's pay against remote jobs only (2026-10-23, held-out
-    # mid-level resume: remote top-10 nDCG 0.347 => 0.415, below the one-list order's 0.364 before)
-    out = {k: score([j for j in jobs if list_of(j) == k], config, now, facts, by_place=True, ladder_of=jobs) for k in keys}
+    out = {k: score([j for j in jobs if list_of(j) == k], config, now, facts, by_place=True) for k in keys}
     return {k: v for k, v in out.items() if v}
 
 
@@ -778,7 +750,7 @@ def ago(days: int | None) -> str:
 
 
 def reasons(job: dict, config: dict, now: datetime) -> str:
-    """The score in plain words, the order it weighs: match, a title far from theirs, a heavy ask, pay, where, age, then
+    """The job in plain words: match, a title far from theirs, a level above theirs, pay, where, age, then
     anything that pulled it down."""
     rc, f = config["rank"], job["best_facts"]
     if f.get("years_only"):
@@ -791,9 +763,6 @@ def reasons(job: dict, config: dict, now: datetime) -> str:
         # only when no word meets: a share in between ("Regional HR Business Partner" for an HR director,
         # 1 of 3) is the same work worded otherwise as often as not - the score weighs it, the line doesn't say it
         parts.append("title unlike your past work")
-    if job["best_parts"]["asks"] < 0.5 and f["asks"]:
-        heavy = f"Asks a lot: {f['asks']} requirements"
-        parts.append(heavy + (f", {f['lead']} to lead or manage" if f["lead"] >= 2 else ""))
     if f["above"]:
         parts.append(f"{job['seniority'].replace('_', '-')} level, above yours")
     place = "remote" if job.get("work_mode") == "remote" else next(iter(job.get("cities") or []), job.get("location") or "")

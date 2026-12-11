@@ -11,18 +11,18 @@ not stale (likely filled, `freehire.md` reality). Email: unseen rows only, same 
 
 ## Score
 
-Each factor 0-1, weighted mean (`rank.best_next` in `app/defaults.yml`), less `demerit` per rank
-demerit. Ties: listing id order => same list reads the same every time.
+Fit leads: match + title weigh most, place and age next. Each factor 0-1, weighted mean
+(`rank.best_next` in `app/defaults.yml`), less `demerit` per demerit. Pay and how much a posting
+asks are never weighed (#Fit first); pay is said in the why line. Ties: listing id order => same
+list reads the same every time.
 
 | Factor | How | Why + basis |
 |---|---|---|
 | match (0.35) | share of the posting's **required** asks the resume backs: years asked vs dated years (`knockout.dated_years`), degree asked vs held, a language asked vs their Languages line at working level (every non-English one it names; Conversational / Basic back none; English alone not counted - the resume is in it; 88 of 1,966 live required lines name one, 2026-10-08), a licence or certification asked vs its short form anywhere in their resume details or a certification's initials ("Certified Internal Auditor" = CIA; one from an either/or list answers it; any other certificate never does; an exam part or candidacy - "FRM Part I", "CFA Level II Candidate" - holds nothing yet; before 2026-10-09 "Active CAMS certification" counted as backed by any certificate and Series 63 backed Series 24), a portfolio or reel asked vs a link to their work in their contact links (not LinkedIn; 204 of 551 video postings ask one - before 2026-10-09 it counted against everyone, link or not), named tool (Excel, SAP) on the resume - a maker or edition alone names none ("Adobe", "Pro": a resume w/ Photoshop + Final Cut Pro backed 60+ asks for Premiere Pro or After Effects before 2026-10-09; "the Adobe Creative Suite" / "Microsoft Office" by name is backed by any of that maker's tools), several-word names read as one (After Effects, Final Cut, Media Composer, Power BI, United States), else half the ask's content words found - each word also w/o its plural or -ed / -ing (edit / edits / edited / editing met no other form at 6 letters before 2026-10-09; old vs new on 13,000 required lines of 6 fields w/ a matching resume each: video + creative +290 backed (portfolio asks most), finance / software / healthcare +6 to +8, marketing +12; every change outside video read by hand, video by sample + the word each turned on). Traits ("detail-oriented") not counted. Age minimum, work permit, physical-ability asks not counted - answered on the form ("Must be at least 18 years of age", "Authorized to work in the US without sponsorship", "able to lift 50 pounds"; age 18+ on 12 of 143 forms read, a work permit on 70, `app/web/research/knockout-questions-2026-10.csv`; before 2026-10-10 each counted against everyone, as citizenship did); nor age-coded asks ("recent college graduate", "digital native", "young" - never "young children") (`best.NOT_ON_RESUME`; a real ask on the same line - years, a degree - is read first; a driver's licence or CDL is a credential, read as one). The years a posting's text asks (`resume/posting_years.py`, #Years from the posting's text) = one more ask when no line said years; `experience_years_min` only when there's no text, never on an early-career title or an intern / junior row (`rank.early_career`): there the tag read 10 on "Software Engineer - New Grad", 20 on "Entry Level Sales Representative", 7 on "18+ years old" (2026-10-07) | Minimum qualifications are a real knock-out (Hidden Workers 2021, HBS/Accenture - survey; Enhancv 2025, n=25 recruiters - vendor survey; `resume/bullets.md`). Weighs most. Word overlap = an estimate for order, never a verdict; `job-tailor` judges each ask w/ the user |
 | title (0.5) | share of the posting title's kind-of-work words found in their own past titles + headline (half) and anywhere in their resume details (half) - level, schedule and place words left out ("Senior", "Manager", "II", "Remote"), the bracketed part too; "front-end" / "frontend" / "front end" one word (also back end, full stack). No resume, or a title of level words only => 0.5. A plain software title whose asks never name their kind of work keeps `plain_title` (0.6) of it (#Plain software titles). Why line says "title unlike your past work" only when no word meets | 2026-10-11: an HR director's top 10 held "Tableau Developer", a brokerage analyst's "Payroll Tax Analyst"; match reads asks only, and 4 in 10 postings list none. 1,050 live titles (finance, HR leader, front-end; a fixture resume each) judged same field / adjacent / other by `claude -p` (Sonnet), one run per batch: top-10 quality (nDCG, the judged labels) 0.55 / 0.97 / 0.82 at weight 0 => 0.79 / 0.97 / 1.00 at 0.25. Raised to 0.5 on 2026-10-12 (below, "Measured as a whole"). Own titles weigh half: "analyst" met "variance analysis" (6-letter stems), so "Financial Analyst" read as a senior accountant's own title. Word overlap, an estimate |
-| asks (0.15) | required asks + lead/own/manage asks counted twice; full at `asks_light` (8) or fewer, 0 at `asks_heavy` (16). Level 2+ rungs above their `career_level` halves it | Owner: "some ask a lot". Cut-offs measured 2026-10-04: 944 live US rows, 7 occupations, 449 list required asks, median 7, top tenth 12+, 14 at 16+. Convention, not a study |
-| pay (0.2) | place among the listed pay of the jobs scored; under their pay floor halves it; not listed 0.25 | Their own floor (setup answer). Unknown pay sits below a listed middle, not favoured. Under the floor = hidden unless let back in a thin week (`pay-filter.md`) |
 | where (0.15) | their own where-first order (search settings passes): first 1, last 0 | Their stated preference, nothing inferred |
 | fresh (0.15) | 1 posted today, linear to 0 at `fresh_days` (21); posting date = freehire's first sighting, else when it reached their list | Owner: "newer jobs are better". Old postings are more often filled or ghost (`freehire.md` reality, stale). Convention |
-| demerit (-0.15 each) | rank's own: likely ghost (a closing date its posting says has passed counts here, once), a title they already acted on at this employer (#Acted on before), level/hours mismatch (internships only: a title naming no internship, early-career level or student programme), no sponsor, clearance they can't hold, a student's "asks 3+ years" / graduation window missed, a required licence or certification their resume details never name - "asks Series 24" (`rank.asks_beyond`, `knockout.credentials_asked`; counted once per credential however many lines ask it - "Series 7" folds into "Series 7 and Series 63", `rank.credential_asks`), an active clearance above the one their resume shows (`knockout.clearance_short`), a skill they'd rather not work in - "asks Java" (`rank.avoid_skills`, `rank.avoided`). A title naming it ("title says Java", `rank.title_avoided`) goes further: after every other job on the list, whatever its score; one demerit left "Java Full Stack Developer" at #7 + #8 of a React user's remote list (2026-11-03) | Same signals rank already demotes by |
+| demerit (-0.15 each) | listed pay under their pay floor - hidden unless let back in a thin week (`pay-filter.md`), never pay no floor can be read against (`best.under_floor`, `rank.incomparable`); then rank's own: likely ghost (a closing date its posting says has passed counts here, once), a title they already acted on at this employer (#Acted on before), level/hours mismatch (internships only: a title naming no internship, early-career level or student programme), no sponsor, clearance they can't hold, a student's "asks 3+ years" / graduation window missed, a required licence or certification their resume details never name - "asks Series 24" (`rank.asks_beyond`, `knockout.credentials_asked`; counted once per credential however many lines ask it - "Series 7" folds into "Series 7 and Series 63", `rank.credential_asks`), an active clearance above the one their resume shows (`knockout.clearance_short`), a skill they'd rather not work in - "asks Java" (`rank.avoid_skills`, `rank.avoided`). A title naming it ("title says Java", `rank.title_avoided`) goes further: after every other job on the list, whatever its score; one demerit left "Java Full Stack Developer" at #7 + #8 of a React user's remote list (2026-11-03) | Same signals rank already demotes by; under their floor = their own setup answer |
 
 Match is read with `match_prior` (2) asks added at half-backed: (backed + 1) / (counted + 2). 1 of 1
 = 0.67, 3 of 3 = 0.8, 8 of 8 = 0.9, 0 of 1 = 0.33. Why: 2026-10-11, 1,200 live rows (finance, HR
@@ -30,6 +30,49 @@ leader, front-end, video; a fixture resume each): 4 in 10 list no requirements, 
 was the years tag - "Matches 1 of 1" read as a perfect match and held 2-6 of the top 10 above
 "5 of 6" and "8 of 8". A share off one ask is weak evidence; the same shrink-to-the-middle as a
 Laplace / Bayesian average (convention, not a study).
+
+## Fit first (2026-12-11)
+
+Owner: the order shown at the start of the day is the best fit. Pay (weight 0.2, place among the
+listed pay) and asks (0.15, fewer required asks scored higher) left the score. Both sorted a job by
+something other than whether the resume fits it.
+
+Measured 2026-12-11: one senior full-stack / front-end resume, its 49 open jobs (29 remote, 20
+nearby), each rated 0-3 for fit by an AI (Sonnet) from the title + required asks alone - told to
+ignore pay, place and age. Top-10 nDCG, remote / nearby:
+
+| | remote | nearby |
+|---|---|---|
+| before | 0.815 | 0.753 |
+| no pay | 0.790 | 0.884 |
+| no pay, no asks (now) | 0.825 | 0.905 |
+| + no fresh lead (`fresh_first: null`, one window) | 0.790 | 0.853 |
+| match + title only, no fresh lead | 0.767 | 0.830 |
+
+The nearby gain is the signal; remote is level (0.01 on 29 jobs is noise), and "no pay" alone lowers
+remote. The fresh lead and place stay: without them the order rated lower here.
+
+How strong: weak. One resume, one rater, 49 jobs, not held out. The rater was told to ignore pay, so
+this metric can never count against removing pay (#Again, every job rated: "the ratings leave it out
+on purpose"). The earlier, larger rating agrees on direction: each factor alone, asks parts good
+picks from poor 0.50 of the time and pay 0.41 (1,007 rows, 4 fields). Here: title 0.79, asks 0.71,
+match 0.68, fresh 0.60, pay 0.59 (124 pairs). The basis is the owner's call that fit leads; the
+numbers check that the call does not cost fit.
+
+Not measured again: `title`, `place`, `plain_title` and `fresh_first` were tuned with pay and asks in
+the mean. Their figures in this doc and in `defaults.yml` describe the score of their date.
+
+Kept from the pay factor, as one demerit said in the why line ("below your pay"): listed pay under
+their floor (`best.under_floor`). It cost up to 0.07 of the score inside the pay weight and costs
+0.15 now. Such a job is on the list only when the pay filter let it back in a thin week.
+
+Not kept from the asks factor: halving for a seniority tag 2+ rungs above theirs. A demerit for it
+was tried 2026-10-12 with no gain held out (#Judged again), and the tag is loose. The title rule
+(`rank.mismatches`, "title above your level") still sorts such a job lower; the why line still says
+"director level, above yours".
+
+`status progress` compares sent jobs by fit (the stored match + title parts), never by the stored
+total: a total from before this change weighed pay.
 
 ## Employers spread, copies sink
 
@@ -57,7 +100,7 @@ Before the score: jobs posted in the last day (`fresh_windows[0]`) go first, bes
 Fewer than `fresh_enough` (5) there => the window widens - 2, 3, 5, 7, 14, 21 days - until it holds
 that many; then the next group starts the same way. Older than the last window or age unknown = last.
 Why: owner 2026-10-08, "start with 1 day and if not keep expanding" - top picks sat 5-7 days old while
-19 open jobs had gone up in the last day; the `fresh` weight alone (0.15) let pay + match outvote a
+19 open jobs had gone up in the last day; the `fresh` weight alone (0.15) let the other factors outvote a
 week. Old postings are more often filled (`freehire.md` reality). Convention, not a study.
 
 Only the first `fresh_first` (5) picks come from that window; after them every other job by score,
@@ -69,12 +112,12 @@ below): 0.695 => 0.713 on the 4 tuning fields, 0.452 => 0.554 on the 5 held out;
 while 19 went up in the last day) still holds: the lead 5 are the freshest. `fresh_first: null` =
 every job in window order, as before.
 
-No resume yet, or a posting w/ no required asks listed => match + asks neutral 0.5; Today says once
+No resume yet, or a posting w/ no required asks listed => match neutral 0.5; Today says once
 "Add your resume for a better order".
 
 ## Why line
 
-Plain words in the score's order: "Matches 8 of 10 asks · (title unlike your past work) · Asks a lot: 14 requirements · $160k
+Plain words in the score's order: "Matches 8 of 10 asks · (title unlike your past work) · $160k
 (meets your pay) · remote · posted 2 days ago", then any demerit reason. Never a number score.
 
 When the one ask counted is the job search's years tag (no requirement lines, or none readable): "Asks 5+
@@ -126,7 +169,7 @@ job in the top 30 of 4 settings (108 jobs) 0-3 from the resume + the title + its
 | + `match_prior` 2 | 0.27 | 0.73 | 0.45 |
 | + `title` 0.25, spread (now) | 0.72 | 0.81 | 0.75 |
 
-Title 0.4, match 0.5, prior 4 or pay 0.1 moved no field more than a few points either way: kept.
+Title 0.4, match 0.5, prior 4 or pay 0.1 moved no field more than a few points either way: left as they were.
 An AI's ratings on one resume per field - a check on direction, not a study. Not tried: a demerit
 for meeting a third or less of 4+ asks - word overlap reads 150 of 498 front-end rows that low.
 
@@ -146,8 +189,8 @@ director (HR leader), front-end engineer, video editor. Top-10 nDCG, average of 
 | + title 0.5 (now) | 0.685 | 0.51 | 0.92 | 0.71 | 0.61 |
 
 Each factor alone, how often it puts a job rated 3 above one rated 0-1 (0.5 = a coin): title 0.86,
-match 0.78, fresh 0.61, asks 0.50, pay 0.41 (better-paid jobs sit above their level more often - pay
-stays, it is their own preference; the ratings leave it out on purpose).
+match 0.78, fresh 0.61, asks 0.50, pay 0.41 (better-paid jobs sit above their level more often; the
+ratings leave pay out on purpose). Pay left the score on 2026-12-11 (#Fit first).
 
 Tried, not kept (no gain): each word weighed by how rare it is among the list's asks (0.642); level
 read from the posting's + their own titles when the tags are missing (0.653 vs 0.654); without
@@ -194,7 +237,7 @@ held out under both (0.25 / 0.35 / 0.5 / 0.7 / 0.9 = 0.488 / 0.504 / 0.554 / 0.5
 Tried, not kept (held out no better, both judges):
 - A capped bonus for preferred asks the resume backs (weight 0.03-0.1, cap 2-5): every setting lost,
   0.01-0.06 held out. Caveat: the rating prompt shows required asks only, so it can't reward this.
-- A demerit for a level 2+ rungs above theirs, on top of halving `asks`: where it fires the jobs rate
+- A demerit for a level 2+ rungs above theirs, on top of the halving the asks factor then gave it: where it fires the jobs rate
   lower (frontend-jr 0.36 vs 1.11, Opus), but held out +0.001 / -0.004 at 0.05-0.25 - few reach the top 10.
 - A degree "or equivalent experience" met by the degree at that level: the line reading agrees with the
   AI (35 of 38 such lines met; 94 of 108 changed lines right) but held out loses 0.008 / 0.010, security
@@ -211,7 +254,7 @@ Tried, not kept (held out no better, both judges):
 Owner: "not just one best to apply list, but two - one for remote and one for nearby". Today + the chat
 brief show "Best remote jobs to apply to" and "Best jobs near you to apply to" (`best.lists`): remote =
 `work_mode` remote, nearby = the rest (hybrid, on-site, untagged). Each list scored on its own - freshness
-windows, employer spread inside it; pay placed among every job (held out, below) - in their where-first order (remote first when
+windows, employer spread inside it - in their where-first order (remote first when
 their first tier searches remote). One kind only => one "Best to apply next" list, as before.
 `rank --best --where remote|nearby` = one list (its "Show more" words). Today shows 20 of each, the rest in the chat
 (owner 2026-11-03: "20 for remote and 20 for nearby for everybody"; was 10); a list short of 20 widens its age limit
@@ -261,10 +304,11 @@ Held out (never tuned on): a mid-level full-stack Angular engineer in Newark, pl
 Engineer II"), career level mid. One list then split => each list on its own (+ `plain_title`, below): remote
 0.364 => 0.347, nearby 0.246 => 0.262; `place` alone 0.269 => 0.347 remote. The loss: each list placed pay
 among its own jobs only - remote and nearby pay apart (NYC offices pay more), so a remote job's pay was read
-against remote jobs alone. Pay now placed among every job (`score(ladder_of=)`): remote 0.415, nearby 0.283
+against remote jobs alone. Pay placed among every job: remote 0.415, nearby 0.283
 (senior 0.329 / 0.342 => 0.328 / 0.350, junior unchanged). Also tried, worse: the whole pool scored as one
 list (one freshness window, one employer spread) then split - senior remote 0.261, junior 0.627 / 0.581;
-no employer spread - junior nearby 0.544. A check on direction, one resume each - not a study.
+no employer spread - junior nearby 0.544. A check on direction, one resume each - not a study. Pay is not
+weighed now (#Fit first).
 
 ### Distance (2026-10-26)
 

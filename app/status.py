@@ -637,6 +637,14 @@ def _verdict(label_a: str, label_b: str, ga: list[dict], gb: list[dict]) -> str 
     return f"{label_a.capitalize()} vs {label_b}: no clear difference yet - {int(more_jobs)} more sent jobs would help."
 
 
+def _fit_when_sent(conn) -> dict[str, float]:
+    """Each sent job's fit as it was scored then: its match + title parts, evenly. Never the stored total -
+    what that total weighs changes between versions, so two totals do not compare."""
+    return {r["key"]: (r["match"] + r["title_fit"]) / 2 for r in conn.execute(
+        "SELECT key, match, title_fit FROM score_snapshots WHERE state = 'applied'"
+        " AND match IS NOT NULL AND title_fit IS NOT NULL")}
+
+
 def progress(conn, now: str | None = None) -> list[str]:
     """How the search is going, from what the user recorded. Never counts unsent jobs."""
     jobs = _sent_jobs(conn)
@@ -668,9 +676,8 @@ def progress(conn, now: str | None = None) -> list[str]:
             first[j["key"]] = (_days(found["first_fetched_at"], j["applied_at"]) <= FAST_DAYS) \
                 if found["first_fetched_at"] else None
             first[("staff", j["key"])] = None if found["staffing"] is None else bool(found["staffing"])
-    totals = {r["key"]: r["total"] for r in conn.execute(
-        "SELECT key, total FROM score_snapshots WHERE state = 'applied' AND total IS NOT NULL")}
-    mid = _median(list(totals.values())) if totals else None
+    fit = _fit_when_sent(conn)
+    mid = _median(list(fit.values())) if fit else None
     tests = [
         ("applied within 3 days of first seen", "applied later",
          [j for j in steady if first.get(j["key"]) is True], [j for j in steady if first.get(j["key"]) is False]),
@@ -681,9 +688,9 @@ def progress(conn, now: str | None = None) -> list[str]:
          [j for j in steady if kind[j["key"]] == "list"], [j for j in steady if kind[j["key"]] == "pasted"]),
     ]
     if mid is not None:
-        tests.append(("higher-scored jobs", "lower-scored jobs",
-                      [j for j in steady if j["key"] in totals and totals[j["key"]] > mid],
-                      [j for j in steady if j["key"] in totals and totals[j["key"]] <= mid]))
+        tests.append(("better-fit jobs", "weaker-fit jobs",
+                      [j for j in steady if j["key"] in fit and fit[j["key"]] > mid],
+                      [j for j in steady if j["key"] in fit and fit[j["key"]] <= mid]))
     verdicts = [v for t in tests if (v := _verdict(*t))]
     if not verdicts:  # no comparison has jobs on both sides yet
         got = sum(1 for j in steady if j["reply_at"])
