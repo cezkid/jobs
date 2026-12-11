@@ -1221,7 +1221,7 @@ def main() -> None:
                     " hourly (22/hr) - all open + last 7 days, before the thin-week relax, to say before saving it")
     ap.add_argument("--hide-unlisted", action="store_true", help="with --pay-floor: no pay listed hides too")
     ap.add_argument("--best", action="store_true", help="Today page's 'Best to apply next' order: open jobs not"
-                    " acted on, resume match, asks, pay, where, freshness (app/best.py)")
+                    " acted on, best fit for their resume first, then where and freshness (app/best.py)")
     ap.add_argument("--where", choices=["remote", "nearby"], help="with --best: one of Today's two lists"
                     " (remote jobs, or jobs near them), in its own order")
     ap.add_argument("--gaps", action="store_true", help="what open jobs ask that the resume doesn't show, counted"

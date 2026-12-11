@@ -226,8 +226,9 @@ rank:
   staffing: lower
   # company spanning this many enrichment categories -> printed by `rank --suspects`
   suspect_min_categories: 5
-  # "Best to apply next" (app/best.py): Today page, chat brief, morning email order. Each factor
-  # scores 0-1, weighted mean, less `demerit` per rank demerit. Why + basis: app/docs/jobs/best-next.md
+  # "Best to apply next" (app/best.py): Today page, chat brief, morning email order. Fit leads: each
+  # factor scores 0-1, weighted mean, less `demerit` per demerit. Pay is said in the why line,
+  # never weighed; how much a posting asks is not weighed either. Why + basis: app/docs/jobs/best-next.md
   best_next:
     # share of the posting's required asks their resume backs (word overlap, years, degree);
     # weighs most - an ask they can't show is where most applications stop
@@ -251,14 +252,6 @@ rank:
     # 2026-10-23, 826 live front-end rows, AI-rated: senior top-10 nDCG remote 0.205 => 0.329, nearby
     # 0.314 => 0.342; junior unchanged; 0.3-0.7 the same. Only when software_kinds is set
     plain_title: 0.6
-    # fewer asks scores higher: required asks + lead/manage duties (each twice; once for a leader), full marks at
-    # asks_light or fewer, none at asks_heavy (2026-10-04, 944 live US rows, 7 occupations: 449
-    # list required asks, median 7, top tenth 12+, 14 at 16+); a level 2+ rungs above career_level halves it
-    asks: 0.15
-    asks_light: 8
-    asks_heavy: 16
-    # place among the listed pay of the jobs scored; under salary_floor_usd halves it; not listed 0.25
-    pay: 0.2
     # their own where-first order (passes): first tier 1, last 0
     where: 0.15
     # Today's two lists (remote, nearby) read `where` as place in place of it: a remote job open to where
@@ -286,7 +279,7 @@ rank:
     # loses (0.92 => 0.84 / 0.95 => 0.82). 3 ties held out, 7 loses. null = every job in window order
     fresh_first: 5
     fresh_enough: 5
-    # taken off per demerit rank already counts (likely ghost, level/hours mismatch, no sponsor,
+    # taken off per demerit: listed pay under salary_floor_usd, and each one rank already counts (likely ghost, level/hours mismatch, no sponsor,
     # clearance they can't hold, staffing firm - rank.demerits)
     demerit: 0.15
     # taken off per job from the same employer placed above it, so one employer doesn't fill the
