@@ -673,19 +673,32 @@ def test_open_names_job_finders_folder_with_the_file(tmp_path, monkeypatch):
     assert runs[0][-2:] == [str(cfg.ROOT), str(page.resolve())] and "-r" not in runs[0]
 
 
+# a loaded window claims late; stays under jobs.SHOW_CLAIM_WAIT
+LATE_CLAIM_S = 0.5
+# a window that never answers: no answer wait is needed
+SILENT_WINDOW_WAIT_S = 0.0
 POSTING = "https://boards.greenhouse.io/acme/jobs/123?gh_src=a%20b"
 
 
 class FakeWindow:
     """Job Finder's window as jobs.py sees it: claims each request by renaming it, as extension.js does."""
 
-    def __init__(self, root, clear_answer=None, show_answer=None):
+    def __init__(self, root, clear_answer=None, show_answer=None, claim_after_s=0.0):
         import jobs
+        self.claim_after_s, self.error = claim_after_s, None
         self.show_answer = {"ok": True} if show_answer is None else show_answer
         self.dir, self.opened, self.cleared, self.done = root / jobs.LINK_DIR, [], 0, None
         self.clear_answer = {"ok": True} if clear_answer is None else clear_answer
 
     def watch(self):
+        try:
+            self.serve()
+        except BaseException as e:  # raised in __exit__: a dead thread read as "the window claimed nothing"
+            self.error = e
+
+    def serve(self):
+        import jobs
+        self.done.wait(self.claim_after_s)
         while not self.done.is_set():
             for request in sorted(self.dir.glob("*.json")) if self.dir.exists() else []:
                 taken = request.with_name(request.name + ".taken")
@@ -693,20 +706,20 @@ class FakeWindow:
                     request.rename(taken)
                 except OSError:
                     continue
-                req = json.loads(taken.read_text(encoding="utf-8"))
-                taken.unlink()
+                req = json.loads(jobs.retry_busy(lambda: taken.read_text(encoding="utf-8")))
+                jobs.retry_busy(taken.unlink)
                 if req.get("do") == "clear-signins":
                     self.cleared += 1
                     if self.clear_answer != "silent":
                         temp = request.with_suffix(".done.tmp")
                         temp.write_text(json.dumps(self.clear_answer), encoding="utf-8")
-                        temp.rename(request.with_suffix(".done"))
+                        jobs.retry_busy(lambda: temp.rename(request.with_suffix(".done")))
                 elif req.get("do") == "show-files":
                     self.opened.append(req["files"])
                     if self.show_answer != "silent":
                         temp = request.with_suffix(".done.tmp")
                         temp.write_text(json.dumps(self.show_answer), encoding="utf-8")
-                        temp.rename(request.with_suffix(".done"))
+                        jobs.retry_busy(lambda: temp.rename(request.with_suffix(".done")))
                 else:
                     self.opened.append(req["url"])
             self.done.wait(0.01)
@@ -721,6 +734,9 @@ class FakeWindow:
     def __exit__(self, *exc):
         self.done.set()
         self.thread.join(5)
+        assert not self.thread.is_alive(), "fake window still scanning after 5 s"
+        if self.error:
+            raise self.error
 
 
 def link_setup(tmp_path, monkeypatch, running=True):
@@ -728,6 +744,8 @@ def link_setup(tmp_path, monkeypatch, running=True):
     import jobs
     monkeypatch.setattr(cfg, "ROOT", tmp_path)
     monkeypatch.setattr(launch, "vscode_running", lambda paths=None: running)
+    # a claim under suite load can pass the 2 s link wait; a window that claims costs no time
+    monkeypatch.setattr(jobs, "LINK_WAIT", jobs.SHOW_CLAIM_WAIT)
     browser = []
     monkeypatch.setattr(jobs.webbrowser, "open", lambda url: browser.append(url) or True)
     return jobs, browser
@@ -747,12 +765,9 @@ def test_open_link_nobody_takes_opens_the_browser_once(tmp_path, monkeypatch, ca
     # VS Code open on another folder, or a window w/o its browser: the link still opens, once,
     # and a late claim finds nothing (taken back) => never a second tab later
     jobs, browser = link_setup(tmp_path, monkeypatch)
-    jobs.open_for_user(POSTING, wait=0.2)
+    jobs.open_for_user(POSTING, wait=0)
     assert browser == [POSTING] and capsys.readouterr().out == f"{jobs.IN_BROWSER}\n"
     assert list((tmp_path / jobs.LINK_DIR).iterdir()) == []
-    with FakeWindow(tmp_path) as window:
-        pass
-    assert window.opened == []
 
 
 def test_open_link_with_vscode_closed_goes_straight_to_the_browser(tmp_path, monkeypatch, capsys):
@@ -835,12 +850,21 @@ def test_open_resume_and_posting_falls_back_to_code_when_the_window_cannot_show_
     # a window still on the extension from before (takes the request, shows nothing), one that
     # never answers, or one that couldn't open the file: the resume still opens, once, then the page
     jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch, version)
-    monkeypatch.setattr(jobs, "SHOW_WAIT", 0.3)
-    monkeypatch.setattr(jobs, "SHOW_CLAIM_WAIT", 0.3)
+    if answer == "silent":
+        monkeypatch.setattr(jobs, "SHOW_WAIT", SILENT_WINDOW_WAIT_S)
     with FakeWindow(tmp_path, show_answer=answer) as window:
         jobs.main()
     assert by_code == [str(resume.resolve())] and window.opened[-1] == POSTING and browser == []
     assert window.opened[:-1] == ([] if version != "0.38.0" else [[str(resume.resolve())]])
+    assert list((tmp_path / jobs.LINK_DIR).iterdir()) == []
+
+
+def test_window_that_claims_late_still_shows_the_files(tmp_path, monkeypatch):
+    # under suite load a claim came past a cut 0.3 s claim wait: the files then opened by `code`
+    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch)
+    with FakeWindow(tmp_path, claim_after_s=LATE_CLAIM_S) as window:
+        assert jobs.show_in_window([str(resume)])
+    assert window.opened == [[str(resume.resolve())]] and by_code == []
 
 
 def test_one_file_or_one_link_opens_as_before(tmp_path, monkeypatch):
@@ -932,8 +956,8 @@ def test_clear_signins_runs_in_the_window_and_says_so_only_once_done(tmp_path, m
 ])
 def test_clear_signins_never_claims_a_clear_that_did_not_happen(tmp_path, monkeypatch, capsys, running, answer, said):
     jobs, browser = link_setup(tmp_path, monkeypatch, running=running)
-    with FakeWindow(tmp_path, answer) as window, pytest.raises(SystemExit) as stop:
-        jobs.clear_signins(wait=5, answer_wait=0.3)
+    with FakeWindow(tmp_path, clear_answer=answer) as window, pytest.raises(SystemExit) as stop:
+        jobs.clear_signins(wait=5, answer_wait=SILENT_WINDOW_WAIT_S if answer == "silent" else jobs.CLEAR_WAIT)
     assert str(stop.value).startswith(said) and capsys.readouterr().out == "" and browser == []
     assert window.cleared == int(running)
     assert not (tmp_path / jobs.LINK_DIR).exists() or list((tmp_path / jobs.LINK_DIR).iterdir()) == []
@@ -943,7 +967,7 @@ def test_clear_signins_window_without_its_browser_takes_nothing(tmp_path, monkey
     # VS Code before 1.109 leaves every request alone (extension.js takeLink) => taken back
     jobs, _ = link_setup(tmp_path, monkeypatch)
     with pytest.raises(SystemExit) as stop:
-        jobs.clear_signins(wait=0.2)
+        jobs.clear_signins(wait=0)
     assert str(stop.value).startswith("not cleared: ") and list((tmp_path / jobs.LINK_DIR).iterdir()) == []
 
 
@@ -1605,10 +1629,10 @@ def test_open_link_says_restart_when_the_window_runs_the_old_extension(tmp_path,
     # the old window has no link watcher => the browser, then why + how to finish the update
     jobs, browser = link_setup(tmp_path, monkeypatch)
     monkeypatch.setattr(launch, "window_behind", lambda: True)
-    jobs.open_for_user(POSTING, wait=0.2)
+    jobs.open_for_user(POSTING, wait=0)
     assert browser == [POSTING]
     assert capsys.readouterr().out == f"{jobs.IN_BROWSER}\n{launch.BEHIND}. {launch.RESTART_LINE}\n"
-    jobs.open_for_user(POSTING, outside=True, wait=0.2)  # asked for the browser => nothing to explain
+    jobs.open_for_user(POSTING, outside=True, wait=0)  # asked for the browser => nothing to explain
     assert capsys.readouterr().out == f"{jobs.IN_BROWSER}\n"
 
 
