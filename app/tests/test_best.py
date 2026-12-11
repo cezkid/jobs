@@ -78,34 +78,29 @@ def test_resume_languages_below_working_level_back_nothing(tmp_path, monkeypatch
     assert best.resume_facts(CONFIG, NOW.date())["languages"] == {"english", "spanish", "portuguese"}
 
 
-# a 15-line list of duties ranked like a 4-line one (owner: "some ask a lot")
-def test_heavy_asks_score_lower_and_say_so():
-    light = job("light", ["Excel", "Month-end close", "Reconciliations", "Journal entries"])
-    heavy = job("heavy", [f"Lead the {w} program" for w in "abcdefghijklmno"])
-    bn = CONFIG["rank"]["best_next"]
-    assert best.asks(light, CONFIG, bn)[0] == 1.0 and best.asks(heavy, CONFIG, bn)[0] == 0.0
-    assert order([heavy, light]) == ["light", "heavy"]
-    why = best.reasons(best.score([heavy], CONFIG, NOW, None)[0], CONFIG, NOW)
-    assert "Asks a lot: 15 requirements, 15 to lead or manage" in why
-
-
-# a head of HR saw every director posting called heavy for asking them to lead - leading is the job
-def test_leader_lead_duties_count_once():
-    posting = job("vp", [f"Lead the {w} program" for w in "abcdefghij"])
-    bn = CONFIG["rank"]["best_next"]
-    leader = cfg.merge(CONFIG, {"rank": {"career_level": "leader"}})
-    assert best.asks(posting, CONFIG, bn)[1:] == (10, 10) and best.asks(posting, CONFIG, bn)[0] == 0.0
-    assert best.asks(posting, leader, bn) == (0.75, 10, 0)
-    assert "to lead or manage" not in best.reasons(best.score([posting], leader, NOW, None)[0], leader, NOW)
+# a well-paid or short posting sat above one their resume fit better (owner 2026-12-11: best fit first)
+def test_fit_outranks_pay_and_a_short_ask_list():
+    f = facts()
+    near_fit = STRONG[:4] + WEAK[:1]
+    paid = job("a_paid", near_fit, salary_min=400000, salary_max=400000, salary_currency="USD", salary_period="year")
+    # the long posting's extra lines are ones no resume answers: its fit is still 5 of 5
+    long_fit = job("z_long", STRONG + [f"Ability to travel up to {n}%" for n in range(10, 21)])
+    assert best.match(long_fit, f)[1] == (5, 5) and best.match(paid, f)[1] == (4, 5)
+    assert order([paid, long_fit], f) == ["z_long", "a_paid"]
+    assert order([job("a_short", near_fit), long_fit], f) == ["z_long", "a_short"]
+    assert "Asks a lot" not in best.reasons(best.score([long_fit], CONFIG, NOW, f)[0], CONFIG, NOW)
 
 
 # a level far above theirs listed as an easy pick
-def test_seniority_two_rungs_up_halves_asks():
+def test_seniority_two_rungs_up_sorts_lower_and_says_so():
     config = cfg.merge(CONFIG, {"rank": {"career_level": "mid"}})
-    bn = config["rank"]["best_next"]
-    lead, senior = job("lead", ["Excel"], seniority="director"), job("senior", ["Excel"], seniority="senior")
-    assert best.asks(lead, config, bn)[0] == 0.5 and best.asks(senior, config, bn)[0] == 1.0
+    lead, senior = (job(s, ["Excel"], seniority=level, title="Accountant") for s, level in (("a_lead", "director"), ("b_senior", "senior")))
+    assert order([lead, senior], config=config) == ["b_senior", "a_lead"]
     assert "director level, above yours" in best.reasons(best.score([lead], config, NOW, None)[0], config, NOW)
+    # a title rank already reads as above their level counts once
+    titled = job("t", ["Excel"], seniority="director", title="Director of Accounting")
+    assert rank.mismatches(titled, config["rank"]) == ["title above your level"]
+    assert best.sorts_lower(titled, config, None) == 0 and best.sorts_lower(lead, config, None) == 1
 
 
 # their "remote first" ignored: an onsite job topped the list
@@ -136,8 +131,7 @@ def test_fresh_beats_twenty_days_old():
 # top picks 5-7 days old while 19 went up in the last day (owner 2026-10-08): last day first,
 # widened only when it holds too few
 def test_last_day_first_widens_when_too_few():
-    pay = dict(salary_min=250000, salary_max=250000, salary_currency="USD", salary_period="year")
-    week = [job(f"week{i}", STRONG, days=6, **pay) for i in range(5)]
+    week = [job(f"week{i}", STRONG, days=6) for i in range(5)]
     day = [job(f"day{i}", days=1) for i in range(5)]
     assert order(week + day, facts())[:5] == [f"day{i}" for i in range(5)]
     # only 2 from the last day: widen to 2, 3, 5, 7 days until 5 => the strong week-old ones join, by score
@@ -147,11 +141,11 @@ def test_last_day_first_widens_when_too_few():
     assert best.windows(day + [job("undated", posted_at=None)], NOW, [1, 2], 5)["undated"] == 1
 
 
-# pay below their floor ranked like pay above it
-def test_pay_higher_first_floor_halves():
+# pay below their floor ranked like pay above it; higher pay never leads (2026-12-11)
+def test_pay_under_their_floor_sorts_lower_and_higher_pay_never_leads():
     pay = lambda lo: dict(salary_min=lo, salary_max=lo, salary_currency="USD", salary_period="year")
-    hi, mid, low, none = job("hi", **pay(150000)), job("mid", **pay(90000)), job("low", **pay(40000)), job("none")
-    assert order([none, low, mid, hi]) == ["hi", "mid", "none", "low"]
+    low, none, mid, hi = job("a_low", **pay(40000)), job("b_none"), job("c_mid", **pay(90000)), job("d_hi", **pay(150000))
+    assert order([hi, mid, none, low]) == ["b_none", "c_mid", "d_hi", "a_low"]
     assert "(below your pay)" in best.reasons(best.score([low], CONFIG, NOW, None)[0], CONFIG, NOW)
 
 
@@ -618,17 +612,6 @@ def test_plain_software_title_whose_asks_never_name_their_kind_sinks():
          "years": 8, "degree": None}
     scored = {j["public_slug"]: j["best_parts"]["title"] for j in best.score([backend, react], config, NOW, f)}
     assert scored == {"be": 0.6, "fe": 1.0}
-
-
-# each list placed pay among its own jobs only: a remote job paying less than every nearby one read as
-# top pay (2026-10-23, held-out resume: remote top-10 nDCG 0.347 => 0.415 w/ pay placed among all jobs)
-def test_two_lists_place_pay_among_every_job():
-    paid = lambda slug, low, **o: job(slug, salary_min=low, salary_max=low, salary_currency="USD", salary_period="year", **o)
-    near = dict(tier="local", work_mode="onsite", cities=["Springfield"], location="Springfield, IL")
-    jobs = [paid("r", 120000), paid("n1", 180000, **near), paid("n2", 200000, **near)]
-    lists = best.lists(jobs, CONFIG, NOW, None)
-    assert lists["remote"][0]["best_parts"]["pay"] == 0.0
-    assert [j["best_parts"]["pay"] for j in lists["nearby"]] == [1.0, 0.5]
 
 
 def test_a_copy_of_a_posting_acted_on_under_another_name_sinks_and_says_so(conn):
