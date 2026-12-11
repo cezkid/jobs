@@ -60,9 +60,10 @@ What the user double-clicks to open Job Finder. Art = `app/install/icon.svg` (ma
 - Launch (`ensure_windows_icon`): shortcuts made before 2026-10-03 (VS Code's icon, console in
   front) re-pointed by hidden powershell, only when shortcut's target = this install's
   `start-windows.bat`; missing shortcut never recreated. Old name `Job Finder.lnk` (before
-  2026-09-26) re-pointed too + renamed to `CEZ Job Finder.lnk` unless that exists. Done =>
-  `.data/desktop-icon-refreshed` holds script run; script change or moved install => runs once
-  more; failed run retried next launch.
+  2026-09-26) re-pointed too + renamed to `CEZ Job Finder.lnk`; when that name already opens this
+  install, the old one is deleted (one icon). One aimed at another copy stays as is. Script ran
+  without error => `.data/desktop-icon-refreshed` holds it; a changed script runs once more; a
+  failed run is retried next launch. A moved install skips the shortcut (its target is the old place).
 - Taskbar + running window show VS Code's icon (its AppUserModelID `Microsoft.VisualStudioCode`):
   only the Desktop shortcut carries the brand, as on Mac.
 - Morning notification (Windows): toast names + pictures the app whose AppUserModelID it carries.

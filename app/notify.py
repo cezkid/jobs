@@ -43,7 +43,7 @@ def toast_xml(title: str, body: str) -> str:
 
 
 def windows_script(title: str, body: str, ours: str = POWERSHELL_APP_ID) -> str:
-    xml = toast_xml(title, body).replace("'", "''")
+    xml = autorun.ps_single_quoted_body(toast_xml(title, body))
     return f"""$ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null

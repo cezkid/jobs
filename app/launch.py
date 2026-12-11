@@ -835,20 +835,29 @@ def ensure_schedule() -> None:
 OLD_DESKTOP_NAME = "Job Finder"  # installs before 2026-09-26
 
 
-def windows_shortcut_script(launcher: Path = WINDOWS_LAUNCHER, icon: Path = WINDOWS_ICON) -> str:
-    launcher, icon = (str(v).replace("'", "''") for v in (launcher, icon))
-    # missing shortcut stays missing; one aimed elsewhere (another copy) is not ours.
-    # Old name renamed to ours unless ours exists => one icon, never two
+def windows_shortcut_script(launcher: Path = WINDOWS_LAUNCHER, icon: Path = WINDOWS_ICON,
+                            desktop: Path | None = None) -> str:
+    import shortcut
+    launcher, icon = (autorun.ps_single_quoted_body(v) for v in (launcher, icon))
+    desk = "[Environment]::GetFolderPath('Desktop')" if desktop is None else f"'{autorun.ps_single_quoted_body(desktop)}'"
+    # missing shortcut stays missing; one aimed elsewhere (another copy) is not ours. Old name:
+    # renamed to ours, or deleted when ours also opens this install - one icon
     return f"""$ErrorActionPreference = 'Stop'
-$desk = [Environment]::GetFolderPath('Desktop')
+$desk = {desk}
 $new = Join-Path $desk '{cfg.NAME}.lnk'
+$shell = New-Object -ComObject WScript.Shell
 foreach ($name in @('{cfg.NAME}.lnk', '{OLD_DESKTOP_NAME}.lnk')) {{
     $p = Join-Path $desk $name
-    if (-not (Test-Path -LiteralPath $p)) {{ continue }}
-    $l = (New-Object -ComObject WScript.Shell).CreateShortcut($p)
+    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {{ continue }}
+    $l = $shell.CreateShortcut($p)
     if ($l.TargetPath -ne '{launcher}') {{ continue }}
+    if ($p -ne $new -and (Test-Path -LiteralPath $new -PathType Leaf) -and $shell.CreateShortcut($new).TargetPath -eq '{launcher}') {{
+        Remove-Item -LiteralPath $p -Force
+        continue
+    }}
+    Set-ItemProperty -LiteralPath $p -Name IsReadOnly -Value $false
     $l.IconLocation = '{icon},0'
-    $l.WindowStyle = 7
+    $l.WindowStyle = {shortcut.SHOW_MINIMIZED}
     $l.Save()
     if ($p -ne $new -and -not (Test-Path -LiteralPath $new)) {{ Rename-Item -LiteralPath $p -NewName '{cfg.NAME}.lnk' }}
 }}
@@ -856,14 +865,20 @@ foreach ($name in @('{cfg.NAME}.lnk', '{OLD_DESKTOP_NAME}.lnk')) {{
 
 
 def ensure_windows_icon(done: Path = WINDOWS_ICON_DONE, run=autorun.powershell) -> None:
-    # older installs: VS Code's icon, console over the screen, old name. Re-pointed by hidden
-    # powershell; marker holds the script run => script change or moved install reruns it once
+    # older installs: VS Code's icon, console over the screen, old name. Fixed by hidden powershell;
+    # the marker holds the script that ran, so a changed script runs once more. Never stops a launch
     script = windows_shortcut_script()
-    if done.is_file() and done.read_text(encoding="utf-8") == script:
-        return
-    if run(script).returncode == 0:
-        done.parent.mkdir(parents=True, exist_ok=True)
-        done.write_text(script, encoding="utf-8")
+    try:
+        if done.read_text(encoding="utf-8") == script:
+            return
+    except (OSError, ValueError):
+        pass  # no marker, or one that can't be read: run again
+    try:
+        if run(script).returncode == 0:
+            done.parent.mkdir(parents=True, exist_ok=True)
+            done.write_text(script, encoding="utf-8")
+    except (OSError, ValueError):
+        pass
 
 
 def ensure_start_shortcut(path: Path | None = None) -> None:
