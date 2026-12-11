@@ -2,12 +2,15 @@ import importlib
 import inspect
 import json
 import pkgutil
+import subprocess
 import sys
+import time
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
+from chrome_process import CHROME_POLL_S, DEVTOOLS_ANSWER_S, headless_chrome
 
 from apply import browser, form, questions, systems
 from apply.systems import adp, ashby, bamboohr, breezy, greenhouse, icims, jazzhr, lever, loxo, manatal, oracle, paycom, paylocity, smartrecruiters, teamtailor, ukg, workable, workday, zoho
@@ -929,6 +932,10 @@ def test_another_profiles_chrome_is_never_closed(tmp_path, monkeypatch):
 
 # the watcher (browser.watch) runs on a Mac only: it locks w/ fcntl, which Windows lacks
 MAC_WATCHER = pytest.mark.skipif(sys.platform == "win32", reason="Mac-only Chrome watcher (fcntl)")
+TEST_WATCH_POLL_S = 0.5
+TEST_WATCH_IDLE_POLLS = 2
+WATCHER_QUIT_S = 15
+TAB_COUNT_S = 10
 
 
 def watch_files(monkeypatch, tmp_path):
@@ -1002,39 +1009,33 @@ def test_watcher_starts_on_mac_only_and_once(tmp_path, monkeypatch):
 @MAC_WATCHER
 @pytest.mark.loopback
 def test_real_chrome_left_with_no_tab_is_quit(tmp_path, monkeypatch):
-    import subprocess
-    import time
-    try:
-        exe = browser.chrome()
-    except SystemExit:
-        pytest.skip("Chrome not installed")
     profile = tmp_path / "apply-browser"
     profile.mkdir()
     monkeypatch.setattr(browser, "PROFILE", profile)
     monkeypatch.setattr(browser, "PORT_FILE", profile / "job-finder-port")
     monkeypatch.setattr(browser, "WATCH_FILE", profile / "job-finder-watch")
-    port = browser.free_port()
-    proc = subprocess.Popen([exe, "--headless=new", f"--remote-debugging-port={port}", f"--user-data-dir={profile}",
-                             "--no-first-run", "--no-default-browser-check", "about:blank"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        deadline = time.monotonic() + 30
-        while not browser.answers(port):
-            if time.monotonic() > deadline:
-                pytest.skip("Chrome didn't start")
-            time.sleep(0.2)
-        assert browser.windows(port) == 1
-        for t in browser.httpx.get(f"http://127.0.0.1:{port}/json/list", timeout=5).json():
+    # a fixed port: the watcher reads it off Chrome's command line (browser.running); 0 there never answers
+    with headless_chrome(profile, browser.free_port()) as (proc, port):
+        wait_for_tabs(port, 1)
+        for t in browser.httpx.get(f"http://127.0.0.1:{port}/json/list", timeout=DEVTOOLS_ANSWER_S).json():
             if t["type"] == "page":
-                browser.httpx.get(f"http://127.0.0.1:{port}/json/close/{t['id']}", timeout=5)
+                browser.httpx.get(f"http://127.0.0.1:{port}/json/close/{t['id']}", timeout=DEVTOOLS_ANSWER_S)
+        wait_for_tabs(port, 0)
         real_restart, closed = browser.restart, []
         monkeypatch.setattr(browser, "restart", lambda: (closed.append(True), real_restart()))
-        browser.watch(poll_s=0.5, idle_polls=2)
+        browser.watch(poll_s=TEST_WATCH_POLL_S, idle_polls=TEST_WATCH_IDLE_POLLS)
         assert closed, "Chrome quit by itself: nothing measured"
-        proc.wait(15)
-    finally:
-        if proc.poll() is None:
-            proc.kill()
+        try:
+            proc.wait(WATCHER_QUIT_S)
+        except subprocess.TimeoutExpired:
+            pytest.fail(f"the watcher's restart did not quit Chrome in {WATCHER_QUIT_S} s")
+
+
+def wait_for_tabs(port: int, count: int):
+    deadline = time.monotonic() + TAB_COUNT_S
+    while (seen := browser.windows(port)) != count:
+        assert time.monotonic() < deadline, f"Chrome shows {seen} tabs after {TAB_COUNT_S} s, not {count}"
+        time.sleep(CHROME_POLL_S)
 
 
 def test_fill_uploads_the_pdf_from_where_its_folder_is_now(tmp_path, monkeypatch):
