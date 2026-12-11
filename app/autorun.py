@@ -41,8 +41,20 @@ def label(at: list[tuple[int, int]]) -> str:
     return " ".join(f"{h:02d}:{m:02d}" for h, m in at)
 
 
+# PowerShell ends a '...' string at any of these, not only ASCII ' (a typographic one in a job title broke the toast)
+PS_SINGLE_QUOTES = "'\u2018\u2019\u201a\u201b"
+
+
+def ps_single_quoted_body(value: object) -> str:
+    """Text safe between '...' in a PowerShell script: every quote PowerShell ends on is doubled."""
+    text = str(value)
+    for quote in PS_SINGLE_QUOTES:
+        text = text.replace(quote, quote * 2)
+    return text
+
+
 def windows_script(uvw: str, root: Path, at: list[tuple[int, int]]) -> str:
-    uvw, root = (str(v).replace("'", "''") for v in (uvw, root))
+    uvw, root = (ps_single_quoted_body(v) for v in (uvw, root))
     triggers = ", ".join(f"(New-ScheduledTaskTrigger -Daily -At '{h:02d}:{m:02d}')" for h, m in at)
     # pythonw + uvw => no console window flashes at run time
     return f"""$ErrorActionPreference = 'Stop'

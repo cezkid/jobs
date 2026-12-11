@@ -2,13 +2,16 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import unquote
 
 import pytest
 
+import autorun
 import cfg
 import launch
+import shortcut
 import vscode_ext
 import notify
 
@@ -572,12 +575,13 @@ def test_copilot_window_gets_its_chat_sidebar_without_claude(tmp_path, monkeypat
 def test_windows_shortcut_refresh_only_touches_this_installs_shortcut():
     # re-pointing a shortcut to another copy (or making a new one) would leave two icons / wrong app
     script = launch.windows_shortcut_script(launch.WINDOWS_LAUNCHER, launch.WINDOWS_ICON)
-    guard = f"if ($l.TargetPath -ne '{launch.WINDOWS_LAUNCHER}') {{ exit 0 }}"
-    assert "if (-not (Test-Path -LiteralPath $p)) { exit 0 }" in script
+    guard = f"if ($l.TargetPath -ne '{launch.WINDOWS_LAUNCHER}') {{ continue }}"
+    assert "if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }" in script
     assert guard in script
     assert script.index("Test-Path") < script.index(guard) < script.index("IconLocation") < script.index("$l.Save()")
+    assert script.index("$l.Save()") < script.index("Rename-Item")
     assert f"$l.IconLocation = '{launch.WINDOWS_ICON},0'" in script
-    assert "$l.WindowStyle = 7" in script
+    assert f"$l.WindowStyle = {shortcut.SHOW_MINIMIZED}" in script
     assert f"'{cfg.NAME}.lnk'" in script
     assert "TargetPath =" not in script and "CreateShortcut($p)" in script
 
@@ -588,6 +592,16 @@ def test_windows_shortcut_path_with_apostrophe_stays_quoted():
                                             PureWindowsPath(r"C:\Users\O'Brien\jobs\icon.ico"))
     assert r"'C:\Users\O''Brien\jobs\start.bat'" in script
     assert r"'C:\Users\O''Brien\jobs\icon.ico,0'" in script
+    curly = launch.windows_shortcut_script(PureWindowsPath("C:\\Users\\O\u2019Brien\\start.bat"), launch.WINDOWS_ICON)
+    assert "'C:\\Users\\O\u2019\u2019Brien\\start.bat'" in curly
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell + WScript.Shell")
+def test_ps_single_quoted_body_reads_back_unchanged_in_powershell():
+    # PowerShell ends '...' at a typographic quote too: a typographic one in a job title broke the toast
+    text = "O'Brien \u2018a\u2019 \u201ab\u201b"
+    out = autorun.powershell(f"[Console]::OutputEncoding = [Text.Encoding]::UTF8; '{autorun.ps_single_quoted_body(text)}'")
+    assert out.returncode == 0 and out.stdout.strip() == text
 
 
 def test_windows_icon_refreshed_once_retried_after_failure(tmp_path):
@@ -605,6 +619,70 @@ def test_windows_icon_refreshed_once_retried_after_failure(tmp_path):
     launch.ensure_windows_icon(done, run)
     assert done.exists() and len(runs) == 2
     assert runs[0] == launch.windows_shortcut_script()
+
+
+def test_windows_icon_reruns_when_script_changed(tmp_path):
+    # marker from older script (no old-name pass) left "Job Finder" on VS Code's icon
+    runs = []
+    done = tmp_path / "desktop-icon-refreshed"
+    done.write_text("")
+    launch.ensure_windows_icon(done, lambda s: runs.append(s) or type("R", (), {"returncode": 0}))
+    assert len(runs) == 1 and done.read_text(encoding="utf-8") == runs[0]
+
+
+def test_windows_icon_marker_unreadable_never_stops_the_launch(tmp_path):
+    done = tmp_path / "desktop-icon-refreshed"
+    done.write_bytes(b"\xff")
+    launch.ensure_windows_icon(done, lambda s: type("R", (), {"returncode": 0}))
+    assert done.read_text(encoding="utf-8") == launch.windows_shortcut_script()
+
+
+def make_lnks(links):
+    q = autorun.ps_single_quoted_body
+    script = "$shell = New-Object -ComObject WScript.Shell\n"
+    for path, target, read_only in links:
+        script += f"$l = $shell.CreateShortcut('{q(path)}'); $l.TargetPath = '{q(target)}'; $l.Save()\n"
+        if read_only:
+            script += f"Set-ItemProperty -LiteralPath '{q(path)}' -Name IsReadOnly -Value $true\n"
+    assert autorun.powershell(script).returncode == 0
+
+
+def lnk_states(paths):
+    q = autorun.ps_single_quoted_body
+    script = "$shell = New-Object -ComObject WScript.Shell\n" + "".join(
+        f"$l = $shell.CreateShortcut('{q(path)}'); \"$($l.TargetPath)|$($l.IconLocation)|$($l.WindowStyle)\"\n"
+        for path in paths)
+    return [line.split("|") for line in autorun.powershell(script).stdout.split("\n") if line.strip()]
+
+
+@pytest.mark.gui
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell + WScript.Shell")
+def test_windows_shortcut_script_on_a_real_desktop(tmp_path):
+    # installs before 2026-09-26 named it "Job Finder" and kept VS Code's logo; a reinstall added
+    # "CEZ Job Finder" next to it => two icons
+    ours, other = r"C:\jobs\start-windows.bat", r"C:\Windows\notepad.exe"
+    cases = {"old only": [("Job Finder", ours, True)],
+             "both ours": [("Job Finder", ours, False), (cfg.NAME, ours, False)],
+             "new name other copy": [("Job Finder", ours, False), (cfg.NAME, other, False)],
+             "old other copy": [("Job Finder", other, False)]}
+    desks = {case: tmp_path / case.replace(" ", "-") / "O'Desk" for case in cases}
+    for desk in desks.values():
+        desk.mkdir(parents=True)
+    make_lnks([(desks[case] / f"{name}.lnk", target, read_only)
+               for case, links in cases.items() for name, target, read_only in links])
+    run = autorun.powershell("".join(launch.windows_shortcut_script(PureWindowsPath(ours), launch.WINDOWS_ICON, desk)
+                                     for desk in desks.values()))
+    assert run.returncode == 0, run.stderr
+    for case in "old only", "both ours":
+        assert sorted(p.name for p in desks[case].iterdir()) == [f"{cfg.NAME}.lnk"], case
+    mixed = desks["new name other copy"]
+    assert sorted(p.name for p in mixed.iterdir()) == sorted([f"{cfg.NAME}.lnk", "Job Finder.lnk"])
+    branded = [ours, f"{launch.WINDOWS_ICON},0", str(shortcut.SHOW_MINIMIZED)]
+    old_only, mixed_old, mixed_new, other_old = lnk_states([
+        desks["old only"] / f"{cfg.NAME}.lnk", mixed / "Job Finder.lnk", mixed / f"{cfg.NAME}.lnk",
+        desks["old other copy"] / "Job Finder.lnk"])
+    assert old_only == branded and mixed_old == branded and mixed_new[0] == other
+    assert other_old == [other, ",0", "1"]
 
 
 def test_scratch_vscode_keeps_every_path_and_call_off_the_owners(tmp_path, monkeypatch):
