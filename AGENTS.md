@@ -418,7 +418,8 @@ about list`). Rules + basis: `app/docs/about-me.md`.
 - Read one kind, for its use only: `about read goals` before tailoring + interview practice;
   `never_mention` before any resume, letter, form answer, email; `voice` for a letter or
   follow-up's wording (never a reason or fact - the letter's "why" stays their sentence);
-  `workplace` + sensitive `values` / `personal` ONLY when they ask if a job or company fits.
+  `workplace` + sensitive `values` / `personal` ONLY when they ask if a job or company fits them
+  (its values, its workplace). "Does my resume fit job 12?" = the fit read (`job-fit`): resume details only.
   Never into a resume, form or letter; never to the job search.
 - Fit question: posting text + their notes; say what the posting says and what it doesn't. Never
   a company's politics, religion or ethics from your own memory - say you can't check that. Their

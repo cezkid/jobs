@@ -7,7 +7,7 @@ no resume. Code: `app/resume/jobfit.py`. Skill route: `job-find` step 5.
 ## Why it exists
 
 The Best lists order jobs by word match (`best-next.md`). Word match is an estimate for order. It
-agrees with an AI judge on 0.74-0.77 of ask lines (measured 2026-10-12, 540 lines). It is not a
+agrees with an AI judge on 0.765 of ask lines (measured 2026-10-12, 540 lines). It is not a
 basis for a person to drop or keep one job. The fit read is that basis: an AI judges each ask
 against cited resume lines, and code checks the judgement and counts the result.
 
@@ -44,7 +44,7 @@ Code counts. The AI never picks the label.
 - Counted asks: weight `must` or `matters`, and shown is not `cant_tell`.
 - Backed share = (`yes` + `PARTLY_COUNTS` x `partly`) / counted.
 - "most": share at or over `MOST_SHARE`, more than half of the counted asks are `yes`, and no
-  `must` is missing. First live read (2026-12-11, one full-stack posting, the owner's resume): 4
+  `must` is missing. First live read (2026-12-11, one full-stack posting): 4
   `yes` and 4 `partly` of 9 gave "most ... 4 of 9" before the half rule. The sentence did not agree with its count.
 - "few": share under `FEW_SHARE`, or `MUSTS_MISSING_FEW` musts are missing.
 - "some": all other cases. No counted ask: "too little to tell".
@@ -75,11 +75,10 @@ User text promises nothing about replies.
 
 | Source | Kind | Finding | Limit |
 |---|---|---|---|
-| LinkedIn + Censuswide, 2025, 8,035 HR professionals, asked 2024-11-28 to 2024-12-18 ([press release](https://news.linkedin.com/2025/talent-campaign-b2b-press-release)) | Vendor survey | 73% said fewer than half of the applications they receive meet all listed criteria | Opinion of recruiters, asked by a platform. Says nothing about replies |
-| Belot, Kircher, Muller, IZA DP 10068 (2016), Review of Economic Studies (2019) ([abstract](https://www.iza.org/publications/dp/10068)) | Small study, field experiment | A tool that suggested more occupations "significantly increases their job interviews" | Abstract gives no number. It supports a wider search for people who searched narrowly, the opposite direction |
-| TalentWorks, 2018, reported by [CNBC](https://www.cnbc.com/2018/12/12/matching-half-of-a-jobs-requirements-might-still-get-you-an-interview.html) | Vendor data, second hand | Applicants who matched about half of the requirements had interview odds near those who matched most | Primary post not read. Press reports give different thresholds. Not used as a basis |
+| LinkedIn + Censuswide, 2025, 8,035 HR professionals, asked 2024-11-28 to 2024-12-18 ([press release](https://news.linkedin.com/2025/talent-campaign-b2b-press-release)) | Vendor survey | 73% said less than half of the job applications they receive meet all of the criteria listed | Opinion of recruiters, asked by a platform. Says nothing about replies |
+| Belot, Kircher, Muller, IZA DP 10068 (2016), Review of Economic Studies (2019) ([abstract](https://www.iza.org/publications/dp/10068)) | Small study, field experiment | People shown other occupations and jobs searched wider and got more job interviews. The effect was strongest for people who searched narrowly | Abstract gives no number. It supports a wider search, the opposite direction |
 
-Not found: a peer-reviewed study of callbacks by requirement match; a peer-reviewed study of
+Not found: a study of callbacks by requirement match that we could read at its source; a peer-reviewed study of
 resume tailoring and callbacks; offers per application by volume.
 
 ## Limits

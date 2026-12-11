@@ -87,7 +87,8 @@ missing -> `job-setup` skill instead.
    "Is job 12 worth my time?" / "how well do I fit job 12?" -> the fit read: `uv run app/jobs.py job-fit prepare 12`
    (a link works; pasted text: `job-fit posting "<file>" --url "<link>"` first), do the printed task yourself, run the
    check it prints, then say its lines in plain words: what their resume backs, what is missing, the pay and place
-   line. It makes no job folder and no resume. Never a number score, never what the employer will do, never "apply"
+   line. It makes no job folder and no resume (a resume for a pasted posting after it: `tailor prepare --posting "<same file>"`,
+   never by its number). Never a number score, never what the employer will do, never "apply"
    or "skip" from you - their call. Resume details only: never `about read values` / `workplace` / `personal` here
    (`AGENTS.md` #About me). Check prints STOP -> pass its lines on word for word. Why + basis: `app/docs/jobs/fit-read.md`.
    "What do jobs ask that my resume doesn't show?" -> `uv run app/jobs.py rank --gaps`: per kind (licence,
