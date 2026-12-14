@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 import pytest
 from chrome_process import CHROME_POLL_S, DEVTOOLS_ANSWER_S, headless_chrome
 
-from apply import browser, form, questions, systems
+from apply import answers, browser, form, questions, systems
 from apply.systems import adp, ashby, bamboohr, breezy, greenhouse, icims, jazzhr, lever, loxo, manatal, oracle, paycom, paylocity, smartrecruiters, teamtailor, ukg, workable, workday, zoho
 
 CONTACT = {"name": "Ada King Lovelace", "email": "ada@example.com", "phone": "555-0100",
@@ -844,27 +844,46 @@ def test_ukg_form_questions_asked_not_guessed():
 
 def test_address_box_known_by_its_whole_title_in_the_applicants_own_block_only():
     key = questions.address_key
-    titles = ("Country", "State / Province", "County", "City", "Postal Code")
-    assert [key(t, "choice", "Address") for t in titles] == ["country", "state", "county", "city", "zip"]
-    assert key("Address Line 1", "text", "Contact Information") == "street"
+    titles = ("Country", "State / Province", "City", "Postal Code")
+    assert [key(t, "choice", "Address") for t in titles] == ["country", "state", "city", "zip"]
+    assert key("Address Line 1", "text", "Home address:") == "street"
+    # a school's, an employer's or an earlier address, a phone's Country under the applicant's details
     for title, kind, section in (("Country", "choice", "Education"), ("City", "text", "Employer Address"),
+                                 ("City", "text", "Previous Address"), ("State", "choice", "Mailing Address"),
+                                 ("Country", "choice", "Personal Details"), ("Country", "choice", "Contact Information"),
                                  ("State", "choice", "Emergency Contact"), ("Country", "choice", ""),
                                  ("State of residence", "text", "Address"), ("Address Line 2", "text", "Address"),
-                                 ("Email Address", "email", "Contact Information"), ("Country", "yesno", "Address")):
+                                 ("County", "choice", "Address"), ("Country", "yesno", "Address")):
         assert key(title, kind, section) is None, (title, section)
 
 
 def test_saved_address_written_as_the_list_writes_it_country_only_for_a_us_state():
     home = {"home_address": {"city": "Riverton", "state": "Ohio", "zip": "04501"}}
     boxes = [q("State", "choice", key="state", options=["OH", "OK"]), q("Country", "choice", key="country"),
-             q("Country code", "choice", key="country", options=["USA", "CAN"]), q("County", key="county")]
-    assert [a["answer"] for a in questions.draft(boxes, CONTACT, config=home)] == ["OH", "United States", "USA", None]
-    home["home_address"]["state"] = "Ontario"
-    assert [a["answer"] for a in questions.draft(boxes, CONTACT, config=home)] == ["Ontario", None, None, None]
+             q("Country code", "choice", key="country", options=["usa", "CAN"]), q("County")]
+    assert [a["answer"] for a in questions.draft(boxes, CONTACT, config=home)] == ["OH", "United States", "usa", None]
+    # a 2-letter code can be another country's state, Puerto Rico its own country on a list: the country is asked
+    for state in ("Ontario", "WA", "Puerto Rico"):
+        home["home_address"]["state"] = state
+        assert [a["answer"] for a in questions.draft(boxes, CONTACT, config=home)] == [state, None, None, None], state
     assert questions.also_written("state", "oh") == ("Ohio",) and questions.also_written("city", "Ohio") == ()
-    # a box the page fills from another box's pick takes what the page puts there
-    (county,) = questions.draft([boxes[3] | {"follows": "Postal Code"}], CONTACT, config=home)
-    assert county["answer"] is True and county["source"].startswith(questions.PAGE_FILLS)
+    # no setting holds a country: the answer they gave on an earlier form still fills the box
+    said = [{"key": "country", "question": "Country", "answer": "Canada", "job": "Job 1", "company": "", "on": "2026-01-01"}]
+    assert questions.draft(boxes[1:2], CONTACT, config=home, saved=said)[0]["answer"] == "Canada"
+    assert answers.key(boxes[0]) is None and answers.key(boxes[1]) == "country"
+
+
+def test_box_the_page_fills_from_another_boxs_pick_takes_what_the_page_puts_there():
+    city, county = (q(t, "choice", key=k) | {"follows": "Postal Code"} for t, k in (("City", "city"), ("County", None)))
+    first = questions.draft([city, county], CONTACT)
+    assert [a["answer"] for a in first] == [True, True] and first[1]["source"].startswith(questions.PAGE_FILLS)
+    assert not questions.missing(first)
+    # a city saved after that prepare answers the box; the county stays the page's
+    home = {"home_address": {"city": "Riverton"}}
+    assert [a["answer"] for a in questions.draft([city, county], CONTACT, first, home)] == ["Riverton", True]
+    # where they live in their own words is theirs, whatever the page fills
+    lives = q("City of residence", "choice") | {"follows": "Postal Code"}
+    assert questions.blank(questions.draft([lives], CONTACT)[0]["answer"])
 
 
 def test_ukg_address_from_saved_home_address_only():

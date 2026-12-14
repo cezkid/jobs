@@ -342,7 +342,8 @@ def paste(slug: str) -> None:
     for a in data["questions"]:
         answer = a.get("answer")
         shown = upload if a["kind"] == "file" and answer is True else (
-            "(yours to answer on the page)" if questions.blank(answer) else ", ".join(answer) if isinstance(answer, list) else str(answer))
+            "(yours to answer on the page)" if questions.blank(answer) or answer is True
+            else ", ".join(answer) if isinstance(answer, list) else str(answer))
         # question = the employer's words, inert; answer = the user's, pasted as is
         out += [f"**{inert_md(a['title'])}**{' (required)' if a['required'] else ''}", "", shown, ""]
     path = folder / ANSWERS_FILE

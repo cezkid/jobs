@@ -46,6 +46,7 @@ IMPORT = re.compile(r"import your profile", re.I)
 ZIP = "postalCode"
 ADDRESS_ORDER = ("region2", ZIP, "city", "region1")
 # A zip pick fills these boxes. The delay of the real page is not measured: the wait stops at the first value.
+# Which tenants fill them is not measured either.
 ZIP_FILLS = ("city", "region1")
 ZIP_FILLS_S = 3
 SUBMIT = "submit"
@@ -158,12 +159,16 @@ def shows(q: dict, value: str) -> bool:
 
 
 def zip_filled(page, q: dict) -> str:
-    """The value that the page wrote into a box that follows the zip pick. '' if no value shows in ZIP_FILLS_S."""
+    """The value that the page wrote into a box that follows the zip pick. '' if the zip box is empty
+    (no pick: a value in the box is an older address), or if no value shows in ZIP_FILLS_S."""
     end = time.monotonic() + ZIP_FILLS_S
     while True:
         snap = page_only(dom.snapshot(page))
         hook = as_drawn(snap, q)["id"]
-        value = next((dom.norm(c["value"]) for c in snap["controls"] if c["hook"] == hook and c["visible"]), "")
+        shown = [c for c in snap["controls"] if c["visible"]]
+        if not any(dom.norm(c["value"]) for c in shown if c["name"] == ZIP):
+            return ""
+        value = next((dom.norm(c["value"]) for c in shown if c["hook"] == hook), "")
         if value or time.monotonic() >= end:
             return value
         page.wait_for_timeout(POLL_MS)
@@ -298,10 +303,11 @@ def fill(page, q: dict, resume_file: str | None) -> str:
     # a later step's ticks are in the page from the first step, not shown: never filled ahead
     if not c["visible"] and c["type"] != "file":
         return f"{LATER} on a later step of the form"
+    filled = zip_filled(page, q) if q.get("follows") else ""
     if q.get("follows") and q["answer"] is True:
-        return "ok" if zip_filled(page, q) else f"ASK the page left this box empty after the {q['follows']} pick - the user picks it"
+        return "ok" if filled else f"ASK the page fills this box from the {q['follows']} pick and it shows no value - the user picks it"
     # a list box that shows its answer (a zip pick fills City and County) is left alone
-    if c["control"] == "combobox" and shows(q, c["value"]):
+    if c["control"] == "combobox" and shows(q, filled or c["value"]):
         return "ok"
     result = dom.fill(page, live, resume_file, later=True, led=c["name"] == ZIP)
     if result == "ok" and c["type"] == "file" and IMPORT.search(f"{c['label']} {c['section']}"):

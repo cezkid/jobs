@@ -121,12 +121,12 @@ account_email: null
 
 # Home address application forms ask for (UKG requires it). Saved only when the user says to keep
 # it; never on the resume (full street address = privacy risk, no hiring value). null = asked.
-# A Country box gets "United States" if `state` is a US state. No county is saved: a form that asks for
-# one fills it from the zip, or the user is asked.
+# A Country box gets "United States" if `state` is the full name of a US state. No county is saved: the
+# user is asked, or the form fills it from the zip (Oracle).
 home_address:
   street: null
   city: null
-  # Full name ("Ohio"). A form list that holds 2-letter codes gets the code of this name.
+  # Full name ("Ohio"). A list of 2-letter codes gets the code of this name (lists the shared page filler fills).
   state: null
   # quoted: a ZIP starting with 0 would lose it as a number
   zip: null

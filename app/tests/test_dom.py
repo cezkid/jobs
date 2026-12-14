@@ -191,6 +191,7 @@ def test_fill_list_that_writes_a_home_address_answer_another_way(page):
     assert dom.fill(page, country | {"key": "country"}, None) == "ok"
     assert page.eval_on_selector("#country", "e => e.selectedOptions[0].text") == "United States"
     assert dom.holds(page, country | {"key": "country"}) and not dom.holds(page, country)
+    assert dom.fill(page, country | {"key": "country", "answer": "usa"}, None) == "ok"
     assert dom.pick_of(["IN", "OH", "Maine"], "ohio", False, False, ("oh",)) == 1
     assert dom.pick_of(["Ohio", "OH"], "oh", False, False, ("ohio",)) == 1  # the answer's own words first
     assert dom.pick_of(["IN", "Maine"], "ohio", False, False, ("oh",)) is None

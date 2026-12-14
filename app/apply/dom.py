@@ -304,7 +304,7 @@ def put_select(el, value, also: tuple[str, ...] = ()) -> str:
     want = [str(v).strip() for v in (value if isinstance(value, list) else [value])]
     texts = el.evaluate("e => [...e.options].map(o => o.text.replace(/\\s+/g, ' ').trim())")
     if len(want) == 1 and want[0] not in texts:
-        want = [next((form for form in also if form in texts), want[0])]
+        want = [next((t for form in also for t in texts if t.casefold() == form.casefold()), want[0])]
     if missing := [v for v in want if v not in texts]:
         return f"ASK no option '{missing[0]}'; offered: {', '.join(t for t in texts if t)[:200]}"
     el.select_option(label=want)
@@ -366,6 +366,7 @@ def put_combo(frame, el, value: str, starts: bool, led: bool = False, also: tupl
 
 
 def typed_pick(frame, el, v: str, starts: bool, led: bool, also: tuple[str, ...]) -> str:
+    """One form of the answer typed and picked off the list. An ASK result leaves the box empty."""
     want = v.casefold()
     same = tuple(form.casefold() for form in also)
     el.click()
@@ -467,7 +468,7 @@ def holds(page, q: dict, snap: dict | None = None, worded: bool = False) -> bool
     if control == "select":
         want = [str(v).strip() for v in value] if isinstance(value, list) else [pick]
         got = el.evaluate("e => [...e.selectedOptions].filter(o => o.value !== '').map(o => o.text.replace(/\\s+/g, ' ').trim())")
-        return sorted(got) == sorted(want) or len(got) == 1 and got[0] in also
+        return sorted(got) == sorted(want) or len(got) == 1 and got[0].casefold() in {form.casefold() for form in also}
     if control == "combobox":
         shown = el.evaluate("e => [e.value || '', (e.closest('[class*=control], [class*=select]') || e.parentElement).innerText || '']")
         want = (pick.split(",")[0] if kind == "location" else pick).casefold()
