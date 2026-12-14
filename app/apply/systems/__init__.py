@@ -27,11 +27,15 @@ Optional, for forms spread over pages (start box, then the form; "Step 1 of 5"):
                                  in a frame, or one system only presses on some pages (iCIMS's start box)
     step(page) -> str            the page's step name; go_on waits for it to change after Next
     page_errors(page) -> list    the page's own error words after Next ("The field ... is required")
+    more_pages(page) -> bool     a later page follows this one, read off the page: for a system whose file
+                                 knows no later page's questions (read page by page) - fill hands over on False
 
 Optional, what leaves when:
 
     FILE_ON_CHOICE = True        a chosen file goes to the employer's site at once, before Submit
                                  (measured): prepare tells the AI to say so in the upload yes
+    NEXT_SENDS = True            a page goes to the employer's site by the user's own Next at the latest:
+                                 fill's last line names Next, not Submit, while more_pages
     SEARCHED_AS_TYPED = (keys)   boxes (by key or kind) that search the system's own list with each keystroke
                                  (measured): prepare tells the AI those words go out before Submit
     SEARCHED_WITH = "Google"     whose list those boxes search when it isn't the system's own (Breezy's

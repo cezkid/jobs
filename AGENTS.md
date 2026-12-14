@@ -304,6 +304,8 @@ when asked, at setup, and before any step sending something new off computer.
 | Name, email, phone you start with | that employer's Paycom site | That employer, when you click Continue on its start box - before the form |
 | Name, email, phone you start with | that employer's ADP Workforce Now site | That employer, when you click Continue on its start box - before the form |
 | Email you start with | that employer's Oracle Recruiting Cloud site | That employer, when you click Next on its start box - before the form |
+| Resume you apply with | that employer's Oracle Recruiting Cloud site | That employer, as soon as the file is chosen in its "Import your profile" box (Oracle reads it to fill the form) - before Submit |
+| Contact details, address, work history, answers you apply with | that employer's Oracle Recruiting Cloud site | That employer, by your click on Next on each step at the latest (whether a box is sent as it is filled is unmeasured) - before Submit; kept on your profile there |
 | Email you start with | that employer's iCIMS site | That employer, when Next is clicked on its start box (by you, or by Job Finder once you let it go on for you) - before the form |
 | Email typed into a sign-in or new-account page (`account_email`, else your resume's; password always yours) | that employer's Workday, Taleo or UKG site | That employer, when you click Sign In / Create Account |
 | Resume you apply with | that employer's Taleo site | That employer, as soon as it's chosen and attached (only after you say yes) - before Submit; kept on your account there |

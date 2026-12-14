@@ -174,8 +174,8 @@ TOPICS = (
     ("visa sponsorship", r"sponsor|\bvisa\b"),
     ("where you live", r"where (?:are you|do you) (?:live|located|based)|(?:state|country|city) of residence|"
                        r"currently (?:reside|located|live)"),
-    ("voluntary questions about you", r"\bgender\b|\brace\b|ethnic|hispanic|\blatin[oax]\b|veteran|sexual orientation|pronoun|transgender|"
-                                      r"\blgbt|armed forces|military (?:status|service)|served in the military"),
+    ("voluntary questions about you", r"\bgender\b|\brace\b|\braces you identify|ethnic|hispanic|\blatin[oax]\b|veteran|sexual orientation|pronoun|transgender|"
+                                      r"\blgbt|armed forces|military (?:status|service|spouse)|served in the military"),
     ("working on site", r"on[- ]?site|in[- ]office|in the office|days (?:a|per) week|hybrid"),
     ("moving for the job", r"relocat"),
     ("your start date", r"start date|when can you start|available to start|notice period"),
@@ -893,7 +893,7 @@ def unvouched(answers: list[dict]) -> list[dict]:
 def on_page(answers: list[dict]) -> list[dict]:
     """Agreeing, consenting, signing or AI-use questions carrying an answer: never typed or ticked
     by the program, whoever wrote it - the user does it on the page."""
-    return [a for a in answers if not blank(a.get("answer")) and signs(a["title"])]
+    return [a for a in answers if not blank(a.get("answer")) and (signs(a["title"]) or a.get("on_page"))]
 
 
 def merge(old: list[dict], read: list[dict]) -> list[dict]:

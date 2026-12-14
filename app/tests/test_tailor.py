@@ -496,6 +496,43 @@ def test_row_link_names_the_job_like_its_slug(tmp_path, monkeypatch):
     assert "not a job on your list" in str(exited.value)
 
 
+def test_a_listed_job_without_a_link_keeps_its_number_through_the_pasted_path(tmp_path, monkeypatch, capsys):
+    """The job search sends many rows no link: the saved text's file name carries the row's slug."""
+    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    config = cfg.defaults()
+    master_path = cfg.resume_path(config, "master")
+    master_path.parent.mkdir(parents=True)
+    master_path.write_text(EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+    cfg.db_path(config).parent.mkdir(parents=True, exist_ok=True)
+    conn = store.connect(cfg.db_path(config))
+    with conn:
+        store.upsert(conn, [{c: None for c in store.COLS} | {"public_slug": "acme-vue-x1", "tier": "a",
+                            "title": JOB["title"], "company": JOB["company"], "url": ""}], store.utc_now())
+        store.number(conn, "shown-before-it")
+        listed = store.number(conn, "acme-vue-x1")
+    conn.close()
+
+    def no_requirements(*_args):
+        e = jd.NoRequirements("acme-vue-x1: enrichment.requirements empty")
+        e.job = {"public_slug": "acme-vue-x1", "title": JOB["title"], "company": JOB["company"], "url": None,
+                 "text": JOB["text"]}
+        raise e
+
+    monkeypatch.setattr(jd, "fetch", no_requirements)
+    read_ahead = []
+    monkeypatch.setattr(tailor.readahead, "fetch",
+                        lambda _client, _base, slug: read_ahead.append(slug) or {"found": False, "fetched": "now"})
+    tailor.prepare(config, "acme-vue-x1", None, "")
+    saved = tmp_path / ".data" / "postings" / "acme-vue-x1.txt"
+    assert f'tailor prepare --posting "{saved}"' in capsys.readouterr().out and read_ahead == []
+
+    tailor.write_json(tailor.posting_files(saved)[1], {k: JOB[k] for k in ("title", "company", "requirements")})
+    tailor.prepare(config, None, saved, "")
+    assert f"job {listed}, job folder:" in capsys.readouterr().out
+    # a listed job's application questions are read ahead on the pasted path too
+    assert read_ahead == ["acme-vue-x1"]
+
+
 def test_job_number_names_the_job_in_any_chat(tmp_path, monkeypatch):
     monkeypatch.setattr(cfg, "ROOT", tmp_path)
     config = cfg.defaults()

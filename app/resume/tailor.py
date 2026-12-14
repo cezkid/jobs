@@ -859,7 +859,8 @@ def posting(text_file: Path, url: str, command: str = "tailor") -> None:
 
 def from_listing(job: dict, command: str = "tailor") -> None:
     """A listed posting w/o a requirement list: its own text saved as a pasted posting, the AI reads
-    the requirements off it (`posting`). The row's own link => `prepare --posting` keeps its job number."""
+    the requirements off it (`posting`). The file is named by the row's slug => `prepare --posting`
+    keeps its job number (`listed_row`), link or no link."""
     text_file = cfg.ROOT / ".data" / "postings" / f"{job['public_slug']}.txt"
     text_file.parent.mkdir(parents=True, exist_ok=True)
     head = " - ".join(filter(None, [job.get("title"), job.get("company")]))
@@ -902,6 +903,16 @@ def slug_for(config: dict, job: str, command: str = "tailor") -> str:
     return row["public_slug"]
 
 
+def listed_row(config: dict, posting_file: Path, url: str):
+    """The job on the list a pasted posting is: its file carries the row's slug (`from_listing`), or
+    its link is the row's. The job search sends no link for many rows, so the slug leads."""
+    conn = store.connect(cfg.db_path(config))
+    try:
+        return store.job_by_slug(conn, posting_file.stem) or store.jobs_by_link(conn, url)
+    finally:
+        conn.close()
+
+
 def read_job(config: dict, slug: str | None, posting_file: Path | None, url: str,
              client: httpx.Client | None = None, command: str = "tailor") -> dict | None:
     """The posting one AI step works against: pasted (its `posting` answer) or listed (the job search's
@@ -912,13 +923,8 @@ def read_job(config: dict, slug: str | None, posting_file: Path | None, url: str
         job = jd.from_text(posting_file.read_text(encoding="utf-8"), url, got)
         # a listed job whose page text was pasted (job search had no requirements for it) keeps
         # its row's key => same job number, status and folder as the list shows
-        conn = store.connect(cfg.db_path(config))
-        try:
-            row = store.jobs_by_link(conn, url)
-        finally:
-            conn.close()
-        if row is not None:
-            job["public_slug"] = row["public_slug"]
+        if (row := listed_row(config, posting_file, url)) is not None:
+            job["public_slug"], job["url"] = row["public_slug"], url or row["url"] or ""
         return job
     if client is None:
         with httpx.Client(timeout=config["api"]["timeout_s"]) as own:
@@ -942,13 +948,12 @@ def read_job(config: dict, slug: str | None, posting_file: Path | None, url: str
 def prepare(config: dict, slug: str | None, posting_file: Path | None, url: str) -> None:
     master = schema.load(cfg.resume_path(config, "master"))
     form = None
-    if posting_file:
-        job = read_job(config, None, posting_file, url)
-    else:
-        with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
-            # what the application asks: same request family as the posting, its listing id only
-            form = readahead.fetch(client, config["api"]["base"], slug)
-            job = read_job(config, slug, None, url, client)
+    with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
+        job = read_job(config, slug, posting_file, url, client)
+        # what the application asks: same request family as the posting, its listing id only -
+        # a listed job only, its text pasted or not
+        if job is not None and (not posting_file or listed_row(config, posting_file, url) is not None):
+            form = readahead.fetch(client, config["api"]["base"], job["public_slug"])
     if job is None:
         return
     import status  # status files job folders; it reads them through this module

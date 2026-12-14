@@ -209,6 +209,10 @@ def jobs_by_link(conn: sqlite3.Connection, url: str | None) -> sqlite3.Row | Non
                         (link_key(url),)).fetchone()
 
 
+def job_by_slug(conn: sqlite3.Connection, slug: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM jobs WHERE public_slug = ?", (slug,)).fetchone()
+
+
 def _encode(row: dict, col: str):
     value = row.get(col)
     return json.dumps(value) if col in JSON_COLS and value is not None else value

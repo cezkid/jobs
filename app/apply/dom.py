@@ -1,11 +1,12 @@
 """Any form page read as plain HTML: one snapshot of every form control (frames + open shadow roots),
 questions in the shared shape, and a filler that finds each box again by a hook that survives a
-reload. For systems whose forms are standard HTML (JazzHR, Paylocity, Dayforce, start boxes of
-Paycom / ADP / Oracle / iCIMS) and for apply-form measure - one tested reader, no put_text copies.
+reload. For systems whose forms are standard HTML (JazzHR, Paylocity, Dayforce, Oracle's steps, start
+boxes of Paycom / ADP / iCIMS) and for apply-form measure - one tested reader, no put_text copies.
 
 Not a system module (systems/ is imported whole by the contract test): systems call it.
 """
 import re
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -27,6 +28,9 @@ REQUIRED_MARK = re.compile(r"\s*(?:\*|\(required\))\s*$", re.I)
 # a block about someone else: its First Name is a reference's, never the applicant's (iCIMS, 2026-11-03: the
 # applicant's own name went into "Professional References (1)")
 OTHER_PERSON = re.compile(r"\b(?:references?|emergency contact|supervisor|manager's)\b", re.I)
+# how long a list box has to offer its first option after the answer is typed
+LIST_MS = 8000
+LIST_POLL_MS = 200
 
 # shared by snapshot + fill (runs in each frame): controls, their names and hooks, worked out once
 LIB = r"""
@@ -275,12 +279,18 @@ def digits(s: str) -> str:
 
 
 def put_text(el, value: str, kind: str, editable: bool) -> str:
+    def same(got: str) -> bool:
+        return digits(got) == digits(str(value)) if kind == "phone" else got == str(value).strip() if editable else got == str(value)
+
+    # a box the page locks (the email an Oracle profile is under): typing waits out its timeout
+    if el.evaluate("e => !!e.readOnly || e.matches(':disabled')"):
+        got = el.input_value()
+        return "ok" if same(got) else f"ASK the page locks this box (it shows '{got}') - the user checks it"
     el.fill(str(value))
     # the page's own checks run on change / blur, not on the typing alone
     el.evaluate("e => { e.dispatchEvent(new Event('change', {bubbles: true})); e.blur(); }")
     got = norm(el.inner_text()) if editable else el.input_value()
-    same = digits(got) == digits(str(value)) if kind == "phone" else got == str(value).strip() if editable else got == str(value)
-    return "ok" if same else f"FAIL shows '{got}'"
+    return "ok" if same(got) else f"FAIL shows '{got}'"
 
 
 def norm(s: str) -> str:
@@ -323,24 +333,42 @@ def put_file(el, path: str) -> str:
     return "ok" if got == Path(path).name else "ASK upload not confirmed on page - check the box"
 
 
-def put_combo(frame, el, value: str, starts: bool) -> str:
-    """Type, wait for the list, click the option that is the answer - never the first offered.
-    `starts`: Location options carry the region ("Springfield, Illinois, United States")."""
-    v = str(value).strip()
-    el.click()
-    el.fill("")
-    el.type(v.split(",")[0] if starts else v[:40], delay=30)
-    options = frame.locator("[role=option]")
-    try:
-        options.first.wait_for(timeout=8000)
-    except Exception:
-        el.press("Escape")
-        return f"ASK nothing on the list matches '{v}'"
-    texts = [norm(t) for t in options.all_inner_texts()]
-    want = v.casefold()
+def pick_of(texts: list[str], want: str, starts: bool, led: bool) -> int | None:
+    """Which offered option is the answer: the same words; `starts`: the first that opens with them;
+    `led`: the only one that opens with them and a comma."""
     hit = next((i for i, t in enumerate(texts) if t.casefold() == want), None)
     if hit is None and starts:
         hit = next((i for i, t in enumerate(texts) if t.casefold().startswith(want)), None)
+    if hit is None and led and len(opens := [i for i, t in enumerate(texts) if t.casefold().startswith(want + ",")]) == 1:
+        hit = opens[0]
+    return hit
+
+
+def put_combo(frame, el, value: str, starts: bool, led: bool = False) -> str:
+    """Type, wait for the list, click the option that is the answer - never the first offered.
+    `starts`: Location options carry the region ("Springfield, Illinois, United States").
+    `led` (Oracle's zip list): options read "answer, more" and the box then shows the answer alone."""
+    v = str(value).strip()
+    want = v.casefold()
+    el.click()
+    el.fill("")
+    el.type(v.split(",")[0] if starts else v[:40], delay=30)
+    # the list a box names as its own may be a grid of cells (Oracle), not options
+    own = el.get_attribute("aria-controls") or el.get_attribute("aria-owns") or ""
+    options = frame.locator("[role=option]" + (f', [id="{own}"] [role=gridcell]' if own and '"' not in own else ""))
+    try:
+        options.first.wait_for(timeout=LIST_MS)
+    except Exception:
+        el.fill("")  # typed words left in the box read as an answer the page never took
+        el.press("Escape")
+        return f"ASK nothing on the list matches '{v}'"
+    texts = [norm(t) for t in options.all_inner_texts()]
+    hit = pick_of(texts, want, starts, led)
+    end = time.monotonic() + LIST_MS / 1000
+    while hit is None and led and time.monotonic() < end:  # such a list may hold other rows until its own load
+        frame.page.wait_for_timeout(LIST_POLL_MS)
+        texts = [norm(t) for t in options.all_inner_texts()]
+        hit = pick_of(texts, want, starts, led)
     if hit is None:
         el.fill("")
         el.press("Escape")
@@ -350,14 +378,15 @@ def put_combo(frame, el, value: str, starts: bool) -> str:
     frame.page.wait_for_timeout(200)
     # an input shows the pick as its value; react-select-like widgets show it beside the input
     shown = el.evaluate("e => [e.value || '', (e.closest('[class*=control], [class*=select]') || e.parentElement).innerText || '']")
-    return "ok" if any(chosen.casefold() in norm(s).casefold() for s in shown) else f"FAIL '{chosen}' not selected"
+    took = any(chosen.casefold() in norm(s).casefold() for s in shown) or led and norm(shown[0]).casefold() == want
+    return "ok" if took else f"FAIL '{chosen}' not selected"
 
 
-def fill(page, q: dict, resume_file: str | None, later: bool = False, worded: bool = False) -> str:
+def fill(page, q: dict, resume_file: str | None, later: bool = False, worded: bool = False, led: bool = False) -> str:
     """Type q["answer"] into the box its hook names -> "ok" | "ASK ..." | "FAIL ..." | "LATER ...".
     `later`: a multi-page caller - a box not on this page is filled after Next, not a failure.
     `worded`: the caller has checked the box is still the same question by its own reading of the words
-    (Taleo: a set's words sit beside it, its label is its JSF name)."""
+    (Taleo: a set's words sit beside it, its label is its JSF name). `led`: as `put_combo`."""
     if signs(q["title"]):
         return left_on_page(q)
     found = find(page, q["id"])
@@ -385,7 +414,7 @@ def fill(page, q: dict, resume_file: str | None, later: bool = False, worded: bo
         want = value if isinstance(value, list) else [("Yes" if yes(value) else "No") if kind == "yesno" else str(value).strip()]
         return put_ticks(members, info["names"], want, role=control == "rolegroup", single=control != "checkboxes")
     if control == "combobox":
-        return put_combo(frame, el, value, starts=kind == "location")
+        return put_combo(frame, el, value, starts=kind == "location", led=led)
     return put_text(el, value, kind, editable=control == "editable")
 
 
