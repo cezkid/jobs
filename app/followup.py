@@ -92,7 +92,7 @@ def main() -> None:
         if not row or row["state"] not in SENT_STATES:
             sys.exit("a follow-up is for a job sent and waiting on a reply - record that it was sent first")
         days = int(status._days(row["state_at"], store.utc_now()))
-        folder = status.folder_of(jobs_dir, job["key"])
+        folder = status.folder_of(conn, jobs_dir, job["key"])
     finally:
         conn.close()
     master = schema.load(cfg.resume_path(config, "master"))

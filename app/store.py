@@ -142,11 +142,45 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn.create_function("link_key", 1, link_key, deterministic=True)
     add_columns(conn)
     merge_link_copies(conn)
+    merge_listing_copies(conn)
     return conn
 
 
 # stages before anything was sent: a record past these outranks one still here, whatever its date
 NOT_SENT = ("saved", "resume_made")
+
+
+def fold(conn: sqlite3.Connection, old: sqlite3.Row, new: str) -> None:
+    """Record `old` into the record keyed `new`: the status further along wins, each table's rows move with it."""
+    kept = conn.execute("SELECT * FROM applications WHERE key = ?", (new,)).fetchone()
+    conn.execute("DELETE FROM applications WHERE key = ?", (old["key"],))
+    winner = max((r for r in (old, kept) if r), key=lambda r: (r["state"] not in NOT_SENT, r["state_at"]))
+    conn.execute("INSERT OR REPLACE INTO applications VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 (new, old["url"] or (kept and kept["url"]), winner["company"], winner["title"],
+                  old["public_slug"] or (kept and kept["public_slug"]), winner["state"], winner["state_at"],
+                  min(r["added_at"] for r in (old, kept) if r)))
+    for table in ("application_log", "score_snapshots"):
+        conn.execute(f"UPDATE {table} SET key = ? WHERE key = ?", (new, old["key"]))
+    conn.execute("INSERT INTO asked SELECT ?, at FROM asked WHERE key = ? ON CONFLICT (key) DO UPDATE SET"
+                 " at = MAX(at, excluded.at)", (new, old["key"]))
+    conn.execute("DELETE FROM asked WHERE key = ?", (old["key"],))
+
+
+def merge_listing_copies(conn: sqlite3.Connection) -> None:
+    """Records of one listing under two keys (made before `status.record_key`) -> one, under the key that is a
+    link when one is. Runs at connect: reads only, once none is left."""
+    def left() -> list[str]:
+        return [r[0] for r in conn.execute("SELECT public_slug FROM applications WHERE public_slug IS NOT NULL"
+                                           " GROUP BY public_slug HAVING COUNT(*) > 1")]
+    if not left():
+        return
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")  # another chat may be merging: read what it left, not what it merged
+        for slug in left():
+            keep, *rest = conn.execute("SELECT * FROM applications WHERE public_slug = ?"
+                                       " ORDER BY key LIKE 'outside:%', added_at", (slug,)).fetchall()
+            for old in rest:
+                fold(conn, old, keep["key"])
 
 
 def merge_link_copies(conn: sqlite3.Connection) -> None:
@@ -164,19 +198,7 @@ def merge_link_copies(conn: sqlite3.Connection) -> None:
         conn.execute("BEGIN IMMEDIATE")  # another chat may be merging: read what it left, not what it merged
         stale, numbers = left()
         for old in stale:
-            new = link_key(old["key"])
-            kept = conn.execute("SELECT * FROM applications WHERE key = ?", (new,)).fetchone()
-            conn.execute("DELETE FROM applications WHERE key = ?", (old["key"],))
-            winner = max((r for r in (old, kept) if r), key=lambda r: (r["state"] not in NOT_SENT, r["state_at"]))
-            conn.execute("INSERT OR REPLACE INTO applications VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                         (new, old["url"] or (kept and kept["url"]), winner["company"], winner["title"],
-                          old["public_slug"] or (kept and kept["public_slug"]), winner["state"], winner["state_at"],
-                          min(r["added_at"] for r in (old, kept) if r)))
-            for table in ("application_log", "score_snapshots"):
-                conn.execute(f"UPDATE {table} SET key = ? WHERE key = ?", (new, old["key"]))
-            conn.execute("INSERT INTO asked SELECT ?, at FROM asked WHERE key = ? ON CONFLICT (key) DO UPDATE SET"
-                         " at = MAX(at, excluded.at)", (new, old["key"]))
-            conn.execute("DELETE FROM asked WHERE key = ?", (old["key"],))
+            fold(conn, old, link_key(old["key"]))
         for old in numbers:
             new = link_key(old)
             if not conn.execute("UPDATE numbers SET key = ? WHERE key = ? AND NOT EXISTS"

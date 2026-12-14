@@ -161,7 +161,7 @@ def fill(root: Path | None = None, now: datetime | None = None) -> list[Path]:
         d = job_folder(root, conn, rows[slug], stage, made=True, at=at)
         if state:
             f = status.folder(d)
-            status.set_state(conn, {**f, "key": status.folder_key(f)}, state, iso(at))
+            status.set_state(conn, {**f, "key": status.record_key(conn, f)}, state, iso(at))
     status.backfill(conn, root / "My Jobs")
     conn.commit()
     conn.close()
