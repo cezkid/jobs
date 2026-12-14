@@ -434,7 +434,9 @@ def fill(slug: str, in_window: bool = False) -> None:
     # pressing Next / Continue ourselves: the user's yes (continue_on_apply), a system that names its button
     going = per_page and config.get("continue_on_apply") is True and hasattr(system, "NEXT")
     master = schema.load(cfg.resume_path(config, "master")) if going and hasattr(system, "read") else None
-    waiting, moved, more = [], 0, False
+    waiting, moved, sent = [], 0, []
+    # a system that reads page by page keeps earlier pages' questions in the file: its own word on the last page
+    tells = per_page and hasattr(system, "more_pages")
     with opener(data["url"], match=match) as page:
         # a closed posting never shows its form: say so instead of timing out on it
         if said := closed(page, system, data["url"]):
@@ -447,6 +449,7 @@ def fill(slug: str, in_window: bool = False) -> None:
                 if gaps:
                     sys.exit("required questions on this page still blank: " + "; ".join(a["title"] for a in gaps))
             report, extra = fill_page(page, system, data["questions"], resume, letter)
+            sent += on_choice(system, data["questions"], report)
             lines, other = page_report(data["questions"], report, shown, per_page)
             print("\n".join(lines))
             # a system that presses only some pages' button (iCIMS: its start box): the rest are the user's
@@ -468,18 +471,16 @@ def fill(slug: str, in_window: bool = False) -> None:
                 break
         else:
             print(f"stopped after {MAX_PAGES} pages in one go - the user checks where the form is")
-        # a system that reads page by page knows no later page's questions: its Next button says one follows
-        more = per_page and hasattr(system, "more_pages") and system.more_pages(page)
-        sent = on_choice(system, data["questions"], report)
+        more = system.more_pages(page) if tells else bool(other)
     if waiting:  # moved on to a page with questions only the user answers: ask, then fill again
         for q in waiting:
             print(line(q))
         print("stopped on this page: the user's to answer - ask them, write the answers into the file, then: "
               f"uv run app/jobs.py apply-form fill {slug}{flag}")
         extra = []
-    if (other or more) and not going:
-        blank = [q["title"] for q in questions.missing(other)]
-        print((f"{len(other)} question(s) on other pages" if other else "more pages follow")
+    if more and not going:
+        blank = [] if tells else [q["title"] for q in questions.missing(other)]
+        print(("more pages follow" if tells else f"{len(other)} question(s) on other pages")
               + " - the user checks this page and clicks Next / Continue "
               "themselves (never us), then: " + (f"uv run app/jobs.py apply-form prepare {slug} \"{data['url']}\"{flag}, then " if hasattr(system, "read") else "")
               + f"uv run app/jobs.py apply-form fill {slug}{flag}"
@@ -491,12 +492,12 @@ def fill(slug: str, in_window: bool = False) -> None:
               "name them at handover;" if moved else "")
     chosen = (f" {'; '.join(sent)}: the file went to the employer's site when it was put in its box - say so at "
               "handover;" if sent else "")
-    click = "Next / Continue (this page goes to the employer's site then) or Submit" if other or more else "Submit"
+    click = "Next (this page goes to the employer's site then, at the latest)" if more and getattr(system, "NEXT_SENDS", False) else "Submit"
     print(f"{'The Job Finder window shows' if in_window else 'Chrome is open on'} the filled form.{passed}{chosen} "
           f"Nothing {'more ' if moved or sent else ''}is sent until the user clicks {click}.")
     if in_window and (note := window.AT_SUBMIT.get(system.NAME)):
         print(f"note: {note}")
-    if not other and not waiting and not more:  # last page filled: the ask goes out now, not once they come back
+    if not more and not waiting:  # last page filled: the ask goes out now, not once they come back
         status.filled(folder, config)
 
 

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from apply import browser, dom
-from apply.questions import left_on_page, signs
+from apply.questions import LATER, left_on_page, signs
 
 NAME = "Oracle Recruiting Cloud"
 # every freehire `oracle` link (300 of 300 newest US, 2026-10-03): <lang>, <site>, <job id> vary; the
@@ -28,19 +28,24 @@ EXAMPLES = ("https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/si
 PER_PAGE = True
 # "Import your profile" sends the file when it is chosen and reads it into the boxes (tenant E)
 FILE_ON_CHOICE = True
+# a step reaches the employer by the applicant's Next at the latest (the start box's words; requests not captured)
+NEXT_SENDS = True
 READY = "input:not([type=hidden]):visible, select:visible, textarea:visible"
 START = "Job application form"
-UNMEASURED = "one application measured - check every box"
-# the assistant's box draws before the form's own: how long a read waits for a box of the form
+CHECK_ALL = "one application measured - check every box"
+# the assistant's box draws before the form's own: how long a read waits for the form's boxes to stand still
 DRAW_S = 15
-# an id ends in a counter the page gives at each draw (addressLine1-26 became -45 when the profile
-# import redrew the address block): the id without it names the box, across draws and reads
-DRAWN = re.compile(r'^\[id="(.+)-\d+"\]$')
+POLL_MS = 250
+# how long the page has to redraw its boxes from a file chosen under "Import your profile"
+IMPORT_S = 10
 # the last step's box under "E-Signature": typing the name there signs the application
 SIGNATURE = "fullName"
+SIGNED = re.compile(r"e-?signature", re.I)
 IMPORT = re.compile(r"import your profile", re.I)
 # the State filters the zip list, a zip pick ("zip, city, county, state") fills City and County
-ADDRESS_ORDER = ("region2", "postalCode", "city", "region1")
+ZIP = "postalCode"
+ADDRESS_ORDER = ("region2", ZIP, "city", "region1")
+SUBMIT = "submit"
 # a box every start box carries, read as shown (4 of 4 tenants, 2026-10-03) but meant for bots only:
 # typing in it marks the applicant a bot - never a question, never filled. Its id swaps with the
 # email box's between employers (honey-pot-0 / primary-email-1): dom.fill's label check catches a stale hook
@@ -109,11 +114,11 @@ def start_box(snap: dict) -> bool:
 
 
 def named(snap: dict) -> dict[str, str]:
-    """Each box's hook on the page as drawn -> the id its question carries: the draw counter cut,
-    unless two boxes would then share one (dq-option-4, dq-option-7: an option's number, not a draw)."""
-    hooks = [c["hook"] for c in snap["controls"]]
-    cut = [DRAWN.sub(r'[id="\1"]', h) for h in hooks]
-    return {h: c if cut.count(c) == 1 else h for h, c in zip(hooks, cut)}
+    """Each box's hook on the page as drawn -> the id its question carries: its `name`, when no other
+    box has it. An id ends in a counter the page gives at each draw (addressLine1-26 became -45)."""
+    names = [c["name"] for c in snap["controls"]]
+    return {c["hook"]: f'[name="{c["name"]}"]' if c["name"] and names.count(c["name"]) == 1 else c["hook"]
+            for c in snap["controls"]}
 
 
 def as_drawn(snap: dict, q: dict) -> dict:
@@ -122,13 +127,17 @@ def as_drawn(snap: dict, q: dict) -> dict:
     return q | {"id": hook} if hook else q
 
 
+def signature(c: dict) -> bool:
+    return c["name"] == SIGNATURE or bool(SIGNED.search(c["section"] or ""))
+
+
 def from_snapshot(snap: dict) -> list[dict]:
     """Questions off the page as read, the page named: the start box, else the page's first heading.
     The signature box is the applicant's; the address boxes come in the order they must be filled."""
     heading = next((c["section"] for c in snap["controls"] if c["visible"] and c["section"]), "") or "after the start box"
     control = {c["hook"]: c for c in snap["controls"]}
     name = named(snap)
-    qs = [q | {"id": name[q["id"]]} | ({"on_page": True} if control[q["id"]]["name"] == SIGNATURE else {})
+    qs = [q | {"id": name[q["id"]]} | ({"on_page": True} if signature(control[q["id"]]) else {})
           for q in dom.questions(snap, page=START if start_box(snap) else heading)]
     box = {name[h]: c["name"] for h, c in control.items()}
     slots = [i for i, q in enumerate(qs) if box[q["id"]] in ADDRESS_ORDER]
@@ -142,26 +151,39 @@ def steps(snap: dict) -> list[str]:
     said = [q["title"] for q in dom.questions(snap) if signs(q["title"])]
     out = [f"tick '{t}' yourself (agreeing or consenting)" for t in said]
     out += dom.user_steps(snap)
-    if any(c["name"] == SIGNATURE and c["visible"] for c in snap["controls"]):
+    if any(signature(c) and c["visible"] for c in snap["controls"]):
         out.append("type your name in the E-Signature box yourself - it signs the application")
     if any(c["type"] == "file" and IMPORT.search(f"{c['label']} {c['section']}") for c in snap["controls"]):
         out.append("check the work history, education and State that Oracle reads off the imported resume, on "
                    "this step and the Experience step, before Next - its reading is its own (oracle.md)")
     if start_box(snap):
         out.append("click Next yourself - your email goes to this employer then and your profile with them "
-                   "is created (the page's words); a code by email may follow - yours to type. The last step asks "
+                   "is created (the page's words); a check of who you are may follow - yours to do. The last step asks "
                    "you to type your name as an e-signature - yours to type")
     return out
 
 
 def drawn(page) -> dict:
-    """The page's snapshot once a box of the form shows, or as it stands when none does in time."""
-    end = time.monotonic() + DRAW_S
+    """The page's snapshot once the form's boxes stand still (two reads alike), or as it stands after
+    DRAW_S. A page outside the application (the job page) is read once."""
+    waits = "apply/" in urlsplit(page.url).path
+    end, last = time.monotonic() + DRAW_S, None
     while True:
         snap = page_only(dom.snapshot(page))
-        if any(c["visible"] for c in snap["controls"]) or time.monotonic() >= end:
+        shown = [c["hook"] for c in snap["controls"] if c["visible"]]
+        if not waits or (shown and shown == last) or time.monotonic() >= end:
             return snap
-        page.wait_for_timeout(250)
+        last = shown
+        page.wait_for_timeout(POLL_MS)
+
+
+def redrawn(page, before: dict) -> None:
+    """After a file is chosen under "Import your profile": the wait for the boxes the page redraws
+    from its reading of the file (new id counters), IMPORT_S at most."""
+    ids = [c["id"] for c in before["controls"]]
+    end = time.monotonic() + IMPORT_S
+    while time.monotonic() < end and [c["id"] for c in page_only(dom.snapshot(page))["controls"]] == ids:
+        page.wait_for_timeout(POLL_MS)
 
 
 def read(page) -> list[dict]:
@@ -169,21 +191,22 @@ def read(page) -> list[dict]:
     snap = drawn(page)
     if not any(c["visible"] for c in snap["controls"]):
         if "/apply/section/" in urlsplit(page.url).path:
-            raise SystemExit("Oracle shows no boxes Job Finder can read on this step (Application Questions: its "
-                             "Yes / No answers are not boxes) - the user answers it on the page and clicks Next, "
-                             "then run prepare again")
+            raise SystemExit("Oracle shows no box Job Finder can read on this step (one read of an Application "
+                             "Questions step found none - why is not measured): the user answers it on the page "
+                             "and clicks Next, then run prepare again")
         raise SystemExit("Oracle shows no boxes yet: the user clicks Apply Now on the job page (the 'Job "
                          "application form' page opens), then run prepare again")
     if not start_box(snap):
-        print(f"{NAME}: {UNMEASURED} - this page is read as plain boxes")
+        print(f"{NAME}: {CHECK_ALL} - this page is read as plain boxes")
     for step in steps(snap):
         print(f"  the applicant's own step: {step}")
     return from_snapshot(snap)
 
 
 def more_pages(page) -> bool:
-    """A step with Next under it: the last step shows Submit in its place (tenant E)."""
-    return bool(page.get_by_role("button", name=re.compile(r"^\s*next\s*$", re.I)).count())
+    """A later step follows unless this one shows Submit (tenant E: Next under every step but the last)."""
+    words = page.locator("button").filter(visible=True).all_inner_texts()
+    return SUBMIT not in [w.strip().casefold() for w in words]
 
 
 def questions(url: str) -> list[dict]:
@@ -240,6 +263,20 @@ def holds(page, q: dict) -> bool:
 def fill(page, q: dict, resume_file: str | None) -> str:
     if TRAP.search(q["id"]) or TRAP.search(q["title"]):
         return "FAIL a box meant for bots only - never filled"
-    if q.get("on_page"):
+    snap = page_only(dom.snapshot(page))
+    live = as_drawn(snap, q)
+    c = next((c for c in snap["controls"] if c["hook"] == live["id"]), None)
+    if q.get("on_page") or c and signature(c):
         return left_on_page(q)
-    return dom.fill(page, as_drawn(page_only(dom.snapshot(page)), q), resume_file, later=True)
+    if c is None:
+        return dom.fill(page, live, resume_file, later=True)
+    # a later step's ticks are in the page from the first step, not shown: never filled ahead
+    if not c["visible"] and c["type"] != "file":
+        return f"{LATER} on a later step of the form"
+    # a list box that shows its answer (a zip pick fills City and County) is left alone
+    if c["control"] == "combobox" and dom.norm(c["value"]).casefold() == str(q["answer"]).strip().casefold():
+        return "ok"
+    result = dom.fill(page, live, resume_file, later=True, led=c["name"] == ZIP)
+    if result == "ok" and c["type"] == "file" and IMPORT.search(f"{c['label']} {c['section']}"):
+        redrawn(page, snap)
+    return result

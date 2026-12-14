@@ -321,7 +321,8 @@ Readings:
 - Start box fills in the tab: typing = focus by script + `Input.insertText` (as `Locator.fill`), whatever sits over the
   box. No frame, no pause, no captcha on these 2 (Chrome saw an invisible hCaptcha on 2 of 7, `oracle.md`).
 - Cookie banner = the employer's own; the user answers it.
-- Pages after Next: unmeasured (never Next) - the owner's real application (plan-6oq.6.6, .6.8). Oracle's flow is
+- Pages after Next: unmeasured in the tab (never Next); read in Chrome on one application (`oracle.md` "Steps after
+  Next"). Oracle's flow is
   multi-page: in `window.SYSTEMS` since the owner's yes 2026-10-07 (plan-k8n.20), `AT_SUBMIT` note for the rest.
 
 ## iCIMS - route 2 (plan-k8n.16)

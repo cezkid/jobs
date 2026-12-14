@@ -101,8 +101,9 @@ def test_two_page_form_fills_this_page_and_leaves_the_rest_for_later(job, capsys
 
 
 class ReadsEachPage(TwoPages):
-    """A system that learns a page's questions only once the user is on it, and sends a file when chosen."""
-    FILE_ON_CHOICE = True
+    """A system that learns a page's questions only once the user is on it, sends a file when chosen and
+    each page by its Next."""
+    FILE_ON_CHOICE = NEXT_SENDS = True
 
     def more_pages(self, page):
         return page.step != "Last"
@@ -116,11 +117,14 @@ def test_a_page_with_next_under_it_is_never_the_handover(job, capsys, monkeypatc
     out = capsys.readouterr().out
     assert "more pages follow - the user checks this page and clicks Next / Continue themselves (never us)" in out
     assert "Import your profile: the file went to the employer's site when it was put in its box" in out
-    assert "Nothing more is sent until the user clicks Next / Continue (this page goes to the employer's site then) or Submit." in out
+    assert "Nothing more is sent until the user clicks Next (this page goes to the employer's site then, at the latest)." in out
     assert handed == []
-    last = [q("z", "Last", "y")]
-    job(ReadsEachPage(last), last, "Last")
-    assert "form. Nothing is sent until the user clicks Submit." in capsys.readouterr().out and len(handed) == 1
+    # the file still holds the start page's questions on the last page: Submit under it is the handover
+    both = start + [q("z", "Last", "y")]
+    job(ReadsEachPage(both), both, "Last")
+    out = capsys.readouterr().out
+    assert "form. Nothing is sent until the user clicks Submit." in out and "more pages follow" not in out
+    assert len(handed) == 1
 
 
 def test_fill_attaches_to_the_users_tab_on_a_multi_page_form(job):

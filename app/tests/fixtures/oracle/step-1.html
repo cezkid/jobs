@@ -1,11 +1,6 @@
 <!doctype html>
-<!-- Oracle Recruiting Cloud's first step after the start box (.../apply/section/1), rebuilt by hand from
-     one application's read (tenant E, 2026-12-14): ids, names, roles and the list markup as read; what the
-     boxes do is scripted as measured - a list is a grid of cells the box names (aria-controls), the State
-     list offers every code whatever is typed, the zip list holds the State's zips only and a pick fills
-     City and County, Escape puts the last pick back, the profile email is locked, and choosing a file
-     under "Import your profile" redraws the address block under new id counters with the State it read.
-     Every name, place and zip here is made up. -->
+<!-- Oracle's first step after the start box, rebuilt by hand from one application's read (tenant E, 2026-12-14);
+     every name, place and code is made up. What the boxes do, and what is a guess: oracle.md "Steps after Next". -->
 <html><body>
 <h1>Test Job application, step 1 of 4</h1>
 <h2>Job application form</h2>
@@ -17,15 +12,18 @@
 <label for="email-21">Email Address</label><input id="email-21" name="email" type="email" value="ada@example.com" readonly>
 <h3>Address</h3>
 <label for="country-23">Country *</label>
-<input id="country-23" name="country" type="text" role="combobox" aria-expanded="false" aria-controls="country-23-listbox" aria-required="true" value="United States">
+<input id="country-23" name="country" type="text" role="combobox" aria-expanded="false" aria-controls="country-23-listbox" aria-required="true" value="Testland">
 <div id="address"></div>
 <button type="button">BACK</button><button type="button">NEXT</button>
+<div hidden><h3>Diversity Information</h3>
+  <div role="group" aria-label="Ethnicity"><input type="checkbox" id="dq-option-4" value="4"><label for="dq-option-4">Hispanic or Latino</label></div></div>
 <div hidden><h3>Work Summary</h3><textarea id="oda-work-summary-text-area|input" required></textarea></div>
 <script>
-const STATES = ['NY', 'AK', 'AL', 'NJ'];
-const ZIPS = {NJ: ['08000, Riverton, Mill, NJ', '08001, Lakeside, Mill, NJ'],
-              NY: ['10900, Hillview, Stone, NY', '10900, Eastfield, Stone, NY']};
-const COUNTRIES = ['United States', 'United Kingdom'];
+const STATES = ['AA', 'BB', 'CC'];
+const ZIPS = {BB: ['00010, Riverton, Mill, BB', '00011, Lakeside, Mill, BB'],
+              AA: ['00020, Hillview, Stone, AA', '00020, Eastfield, Stone, AA']};
+const COUNTRIES = ['Testland', 'Otherland'];
+const LOAD_MS = 300;
 window.opened = [];
 const box = name => document.querySelector(`input[name=${name}]`);
 const picked = new WeakMap();
@@ -38,29 +36,36 @@ const offers = (name, typed) => {
   return [...new Set(rows.map(r => r.split(', ')[part]))].filter(v => v.toLowerCase().startsWith(typed.toLowerCase()));
 };
 const shut = e => { const l = document.getElementById(e.id + '-listbox'); if (l) l.remove(); e.setAttribute('aria-expanded', 'false'); };
+const cells = (e, texts) => {
+  shut(e);
+  const list = document.createElement('div');
+  list.id = e.id + '-listbox'; list.setAttribute('role', 'grid'); list.className = 'cx-select__list';
+  for (const text of texts) {
+    const row = document.createElement('div'); row.setAttribute('role', 'row');
+    row.innerHTML = '<div role="gridcell" tabindex="-1" class="cx-select__list-item"><span class="cx-select__list-item--content"></span></div>';
+    row.querySelector('span').textContent = text;
+    row.firstChild.addEventListener('click', () => {
+      const parts = text.split(', ');
+      e.value = parts[0]; picked.set(e, e.value);
+      if (e.name === 'postalCode') for (const [n, i] of [['city', 1], ['region1', 2]]) { box(n).value = parts[i]; picked.set(box(n), parts[i]); }
+      shut(e);
+    });
+    list.append(row);
+  }
+  e.after(list); e.setAttribute('aria-expanded', 'true');
+};
 const bind = e => {
   picked.set(e, e.value);
+  let load;
   e.addEventListener('input', () => {
-    shut(e);
+    shut(e); clearTimeout(load);
     if (!e.value) return;
     window.opened.push(e.name);
-    const list = document.createElement('div');
-    list.id = e.id + '-listbox'; list.setAttribute('role', 'grid'); list.className = 'cx-select__list';
-    for (const text of offers(e.name, e.value)) {
-      const row = document.createElement('div'); row.setAttribute('role', 'row');
-      row.innerHTML = '<div role="gridcell" tabindex="-1" class="cx-select__list-item"><span class="cx-select__list-item--content"></span></div>';
-      row.querySelector('span').textContent = text;
-      row.firstChild.addEventListener('click', () => {
-        const parts = text.split(', ');
-        e.value = parts[0]; picked.set(e, e.value);
-        if (e.name === 'postalCode') for (const [n, i] of [['city', 1], ['region1', 2]]) { box(n).value = parts[i]; picked.set(box(n), parts[i]); }
-        shut(e);
-      });
-      list.append(row);
-    }
-    e.after(list); e.setAttribute('aria-expanded', 'true');
+    // the zip list holds other rows until its own load ends (a guess, not measured)
+    if (e.name === 'postalCode') { cells(e, ['00099, Elsewhere, Far, CC']); load = setTimeout(() => cells(e, offers(e.name, e.value)), LOAD_MS); }
+    else cells(e, offers(e.name, e.value));
   });
-  e.addEventListener('keydown', k => { if (k.key === 'Escape') { shut(e); e.value = picked.get(e) || ''; } });
+  e.addEventListener('keydown', k => { if (k.key === 'Escape') { clearTimeout(load); shut(e); e.value = picked.get(e) || ''; } });
 };
 const draw = (n, state) => {
   const combo = (name, label, i, value) => `<label for="${name}-${n + i}">${label} *</label>
@@ -72,6 +77,7 @@ const draw = (n, state) => {
 };
 bind(document.getElementById('country-23'));
 draw(26, '');
-document.querySelector('input[type=file]').addEventListener('change', () => draw(45, 'NY'));
+// the import redraws the address block under new counters, with the State it read
+document.querySelector('input[type=file]').addEventListener('change', () => setTimeout(() => draw(145, 'AA'), LOAD_MS));
 </script>
 </body></html>

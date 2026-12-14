@@ -83,7 +83,7 @@ def test_start_box_read_email_and_terms_next_left_to_the_applicant(at, capsys):
     out = capsys.readouterr().out
     assert "tick 'I agree with the terms and conditions' yourself" in out
     assert "click Next yourself - your email goes to this employer" in out and "e-signature" in out
-    assert oracle.UNMEASURED not in out
+    assert oracle.CHECK_ALL not in out
 
 
 def test_bot_trap_box_never_a_question_never_filled(at):
@@ -116,8 +116,7 @@ def test_start_box_answers_from_the_resume_terms_left_unticked(at):
     assert oracle.fill(page, {"id": "#gone", "title": "Gone", "kind": "text", "answer": "x"}, None).startswith(questions.LATER)
 
 
-def test_job_page_says_click_apply_now_first(at, monkeypatch):
-    monkeypatch.setattr(oracle, "DRAW_S", 0)
+def test_job_page_says_click_apply_now_first(at):
     with pytest.raises(SystemExit, match="Apply Now"):
         oracle.read(at("job.html"))
 
@@ -135,6 +134,7 @@ def test_a_step_without_readable_boxes_is_the_users_never_apply_now(at, monkeypa
 def test_read_waits_for_a_box_of_the_form_not_the_assistants(at):
     # the assistant's box is there from the first paint; the form's own boxes draw after it
     page = at("job.html")
+    page.evaluate("history.pushState({}, '', '/hcmUI/CandidateExperience/en/sites/CX_1/job/12345/apply/section/1')")
     page.evaluate("""() => { document.querySelector('textarea').remove();
         document.body.insertAdjacentHTML('beforeend', '<textarea id="oda-work-summary-text-area|input"></textarea>');
         setTimeout(() => document.body.insertAdjacentHTML('beforeend',
@@ -158,29 +158,56 @@ def test_address_fills_state_then_zip_through_the_import_redraw(at, tmp_path, mo
     page = at("step-1.html")
     by, got = step_1(page, tmp_path, monkeypatch, **{
         "Import your profile from resume": True, "First Name": "Ada", "Email Address": "ada@example.com",
-        "Country": "United States", "Address Line 1": "1 Test St", "State": "NJ", "Postal Code": "08000",
+        "Country": "Testland", "Address Line 1": "1 Test St", "State": "BB", "Postal Code": "00010",
         "City": "Riverton", "County": "Mill"})
-    # ids carry no draw counter; the State and the zip are filled before the boxes that hang on them
-    assert by["Address Line 1"]["id"] == '[id="addressLine1"]' and by["Import your profile from resume"]["key"] == "resume"
+    # a question's id is its box's name, not the id the page renumbers; State and zip come before the boxes they fill
+    assert by["Address Line 1"]["id"] == '[name="addressLine1"]' and by["Import your profile from resume"]["key"] == "resume"
     order = list(by)
     assert order.index("State") < order.index("Postal Code") < order.index("City") < order.index("County")
     assert set(got.values()) == {"ok"} and len(got) == 9, got
-    # the import redrew the address block (new counters, the State it read): every box filled after it
-    assert page.input_value("#addressLine1-45") == "1 Test St"
-    assert [page.input_value(f"input[name={n}]") for n in ("region2", "postalCode", "city", "region1")] == \
-        ["NJ", "08000", "Riverton", "Mill"]
+    # the import redrew the address block a moment after the file was chosen (new ids, the State it read)
+    assert page.input_value("#addressLine1-145") == "1 Test St"
+    shows = [page.input_value(f"input[name={n}]") for n in ("region2", "postalCode", "city", "region1")]
+    assert shows == ["BB", "00010", "Riverton", "Mill"]
     # the zip pick filled City and County; the Country already showed its answer: none of them touched
     assert set(page.evaluate("window.opened")) == {"region2", "postalCode"}
-    assert all(oracle.holds(page, by[t] | {"answer": a}) for t, a in (("State", "NJ"), ("Postal Code", "08000"), ("City", "Riverton")))
+    assert all(oracle.holds(page, by[t] | {"answer": a}) for t, a in (("State", "BB"), ("Postal Code", "00010"), ("City", "Riverton")))
 
 
 def test_locked_email_and_a_zip_two_towns_share_are_asked_never_guessed(at, tmp_path, monkeypatch):
+    monkeypatch.setattr(dom, "LIST_MS", 1000)
     page = at("step-1.html")
-    _, got = step_1(page, tmp_path, monkeypatch, **{"Email Address": "other@example.com", "State": "NY", "Postal Code": "10900"})
+    _, got = step_1(page, tmp_path, monkeypatch, **{"Email Address": "other@example.com", "State": "AA", "Postal Code": "00020"})
     assert got["Email Address"] == "ASK the page locks this box (it shows 'ada@example.com') - the user checks it"
     assert got["State"] == "ok"
-    assert got["Postal Code"].startswith("ASK no option '10900'; offered: 10900, Hillview, Stone, NY, 10900, Eastfield")
+    assert got["Postal Code"].startswith("ASK no option '00020'; offered: 00020, Hillview, Stone, AA, 00020, Eastfield")
     assert page.input_value("input[name=postalCode]") == "" and page.input_value("#email-21") == "ada@example.com"
+
+
+def test_an_option_that_only_opens_with_the_answer_is_picked_in_the_zip_box_alone(at, monkeypatch):
+    monkeypatch.setattr(dom, "LIST_MS", 1000)
+    page = at("step-1.html")
+    by = {q["title"]: q for q in oracle.read(page)}
+    assert oracle.fill(page, by["State"] | {"answer": "BB"}, None) == "ok"
+    zip_box = by["Postal Code"] | {"answer": "00010"}
+    # any other caller of the shared filler: "00010, Riverton ..." is not the answer "00010"
+    live = oracle.as_drawn(oracle.page_only(dom.snapshot(page)), zip_box)
+    assert dom.fill(page, live, None).startswith("ASK no option '00010'")
+    assert page.input_value("input[name=postalCode]") == ""
+    assert oracle.fill(page, zip_box, None) == "ok" and page.input_value("input[name=city]") == "Riverton"
+
+
+def test_a_box_locked_through_its_group_is_asked_a_later_steps_tick_left_for_later(at):
+    page = at("step-1.html")
+    by = {q["title"]: q for q in oracle.read(page)}
+    page.evaluate("""() => { const e = document.querySelector('[name=firstName]'), set = document.createElement('fieldset');
+        e.value = 'Ada'; set.disabled = true; e.before(set); set.append(e); }""")
+    assert oracle.fill(page, by["First Name"] | {"answer": "Ada"}, None) == "ok"
+    assert oracle.fill(page, by["First Name"] | {"answer": "Bea"}, None).startswith("ASK the page locks this box (it shows 'Ada')")
+    # the last step's ticks are in the page from the first step, not shown
+    tick = by["Hispanic or Latino"] | {"answer": "Yes"}
+    assert oracle.fill(page, tick, None) == f"{questions.LATER} on a later step of the form"
+    assert not page.is_checked("#dq-option-4")
 
 
 def test_last_step_signature_and_voluntary_boxes_are_the_applicants(at, capsys):
@@ -192,14 +219,26 @@ def test_last_step_signature_and_voluntary_boxes_are_the_applicants(at, capsys):
     drafted = {a["title"]: a for a in questions.draft(qs, contact)}
     name = drafted["Full Name"]
     assert questions.blank(name["answer"]) and questions.SIGN_ON_PAGE in name["source"]
-    assert oracle.fill(page, name | {"answer": "Ada Lovelace"}, None).startswith("ASK yours to do")
+    signed = name | {"answer": "Ada Lovelace"}
+    assert questions.on_page([signed]) == [signed]
+    assert oracle.fill(page, signed, None).startswith("ASK yours to do")
     assert page.input_value("#fullName-6") == "" and not oracle.holds(page, name | {"answer": ""})
     for title in ("Hispanic or Latino", "Select the races you identify with.", "Gender", "Military Spouse/Domestic Partner",
-                  "Veteran Status"):
+                  "Military Status", "Veteran Status"):
         assert questions.blank(drafted[title]["answer"]) and questions.never_draft(title) == questions.VOLUNTARY, title
     # a link the import garbled is put right from the resume's own
     assert oracle.fill(page, drafted["Link 1"] | {"answer": "https://example.com/ada"}, None) == "ok"
     assert page.input_value("#siteLink-1-43") == "https://example.com/ada"
+
+
+def test_the_signature_box_is_known_by_its_heading_under_any_name(at):
+    page = at("step-4.html")
+    page.evaluate("document.querySelector('[name=fullName]').name = 'signedBy'")
+    name = next(q for q in oracle.read(page) if q["title"] == "Full Name")
+    assert name["on_page"] and name["id"] == '[name="signedBy"]'
+    # an answers file written before the box was known as the signature's
+    old = {k: v for k, v in name.items() if k != "on_page"} | {"answer": "Ada Lovelace"}
+    assert oracle.fill(page, old, None).startswith("ASK yours to do") and page.input_value("#fullName-6") == ""
 
 
 def test_next_names_a_later_page_submit_the_last(at):
@@ -212,7 +251,7 @@ def test_page_after_next_read_generically_password_captcha_consent_left(at, caps
     qs = oracle.read(page)
     assert [q["title"] for q in qs if q["kind"] != "yesno"] == ["First Name"] and qs[0]["page"] == "Contact Information"
     out = capsys.readouterr().out
-    assert oracle.UNMEASURED in out and "password box 'Password' - yours to type" in out
+    assert oracle.CHECK_ALL in out and "password box 'Password' - yours to type" in out
     assert "security check (captcha) - yours to do" in out and "(agreeing or consenting)" in out
     assert "click Next yourself" not in out
 

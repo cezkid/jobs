@@ -295,15 +295,15 @@ Ashby's own "Autofill from resume" fills contact boxes only - tell a user who th
    which sends nothing until Apply. Its page records the visit for PostHog, Dover's analytics company:
    every box as typed and the resume's file name go there during the fill, before Apply - say so before
    `fill` (prepare prints it). The Cloudflare check above Apply is theirs. `app/docs/apply/dover.md`.
-   Oracle (`...oraclecloud.com/hcmUI/CandidateExperience/...`): start box, then steps (4 on the one measured). Start
-   box: `fill` types the email; the terms tick, any security check and Next are theirs - the email goes then, and a
-   code by email may follow (they type it). Each step: `prepare`, `fill`, they check + click Next, repeat; `fill`
+   Oracle (`...oraclecloud.com/hcmUI/CandidateExperience/...`): start box, then steps. Start
+   box: `fill` types the email; the terms tick, any security check and Next are theirs - the email goes then, and an
+   identity check may follow (theirs). Each step: `prepare`, `fill`, they check + click Next, repeat; `fill`
    says "more pages follow" until the step with Submit. Step 1's "Import your profile" box takes the resume
    (`upload_on_apply`): it goes to the employer on choosing, and Oracle writes its own reading of it into State,
    work history, education and links - say they must check those on that step and on the Experience step before
-   Next (one resume: job titles left blank, a start date wrong). State is a 2-letter code ("NJ"). A step `prepare`
-   calls unreadable (Application Questions: 18 or older, work permit, sponsorship) is theirs on the page - name
-   their saved answers for it. Voluntary boxes and the E-Signature name on the last step are theirs.
+   Next (one resume: job titles left blank, a start date wrong). State is its 2-letter code. A step where `prepare`
+   finds no box (one read of Application Questions: 18 or older, work permit, sponsorship) is theirs on the page - name
+   their saved answers for it. Each step goes to the employer by their Next at the latest (`fill` says so). Voluntary boxes and the E-Signature name on the last step are theirs.
    `app/docs/apply/oracle.md`.
    Comeet (`www.comeet.com/jobs/...`): one page; `fill` opens the form with the posting's Apply button
    itself. Everything, resume too, goes at Submit ("Submit application"): theirs. Boxes differ by employer
