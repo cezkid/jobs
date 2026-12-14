@@ -80,21 +80,48 @@ def test_link_that_arrives_after_the_resume_is_one_record(conn, tmp_path):
     assert status.folder_of(conn, tmp_path, job["key"]) == d
 
 
-def test_old_copies_of_a_listing_merge_and_keep_what_was_said(conn):
+def test_folder_that_learns_its_link_gives_it_to_the_record(conn, tmp_path):
+    store.upsert(conn, [make_job("dev-globex", title="Dev", company="Globex", url="")], NOW)
+    d = make_folder(tmp_path, "12 - Globex - Dev", "", "Globex", "Dev", "dev-globex")
+    status.record_made(conn, d, NOW)
+    shutil.rmtree(d)
+    make_folder(tmp_path, "12 - Globex - Dev", PASTED_URL, "Globex", "Dev", "dev-globex")
+    status.backfill(conn, tmp_path)
+    assert [(r["public_slug"], r["url"]) for r in status.all_statuses(conn)] == [("dev-globex", PASTED_URL)]
+
+
+def test_two_pasted_postings_with_one_company_and_title_stay_two(tmp_path):
+    """A pasted posting's slug is its company + title, no listing: a second opening pasted later is its own record,
+    and a connect never merges the two."""
+    db, other = tmp_path / "jobs.db", "https://jobs.lever.co/globex/456"
+    conn = store.connect(db)
+    for name, url in (("12 - Globex - Dev", PASTED_URL), ("13 - Globex - Dev", other)):
+        status.record_made(conn, make_folder(tmp_path, name, url, "Globex", "Dev", "globex-dev"), NOW)
+    conn.close()
+    conn = store.connect(db)
+    assert sorted(r["key"] for r in status.all_statuses(conn)) == [PASTED_URL, other]
+    conn.close()
+
+
+def test_old_copies_of_a_listing_merge_at_connect_and_keep_what_was_said(tmp_path):
     """Records made while a listing's link named a second one: the one past resume made wins, history kept, under the link."""
+    conn = store.connect(tmp_path / "jobs.db")
+    store.upsert(conn, [make_job("dev-globex", title="Dev", company="Globex", url=PASTED_URL)], NOW)
     made = status.outside_key("Globex", "Dev")
     for key, url, state, at in ((made, None, "resume_made", NOW), (PASTED_URL, PASTED_URL, "applied", LATER)):
         conn.execute("INSERT INTO applications VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (key, url, "Globex", "Dev", "dev-globex", state, at, at))
         conn.execute("INSERT INTO application_log VALUES (?, ?, ?)", (key, state, at))
     conn.execute("INSERT INTO applications VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ("outside:initech|dev", None, "Initech", "Dev", None, "applied", NOW, NOW))
     conn.commit()
-    store.merge_listing_copies(conn)
-    assert [(r["key"], r["state"], r["added_at"]) for r in status.all_statuses(conn)] == [
-        (PASTED_URL, "applied", NOW), ("outside:initech|dev", "applied", NOW)]
+    conn.close()
+    conn = store.connect(tmp_path / "jobs.db")
+    assert [(r["key"], r["url"], r["state"], r["added_at"]) for r in status.all_statuses(conn)] == [
+        (PASTED_URL, PASTED_URL, "applied", NOW), ("outside:initech|dev", None, "applied", NOW)]
     assert sorted(r[0] for r in conn.execute("SELECT state FROM application_log WHERE key = ?", (PASTED_URL,))) == ["applied", "resume_made"]
     before = conn.total_changes
     store.merge_listing_copies(conn)
     assert conn.total_changes == before  # nothing left: no write
+    conn.close()
 
 
 def test_state_words_the_user_says():

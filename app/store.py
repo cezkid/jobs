@@ -61,8 +61,8 @@ CREATE TABLE IF NOT EXISTS seen (
     public_slug TEXT PRIMARY KEY,
     alerted_at TEXT NOT NULL
 );
--- where each job the user acts on stands (status.py). Keyed by posting link (`link_key`: tracking
--- tags aside), not slug: jobs pasted in + jobs applied outside Job Finder have no jobs row
+-- where each job the user acts on stands (status.py). A new record is keyed by its posting link (`link_key`:
+-- tracking tags aside), not slug: jobs pasted in + jobs applied outside Job Finder have no jobs row
 CREATE TABLE IF NOT EXISTS applications (
     key TEXT PRIMARY KEY,
     url TEXT,
@@ -148,6 +148,9 @@ def connect(path: Path | str) -> sqlite3.Connection:
 
 # stages before anything was sent: a record past these outranks one still here, whatever its date
 NOT_SENT = ("saved", "resume_made")
+# a slug names one listing only when the list holds it: a pasted posting's slug is its company + title
+LISTED = "public_slug IN (SELECT public_slug FROM jobs)"
+LINK_KEY_FIRST = "key LIKE 'outside:%', added_at, key"
 
 
 def fold(conn: sqlite3.Connection, old: sqlite3.Row, new: str) -> None:
@@ -155,8 +158,10 @@ def fold(conn: sqlite3.Connection, old: sqlite3.Row, new: str) -> None:
     kept = conn.execute("SELECT * FROM applications WHERE key = ?", (new,)).fetchone()
     conn.execute("DELETE FROM applications WHERE key = ?", (old["key"],))
     winner = max((r for r in (old, kept) if r), key=lambda r: (r["state"] not in NOT_SENT, r["state_at"]))
+    urls = [r["url"] for r in (old, kept) if r and r["url"]]
     conn.execute("INSERT OR REPLACE INTO applications VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                 (new, old["url"] or (kept and kept["url"]), winner["company"], winner["title"],
+                 (new, next((u for u in urls if link_key(u) == new), urls[0] if urls else None),
+                  winner["company"], winner["title"],
                   old["public_slug"] or (kept and kept["public_slug"]), winner["state"], winner["state_at"],
                   min(r["added_at"] for r in (old, kept) if r)))
     for table in ("application_log", "score_snapshots"):
@@ -167,18 +172,18 @@ def fold(conn: sqlite3.Connection, old: sqlite3.Row, new: str) -> None:
 
 
 def merge_listing_copies(conn: sqlite3.Connection) -> None:
-    """Records of one listing under two keys (made before `status.record_key`) -> one, under the key that is a
-    link when one is. Runs at connect: reads only, once none is left."""
+    """Records of one job on the list under two keys -> one, under the key that is a link when one is (a record
+    found by `status.record_key` keeps the key it has). Runs at connect: reads only, once none is left."""
     def left() -> list[str]:
-        return [r[0] for r in conn.execute("SELECT public_slug FROM applications WHERE public_slug IS NOT NULL"
+        return [r[0] for r in conn.execute(f"SELECT public_slug FROM applications WHERE {LISTED}"
                                            " GROUP BY public_slug HAVING COUNT(*) > 1")]
     if not left():
         return
     with conn:
         conn.execute("BEGIN IMMEDIATE")  # another chat may be merging: read what it left, not what it merged
         for slug in left():
-            keep, *rest = conn.execute("SELECT * FROM applications WHERE public_slug = ?"
-                                       " ORDER BY key LIKE 'outside:%', added_at", (slug,)).fetchall()
+            keep, *rest = conn.execute(f"SELECT * FROM applications WHERE public_slug = ? ORDER BY {LINK_KEY_FIRST}",
+                                       (slug,)).fetchall()
             for old in rest:
                 fold(conn, old, keep["key"])
 

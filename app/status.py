@@ -75,8 +75,8 @@ def outside_key(company: str, title: str) -> str:
 
 
 def job_key(url: str | None, company: str, title: str) -> str:
-    """One job, one record: a link keys as both its copies read (`store.link_key`), the job search's tagged link and
-    the employer's bare one alike (4 jobs held two records each, one stuck at resume made, 2026-11-04)."""
+    """The key a new record gets (`record_key` finds an existing one first): a link keys as both its copies read
+    (`store.link_key`), the job search's tagged link and the employer's bare one alike."""
     return store.link_key(url) if url and url.strip() else outside_key(company, title)
 
 
@@ -118,10 +118,11 @@ def folders(jobs_dir: Path) -> list[dict]:
 
 
 def record_key(conn, job: dict) -> str:
-    """A listed job's record is found by its listing: the job search sends a row's link late or never, so a
-    key built from the link alone named two records for one job (measured 2026-12-14: resume made + applied)."""
+    """The key of this job's record. A job on the list is found by its listing, since its link can arrive after
+    the record (two records for one job, measured 2026-12-14); a pasted slug is no listing: company + title only."""
     row = job.get("public_slug") and conn.execute(
-        "SELECT key FROM applications WHERE public_slug = ?", (job["public_slug"],)).fetchone()
+        f"SELECT key FROM applications WHERE public_slug = ? AND {store.LISTED} ORDER BY {store.LINK_KEY_FIRST}",
+        (job["public_slug"],)).fetchone()
     return row["key"] if row else job_key(job["url"], job["company"] or "", job["title"] or "")
 
 
@@ -158,12 +159,14 @@ def _record(conn, f: dict, at: str) -> bool:
     """New job -> its folder's state; saved -> resume made. A status already recorded (applied,
     not sending ...) is never overridden."""
     key = record_key(conn, f)
-    row = conn.execute("SELECT state FROM applications WHERE key = ?", (key,)).fetchone()
+    row = conn.execute("SELECT state, url FROM applications WHERE key = ?", (key,)).fetchone()
     if row is None:
         conn.execute("INSERT INTO applications VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                      (key, f["url"], f["company"], f["title"], f["public_slug"], f["state"], at, at))
         _log(conn, key, f["state"], at)
         return True
+    if f["url"] and not row["url"]:  # the folder learned its link after the record was made
+        conn.execute("UPDATE applications SET url = ? WHERE key = ?", (f["url"], key))
     if row["state"] == "saved" and f["state"] == "resume_made":
         conn.execute("UPDATE applications SET state = ?, state_at = ? WHERE key = ?", (f["state"], at, key))
         _log(conn, key, f["state"], at)
