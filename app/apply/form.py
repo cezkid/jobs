@@ -434,7 +434,7 @@ def fill(slug: str, in_window: bool = False) -> None:
     # pressing Next / Continue ourselves: the user's yes (continue_on_apply), a system that names its button
     going = per_page and config.get("continue_on_apply") is True and hasattr(system, "NEXT")
     master = schema.load(cfg.resume_path(config, "master")) if going and hasattr(system, "read") else None
-    waiting, moved = [], 0
+    waiting, moved, more = [], 0, False
     with opener(data["url"], match=match) as page:
         # a closed posting never shows its form: say so instead of timing out on it
         if said := closed(page, system, data["url"]):
@@ -468,15 +468,19 @@ def fill(slug: str, in_window: bool = False) -> None:
                 break
         else:
             print(f"stopped after {MAX_PAGES} pages in one go - the user checks where the form is")
+        # a system that reads page by page knows no later page's questions: its Next button says one follows
+        more = per_page and hasattr(system, "more_pages") and system.more_pages(page)
+        sent = on_choice(system, data["questions"], report)
     if waiting:  # moved on to a page with questions only the user answers: ask, then fill again
         for q in waiting:
             print(line(q))
         print("stopped on this page: the user's to answer - ask them, write the answers into the file, then: "
               f"uv run app/jobs.py apply-form fill {slug}{flag}")
         extra = []
-    if other and not going:
+    if (other or more) and not going:
         blank = [q["title"] for q in questions.missing(other)]
-        print(f"{len(other)} question(s) on other pages - the user checks this page and clicks Next / Continue "
+        print((f"{len(other)} question(s) on other pages" if other else "more pages follow")
+              + " - the user checks this page and clicks Next / Continue "
               "themselves (never us), then: " + (f"uv run app/jobs.py apply-form prepare {slug} \"{data['url']}\"{flag}, then " if hasattr(system, "read") else "")
               + f"uv run app/jobs.py apply-form fill {slug}{flag}"
               + (f"; still blank there: {'; '.join(blank)}" if blank else ""))
@@ -485,12 +489,23 @@ def fill(slug: str, in_window: bool = False) -> None:
     remember(config, folder, data)
     passed = (f" The {moved} page(s) passed went to the employer's site as each was passed (continue_on_apply) - "
               "name them at handover;" if moved else "")
-    print(f"{'The Job Finder window shows' if in_window else 'Chrome is open on'} the filled form.{passed} "
-          f"Nothing {'more ' if moved else ''}is sent until the user clicks Submit.")
+    chosen = (f" {'; '.join(sent)}: the file went to the employer's site when it was put in its box - say so at "
+              "handover;" if sent else "")
+    click = "Next / Continue (this page goes to the employer's site then) or Submit" if other or more else "Submit"
+    print(f"{'The Job Finder window shows' if in_window else 'Chrome is open on'} the filled form.{passed}{chosen} "
+          f"Nothing {'more ' if moved or sent else ''}is sent until the user clicks {click}.")
     if in_window and (note := window.AT_SUBMIT.get(system.NAME)):
         print(f"note: {note}")
-    if not other and not waiting:  # last page filled: the ask goes out now, not once they come back
+    if not other and not waiting and not more:  # last page filled: the ask goes out now, not once they come back
         status.filled(folder, config)
+
+
+def on_choice(system, qs: list[dict], report: list[tuple]) -> list[str]:
+    """Titles of the file boxes filled on a system that sends a file the moment it is chosen."""
+    if not getattr(system, "FILE_ON_CHOICE", False):
+        return []
+    done = {id for id, result in report if result == "ok"}
+    return [q["title"] for q in qs if q["kind"] == "file" and q["id"] in done]
 
 
 def for_the_user(q: dict) -> bool:

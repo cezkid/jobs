@@ -51,7 +51,7 @@ form over, fix the program after.
   -> the standing choices question; false -> a yes before each upload. "Stop uploading without asking" / "upload without asking"
   later -> false / true, confirm in one line. Cover letter + any other file: a yes each time (a required
   cover letter box under `cover_letter: never`: their setting is the yes, named at handover). Greenhouse, Ashby, Lever, Workable, BambooHR, Paylocity,
-  SmartRecruiters and Recruiterflow send the file to the employer the moment it is chosen, before Submit (`prepare` says so) - its standing
+  SmartRecruiters, Recruiterflow and Oracle send the file to the employer the moment it is chosen, before Submit (`prepare` says so) - its standing
   question names the system when this form is one; say it again at handover.
   Ashby also takes each answer as its box is filled, and the town or school letter by letter in its location and school boxes - say so before `fill`.
 - Likely answers, not stops (owner 2026-10-23): an everyday question (worked here before, commuting
@@ -295,6 +295,16 @@ Ashby's own "Autofill from resume" fills contact boxes only - tell a user who th
    which sends nothing until Apply. Its page records the visit for PostHog, Dover's analytics company:
    every box as typed and the resume's file name go there during the fill, before Apply - say so before
    `fill` (prepare prints it). The Cloudflare check above Apply is theirs. `app/docs/apply/dover.md`.
+   Oracle (`...oraclecloud.com/hcmUI/CandidateExperience/...`): start box, then steps (4 on the one measured). Start
+   box: `fill` types the email; the terms tick, any security check and Next are theirs - the email goes then, and a
+   code by email may follow (they type it). Each step: `prepare`, `fill`, they check + click Next, repeat; `fill`
+   says "more pages follow" until the step with Submit. Step 1's "Import your profile" box takes the resume
+   (`upload_on_apply`): it goes to the employer on choosing, and Oracle writes its own reading of it into State,
+   work history, education and links - say they must check those on that step and on the Experience step before
+   Next (one resume: job titles left blank, a start date wrong). State is a 2-letter code ("NJ"). A step `prepare`
+   calls unreadable (Application Questions: 18 or older, work permit, sponsorship) is theirs on the page - name
+   their saved answers for it. Voluntary boxes and the E-Signature name on the last step are theirs.
+   `app/docs/apply/oracle.md`.
    Comeet (`www.comeet.com/jobs/...`): one page; `fill` opens the form with the posting's Apply button
    itself. Everything, resume too, goes at Submit ("Submit application"): theirs. Boxes differ by employer
    (`prepare` lists them); a Portfolio file box, the data-keeping and text-message ticks, a lone tick
@@ -331,8 +341,9 @@ Ashby's own "Autofill from resume" fills contact boxes only - tell a user who th
    plainly their resume was tailored with AI help in this chat, so the answer is theirs, on the
    page - read the wording back, never draft, tick or pick for them.
 5. Tell the user: what was filled, any questions left on the page for them (voluntary disclosures),
-   any banner (application limits), and that nothing more is sent until they click **Submit** -
-   name what already went (resume on choosing; Ashby: each answer + the town as filled).
+   any banner (application limits), and that nothing more is sent until they click **Submit** (a form over
+   several pages: **Next / Continue** sends the page they are on) -
+   name what already went (resume on choosing - `fill` says so; Ashby: each answer + the town as filled).
    Greenhouse (Chrome or `--in-window`): also say after Submit it may email them a security code -
    they paste it on the page, then it goes through; the employer's spam setting decides
    (`app/docs/apply/greenhouse.md` #Email security code after Submit).
@@ -350,7 +361,8 @@ they answer after. `apply` / `fill` record the fill, so a next chat asks again i
 
 They answer while the tab is still open -> look first (`app/docs/apply/sent.md`): Greenhouse address
 ends `/confirmation`; Workday lands on Candidate Home (`/jobTasks/completed/application`); UKG -> My
-Presence, Applications lists the job; Taleo says "Process completed" (`prepare` there says so); Gem, same address: "Your application for
+Presence, Applications lists the job; Taleo says "Process completed" (`prepare` there says so); Oracle lands on My
+Applications (`.../my-profile`), the job under Active Job Applications; Gem, same address: "Your application for
 <title> has been received!". "Not yet" but the sent page shows -> say so, `status set 12
 applied`. Ashby + any page showing nothing -> their answer stands.
 

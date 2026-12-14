@@ -1,6 +1,5 @@
 """Oracle Recruiting Cloud (<pod>.fa.<dc>.oraclecloud.com/hcmUI/CandidateExperience): the start box read
-off the user's tab, then whatever page they continue to, read generically (dom) - the pages after the
-start box are unmeasured.
+off the user's tab, then each step they continue to (.../apply/section/<n>), read generically (dom).
 
 The start box ("Job application form", .../job/<id>/apply/email) asks for an email and a terms tick;
 the user's own click on Next sends the email and creates their candidate profile (the page's words).
@@ -8,13 +7,14 @@ No public form definition; the posting's own record is public (closed). Measured
 isn't measured: app/docs/apply/oracle.md.
 """
 import re
+import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 import httpx
 
 from apply import browser, dom
-from apply.questions import signs
+from apply.questions import left_on_page, signs
 
 NAME = "Oracle Recruiting Cloud"
 # every freehire `oracle` link (300 of 300 newest US, 2026-10-03): <lang>, <site>, <job id> vary; the
@@ -26,9 +26,21 @@ EXAMPLES = ("https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/si
             "https://fa-acme-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/jobsearch/job/REQ_123",
             "https://acme.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/es/sites/AcmeCareers/job/678/apply/email")
 PER_PAGE = True
+# "Import your profile" sends the file when it is chosen and reads it into the boxes (tenant E)
+FILE_ON_CHOICE = True
 READY = "input:not([type=hidden]):visible, select:visible, textarea:visible"
 START = "Job application form"
-UNMEASURED = "unmeasured system - check every box"
+UNMEASURED = "one application measured - check every box"
+# the assistant's box draws before the form's own: how long a read waits for a box of the form
+DRAW_S = 15
+# an id ends in a counter the page gives at each draw (addressLine1-26 became -45 when the profile
+# import redrew the address block): the id without it names the box, across draws and reads
+DRAWN = re.compile(r'^\[id="(.+)-\d+"\]$')
+# the last step's box under "E-Signature": typing the name there signs the application
+SIGNATURE = "fullName"
+IMPORT = re.compile(r"import your profile", re.I)
+# the State filters the zip list, a zip pick ("zip, city, county, state") fills City and County
+ADDRESS_ORDER = ("region2", "postalCode", "city", "region1")
 # a box every start box carries, read as shown (4 of 4 tenants, 2026-10-03) but meant for bots only:
 # typing in it marks the applicant a bot - never a question, never filled. Its id swaps with the
 # email box's between employers (honey-pot-0 / primary-email-1): dom.fill's label check catches a stale hook
@@ -67,8 +79,8 @@ def application_url(url: str) -> str:
 
 
 def on_tab(url: str, tab_url: str) -> bool:
-    """This employer's job: same host + site + job id in the path (job page, start box). Pages after
-    Next: unmeasured - assumed to stay under .../job/<id>/apply (Oracle's own route shape)."""
+    """This employer's job: same host + site + job id in the path (job page, start box, each step
+    under .../job/<id>/apply/section/<n>)."""
     try:
         return tuple(map(str.casefold, parse_url(tab_url))) == tuple(map(str.casefold, parse_url(url)))
     except ValueError:
@@ -96,10 +108,33 @@ def start_box(snap: dict) -> bool:
     return any(c["visible"] and c["name"] == "primary-email" for c in snap["controls"])
 
 
+def named(snap: dict) -> dict[str, str]:
+    """Each box's hook on the page as drawn -> the id its question carries: the draw counter cut,
+    unless two boxes would then share one (dq-option-4, dq-option-7: an option's number, not a draw)."""
+    hooks = [c["hook"] for c in snap["controls"]]
+    cut = [DRAWN.sub(r'[id="\1"]', h) for h in hooks]
+    return {h: c if cut.count(c) == 1 else h for h, c in zip(hooks, cut)}
+
+
+def as_drawn(snap: dict, q: dict) -> dict:
+    """The question under the hook its box has on the page now; unchanged when the box is not here."""
+    hook = next((h for h, name in named(snap).items() if name == q["id"]), None)
+    return q | {"id": hook} if hook else q
+
+
 def from_snapshot(snap: dict) -> list[dict]:
-    """Questions off the page as read, the page named: the start box, else the page's first heading."""
+    """Questions off the page as read, the page named: the start box, else the page's first heading.
+    The signature box is the applicant's; the address boxes come in the order they must be filled."""
     heading = next((c["section"] for c in snap["controls"] if c["visible"] and c["section"]), "") or "after the start box"
-    return dom.questions(snap, page=START if start_box(snap) else heading)
+    control = {c["hook"]: c for c in snap["controls"]}
+    name = named(snap)
+    qs = [q | {"id": name[q["id"]]} | ({"on_page": True} if control[q["id"]]["name"] == SIGNATURE else {})
+          for q in dom.questions(snap, page=START if start_box(snap) else heading)]
+    box = {name[h]: c["name"] for h, c in control.items()}
+    slots = [i for i, q in enumerate(qs) if box[q["id"]] in ADDRESS_ORDER]
+    for i, q in zip(slots, sorted((qs[i] for i in slots), key=lambda q: ADDRESS_ORDER.index(box[q["id"]]))):
+        qs[i] = q
+    return qs
 
 
 def steps(snap: dict) -> list[str]:
@@ -107,30 +142,53 @@ def steps(snap: dict) -> list[str]:
     said = [q["title"] for q in dom.questions(snap) if signs(q["title"])]
     out = [f"tick '{t}' yourself (agreeing or consenting)" for t in said]
     out += dom.user_steps(snap)
+    if any(c["name"] == SIGNATURE and c["visible"] for c in snap["controls"]):
+        out.append("type your name in the E-Signature box yourself - it signs the application")
+    if any(c["type"] == "file" and IMPORT.search(f"{c['label']} {c['section']}") for c in snap["controls"]):
+        out.append("check the work history, education and State that Oracle reads off the imported resume, on "
+                   "this step and the Experience step, before Next - its reading is its own (oracle.md)")
     if start_box(snap):
         out.append("click Next yourself - your email goes to this employer then and your profile with them "
-                   "is created (the page's words); a code by email may follow - unmeasured. Later pages may ask "
+                   "is created (the page's words); a code by email may follow - yours to type. The last step asks "
                    "you to type your name as an e-signature - yours to type")
     return out
 
 
+def drawn(page) -> dict:
+    """The page's snapshot once a box of the form shows, or as it stands when none does in time."""
+    end = time.monotonic() + DRAW_S
+    while True:
+        snap = page_only(dom.snapshot(page))
+        if any(c["visible"] for c in snap["controls"]) or time.monotonic() >= end:
+            return snap
+        page.wait_for_timeout(250)
+
+
 def read(page) -> list[dict]:
-    """The page the user is on: the start box, or the page they continued to (read generically)."""
-    snap = page_only(dom.snapshot(page))
+    """The page the user is on: the start box, or the step they continued to (read generically)."""
+    snap = drawn(page)
     if not any(c["visible"] for c in snap["controls"]):
+        if "/apply/section/" in urlsplit(page.url).path:
+            raise SystemExit("Oracle shows no boxes Job Finder can read on this step (Application Questions: its "
+                             "Yes / No answers are not boxes) - the user answers it on the page and clicks Next, "
+                             "then run prepare again")
         raise SystemExit("Oracle shows no boxes yet: the user clicks Apply Now on the job page (the 'Job "
                          "application form' page opens), then run prepare again")
     if not start_box(snap):
-        print(f"{NAME}: {UNMEASURED} - this page is read as plain boxes, nothing about it measured yet")
+        print(f"{NAME}: {UNMEASURED} - this page is read as plain boxes")
     for step in steps(snap):
         print(f"  the applicant's own step: {step}")
     return from_snapshot(snap)
 
 
+def more_pages(page) -> bool:
+    """A step with Next under it: the last step shows Submit in its place (tenant E)."""
+    return bool(page.get_by_role("button", name=re.compile(r"^\s*next\s*$", re.I)).count())
+
+
 def questions(url: str) -> list[dict]:
     with browser.page_at(application_url(url), match=lambda tab: on_tab(url, tab)) as page:
         recover(page, url)
-        page.locator(READY).first.wait_for(timeout=30000)
         return read(page)
 
 
@@ -163,7 +221,9 @@ def closed(url: str) -> str | None:
 
 
 def ids_on_page(page) -> list[str]:
-    return [c["hook"] for c in page_only(dom.snapshot(page))["controls"] if c["visible"] and not c["password"]]
+    snap = page_only(dom.snapshot(page))
+    name = named(snap)
+    return [name[c["hook"]] for c in snap["controls"] if c["visible"] and not c["password"]]
 
 
 def holds(page, q: dict) -> bool:
@@ -171,12 +231,15 @@ def holds(page, q: dict) -> bool:
     as oracle.md "Read back (2026-10)" records it: dom.holds on the page without the bot trap - a
     hook naming the trap reads as nothing (False), the email box by its exact value. The terms tick
     is the applicant's (never filled, never read as ours)."""
-    if signs(q["title"]) or TRAP.search(q["id"]) or TRAP.search(q["title"]):
+    if signs(q["title"]) or q.get("on_page") or TRAP.search(q["id"]) or TRAP.search(q["title"]):
         return False
-    return dom.holds(page, q, page_only(dom.snapshot(page)))
+    snap = page_only(dom.snapshot(page))
+    return dom.holds(page, as_drawn(snap, q), snap)
 
 
 def fill(page, q: dict, resume_file: str | None) -> str:
     if TRAP.search(q["id"]) or TRAP.search(q["title"]):
         return "FAIL a box meant for bots only - never filled"
-    return dom.fill(page, q, resume_file, later=True)
+    if q.get("on_page"):
+        return left_on_page(q)
+    return dom.fill(page, as_drawn(page_only(dom.snapshot(page)), q), resume_file, later=True)

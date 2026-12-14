@@ -275,6 +275,10 @@ def digits(s: str) -> str:
 
 
 def put_text(el, value: str, kind: str, editable: bool) -> str:
+    # a box the page locks (the email an Oracle profile is under): typing waits out its timeout
+    if el.evaluate("e => !!(e.readOnly || e.disabled)"):
+        got = el.input_value()
+        return "ok" if got == str(value) else f"ASK the page locks this box (it shows '{got}') - the user checks it"
     el.fill(str(value))
     # the page's own checks run on change / blur, not on the typing alone
     el.evaluate("e => { e.dispatchEvent(new Event('change', {bubbles: true})); e.blur(); }")
@@ -325,22 +329,32 @@ def put_file(el, path: str) -> str:
 
 def put_combo(frame, el, value: str, starts: bool) -> str:
     """Type, wait for the list, click the option that is the answer - never the first offered.
-    `starts`: Location options carry the region ("Springfield, Illinois, United States")."""
+    `starts`: Location options carry the region ("Springfield, Illinois, United States").
+    A box already showing the answer is left alone: clearing it can redraw the boxes that hang on it."""
     v = str(value).strip()
+    want = v.casefold()
+    if norm(el.evaluate("e => e.value || ''")).casefold() == want:
+        return "ok"
     el.click()
     el.fill("")
     el.type(v.split(",")[0] if starts else v[:40], delay=30)
-    options = frame.locator("[role=option]")
+    # the list a box names as its own may be a grid of cells (Oracle), not options
+    own = el.get_attribute("aria-controls") or el.get_attribute("aria-owns") or ""
+    options = frame.locator("[role=option]" + (f', [id="{own}"] [role=gridcell]' if own and '"' not in own else ""))
     try:
         options.first.wait_for(timeout=8000)
     except Exception:
+        el.fill("")  # typed words left in the box read as an answer the page never took
         el.press("Escape")
         return f"ASK nothing on the list matches '{v}'"
     texts = [norm(t) for t in options.all_inner_texts()]
-    want = v.casefold()
     hit = next((i for i, t in enumerate(texts) if t.casefold() == want), None)
     if hit is None and starts:
         hit = next((i for i, t in enumerate(texts) if t.casefold().startswith(want)), None)
+    # a zip list reads "zip, city, county, state": the one option that opens with the answer
+    led = [i for i, t in enumerate(texts) if t.casefold().startswith(want + ",")]
+    if hit is None and len(led) == 1:
+        hit = led[0]
     if hit is None:
         el.fill("")
         el.press("Escape")
@@ -348,9 +362,10 @@ def put_combo(frame, el, value: str, starts: bool) -> str:
     chosen = texts[hit]
     options.nth(hit).click()
     frame.page.wait_for_timeout(200)
-    # an input shows the pick as its value; react-select-like widgets show it beside the input
+    # an input shows the pick as its value (a zip list's pick: the zip alone); react-select-like widgets show it beside the input
     shown = el.evaluate("e => [e.value || '', (e.closest('[class*=control], [class*=select]') || e.parentElement).innerText || '']")
-    return "ok" if any(chosen.casefold() in norm(s).casefold() for s in shown) else f"FAIL '{chosen}' not selected"
+    took = norm(shown[0]).casefold() == want or any(chosen.casefold() in norm(s).casefold() for s in shown)
+    return "ok" if took else f"FAIL '{chosen}' not selected"
 
 
 def fill(page, q: dict, resume_file: str | None, later: bool = False, worded: bool = False) -> str:

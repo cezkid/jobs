@@ -25,6 +25,7 @@ made" and the job keeps asking. Code: `app/sent.py`, run as `uv run app/jobs.py 
 | Rippling | none seen | none |
 | Loxo | `/job/<id>/finish`, "Application submitted" - seen on 1 sent job (2026-10-26); matched to the job by its base64 id (the address names no company) | none - no candidate account |
 | Gem | none - same address after Apply; the page says "Your application for <title> has been received!" (1 sent job, 2026-10-26), browser history can't tell | none - no candidate account (a saved Gem profile only fills the next form) |
+| Oracle Recruiting Cloud | `.../sites/<site>/my-profile`, title "My Applications", loads right after Submit; names no job in its address - seen on the open tab of 1 sent job (2026-12-14), not in a browser history, so no row in `SYSTEMS` | that page: ACTIVE JOB APPLICATIONS lists the job, its status ("Under Consideration") and "Applied on <date>"; earlier ones under INACTIVE JOB APPLICATIONS. Signed in only (a code by email) |
 | Comeet | none known - no application was sent in the measurements; the form may show a thank-you or a post-submit questionnaire in its frame (`comeet.md`) | none - no candidate account |
 
 Greenhouse + Workday: form opened, no sent page -> `likely not sent`. Systems w/o one ->

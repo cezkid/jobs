@@ -2,11 +2,12 @@
 
 Oracle Recruiting Cloud = the recruiting part of Oracle's HR suite (Fusion HCM), used by large
 employers; 5.1% of freehire's US postings (41.0k, 2026-10-03). `app/apply/systems/oracle.py` reads
-the page the user is on (start box, then the form behind it, read generically by `dom`); shared
+the page the user is on (start box, then each step behind it, read generically by `dom`); shared
 steps in `apply-systems.md`. Tenant named by letter, never employer; add yours as a new line.
 
-**Measured: links, the start box (4 tenants, writes blocked, 2026-10-03). Not measured: what Next
-does, and every page after it.** The owner's first real application checks them (owner's live check).
+**Measured: links, the start box (4 tenants, writes blocked, 2026-10-03); the steps behind it on one
+real application (tenant E, 2026-12-14: read off the open tab, steps 1 and 4 in full, 2 and 3 in
+part). Not measured: the requests each step sends.**
 
 ## Links
 
@@ -37,7 +38,9 @@ created and kept up to date automatically as you enter details for each of your 
 | Cookie banner (A, C, D: Accept / Decline, Opt Out) | - | the applicant's choice; nothing clicks it |
 
 Also on every page: a hidden digital-assistant box (`oda-work-summary-text-area`, required) -
-dropped (`page_only`). No password box (4 of 4). Captcha: none on 4 start boxes (2026-10-03); an
+dropped (`page_only`). It is on the page before the form's own boxes draw, and a wait on "any box"
+ends on it (tenant E: the first read found no box of the form): `drawn` waits for a box that
+`page_only` keeps, `DRAW_S` at most. No password box (4 of 4). Captcha: none on 4 start boxes (2026-10-03); an
 invisible hCaptcha + a `g-recaptcha-response` box on 2 of 7 start boxes (2026-10-06, 2 tenants) - the
 applicant's own, listed as their step.
 
@@ -63,7 +66,8 @@ the page without the bot trap. Fixtures `app/tests/fixtures/oracle/start-box.htm
 | terms tick | never ours (`signs`) - not held, ticked or not |
 | box not on the page | not held |
 
-No upload on the start box; pages after Next unmeasured (their read back = `dom.holds`, untested live).
+No upload on the start box. Steps behind it: `dom.holds` under the hook the box has now (`as_drawn`);
+a list box holds what its input shows (a zip pick shows the zip alone).
 
 ## Closed posting (2026-10-06)
 
@@ -95,16 +99,50 @@ Start-box link loaded (9 links + 1 made-up id):
   closed"; end date past -> "may have closed"; no / future start date or any error -> "can't tell";
   posted -> None. Start box read as closed: 0 of 7.
 
-## Pages after Next - unmeasured
+## Steps after Next (tenant E, one application, 2026-12-14)
+
+Read off the open tab while the owner applied. Requests on the wire: not captured.
+
+- After Next on the start box the site asks the applicant to confirm who they are with a code sent to
+  their email. A returning applicant's steps come filled from their profile.
+- Steps: `.../apply/section/<n>`, heading "<title> application, step n of 4". BACK + NEXT under steps
+  1-3, BACK + SUBMIT under step 4 (`more_pages`: a Next button = a later page, so `fill` records the
+  form as filled on the Submit step only).
+- After Submit the tab goes to `.../sites/<site>/my-profile`, "My Applications" (`sent.md`).
+
+| Step | Boxes read | Filler |
+|---|---|---|
+| 1 | "Import your profile" file box; Title radios; First / Middle / Last Name; Email Address (read-only: the profile's); phone country code (list), Phone Number; Address: Country, Address Line 1-3, City, Tax District, County, State, Postal Code (lists, the lines aside); Preferred Location | resume into the import box (`upload_on_apply`), names, phone, address; a locked box is read, never typed (`dom.put_text`) |
+| 2 "Application Questions" | none: its Yes / No answers (18 or older, authorized to work, sponsorship) are not inputs, selects or radio roles - markup unmeasured | `read` says the step is the applicant's |
+| 3 Education, Experience | one tile per job the import read (title, employer, dates, edit + delete buttons), ADD EXPERIENCE; an open education form (Degree, School, end month + year, Country, Area of Study, CANCEL / SAVE) | none: a tile is not a box - the applicant checks them |
+| 4 | the resume by name + REMOVE RESUME; Upload Cover Letter; Link 1, Link 2 (url); Ethnicity tick, race ticks; Gender, Military Spouse/Domestic Partner, Military Status, Veteran Status (lists); marketing tick; "Full Name" under E-Signature (`name=fullName`, required) | links; voluntary boxes, the marketing tick and the signature are the applicant's (`SIGNATURE` -> `on_page`: never drafted, never filled) |
+
+- Later steps' ticks and file boxes are in the page from step 1, not shown: `dom.questions` lists a
+  tick or a file box shown or not, so step 1's read prints them too.
+- Ids end in a counter the page gives at each draw: `addressLine1-26` became `-45` when the import
+  redrew the address block. A question's id is the id without it (`named`), found again under the
+  hook the box has now (`as_drawn`). `dq-option-<n>` ticks: the number is the option's, kept.
+- Lists: `input[role=combobox][aria-controls=<id>-listbox]`; the open list is `div[role=grid]` of
+  `div[role=row] > div[role=gridcell].cx-select__list-item` - no `role=option` (`dom.put_combo`
+  reads the list the box names). State offers every 2-letter code whatever is typed. Postal Code
+  offers the State's zips only, each "zip, city, county, state"; a pick shows the zip alone and fills
+  City and County. Fill order: State, Postal Code, City, County (`ADDRESS_ORDER`); a box that already
+  shows its answer is left alone.
+- Import: choosing a file sends it; the page then shows Oracle's own reading of it - State, one tile
+  per job, education, links - and the file as the application's resume on step 4. Misreads on one
+  resume (job header "Title | Employer" over a line describing the employer, measured 2026-12-14): 3
+  of 6 tiles "Unnamed Job Title" with the describing line as the employer, 1 start date taken from
+  another job, the State of the city in the contact line in place of the profile's, a link as
+  `https:///ww<domain>`. `steps` tells the applicant to check them before Next.
 
 Apply flow read on 4 tenants (`recruitingCEApplyFlows`, a public GET): `LegalEnabledFlag` 4 of 4,
 `EsignEnabledFlag` 4 of 4 (an e-signature step likely follows: typing their name is the applicant's
 own act - `read` says so), `TCOptinEnabledFlag` 3 of 4, `OptinEnabledFlag` 2 of 4,
 `QuickApplyEnabledFlag` 0 of 4. Settings (tenant A): `ORA_IRC_AUTO_CONFIRM_CANDIDATE_ENABLED` Y,
-`SMS_ENABLED_EXTERNAL_CANDIDATES` N. Whether a one-time code follows Next: unmeasured.
+`SMS_ENABLED_EXTERNAL_CANDIDATES` N.
 
-`read` takes whatever page shows as plain boxes (`dom.questions`), page = its first heading, and
-prints "unmeasured system - check every box". Owner's first real application = the live check.
+`read` takes whatever a step shows as plain boxes (`dom.questions`), page = its first heading, and
+prints "one application measured - check every box".
 
 Window: offered since the owner's yes 2026-10-07 (plan-k8n.20): `fill --in-window`, off by default, one holder
 keeps the user's tab between pages; its note says pages after Next, the resume upload + any check at Submit are
@@ -112,8 +150,8 @@ untested there (`vscode-browser.md` "Oracle - route 2").
 
 ## Form definition
 
-None public for the questions: they come after the applicant's profile is made, behind Next -
-unmeasured. Public GETs, no key, same origin: `recruitingCEJobRequisitionDetails?expand=all&
+None public for the questions: they come after the applicant's profile is made, behind Next.
+Public GETs, no key, same origin: `recruitingCEJobRequisitionDetails?expand=all&
 onlyData=true&finder=ById;Id="<id>",siteNumber=<site>` (the posting) and `recruitingCEApplyFlows?
 finder=findByRequisitionNumber;RequisitionNumber="<id>"` (flow flags, legal + e-signature text).
 
@@ -125,7 +163,9 @@ finder=findByRequisitionNumber;RequisitionNumber="<id>"` (flow flags, legal + e-
 | Visit tracking (`recruitingCEUserTrackings` POST, B), ad tags (Google, C) | page load (blocked in every run) |
 | Listing id (posting record read) | only when no box shows, to say why (`closed`) |
 | Email | the user's own click on Next - before the form |
-| Everything after | unmeasured - first real application |
+| Resume file | choosing it in step 1's "Import your profile" box (the page shows what Oracle read from it at once, tenant E) - before Submit |
+| Each step's answers | the user's click on Next (the start box's words: the profile is "kept up to date automatically as you enter details"; requests not captured) |
+| The application | the user's click on Submit |
 
 ## Tenant notes
 
@@ -133,3 +173,5 @@ finder=findByRequisitionNumber;RequisitionNumber="<id>"` (flow flags, legal + e-
 - B (`fa-<x>-saasfaprod1.fa.ocs`): start box offers phone instead of email; email filled by `try`.
 - C (`<pod>.fa.us2`): start box with an extra note for current workers; measured, not tried.
 - D (`<x>.fa.ocs`): start box, cookie banner with Opt Out; email filled by `try`.
+- E (`<pod>.fa`): start box with a security check; a code by email after Next; 4 steps, one real
+  application sent (2026-12-14).

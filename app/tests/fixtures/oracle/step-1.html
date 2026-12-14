@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Oracle Recruiting Cloud's first step after the start box (.../apply/section/1), rebuilt by hand from
+     one application's read (tenant E, 2026-12-14): ids, names, roles and the list markup as read; what the
+     boxes do is scripted as measured - a list is a grid of cells the box names (aria-controls), the State
+     list offers every code whatever is typed, the zip list holds the State's zips only and a pick fills
+     City and County, Escape puts the last pick back, the profile email is locked, and choosing a file
+     under "Import your profile" redraws the address block under new id counters with the State it read.
+     Every name, place and zip here is made up. -->
+<html><body>
+<h1>Test Job application, step 1 of 4</h1>
+<h2>Job application form</h2>
+<h3>Import your profile</h3>
+<input type="file" aria-label="Import your profile from resume">
+<h3>PERSONAL DETAILS</h3>
+<label for="firstName-18">First Name *</label><input id="firstName-18" name="firstName" type="text" aria-required="true">
+<label for="lastName-20">Last Name *</label><input id="lastName-20" name="lastName" type="text" aria-required="true">
+<label for="email-21">Email Address</label><input id="email-21" name="email" type="email" value="ada@example.com" readonly>
+<h3>Address</h3>
+<label for="country-23">Country *</label>
+<input id="country-23" name="country" type="text" role="combobox" aria-expanded="false" aria-controls="country-23-listbox" aria-required="true" value="United States">
+<div id="address"></div>
+<button type="button">BACK</button><button type="button">NEXT</button>
+<div hidden><h3>Work Summary</h3><textarea id="oda-work-summary-text-area|input" required></textarea></div>
+<script>
+const STATES = ['NY', 'AK', 'AL', 'NJ'];
+const ZIPS = {NJ: ['08000, Riverton, Mill, NJ', '08001, Lakeside, Mill, NJ'],
+              NY: ['10900, Hillview, Stone, NY', '10900, Eastfield, Stone, NY']};
+const COUNTRIES = ['United States', 'United Kingdom'];
+window.opened = [];
+const box = name => document.querySelector(`input[name=${name}]`);
+const picked = new WeakMap();
+const offers = (name, typed) => {
+  const state = box('region2') ? box('region2').value : '', rows = ZIPS[state] || [];
+  if (name === 'region2') return STATES;
+  if (name === 'country') return COUNTRIES.filter(c => c.toLowerCase().startsWith(typed.toLowerCase()));
+  if (name === 'postalCode') return rows.filter(r => r.startsWith(typed));
+  const part = name === 'city' ? 1 : 2;
+  return [...new Set(rows.map(r => r.split(', ')[part]))].filter(v => v.toLowerCase().startsWith(typed.toLowerCase()));
+};
+const shut = e => { const l = document.getElementById(e.id + '-listbox'); if (l) l.remove(); e.setAttribute('aria-expanded', 'false'); };
+const bind = e => {
+  picked.set(e, e.value);
+  e.addEventListener('input', () => {
+    shut(e);
+    if (!e.value) return;
+    window.opened.push(e.name);
+    const list = document.createElement('div');
+    list.id = e.id + '-listbox'; list.setAttribute('role', 'grid'); list.className = 'cx-select__list';
+    for (const text of offers(e.name, e.value)) {
+      const row = document.createElement('div'); row.setAttribute('role', 'row');
+      row.innerHTML = '<div role="gridcell" tabindex="-1" class="cx-select__list-item"><span class="cx-select__list-item--content"></span></div>';
+      row.querySelector('span').textContent = text;
+      row.firstChild.addEventListener('click', () => {
+        const parts = text.split(', ');
+        e.value = parts[0]; picked.set(e, e.value);
+        if (e.name === 'postalCode') for (const [n, i] of [['city', 1], ['region1', 2]]) { box(n).value = parts[i]; picked.set(box(n), parts[i]); }
+        shut(e);
+      });
+      list.append(row);
+    }
+    e.after(list); e.setAttribute('aria-expanded', 'true');
+  });
+  e.addEventListener('keydown', k => { if (k.key === 'Escape') { shut(e); e.value = picked.get(e) || ''; } });
+};
+const draw = (n, state) => {
+  const combo = (name, label, i, value) => `<label for="${name}-${n + i}">${label} *</label>
+    <input id="${name}-${n + i}" name="${name}" type="text" role="combobox" aria-expanded="false" aria-controls="${name}-${n + i}-listbox" aria-required="true" value="${value}">`;
+  document.getElementById('address').innerHTML =
+    `<label for="addressLine1-${n}">Address Line 1 *</label><input id="addressLine1-${n}" name="addressLine1" type="text" aria-required="true">`
+    + combo('city', 'City', 3, '') + combo('region1', 'County', 5, '') + combo('region2', 'State', 6, state) + combo('postalCode', 'Postal Code', 7, '');
+  document.querySelectorAll('#address [role=combobox]').forEach(bind);
+};
+bind(document.getElementById('country-23'));
+draw(26, '');
+document.querySelector('input[type=file]').addEventListener('change', () => draw(45, 'NY'));
+</script>
+</body></html>
