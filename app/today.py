@@ -111,9 +111,9 @@ def resume_link(rel_pdf: str | None) -> str:
     return f"[Open its resume]({quote(rel_pdf)})" if rel_pdf else ""
 
 
-def job_folders(jobs_dir: Path) -> dict[str, Path]:
+def job_folders(conn, jobs_dir: Path) -> dict[str, Path]:
     """Job key -> its folder, read once per page."""
-    return {status.folder_key(f): f["dir"] for f in status.folders(jobs_dir)}
+    return {status.record_key(conn, f): f["dir"] for f in status.folders(jobs_dir)}
 
 
 def name(row: dict) -> str:
@@ -350,7 +350,7 @@ def model(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], ro
     Paths relative to root (the page's folder), `/` between parts."""
     now_iso = now.astimezone(timezone.utc).strftime(store.ISO)
     status.backfill(conn, jobs_dir)
-    dirs = job_folders(jobs_dir)
+    dirs = job_folders(conn, jobs_dir)
     days = config["follow_up"]
     ranked = rank.rank(store.all_jobs(conn), config, now)
     new = new_jobs(conn, config, now, ranked)

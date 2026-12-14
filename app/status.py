@@ -75,8 +75,8 @@ def outside_key(company: str, title: str) -> str:
 
 
 def job_key(url: str | None, company: str, title: str) -> str:
-    """One job, one record: a link keys as both its copies read (`store.link_key`), the job search's tagged link and
-    the employer's bare one alike (4 jobs held two records each, one stuck at resume made, 2026-11-04)."""
+    """The key a new record gets (`record_key` finds an existing one first): a link keys as both its copies read
+    (`store.link_key`), the job search's tagged link and the employer's bare one alike."""
     return store.link_key(url) if url and url.strip() else outside_key(company, title)
 
 
@@ -117,8 +117,13 @@ def folders(jobs_dir: Path) -> list[dict]:
     return [f for d in tailor.job_dirs(jobs_dir) if (f := folder(d))]
 
 
-def folder_key(f: dict) -> str:
-    return job_key(f["url"], f["company"], f["title"])
+def record_key(conn, job: dict) -> str:
+    """The key of this job's record. A job on the list is found by its listing, since its link can arrive after
+    the record (two records for one job, measured 2026-12-14); a pasted slug is no listing: company + title only."""
+    row = job.get("public_slug") and conn.execute(
+        f"SELECT key FROM applications WHERE public_slug = ? AND {store.LISTED} ORDER BY {store.LINK_KEY_FIRST}",
+        (job["public_slug"],)).fetchone()
+    return row["key"] if row else job_key(job["url"], job["company"] or "", job["title"] or "")
 
 
 def _log(conn, key: str, state: str, at: str) -> None:
@@ -153,13 +158,15 @@ def history(conn, key: str) -> list[tuple[str, str]]:
 def _record(conn, f: dict, at: str) -> bool:
     """New job -> its folder's state; saved -> resume made. A status already recorded (applied,
     not sending ...) is never overridden."""
-    key = job_key(f["url"], f["company"], f["title"])
-    row = conn.execute("SELECT state FROM applications WHERE key = ?", (key,)).fetchone()
+    key = record_key(conn, f)
+    row = conn.execute("SELECT state, url FROM applications WHERE key = ?", (key,)).fetchone()
     if row is None:
         conn.execute("INSERT INTO applications VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                      (key, f["url"], f["company"], f["title"], f["public_slug"], f["state"], at, at))
         _log(conn, key, f["state"], at)
         return True
+    if f["url"] and not row["url"]:  # the folder learned its link after the record was made
+        conn.execute("UPDATE applications SET url = ? WHERE key = ?", (f["url"], key))
     if row["state"] == "saved" and f["state"] == "resume_made":
         conn.execute("UPDATE applications SET state = ?, state_at = ? WHERE key = ?", (f["state"], at, key))
         _log(conn, key, f["state"], at)
@@ -182,7 +189,7 @@ def record_filled(conn, job_dir: Path, at: str) -> int | None:
     if f is None:
         return None
     _record(conn, f, at)
-    key = folder_key(f)
+    key = record_key(conn, f)
     log_event(conn, key, "filled", at)
     return numbered(conn, [dict(f, key=key)])[0]["num"]
 
@@ -237,7 +244,7 @@ def record_made(conn, job_dir: Path, at: str, scores: dict | None = None) -> Non
     f = folder(job_dir)
     if f and f["state"] == "resume_made":
         _record(conn, f, at)
-        snapshot(conn, folder_key(f), "resume_made", at, scores)
+        snapshot(conn, record_key(conn, f), "resume_made", at, scores)
         conn.commit()
 
 
@@ -292,7 +299,7 @@ def resolve(conn, jobs_dir: Path, job: str | None = None, company: str | None = 
         raise NotFound("name the job: its link, or company + title" if not url
                        else f"{url}: not a job on your list or in your job folders - add company + title")
     found = {k: found.get(k) for k in ("url", "company", "title", "public_slug")}
-    found["key"] = job_key(found["url"], found["company"] or "", found["title"] or "")
+    found["key"] = record_key(conn, found)
     return found
 
 
@@ -478,12 +485,12 @@ def lock(wait_s: float = 60):
 def placed(conn, f: dict, jobs_dir: Path) -> Path | None:
     """Where a job folder belongs: under the stage its status names, as 'N - Company - Title'.
     No status yet => where a new one starts (saved / resume made)."""
-    row = get(conn, folder_key(f))
+    row = get(conn, record_key(conn, f))
     stage = STAGES.get(row["state"] if row else f["state"])
     if stage is None:
         return None
     with conn:  # committed => the number in the name is the one every chat reads
-        num = store.number(conn, f["public_slug"] or folder_key(f))
+        num = store.number(conn, f["public_slug"] or record_key(conn, f))
     return jobs_dir / stage / tailor.folder_name(f, num)
 
 
@@ -495,7 +502,7 @@ def sort_folders(conn, jobs_dir: Path, key: str | None = None,
     inside another is filed before the outer one moves. Emptied stage folders stay."""
     # str: WindowsPath == ignores letter case, so a case-only rename was never queued
     todo = [(f["dir"], to) for f in sorted(folders(jobs_dir), key=lambda f: -len(f["dir"].parts))
-            if key in (None, folder_key(f)) and (to := placed(conn, f, jobs_dir)) and str(to) != str(f["dir"])]
+            if key in (None, record_key(conn, f)) and (to := placed(conn, f, jobs_dir)) and str(to) != str(f["dir"])]
     moved, stuck = [], []
     if not todo:
         if key is None:
@@ -520,8 +527,8 @@ def sort_folders(conn, jobs_dir: Path, key: str | None = None,
     return moved, stuck
 
 
-def folder_of(jobs_dir: Path, key: str) -> Path | None:
-    return next((f["dir"] for f in folders(jobs_dir) if folder_key(f) == key), None)
+def folder_of(conn, jobs_dir: Path, key: str) -> Path | None:
+    return next((f["dir"] for f in folders(jobs_dir) if record_key(conn, f) == key), None)
 
 
 def file_job(conn, jobs_dir: Path, job_dir: Path) -> tuple[Path, str | None]:
@@ -530,13 +537,13 @@ def file_job(conn, jobs_dir: Path, job_dir: Path) -> tuple[Path, str | None]:
     f = folder(job_dir)
     if f is None:
         return job_dir, None
-    key, reopened = folder_key(f), None
+    key, reopened = record_key(conn, f), None
     row = get(conn, key)
     if row and STAGES.get(row["state"]) == STAGES["closed"]:
         reopened = STATES[row["state"]]
         set_state(conn, row, "saved", store.utc_now())
     sort_folders(conn, jobs_dir, key)
-    return folder_of(jobs_dir, key) or job_dir, reopened
+    return folder_of(conn, jobs_dir, key) or job_dir, reopened
 
 
 def sort_jobs(config: dict, wait_s: float = 5) -> tuple[list, list]:
@@ -814,7 +821,7 @@ def main() -> None:
         if row and args.step not in ("set", "undo"):
             print("\n".join(f"      {day}  {what}" for day, what in history(conn, job["key"])))
         # moved folder => old paths in the chat are stale; this line is the one to use
-        if d := folder_of(jobs_dir, job["key"]):
+        if d := folder_of(conn, jobs_dir, job["key"]):
             print(f"folder: {d}" + "".join(f" - not moved now ({why}); moves at next launch or status sort"
                                            for _, why in stuck))
         if args.step == "set" and row and row["state"] == "interview":

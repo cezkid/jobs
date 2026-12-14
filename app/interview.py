@@ -225,7 +225,7 @@ def main() -> None:
         except status.NotFound as e:
             sys.exit(str(e))
         row = status.get(conn, found["key"])
-        folder = status.folder_of(jobs_dir, found["key"])
+        folder = status.folder_of(conn, jobs_dir, found["key"])
     finally:
         conn.close()
     data = folder / tailor.JOB_DATA if folder else None
