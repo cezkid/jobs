@@ -28,6 +28,7 @@ ASHBY_FORM = FORM.with_name("ashby-form.html")
 ASHBY_PATH = "/acme/45bdb7e5-14a8-494f-8fcb-30e42f0be67a/application"
 ASHBY_EDUCATION_PATH = "/acme/45bdb7e5-14a8-494f-8fcb-30e42f0be67a/education"
 LEVER_FORM = FORM.parent.parent / "lever" / "tenant-a.html"
+ORACLE_PAGES = {f"/oracle/{name}": FORM.parent.parent / "oracle" / name for name in ("start-box.html", "step-1.html", "step-4.html")}
 LEVER_PATH = "/acme/1b2c3d4e-5f60-4718-9a0b-1c2d3e4f5a6b/apply"
 # what Lever's own scripts do that its saved form lacks: the place search offers towns 300 ms after
 # typing stops (a pick = the town in the box + Lever's own record; typing again drops the record), a
@@ -113,7 +114,8 @@ def site():
                         ASHBY_EDUCATION_PATH: FORM.with_name("ashby-education.html"), BAMBOOHR_PATH: BAMBOOHR_FORM,
                         MANATAL_PATH: MANATAL_FORM, BREEZY_PATH: BREEZY_FORM,
                         FRAMES_PATH: FORM.with_name("frames-shadow.html"),
-                        FRAMES_PATH.replace("shadow", "inner"): FORM.with_name("frames-inner.html")}.get(self.path)
+                        FRAMES_PATH.replace("shadow", "inner"): FORM.with_name("frames-inner.html"),
+                        **ORACLE_PAGES}.get(self.path)
                 body, kind = (page.read_bytes() if page else None), "text/html; charset=utf-8"
                 if self.path == JAZZHR_PATH:
                     body = ("<!doctype html><html><head><meta charset=utf-8><title>Test Role - Acme</title></head><body>"
@@ -725,6 +727,31 @@ def test_in_window_wait_for_states_as_playwright(tab, site, playwright_chrome):
     assert got["window"] == got["playwright"]
     assert got["window"] == ["met", "timeout", "met", "timeout", "met", "met", "timeout", "timeout",
                              "timeout", "timeout", "met", "met"]
+
+
+ORACLE_STEP_1 = {"First Name": "Ada", "Email Address": "other@example.com", "State": "BB", "Postal Code": "00010",
+                 "City": "Riverton", "Hispanic or Latino": "Yes"}
+
+
+def test_in_window_oracle_steps_read_fill_and_last_page_as_playwright_does(tab, site, playwright_chrome, monkeypatch):
+    monkeypatch.setattr(dom, "LIST_MS", 2000)
+    got = {}
+    with both(tab, playwright_chrome, site.replace("/acme/jobs/1", "/oracle/step-1.html")) as pages:
+        for name, page in pages.items():
+            by = {q["title"]: q for q in oracle.read(page)}
+            done = {t: oracle.fill(page, by[t] | {"answer": a}, None) for t, a in ORACLE_STEP_1.items()}
+            shows = [page.locator(f"input[name={n}]").input_value() for n in ("region2", "postalCode", "city", "region1")]
+            got[name] = (list(by), done, shows, oracle.more_pages(page), oracle.ids_on_page(page))
+    titles, done, shows, more, _ = got["window"]
+    assert got["window"] == got["playwright"]
+    assert done == {"First Name": "ok", "State": "ok", "Postal Code": "ok", "City": "ok",
+                    "Email Address": "ASK the page locks this box (it shows 'ada@example.com') - the user checks it",
+                    "Hispanic or Latino": f"{questions.LATER} on a later step of the form"}
+    assert shows == ["BB", "00010", "Riverton", "Mill"] and more and "Postal Code" in titles
+    for step, follows in (("start-box.html", True), ("step-4.html", False)):
+        with both(tab, playwright_chrome, site.replace("/acme/jobs/1", f"/oracle/{step}")) as pages:
+            read = {name: ([q["id"] for q in oracle.read(page)], oracle.more_pages(page)) for name, page in pages.items()}
+        assert read["window"] == read["playwright"] and read["window"][1] is follows, step
 
 
 def frames_url(site):
