@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from apply import answers
-from apply.questions import LATER, key_from_title, left_on_page, question, signs
+from apply.questions import LATER, address_key, also_written, key_from_title, left_on_page, question, signs
 
 # security checks are the applicant's own step: listed "not readable", never read as zero questions
 CAPTCHA_HOSTS = ("hcaptcha.com", "recaptcha.net", "challenges.cloudflare.com")
@@ -242,7 +242,8 @@ def questions(snap: dict, page: str | None = None) -> list[dict]:
             continue
         kind, name = kind_of(c), title(c["label"])
         key = AUTOCOMPLETE.get(c["autocomplete"].split()[-1] if c["autocomplete"] else "")
-        key = key or ("location" if kind == "location" else key_from_title(name, kind))
+        key = key or ("location" if kind == "location" else key_from_title(name, kind)) \
+            or address_key(name, kind, c.get("section") or "")
         if OTHER_PERSON.search(c.get("section") or ""):
             key = None
         out.append(question(c["hook"], name, kind, c["required"], c["options"], key,
@@ -297,9 +298,13 @@ def norm(s: str) -> str:
     return " ".join(s.split())
 
 
-def put_select(el, value) -> str:
+def put_select(el, value, also: tuple[str, ...] = ()) -> str:
+    """`also`: other forms of the answer. If the list does not hold the answer, the first form that it
+    holds is selected."""
     want = [str(v).strip() for v in (value if isinstance(value, list) else [value])]
     texts = el.evaluate("e => [...e.options].map(o => o.text.replace(/\\s+/g, ' ').trim())")
+    if len(want) == 1 and want[0] not in texts:
+        want = [next((t for form in also for t in texts if t.casefold() == form.casefold()), want[0])]
     if missing := [v for v in want if v not in texts]:
         return f"ASK no option '{missing[0]}'; offered: {', '.join(t for t in texts if t)[:200]}"
     el.select_option(label=want)
@@ -333,10 +338,10 @@ def put_file(el, path: str) -> str:
     return "ok" if got == Path(path).name else "ASK upload not confirmed on page - check the box"
 
 
-def pick_of(texts: list[str], want: str, starts: bool, led: bool) -> int | None:
-    """Which offered option is the answer: the same words; `starts`: the first that opens with them;
-    `led`: the only one that opens with them and a comma."""
-    hit = next((i for i, t in enumerate(texts) if t.casefold() == want), None)
+def pick_of(texts: list[str], want: str, starts: bool, led: bool, also: tuple[str, ...] = ()) -> int | None:
+    """Which offered option is the answer: the same words, else the same words as one of `also`;
+    `starts`: the first that opens with them; `led`: the only one that opens with them and a comma."""
+    hit = next((i for form in (want, *also) for i, t in enumerate(texts) if t.casefold() == form), None)
     if hit is None and starts:
         hit = next((i for i, t in enumerate(texts) if t.casefold().startswith(want)), None)
     if hit is None and led and len(opens := [i for i, t in enumerate(texts) if t.casefold().startswith(want + ",")]) == 1:
@@ -344,12 +349,26 @@ def pick_of(texts: list[str], want: str, starts: bool, led: bool) -> int | None:
     return hit
 
 
-def put_combo(frame, el, value: str, starts: bool, led: bool = False) -> str:
+def put_combo(frame, el, value: str, starts: bool, led: bool = False, also: tuple[str, ...] = ()) -> str:
     """Type, wait for the list, click the option that is the answer - never the first offered.
     `starts`: Location options carry the region ("Springfield, Illinois, United States").
-    `led` (Oracle's zip list): options read "answer, more" and the box then shows the answer alone."""
-    v = str(value).strip()
+    `led` (Oracle's zip list): options read "answer, more" and the box then shows the answer alone.
+    `also`: other forms of the answer (`questions.also_written`). If the list offers no form of the
+    answer, the next form is typed."""
+    forms = (str(value).strip(), *also)
+    said = typed_pick(frame, el, forms[0], starts, led, forms[1:])
+    for n in range(1, len(forms)):
+        if not said.startswith("ASK"):
+            break
+        again = typed_pick(frame, el, forms[n], starts, led, forms[:n] + forms[n + 1:])
+        said = said if again.startswith("ASK") else again
+    return said
+
+
+def typed_pick(frame, el, v: str, starts: bool, led: bool, also: tuple[str, ...]) -> str:
+    """One form of the answer typed and picked off the list. An ASK result leaves the box empty."""
     want = v.casefold()
+    same = tuple(form.casefold() for form in also)
     el.click()
     el.fill("")
     el.type(v.split(",")[0] if starts else v[:40], delay=30)
@@ -363,12 +382,12 @@ def put_combo(frame, el, value: str, starts: bool, led: bool = False) -> str:
         el.press("Escape")
         return f"ASK nothing on the list matches '{v}'"
     texts = [norm(t) for t in options.all_inner_texts()]
-    hit = pick_of(texts, want, starts, led)
+    hit = pick_of(texts, want, starts, led, same)
     end = time.monotonic() + LIST_MS / 1000
     while hit is None and led and time.monotonic() < end:  # such a list may hold other rows until its own load
         frame.page.wait_for_timeout(LIST_POLL_MS)
         texts = [norm(t) for t in options.all_inner_texts()]
-        hit = pick_of(texts, want, starts, led)
+        hit = pick_of(texts, want, starts, led, same)
     if hit is None:
         el.fill("")
         el.press("Escape")
@@ -399,6 +418,7 @@ def fill(page, q: dict, resume_file: str | None, later: bool = False, worded: bo
     if not worded and answers.fold(title(info["label"])) != answers.fold(q["title"]):
         return f"FAIL box label changed ('{title(info['label'])}') - read the page again"
     kind, value, control = q["kind"], q["answer"], info["kind"]
+    also = also_written(q.get("key"), value)
     el = members[0]
     if control not in ("radio", "checkboxes", "checkbox"):  # those inputs often sit hidden under a styled label
         el.scroll_into_view_if_needed()
@@ -407,14 +427,14 @@ def fill(page, q: dict, resume_file: str | None, later: bool = False, worded: bo
             return f"ASK not the resume box ({q['title']}) - the user uploads their own file there"
         return put_file(el, resume_file) if value is True and resume_file else "skipped - upload not approved"
     if control == "select":
-        return put_select(el, "Yes" if kind == "yesno" and yes(value) else "No" if kind == "yesno" else value)
+        return put_select(el, "Yes" if kind == "yesno" and yes(value) else "No" if kind == "yesno" else value, also)
     if control == "checkbox":
         return put_ticks(members, ["yes"], ["yes"] if yes(value) else [], role=False, single=False)
     if control in ("radio", "rolegroup", "checkboxes"):
         want = value if isinstance(value, list) else [("Yes" if yes(value) else "No") if kind == "yesno" else str(value).strip()]
         return put_ticks(members, info["names"], want, role=control == "rolegroup", single=control != "checkboxes")
     if control == "combobox":
-        return put_combo(frame, el, value, starts=kind == "location", led=led)
+        return put_combo(frame, el, value, starts=kind == "location", led=led, also=also)
     return put_text(el, value, kind, editable=control == "editable")
 
 
@@ -432,6 +452,7 @@ def holds(page, q: dict, snap: dict | None = None, worded: bool = False) -> bool
         return False
     kind, value, control = q["kind"], q["answer"], c["control"]
     pick = ("Yes" if yes(value) else "No") if kind == "yesno" else str(value).strip()
+    also = also_written(q.get("key"), value)
     if control in ("input", "textarea", "editable") and c["type"] != "file":
         got = c["value"]
         if kind == "phone":
@@ -447,11 +468,13 @@ def holds(page, q: dict, snap: dict | None = None, worded: bool = False) -> bool
     if control == "select":
         want = [str(v).strip() for v in value] if isinstance(value, list) else [pick]
         got = el.evaluate("e => [...e.selectedOptions].filter(o => o.value !== '').map(o => o.text.replace(/\\s+/g, ' ').trim())")
-        return sorted(got) == sorted(want)
+        return sorted(got) == sorted(want) or len(got) == 1 and got[0].casefold() in {form.casefold() for form in also}
     if control == "combobox":
         shown = el.evaluate("e => [e.value || '', (e.closest('[class*=control], [class*=select]') || e.parentElement).innerText || '']")
         want = (pick.split(",")[0] if kind == "location" else pick).casefold()
-        return bool(want) and any(want in norm(s).casefold() for s in shown)
+        # A second form must be equal to the full text of the box: the code "in" is a part of "Maine".
+        same = any(norm(s).casefold() == form.casefold() for s in shown for form in also)
+        return bool(want) and any(want in norm(s).casefold() for s in shown) or same
     on = [n for el, n in zip(members, info["names"]) if checked(el, control == "rolegroup")]
     if control == "checkbox":
         return bool(on) == yes(value)

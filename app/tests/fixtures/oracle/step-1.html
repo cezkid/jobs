@@ -1,6 +1,8 @@
 <!doctype html>
 <!-- Oracle's first step after the start box, rebuilt by hand from one application's read (tenant E, 2026-12-14);
-     every name, place and code is made up. What the boxes do, and what is a guess: oracle.md "Steps after Next". -->
+     every name, place and code is made up. With ?us the State list holds real 2-letter codes (measured) and the
+     Country list real country names (a guess: its wording is not measured), and Country starts empty; towns,
+     counties and zips stay made up. What the boxes do, and what is a guess: oracle.md "Steps after Next". -->
 <html><body>
 <h1>Test Job application, step 1 of 4</h1>
 <h2>Job application form</h2>
@@ -19,10 +21,13 @@
   <div role="group" aria-label="Ethnicity"><input type="checkbox" id="dq-option-4" value="4"><label for="dq-option-4">Hispanic or Latino</label></div></div>
 <div hidden><h3>Work Summary</h3><textarea id="oda-work-summary-text-area|input" required></textarea></div>
 <script>
-const STATES = ['AA', 'BB', 'CC'];
-const ZIPS = {BB: ['00010, Riverton, Mill, BB', '00011, Lakeside, Mill, BB'],
-              AA: ['00020, Hillview, Stone, AA', '00020, Eastfield, Stone, AA']};
-const COUNTRIES = ['Testland', 'Otherland'];
+const US = location.search === '?us';
+const STATES = US ? ['OH', 'OK', 'OR'] : ['AA', 'BB', 'CC'];
+const ZIPS = US ? {OH: ['00010, Riverton, Mill, OH', '00011, Lakeside, Mill, OH']}
+  : {BB: ['00010, Riverton, Mill, BB', '00011, Lakeside, Mill, BB'],
+     AA: ['00020, Hillview, Stone, AA', '00020, Eastfield, Stone, AA']};
+const COUNTRIES = US ? ['United Kingdom', 'United States'] : ['Testland', 'Otherland'];
+if (US) document.getElementById('country-23').value = '';
 const LOAD_MS = 300;
 window.opened = [];
 const box = name => document.querySelector(`input[name=${name}]`);

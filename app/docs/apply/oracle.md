@@ -132,9 +132,22 @@ Read off the open tab while the owner applied. Requests on the wire: not capture
   reads the list the box names). State offers every 2-letter code whatever is typed. Postal Code
   offers the State's zips only, each "zip, city, county, state"; a pick shows the zip alone and fills
   City and County. Fill order: State, Postal Code, City, County (`ADDRESS_ORDER`); a list box that
-  already shows its answer is left alone (`oracle.fill`). The zip box alone takes the one option
+  already shows its answer is left alone (`oracle.fill`, `oracle.shows`). The zip box alone takes the one option
   that opens with "answer," (`dom.put_combo` `led`) and waits for it up to `LIST_MS`: whether the
   list shows other rows before its own is not measured. Two towns under one zip = ASK.
+- Saved address (`home_address`). This path ran on the hand-built page only (`step-1.html`, `?us`),
+  never on the real step. The boxes under the "Address" heading get their keys from their titles
+  (`questions.address_key`), so `prepare` answers them. State: the answer stays the saved full name,
+  and `fill` picks its 2-letter code (`questions.also_written`; `dom.pick_of`, `dom.holds` and
+  `oracle.shows` accept the two forms). Country: "United States" if the saved state is the full name
+  of a US state. Not measured for the real Country box: the name its list uses for the US, how the
+  list filters typed text (the fixture: by the first letters), if the box comes filled, and if a pick
+  draws the address block again. City and County carry `follows` (the zip box's title). County, and
+  City when no city is saved: `prepare` answers `true`, and `fill` says `ok` when the zip box holds
+  a pick and the box shows a value (`zip_filled` waits `ZIP_FILLS_S` at most), else ASK. Not
+  measured: the real delay, and if every tenant's zip pick fills them. The label of the phone
+  country code list is not on record: the heading above it is not "Address", so it gets no key.
+  Tax District: no saved answer.
 - Import: choosing a file sends it; the page then shows Oracle's own reading of it - State, one tile
   per job, education, links - and the file as the application's resume on step 4. Misreads on one
   resume (job header "Title | Employer" over a line describing the employer, measured 2026-12-14): 3

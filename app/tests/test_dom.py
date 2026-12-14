@@ -184,6 +184,19 @@ def test_fill_choice_not_offered_asks(page):
     assert dom.fill(page, q_for(page, "Preferred shift", "Evening"), None).startswith("ASK no option")
 
 
+def test_fill_list_that_writes_a_home_address_answer_another_way(page):
+    # the list holds "United States": a saved answer written "USA" is the same country, on a keyed box only
+    country = q_for(page, "Country", "USA")
+    assert dom.fill(page, country, None).startswith("ASK no option 'USA'")
+    assert dom.fill(page, country | {"key": "country"}, None) == "ok"
+    assert page.eval_on_selector("#country", "e => e.selectedOptions[0].text") == "United States"
+    assert dom.holds(page, country | {"key": "country"}) and not dom.holds(page, country)
+    assert dom.fill(page, country | {"key": "country", "answer": "usa"}, None) == "ok"
+    assert dom.pick_of(["IN", "OH", "Maine"], "ohio", False, False, ("oh",)) == 1
+    assert dom.pick_of(["Ohio", "OH"], "oh", False, False, ("ohio",)) == 1  # the answer's own words first
+    assert dom.pick_of(["IN", "Maine"], "ohio", False, False, ("oh",)) is None
+
+
 def test_fill_location_combobox_starts_with(page):
     assert dom.fill(page, q_for(page, "Location", "Salem"), None) == "ok"
     assert page.input_value("#location") == "Salem, Oregon, United States"

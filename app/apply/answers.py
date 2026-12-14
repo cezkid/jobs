@@ -70,7 +70,7 @@ def topic(text: str) -> str | None:
 def key(q: dict) -> str | None:
     """What a saved answer is filed under: its topic, else the question folded; None = never kept."""
     title = q["title"]
-    if (q.get("kind") == "file" or q.get("key") or NEVER.search(title.casefold())
+    if (q.get("kind") == "file" or q.get("key") not in (None, *questions.KEPT_AS_ANSWER) or NEVER.search(title.casefold())
             or questions.sensitive(q, {}) or topic(title) == "current pay"
             or questions.signs(title) or questions.never_draft(title) in ("where you live", questions.VOLUNTARY)):
         return None

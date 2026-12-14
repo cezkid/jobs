@@ -301,7 +301,9 @@ Ashby's own "Autofill from resume" fills contact boxes only - tell a user who th
    says "more pages follow" until the step with Submit. Step 1's "Import your profile" box takes the resume
    (`upload_on_apply`): it goes to the employer on choosing, and Oracle writes its own reading of it into State,
    work history, education and links - say they must check those on that step and on the Experience step before
-   Next (one resume: job titles left blank, a start date wrong). State is its 2-letter code. A step where `prepare`
+   Next (one resume: job titles left blank, a start date wrong). State stays the saved full name: `fill` picks
+   its 2-letter code. County (City too, when no city is saved) comes `answer: true`: the page fills it from the
+   Postal Code pick - leave it, they check it. A step where `prepare`
    finds no box (one read of Application Questions: 18 or older, work permit, sponsorship) is theirs on the page - name
    their saved answers for it. Each step goes to the employer by their Next at the latest (`fill` says so). Voluntary boxes and the E-Signature name on the last step are theirs.
    `app/docs/apply/oracle.md`.

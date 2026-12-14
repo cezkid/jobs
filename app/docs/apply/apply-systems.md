@@ -88,7 +88,12 @@ In order - each step's output feeds the next:
    `matches`, `application_url`, `questions`, `fill`, `ids_on_page`. Plain HTML form ->
    `dom.questions` + `dom.fill`, no copy. Native types -> `questions.KINDS`, native system
    fields -> `questions.KEYS`. Unknown types -> `text`, native name kept in `native`.
-   Employer's own boxes: `key_from_title` (links, names). Names: box labelled legal /
+   Employer's own boxes: `key_from_title` (links, names). Address boxes read off a page:
+   `address_key` (whole title, under a heading that is the applicant's own address). A list that holds
+   another form of a saved state or country (code, "USA"): `also_written`, used by `dom.fill` +
+   `dom.holds`. A box the page fills after a pick in another box: question `follows` = that box's
+   title, drafted `answer: true`; the system's own `fill` + `holds` must read the box (`oracle.zip_filled`) -
+   `dom.fill` does not know `true` on a list. Names: box labelled legal /
    background check -> `contact.legal_*`; preferred -> page name; other / maiden ->
    `other_names`; plain Name / First / Last -> NEEDED when page name != legal name until
    `contact.form_name` says which. First/last never split from a 3+ word name or initial.
