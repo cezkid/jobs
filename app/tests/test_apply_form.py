@@ -842,6 +842,31 @@ def test_ukg_form_questions_asked_not_guessed():
     assert answered == {"Phone": "555-0100"}  # everything else - address, disclosures, sections - asked
 
 
+def test_address_box_known_by_its_whole_title_in_the_applicants_own_block_only():
+    key = questions.address_key
+    titles = ("Country", "State / Province", "County", "City", "Postal Code")
+    assert [key(t, "choice", "Address") for t in titles] == ["country", "state", "county", "city", "zip"]
+    assert key("Address Line 1", "text", "Contact Information") == "street"
+    for title, kind, section in (("Country", "choice", "Education"), ("City", "text", "Employer Address"),
+                                 ("State", "choice", "Emergency Contact"), ("Country", "choice", ""),
+                                 ("State of residence", "text", "Address"), ("Address Line 2", "text", "Address"),
+                                 ("Email Address", "email", "Contact Information"), ("Country", "yesno", "Address")):
+        assert key(title, kind, section) is None, (title, section)
+
+
+def test_saved_address_written_as_the_list_writes_it_country_only_for_a_us_state():
+    home = {"home_address": {"city": "Riverton", "state": "Ohio", "zip": "04501"}}
+    boxes = [q("State", "choice", key="state", options=["OH", "OK"]), q("Country", "choice", key="country"),
+             q("Country code", "choice", key="country", options=["USA", "CAN"]), q("County", key="county")]
+    assert [a["answer"] for a in questions.draft(boxes, CONTACT, config=home)] == ["OH", "United States", "USA", None]
+    home["home_address"]["state"] = "Ontario"
+    assert [a["answer"] for a in questions.draft(boxes, CONTACT, config=home)] == ["Ontario", None, None, None]
+    assert questions.also_written("state", "oh") == ("Ohio",) and questions.also_written("city", "Ohio") == ()
+    # a box the page fills from another box's pick takes what the page puts there
+    (county,) = questions.draft([boxes[3] | {"follows": "Postal Code"}], CONTACT, config=home)
+    assert county["answer"] is True and county["source"].startswith(questions.PAGE_FILLS)
+
+
 def test_ukg_address_from_saved_home_address_only():
     config = {"home_address": {"street": "1 Main St", "city": "Springfield", "state": "Ohio", "zip": "04501"}}
     drafted = {a["id"]: a for a in questions.draft(ukg.from_snapshot(UKG_FORM), CONTACT, config=config)}

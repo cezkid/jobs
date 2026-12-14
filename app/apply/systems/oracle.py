@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from apply import browser, dom
-from apply.questions import LATER, left_on_page, signs
+from apply.questions import LATER, also_written, left_on_page, signs
 
 NAME = "Oracle Recruiting Cloud"
 # every freehire `oracle` link (300 of 300 newest US, 2026-10-03): <lang>, <site>, <job id> vary; the
@@ -45,6 +45,9 @@ IMPORT = re.compile(r"import your profile", re.I)
 # the State filters the zip list, a zip pick ("zip, city, county, state") fills City and County
 ZIP = "postalCode"
 ADDRESS_ORDER = ("region2", ZIP, "city", "region1")
+# A zip pick fills these boxes. The delay of the real page is not measured: the wait stops at the first value.
+ZIP_FILLS = ("city", "region1")
+ZIP_FILLS_S = 3
 SUBMIT = "submit"
 # a box every start box carries, read as shown (4 of 4 tenants, 2026-10-03) but meant for bots only:
 # typing in it marks the applicant a bot - never a question, never filled. Its id swaps with the
@@ -133,7 +136,8 @@ def signature(c: dict) -> bool:
 
 def from_snapshot(snap: dict) -> list[dict]:
     """Questions off the page as read, the page named: the start box, else the page's first heading.
-    The signature box is the applicant's; the address boxes come in the order they must be filled."""
+    The signature box is the applicant's; the address boxes come in the order they must be filled.
+    A box that a zip pick fills gets `follows`, the title of the zip box."""
     heading = next((c["section"] for c in snap["controls"] if c["visible"] and c["section"]), "") or "after the start box"
     control = {c["hook"]: c for c in snap["controls"]}
     name = named(snap)
@@ -141,9 +145,28 @@ def from_snapshot(snap: dict) -> list[dict]:
           for q in dom.questions(snap, page=START if start_box(snap) else heading)]
     box = {name[h]: c["name"] for h, c in control.items()}
     slots = [i for i, q in enumerate(qs) if box[q["id"]] in ADDRESS_ORDER]
+    zip_title = next((q["title"] for q in qs if box[q["id"]] == ZIP), None)
     for i, q in zip(slots, sorted((qs[i] for i in slots), key=lambda q: ADDRESS_ORDER.index(box[q["id"]]))):
-        qs[i] = q
+        qs[i] = q | ({"follows": zip_title} if zip_title and box[q["id"]] in ZIP_FILLS else {})
     return qs
+
+
+def shows(q: dict, value: str) -> bool:
+    """True if the value of a list box is the answer in one of its forms (a state as its code)."""
+    forms = (str(q["answer"]), *also_written(q.get("key"), q["answer"]))
+    return dom.norm(value).casefold() in {form.strip().casefold() for form in forms}
+
+
+def zip_filled(page, q: dict) -> str:
+    """The value that the page wrote into a box that follows the zip pick. '' if no value shows in ZIP_FILLS_S."""
+    end = time.monotonic() + ZIP_FILLS_S
+    while True:
+        snap = page_only(dom.snapshot(page))
+        hook = as_drawn(snap, q)["id"]
+        value = next((dom.norm(c["value"]) for c in snap["controls"] if c["hook"] == hook and c["visible"]), "")
+        if value or time.monotonic() >= end:
+            return value
+        page.wait_for_timeout(POLL_MS)
 
 
 def steps(snap: dict) -> list[str]:
@@ -256,6 +279,8 @@ def holds(page, q: dict) -> bool:
     is the applicant's (never filled, never read as ours)."""
     if signs(q["title"]) or q.get("on_page") or TRAP.search(q["id"]) or TRAP.search(q["title"]):
         return False
+    if q.get("follows") and q["answer"] is True:
+        return bool(zip_filled(page, q))
     snap = page_only(dom.snapshot(page))
     return dom.holds(page, as_drawn(snap, q), snap)
 
@@ -273,8 +298,10 @@ def fill(page, q: dict, resume_file: str | None) -> str:
     # a later step's ticks are in the page from the first step, not shown: never filled ahead
     if not c["visible"] and c["type"] != "file":
         return f"{LATER} on a later step of the form"
+    if q.get("follows") and q["answer"] is True:
+        return "ok" if zip_filled(page, q) else f"ASK the page left this box empty after the {q['follows']} pick - the user picks it"
     # a list box that shows its answer (a zip pick fills City and County) is left alone
-    if c["control"] == "combobox" and dom.norm(c["value"]).casefold() == str(q["answer"]).strip().casefold():
+    if c["control"] == "combobox" and shows(q, c["value"]):
         return "ok"
     result = dom.fill(page, live, resume_file, later=True, led=c["name"] == ZIP)
     if result == "ok" and c["type"] == "file" and IMPORT.search(f"{c['label']} {c['section']}"):

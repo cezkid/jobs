@@ -10,6 +10,7 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
+import us_states
 from resume import render, schema
 
 # what a question asks for, whatever the system calls it; a system maps each of its types to one
@@ -19,6 +20,7 @@ KINDS = {"text", "longtext", "email", "phone", "url", "number", "date", "locatio
 KEYS = {"name", "first_name", "middle_name", "last_name", "legal_name", "legal_first", "legal_middle",
         "legal_last", "preferred_name", "preferred_first", "other_names", "email", "phone", "location",
         "resume", "cover_letter", "linkedin", "github", "website", "portfolio", "street", "city", "state", "zip",
+        "county", "country",
         # a skills box (Zoho Recruit's Skill Set): never drafted - marked so prepare can say it searches as typed
         "skills", None}
 # an Education section's boxes, answered from one school in Resume details (question entry = which one)
@@ -28,7 +30,21 @@ KEYS |= EDUCATION
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")
 # home address boxes, answered from `home_address` in search settings (never on the resume)
-ADDRESS = {"street", "city", "state", "zip"}
+ADDRESS = {"street", "city", "state", "zip", "county", "country"}
+# The full title of a home address box, with no space around a slash. "State of residence" and
+# "Address Line 2" are not home address boxes.
+ADDRESS_TITLES = {"street": {"address line 1", "address 1", "street address", "street address line 1"},
+                  "city": {"city", "city/town", "town/city"}, "state": {"state", "state/province", "province/state"},
+                  "zip": {"zip", "zip code", "postal code", "zip/postal code", "postal/zip code", "postcode"},
+                  "county": {"county"}, "country": {"country", "country/region"}}
+ADDRESS_KINDS = {"text", "number", "choice", "location"}
+# The heading of a block that holds the applicant's own address. The Country of a school is not theirs.
+HOME_BLOCK = re.compile(r"\baddress\b|\bcontact\b|\bpersonal\b|\bmy information\b|\babout you\b")
+# The names that lists use for the country of a US state. `draft` writes the first name.
+US_NAMES = ("United States", "United States of America", "USA", "US")
+# The page fills this box after a pick in another box (question `follows` = the title of that box).
+# The answer True accepts the value that the page writes.
+PAGE_FILLS = "the page fills it from"
 # questions that are the user's to answer, never guessed (job-apply hard limits)
 ASK = "ask the user"
 # a plain Name box when the page name is not the legal one: the user picks once, contact.form_name keeps it
@@ -269,6 +285,44 @@ def key_from_title(title: str, kind: str) -> str | None:
         if "website" in t:
             return "website"
     return None
+
+
+def address_key(title: str, kind: str, section: str) -> str | None:
+    """The home address key that a title names. The section heading must show that the block is the
+    applicant's own."""
+    block = section.casefold()
+    if kind not in ADDRESS_KINDS or not HOME_BLOCK.search(block) or OTHER_PERSON.search(block):
+        return None
+    said = re.sub(r"\s*/\s*", "/", " ".join(title.casefold().split()))
+    return next((key for key, titles in ADDRESS_TITLES.items() if said in titles), None)
+
+
+def also_written(key: str | None, answer) -> tuple[str, ...]:
+    """The other forms of a home address answer that a list can hold: the name or the code of a US
+    state, the names of the US. Oracle's State list holds the codes only."""
+    if not isinstance(answer, str):
+        return ()
+    said = answer.strip().casefold()
+    forms = ()
+    if key == "state":
+        forms = next(((name, code) for code, name in us_states.US_STATES.items() if said in (name.casefold(), code.casefold())), ())
+    elif key == "country" and said in {name.casefold() for name in US_NAMES}:
+        forms = US_NAMES
+    return tuple(form for form in forms if form.casefold() != said)
+
+
+def home_answer(q: dict, home: dict) -> str | None:
+    """The answer of the saved home address to an address box. If the options are known, it is the
+    option that is a form of the answer. Country is the United States only if the saved state is a US state."""
+    key = q["key"]
+    saved = home.get(key)
+    if key == "country" and not saved and also_written("state", str(home.get("state") or "")):
+        saved = US_NAMES[0]
+    if not saved:
+        return None
+    forms = [str(saved), *also_written(key, str(saved))]
+    return next((option for form in forms for option in q.get("options") or [] if option.strip().casefold() == form.strip().casefold()),
+                forms[0])
 
 
 PHONE_WORDS = {"phone", "telephone", "mobile", "cell", "cellphone"}
@@ -712,8 +766,11 @@ def draft(qs: list[dict], contact: dict, old: list[dict] | None = None, config: 
             out.append({**q, "answer": None, "source": f"{ASK} - sensitive: {tag}"})
             continue
         home = (config or {}).get("home_address") or {}
-        if q["key"] in ADDRESS and home.get(q["key"]):
-            out.append({**q, "answer": str(home[q["key"]]), "source": "search settings - name it to the user"})
+        if q["key"] in ADDRESS and (lives := home_answer(q, home)):
+            out.append({**q, "answer": lives, "source": "search settings - name it to the user"})
+            continue
+        if q.get("follows"):
+            out.append({**q, "answer": True, "source": f"{PAGE_FILLS} {q['follows']} - the user checks it on the page"})
             continue
         hit = answers.recall(saved or [], q)
         if (topic := never_draft(q["title"])) == VOLUNTARY and (pick := voluntary_answer(q, config or {})):

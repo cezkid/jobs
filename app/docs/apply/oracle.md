@@ -132,9 +132,18 @@ Read off the open tab while the owner applied. Requests on the wire: not capture
   reads the list the box names). State offers every 2-letter code whatever is typed. Postal Code
   offers the State's zips only, each "zip, city, county, state"; a pick shows the zip alone and fills
   City and County. Fill order: State, Postal Code, City, County (`ADDRESS_ORDER`); a list box that
-  already shows its answer is left alone (`oracle.fill`). The zip box alone takes the one option
+  already shows its answer is left alone (`oracle.fill`, `oracle.shows`). The zip box alone takes the one option
   that opens with "answer," (`dom.put_combo` `led`) and waits for it up to `LIST_MS`: whether the
   list shows other rows before its own is not measured. Two towns under one zip = ASK.
+- Saved address (`home_address`): the boxes under the "Address" heading get their keys from their
+  titles (`questions.address_key`), so `prepare` answers them. State: the answer stays the saved full
+  name, and `fill` picks its 2-letter code (`questions.also_written`; `dom.pick_of`, `dom.holds` and
+  `oracle.shows` accept the two forms). Country: "United States" if the saved state is a US state. How
+  the real Country list filters typed text is not measured; the fixture filters by the first letters.
+  County, and City when no city is saved: the question carries `follows` (the zip box's title),
+  `prepare` answers `true`, and `fill` says `ok` when the box shows a value after the zip pick
+  (`zip_filled` waits `ZIP_FILLS_S` at most; the real delay is not measured), else ASK. Tax District:
+  no saved answer.
 - Import: choosing a file sends it; the page then shows Oracle's own reading of it - State, one tile
   per job, education, links - and the file as the application's resume on step 4. Misreads on one
   resume (job header "Title | Employer" over a line describing the employer, measured 2026-12-14): 3

@@ -174,6 +174,48 @@ def test_address_fills_state_then_zip_through_the_import_redraw(at, tmp_path, mo
     assert all(oracle.holds(page, by[t] | {"answer": a}) for t, a in (("State", "BB"), ("Postal Code", "00010"), ("City", "Riverton")))
 
 
+HOME = {"home_address": {"street": "1 Test St", "city": "Riverton", "state": "Ohio", "zip": "00010"}}
+ADDRESS = ("Country", "Address Line 1", "State", "Postal Code", "City", "County")
+
+
+def test_saved_address_answers_every_address_box_the_state_by_its_code_the_county_from_the_zip_pick(at, monkeypatch):
+    from apply import form
+    monkeypatch.setattr(form, "SETTLE_MS", 200)
+    page = at("step-1.html?us")
+    qs = questions.draft(oracle.read(page), {"name": "Ada Lovelace", "email": "ada@example.com"}, config=HOME)
+    by = {q["title"]: q for q in qs}
+    assert {t: by[t]["key"] for t in ADDRESS} == {"Country": "country", "Address Line 1": "street", "State": "state",
+                                                  "Postal Code": "zip", "City": "city", "County": "county"}
+    # the state as saved (its full name), the country a US state is in, the county left to the zip pick
+    assert [by[t]["answer"] for t in ADDRESS] == ["United States", "1 Test St", "Ohio", "00010", "Riverton", True]
+    assert by["County"]["follows"] == "Postal Code" and questions.PAGE_FILLS in by["County"]["source"]
+    assert not questions.missing([by[t] for t in ADDRESS])
+    report, _ = form.fill_page(page, oracle, qs, None, None)
+    assert {t: dict(report)[by[t]["id"]] for t in ADDRESS} == dict.fromkeys(ADDRESS, "ok")
+    shows = [page.input_value(f"input[name={n}]") for n in ("country", "region2", "postalCode", "city", "region1")]
+    assert shows == ["United States", "OH", "00010", "Riverton", "Mill"]
+    assert all(oracle.holds(page, by[t]) for t in ADDRESS)
+    assert "still to do" not in form.page_report(qs, report, set(oracle.ids_on_page(page)), True)[0][-1]
+    # filled again: every list box shows its answer, the State under its code - none is opened
+    page.evaluate("window.opened = []")
+    assert dict(form.fill_page(page, oracle, qs, None, None)[0])[by["State"]["id"]] == "ok"
+    assert page.evaluate("window.opened") == []
+
+
+def test_a_state_the_list_lacks_is_asked_and_a_box_the_zip_pick_left_empty_is_the_users(at, monkeypatch):
+    monkeypatch.setattr(oracle, "ZIP_FILLS_S", 0)
+    page = at("step-1.html?us")
+    by = {q["title"]: q for q in questions.draft(oracle.read(page), {}, config=HOME)}
+    assert oracle.fill(page, by["State"] | {"answer": "Texas"}, None) == "ASK no option 'Texas'; offered: OH, OK, OR"
+    assert page.input_value("input[name=region2]") == ""
+    assert oracle.fill(page, by["County"], None).startswith("ASK the page left this box empty after the Postal Code pick")
+    assert not oracle.holds(page, by["County"])
+    # an address in no US state: its country is not ours to name
+    abroad = {"home_address": HOME["home_address"] | {"state": "Ontario"}}
+    asked = {q["title"]: q for q in questions.draft(oracle.read(page), {}, config=abroad)}["Country"]
+    assert questions.blank(asked["answer"]) and asked["source"] == questions.ASK
+
+
 def test_locked_email_and_a_zip_two_towns_share_are_asked_never_guessed(at, tmp_path, monkeypatch):
     monkeypatch.setattr(dom, "LIST_MS", 1000)
     page = at("step-1.html")
@@ -295,13 +337,13 @@ def test_recheck_fills_a_dropped_email_again_once_then_fails(at, monkeypatch):
     q = email(page)
     # the page empties the box once after it changes: filled again, holds
     page.evaluate("""() => { const e = document.querySelector('#primary-email-0'); let n = 0;
-        e.addEventListener('change', () => { if (n++ === 0) setTimeout(() => { e.value = ''; }, 50); }); }""")
+        e.addEventListener('change', () => { if (n++ === 0) setTimeout(() => { e.value = ''; }, 150); }); }""")
     assert form.fill_page(page, oracle, [q], None, None)[0] == [(q["id"], "ok")]
     assert page.input_value("#primary-email-0") == "test@example.com"
     # every time: the user fills it by hand
     page = at("start-box.html")
     page.evaluate("""() => { const e = document.querySelector('#primary-email-0');
-        e.addEventListener('change', () => setTimeout(() => { e.value = ''; }, 50)); }""")
+        e.addEventListener('change', () => setTimeout(() => { e.value = ''; }, 150)); }""")
     assert form.fill_page(page, oracle, [q], None, None)[0] == [(q["id"], "FAIL answer dropped after filling - fill it by hand")]
 
 
