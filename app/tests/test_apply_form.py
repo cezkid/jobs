@@ -996,6 +996,70 @@ def test_another_profiles_chrome_is_never_closed(tmp_path, monkeypatch):
     browser.restart()
 
 
+BRAVE_EXE = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+EDGE_EXE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+CHROME_EXE = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+
+
+def installed(monkeypatch, present: set[str]) -> None:
+    monkeypatch.setattr(browser.shutil, "which", lambda name: None)
+    monkeypatch.setattr(browser.Path, "exists", lambda self: str(self) in present)
+
+
+def test_brave_is_opened_before_edge_and_chrome_before_both(monkeypatch):
+    # owner 2026-12-14, a Windows computer with Brave and no Chrome: every application opened in Edge
+    installed(monkeypatch, {BRAVE_EXE, EDGE_EXE})
+    assert browser.chrome() == BRAVE_EXE
+    installed(monkeypatch, {EDGE_EXE})
+    assert browser.chrome() == EDGE_EXE
+    installed(monkeypatch, {BRAVE_EXE, EDGE_EXE, CHROME_EXE})
+    assert browser.chrome() == CHROME_EXE
+
+
+def test_a_running_brave_on_the_profile_is_found_on_windows(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser.sys, "platform", "win32")
+    monkeypatch.setattr(browser, "PROFILE", tmp_path)
+    asked = []
+
+    def run(command, **kwargs):
+        asked.append(" ".join(command))
+        listed = f"812 brave.exe --remote-debugging-port=55211 --user-data-dir={tmp_path}\n"
+        return browser.subprocess.CompletedProcess(command, 0, listed, "")
+    monkeypatch.setattr(browser.subprocess, "run", run)
+    assert browser.running() == (812, 55211)
+    assert "Name='brave.exe'" in asked[0]
+
+
+def test_a_profile_another_browser_made_is_kept_beside_and_comes_back_with_it(tmp_path, monkeypatch):
+    # one browser on another's files can refuse to start, and it cannot read the other's sign-ins
+    profile = tmp_path / "apply-browser"
+    monkeypatch.setattr(browser, "PROFILE", profile)
+    (profile / "Default").mkdir(parents=True)
+    (profile / "Default" / "Cookies").write_text("edge sign-ins")
+    # a profile from before the marker: Chromium's own record of the browser that last used it
+    (profile / "Last Browser").write_bytes(EDGE_EXE.encode("utf-16-le"))
+    assert browser.made_by() == "msedge"
+
+    browser.own_profile(BRAVE_EXE)
+    assert (tmp_path / "apply-browser.msedge" / "Default" / "Cookies").read_text() == "edge sign-ins"
+    assert browser.made_by() == "brave" and not (profile / "Default").exists()
+
+    (profile / "brave sign-ins").write_text("x")
+    browser.own_profile(BRAVE_EXE)  # same browser: nothing moves
+    assert (profile / "brave sign-ins").exists() and not (tmp_path / "apply-browser.brave").exists()
+
+    browser.own_profile(EDGE_EXE)
+    assert (tmp_path / "apply-browser.brave" / "brave sign-ins").exists()
+    assert (profile / "Default" / "Cookies").read_text() == "edge sign-ins" and not (tmp_path / "apply-browser.msedge").exists()
+
+
+def test_a_new_profile_is_marked_with_its_browser(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser, "PROFILE", tmp_path / "apply-browser")
+    assert browser.made_by() is None
+    browser.own_profile(CHROME_EXE)
+    assert browser.made_by() == "chrome" and list(tmp_path.iterdir()) == [tmp_path / "apply-browser"]
+
+
 # the watcher (browser.watch) runs on a Mac only: it locks w/ fcntl, which Windows lacks
 MAC_WATCHER = pytest.mark.skipif(sys.platform == "win32", reason="Mac-only Chrome watcher (fcntl)")
 TEST_WATCH_POLL_S = 0.5
