@@ -37,10 +37,20 @@ CHROME = [
     # Chrome installed w/o admin rights lands per user
     str(Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe"),
     "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+    # a browser the user chose to install goes before the one Windows ships (owner 2026-12-14)
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+    r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+    str(Path(os.environ.get("LOCALAPPDATA", "")) / "BraveSoftware" / "Brave-Browser" / "Application" / "brave.exe"),
+    "brave-browser", "brave",
     # Chromium w/ same debugging protocol, on every Windows 10/11 => no Chrome install asked of user
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
 ]
+# which browser made the profile; Chromium's own "Last Browser" (Windows, UTF-16 path) answers for a profile without it.
+# File names, joined to PROFILE at each call: a test that moves PROFILE must never reach the real profile
+MADE_BY_NAME = "job-finder-browser"
+LAST_BROWSER_NAME = "Last Browser"
 
 
 def chrome() -> str:
@@ -50,6 +60,35 @@ def chrome() -> str:
         if Path(c).exists():
             return c
     sys.exit("Google Chrome not found - install Chrome, or fill the form by hand from the answers file")
+
+
+def made_by() -> str | None:
+    """Name of the browser whose files the profile holds ("msedge", "brave"); None: unknown or no profile."""
+    try:
+        return (PROFILE / MADE_BY_NAME).read_text().strip() or None
+    except OSError:
+        pass
+    try:
+        return Path((PROFILE / LAST_BROWSER_NAME).read_bytes().decode("utf-16-le").strip("\x00\n ")).stem.casefold() or None
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def own_profile(exe: str) -> None:
+    """Each browser gets its own profile: one browser on another's files can refuse to start or damage them.
+    The other browser's profile is kept beside (apply-browser.<name>, its sign-ins too) and comes back with it."""
+    name = Path(exe).stem.casefold()
+    made = made_by()
+    if made and made != name and PROFILE.exists():
+        try:
+            PROFILE.rename(PROFILE.with_name(f"{PROFILE.name}.{made}"))
+        except OSError:  # Windows: a window of the other browser still holds its files
+            sys.exit(f"the application window now opens in {name}, and a {made} window from before is still open - "
+                     f"close every {made} window Job Finder opened, then try again")
+        if (mine := PROFILE.with_name(f"{PROFILE.name}.{name}")).exists():
+            mine.rename(PROFILE)
+    PROFILE.mkdir(parents=True, exist_ok=True)
+    (PROFILE / MADE_BY_NAME).write_text(name)
 
 
 def live_port() -> int | None:
@@ -82,7 +121,7 @@ def running() -> tuple[int, int] | None:
     """(process id, debugging port) off the command line of a Chrome running on Job Finder's profile."""
     if sys.platform == "win32":
         command = ["powershell", "-NoProfile", "-Command",
-                   "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" | "
+                   "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='brave.exe' OR Name='msedge.exe'\" | "
                    "ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"]
     else:
         command = ["ps", "-axww", "-o", "pid=,command="]
@@ -229,10 +268,11 @@ def new_tab(port: int, url: str) -> str:
 def _open_tab(url: str) -> tuple[int, str]:
     if port := live_port():
         return port, new_tab(port, url)
-    PROFILE.mkdir(parents=True, exist_ok=True)
+    exe = chrome()
+    own_profile(exe)
     port = free_port()
     PORT_FILE.write_text(str(port))
-    subprocess.Popen([chrome(), f"--remote-debugging-port={port}", f"--user-data-dir={PROFILE}",
+    subprocess.Popen([exe, f"--remote-debugging-port={port}", f"--user-data-dir={PROFILE}",
                       "--no-first-run", "--no-default-browser-check", url],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     # our own port, not live_port(): its process scan would run every half second while Chrome starts
