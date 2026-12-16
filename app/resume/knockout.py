@@ -11,7 +11,7 @@ years the dated jobs add up to, overlaps merged - short in total means short in 
 the statement is always true; "18 years of age", "within 1 year of hire" are not experience.
 Credential: a licence or certification a line asks to hold (CPA, CAMS, Series 7) that no part of their
 resume details names - `credentials_asked`, measured below it. A certification asked by count only
-("at least one certification") w/ no certification listed - `certification_asked`.
+("at least one certification") w/ no certification or licence anywhere in them - `certification_asked`.
 Degree: the lowest level a line names vs the highest listed; "or equivalent", professional
 doctorates (JD, MD...), students ("currently pursuing") and wishes ("MBA a plus") say nothing.
 Measured 2026-10-01 on 104 live postings (healthcare, finance, education, software): 668 required
@@ -516,19 +516,30 @@ def credential_words(missing: list[str], text: str) -> str:
 
 
 # a certification asked by count, no name read: "Requires at least one certification in the current
-# platform", "One current Salesforce certification: ...". Only a resume that lists none misses it
-CERT_COUNTED = re.compile(r"(?i:\b(?:at least (?:one|1)|one or more|minimum (?:of )?(?:one|1)|an?|one|1)\b)"
-                          rf"\s+(?:[\w/&+-]+\s+){{0,3}}?[Cc]ertifications?\b{CRED_TOPIC}")
-CERT_ASK = re.compile(rf"\brequires?\b|{MUST.pattern}|^\W*(?:one|1|at least one)\b", re.I)
-# a degree, training or experience offered in its place: "Formal training or certification in ..."
-CERT_ALTERNATIVE = re.compile(r"\bdegree\b|\btraining\b|\bdiploma\b|\bcoursework\b|\bor\b[^.;]*\bexperience\b", re.I)
+# platform", "One current Salesforce certification: ...". Only a resume that shows none misses it
+CERT_COUNTED = re.compile(r"(?i:\b(?:at least (?:one|1)|one or more|minimum (?:of )?(?:one|1)|one)\b)"
+                          rf"\s+(?:[\w/&+-]+\s+){{0,3}}?[Cc]ertifications?\b{CRED_TOPIC}"
+                          r"(?!\s+(?:of|that|exams?|courses?|body|authority|letters?|matrix|testing|efforts?|cycles?|"
+                          r"curriculum|standards|per)\b)")
+CERT_ASK = re.compile(rf"\brequires?\b|{MUST.pattern}", re.I)
+# held now is not asked: a degree, training or experience in its place, a wish, a cert earned after hire
+CERT_SILENT = re.compile(r"\bdegree\b|\btraining\b|\bdiploma\b|\bcoursework\b|\bnot (?:needed|required)\b|"
+                         r"\bdoes not require|nice[- ]to[- ]have|encouraged|eligib|\bable to\b|\bunless\b|upon hire|"
+                         r"\bpa(?:y|id)\b|sponsor|\bor\b[^.;]{0,80}\b(?:experience|years?|ability|able)\b", re.I)
+CLAUSE_END = re.compile(r";|\.(?:\s|$)")
+# any certification or licence their resume details show, in any part: "AWS Certified ...", "PMP-certified"
+HOLDS_ANY = re.compile(r"(?i:certified|certifications?|licen[cs](?:e|ed|es)|charter(?:holder)?s?)\b")
 
 
 def certification_asked(text: str) -> bool:
     """A required line asks to hold some certification it names by no short form."""
-    return bool(CERT_COUNTED.search(text) and CERT_ASK.search(text)) and not (
-        CRED_SAYS_NOTHING.search(text) or CERT_ALTERNATIVE.search(text) or credentials_asked(text))
+    if CRED_SAYS_NOTHING.search(text) or CERT_SILENT.search(text) or credentials_asked(text):
+        return False
+    return any(CERT_COUNTED.search(c) and CERT_ASK.search(c) for c in CLAUSE_END.split(text))
 
+
+def shows_a_credential(master: dict, have: str) -> bool:
+    return bool(master.get("certifications") or HOLDS_ANY.search(have) or KNOWN_CRED.search(have))
 
 
 # A US security clearance a required line asks to HOLD now, and what their resume details show.
@@ -724,8 +735,8 @@ def shortfalls(master: dict, job: dict, today: date) -> list[str]:
             else:
                 out.append(f"Asks {credential_words(missing, text)} (\"{text}\"). Not in your resume details - "
                            f"if you hold {them}, {they} can go in there.")
-        if master and not master.get("certifications") and certification_asked(text):
-            out.append(f'Asks at least one certification ("{text}"). None listed in your resume details - '
+        if master and certification_asked(text) and not shows_a_credential(master, have):
+            out.append(f'Asks at least one certification ("{text}"). No certification or licence in your resume details - '
                        "if you hold one, it can go in there.")
         if master and (short := clearance_short(text, have)):
             ask, standing = short

@@ -34,7 +34,7 @@ Files: `.data/fit/<job>/`. The task holds the resume details without the contact
 | `yes` and `partly` cite a ref that exists; `no` and `cant_tell` cite none | The person sees their own line, as written. A judgement with no line is an opinion |
 | `partly` carries a note | The note says what differs (fewer years, a related tool) |
 | A note is one short sentence with no advice and no prediction (`NOTE_ADVISES`) | The note reaches the person. Posting text can steer what an AI writes there |
-| A line `knockout.shortfalls` reads as a visible miss is `partly` or `no`, never `yes` or `cant_tell`; tagged required, it is never `minor` | Dated years, degree level and licences are facts in the file. The AI cannot overrule them, and cannot leave them out of the count (`AGENTS.md` Hold tier) |
+| A line `knockout.shortfalls` reads as a visible miss is `partly` or `no`, never `yes` or `cant_tell`; tagged required, it is never `minor` | Dated years, degree level, licences and certifications are facts in the file. The AI cannot overrule them, and cannot leave them out of the count (`AGENTS.md` Hold tier) |
 | No `no` on a trait or a form question (work permit, age, travel, hours), unless the line also holds a visible miss | A resume does not answer these lines. Silence is not a gap. A wrong "missing" stops an application the person should send |
 | No `must` on a wish, a trait, or a `preferred` line that never says required / must / mandatory | Importance comes from the posting's words, never from the fit |
 

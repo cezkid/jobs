@@ -34,11 +34,11 @@ Never values / personal here (`AGENTS.md` #About me).
    - `prepare` prints "minimum asks the resume details don't meet" (years asked vs dated jobs, a
      degree level vs the highest listed; a licence or certification asked - CPA, CAMS, Series 24 - no
      part of their resume details names, or names only as no longer current; "at least one certification"
-     asked w/ no certification listed; for a student, a graduation window theirs misses, a degree
+     asked w/ no certification or licence anywhere in their resume details; for a student, a graduation window theirs misses, a degree
      level they aren't studying for) -> say each in plain words, quoting the posting, before
      writing; ONE clickable question: Tailor anyway / Skip this job. Never say they'd be screened
-     out - how firm a minimum is varies by employer; their call. A licence they say they hold ->
-     their Certifications, written as they give it + the short form in brackets ("Certified
+     out - how firm a minimum is varies by employer; their call. A licence or certification they say they hold ->
+     their Certifications, written as they give it + its short form, if it has one, in brackets ("Certified
      Anti-Money Laundering Specialist (CAMS)"), the issue date only if they say it; never one they
      don't hold or one that lapsed shown as current (below).
    - "Asks to see your work - a portfolio or reel" (204 of 551 video postings w/ requirements,
