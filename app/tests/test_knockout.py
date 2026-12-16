@@ -321,6 +321,39 @@ def test_a_credential_shortfall_is_said_quoting_the_posting_only_with_resume_det
     assert knockout.shortfalls({}, job, TODAY) == []
 
 
+# MTA's posting, as stored (cut off mid-name): a certification asked by count, none named by short form
+MTA_LINE = ("Requires at least one certification in the current platform/domain/technical skill. Possible "
+            "certifications could include, but are not limited to: Agile Project Management Azure Solutions Architect C")
+
+
+def test_a_certification_asked_by_count_is_said_only_when_the_resume_lists_none():
+    job = {"requirements": [{"text": MTA_LINE, "priority": "required"}]}
+    assert knockout.shortfalls({**master(9, "BS"), "certifications": []}, job, TODAY) == [
+        f'Asks at least one certification ("{MTA_LINE}"). None listed in your resume details - '
+        "if you hold one, it can go in there."]
+    held = {**master(9, "BS"), "certifications": [{"name": "Scrum Master"}]}
+    assert knockout.shortfalls(held, job, TODAY) == []
+    assert knockout.shortfalls({}, job, TODAY) == []
+
+
+@pytest.mark.parametrize("text, asked", [
+    (MTA_LINE, True),
+    ("One current Salesforce certification: Platform Developer, Experience Cloud Consultant, or Platform App Builder", True),
+    ("Must hold a professional certification", True),
+    # an alternative, a wish, something to earn later, a topic, a named credential read already
+    ("Formal training or certification in software engineering concepts and 3+ years of applied experience.", False),
+    ("At least 5 years of relevant professional experience, supported by technical training, certifications, or a degree.", False),
+    ("Advanced degree or professional certification in UX, HCI, or Accessibility/WCAG.", False),
+    ("AWS developer or solutions architect certification is preferred", False),
+    ("1 (One) Cloud Certification - AWS Cloud Practitioner or able to obtain a cloud certification within 6 months", False),
+    ("Must support a certification program for field staff", False),
+    ("Requires an active CISSP certification", False),
+    ("Linux web server administration incl. DNS entries and SSL certificates", False),
+])
+def test_certification_asked_reads_a_count_not_an_alternative_or_a_wish(text, asked):
+    assert knockout.certification_asked(text) is asked
+
+
 # 204 of 551 video postings w/ requirements ask to see work; "portfolio" is also money and "Reels"
 # Instagram's (2026-10-09, required lines of 6 fields read by hand)
 def test_portfolio_asked_reads_work_samples_not_money_or_instagram():
