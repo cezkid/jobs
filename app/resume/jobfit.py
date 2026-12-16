@@ -106,7 +106,7 @@ def never_a_gap(text: str) -> bool:
 
 
 def visible_miss(master: dict, requirement: dict, today: date) -> str | None:
-    """knockout's own reading of one line: years, degree, licence or work link the resume details visibly lack."""
+    """knockout's own reading of one line: years, degree, licence, certification or work link the resume details visibly lack."""
     lines = knockout.shortfalls(master, {"requirements": [{**requirement, "priority": "required"}]}, today)
     return lines[0] if lines else None
 
@@ -150,10 +150,10 @@ def check(master: dict, job: dict, answer: dict, today: date) -> list[str]:
                        f"preferred that never says required / must / mandatory) - weight {MATTERS} or {MINOR}")
         miss = visible_miss(master, requirement, today)
         if miss and a["shown"] in (YES, CANT_TELL):
-            out.append(f"{where}: the resume details' own dates, degrees and licences fall short here - {miss} "
+            out.append(f"{where}: the resume details' own dates, degrees, licences and certifications fall short here - {miss} "
                        f"Say {PARTLY} with the difference, or {NO}")
         if miss and a["weight"] == MINOR and requirement["priority"] == "required":
-            out.append(f"{where}: a number of years, a degree or a licence the posting requires is a condition - "
+            out.append(f"{where}: a number of years, a degree, a licence or a certification the posting requires is a condition - "
                        f"weight {MUST} or {MATTERS}")
         if not miss and a["shown"] == NO and never_a_gap(requirement["text"]):
             out.append(f"{where}: a resume does not answer this line (a form question or a trait) - {CANT_TELL}")

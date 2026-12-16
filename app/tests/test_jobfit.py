@@ -268,3 +268,11 @@ def test_exits_on_the_fit_path_name_job_fit(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as exited:
         jobfit.prepare(config, "x", None, "")
     assert "job-fit posting" in str(exited.value)
+
+
+# a certification asked by count, none on the resume: a fact in the file, never read away as "yes"
+def test_a_certification_the_resume_never_shows_is_a_visible_miss(master):
+    master["certifications"] = []
+    job, answer = one_line("Requires at least one certification in the current platform", weight="must", shown="yes")
+    assert "certification" in jobfit.visible_miss(master, job["requirements"][0], TODAY)
+    assert any("certifications fall short" in v for v in jobfit.check(master, job, answer, TODAY))

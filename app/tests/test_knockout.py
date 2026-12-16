@@ -321,6 +321,66 @@ def test_a_credential_shortfall_is_said_quoting_the_posting_only_with_resume_det
     assert knockout.shortfalls({}, job, TODAY) == []
 
 
+# MTA's posting, as stored (cut off mid-name): a certification asked by count, none named by short form
+MTA_LINE = ("Requires at least one certification in the current platform/domain/technical skill. Possible "
+            "certifications could include, but are not limited to: Agile Project Management Azure Solutions Architect C")
+
+
+def test_a_certification_asked_by_count_is_said_only_when_the_resume_shows_none():
+    job = {"requirements": [{"text": MTA_LINE, "priority": "required"}]}
+    for bare in ({**master(9, "BS"), "certifications": []}, master(9, "BS")):
+        assert knockout.shortfalls(bare, job, TODAY) == [
+            f'Asks at least one certification ("{MTA_LINE}"). No certification or licence in your resume details - '
+            "if you hold one, it can go in there."]
+    assert knockout.shortfalls({}, job, TODAY) == []
+
+
+@pytest.mark.parametrize("held", [
+    {"certifications": [{"name": "Scrum Master"}]},
+    {"other": [{"heading": "Licenses & Certifications", "lines": ["AWS Solutions Architect - Associate, 2024"]}]},
+    {"skills": ["AWS Certified Developer"]},
+    {"summary": "PMP-certified project manager"},
+    {"contact": {"name": "Jane Doe, PMP"}},
+])
+def test_a_certification_anywhere_in_the_resume_answers_one_asked_by_count(held):
+    job = {"requirements": [{"text": MTA_LINE, "priority": "required"}]}
+    assert knockout.shortfalls({**master(9, "BS"), **held}, job, TODAY) == []
+
+
+@pytest.mark.parametrize("text, asked", [
+    (MTA_LINE, True),
+    ("One current Salesforce certification: Platform Developer, Experience Cloud Consultant, or Platform App Builder", True),
+    ("Must hold at least one cloud certification", True),
+    # an alternative, a wish, something to earn later, a topic or document, a named credential read already
+    ("Formal training or certification in software engineering concepts and 3+ years of applied experience.", False),
+    ("At least 5 years of relevant professional experience, supported by technical training, certifications, or a degree.", False),
+    ("Advanced degree or professional certification in UX, HCI, or Accessibility/WCAG.", False),
+    ("AWS developer or solutions architect certification is preferred", False),
+    ("1 (One) Cloud Certification - AWS Cloud Practitioner or able to obtain a cloud certification within 6 months", False),
+    ("Must support a certification program for field staff", False),
+    ("Requires an active CISSP certification", False),
+    ("Linux web server administration incl. DNS entries and SSL certificates", False),
+    ("Must provide a certification of vaccination", False),
+    ("Requires a working knowledge of certification standards", False),
+    ("Must manage a certification testing lab", False),
+    ("Must have one certification or the ability to get one in the first year", False),
+    ("Requires a certification, which the company will pay for", False),
+    ("At least one certification is a nice-to-have", False),
+    ("Must be eligible for a certification", False),
+    ("This role does not require a certification, but you must have a valid license", False),
+    ("Company-paid: one certification per year. Must be full time", False),
+    ("Requires a valid driver's license; one certification is issued after the first 90 days", False),
+])
+def test_certification_asked_reads_a_count_not_an_alternative_or_a_wish(text, asked):
+    assert knockout.certification_asked(text) is asked
+
+
+def test_a_long_line_of_alternatives_reads_at_once():
+    started = time.perf_counter()
+    knockout.certification_asked("Must hold at least one certification " + "or x " * 20000)
+    assert time.perf_counter() - started < 0.5
+
+
 # 204 of 551 video postings w/ requirements ask to see work; "portfolio" is also money and "Reels"
 # Instagram's (2026-10-09, required lines of 6 fields read by hand)
 def test_portfolio_asked_reads_work_samples_not_money_or_instagram():
