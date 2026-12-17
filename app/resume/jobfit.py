@@ -218,7 +218,7 @@ def said(master: dict, read: dict, why: str | None = None) -> list[str]:
 
 def fit_dir(slug: str) -> Path:
     # the slug is the job search's (or made from a pasted title): never a path
-    return cfg.ROOT / ".data" / "fit" / (tailor.ILLEGAL_IN_NAME.sub("-", slug).strip(". ") or "posting")
+    return cfg.DATA / "fit" / (tailor.ILLEGAL_IN_NAME.sub("-", slug).strip(". ") or "posting")
 
 
 def check_command(slug: str) -> str:

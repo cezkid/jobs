@@ -195,7 +195,7 @@ def test_too_little_to_tell_says_so(master):
 
 
 def test_fit_folder_is_never_a_path():
-    root = cfg.ROOT / ".data" / "fit"
+    root = cfg.DATA / "fit"
     assert jobfit.fit_dir("../../outside").parent == root and jobfit.fit_dir("..").name == "posting"
 
 
@@ -251,7 +251,7 @@ def test_a_listed_posting_without_requirements_returns_to_the_fit_read(tmp_path,
     jobfit.prepare(config, "senior-payroll-analyst", None, "")
     saved = tmp_path / ".data" / "postings" / "senior-payroll-analyst.txt"
     assert f'job-fit prepare --posting "{saved}" --url "https://acme.example/jobs/1"' in capsys.readouterr().out
-    assert not (cfg.ROOT / ".data" / "fit").exists()
+    assert not (cfg.DATA / "fit").exists()
     # the posting step of a fit read never offers a resume to send when it stops
     assert handoff.read_fails(tailor.posting_files(saved)[1])["fallback"] == ""
 

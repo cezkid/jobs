@@ -7,6 +7,7 @@ import pytest
 
 import cfg
 import store
+from conftest import use_private
 from resume import jd, measure, render, report, schema, tailor, typeface
 
 EXAMPLE = cfg.APP / "resume" / "master.example.yml"
@@ -399,7 +400,7 @@ def test_unreadable_job_file_is_skipped_not_a_crash(tmp_path):
 
 def test_prepare_on_a_posting_without_requirements_explains_instead_of_crashing(tmp_path, monkeypatch):
     """The user-facing half of jd.NoRequirements: a plain way out, never a traceback."""
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     master_path = cfg.resume_path(config, "master")
     master_path.parent.mkdir(parents=True, exist_ok=True)
@@ -417,7 +418,7 @@ def test_prepare_on_a_posting_without_requirements_explains_instead_of_crashing(
 
 
 def test_prepare_then_check_fills_job_folder(tmp_path, monkeypatch, master, tailored, capsys):
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     master_path = cfg.resume_path(config, "master")
     master_path.parent.mkdir(parents=True)
@@ -443,7 +444,7 @@ def test_third_failed_check_holds_back_pdf_and_names_untailored(tmp_path, monkey
     """Copilot test 2026-10-02: after STOP its answer gave the tailored PDF that had just failed."""
     import ai
     monkeypatch.setattr(ai, "current", lambda: "copilot")
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     master_path = cfg.resume_path(config, "master")
     master_path.parent.mkdir(parents=True)
@@ -481,7 +482,7 @@ def test_two_pasted_postings_never_share_task_or_answer(tmp_path):
 
 
 def test_row_link_names_the_job_like_its_slug(tmp_path, monkeypatch):
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     cfg.db_path(config).parent.mkdir(parents=True, exist_ok=True)
     conn = store.connect(cfg.db_path(config))
@@ -498,7 +499,7 @@ def test_row_link_names_the_job_like_its_slug(tmp_path, monkeypatch):
 
 def test_a_listed_job_without_a_link_keeps_its_number_through_the_pasted_path(tmp_path, monkeypatch, capsys):
     """The job search sends many rows no link: the saved text's file name carries the row's slug."""
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     master_path = cfg.resume_path(config, "master")
     master_path.parent.mkdir(parents=True)
@@ -534,7 +535,7 @@ def test_a_listed_job_without_a_link_keeps_its_number_through_the_pasted_path(tm
 
 
 def test_job_number_names_the_job_in_any_chat(tmp_path, monkeypatch):
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     cfg.db_path(config).parent.mkdir(parents=True, exist_ok=True)
     conn = store.connect(cfg.db_path(config))
@@ -586,7 +587,7 @@ def test_summary_may_run_four_lines_not_five(master, tailored):
 
 def test_passed_check_marks_resume_made_with_no_typing(tmp_path, monkeypatch, master, tailored):
     import status
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     master_path = cfg.resume_path(config, "master")
     master_path.parent.mkdir(parents=True)
@@ -611,8 +612,7 @@ def test_passed_check_marks_resume_made_with_no_typing(tmp_path, monkeypatch, ma
 
 def pasted(tmp_path, monkeypatch) -> tuple[dict, Path]:
     """Workspace w/ the example resume + the pasted posting answered => prepare runs offline."""
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
-    monkeypatch.setattr(cfg, "DATA", tmp_path / ".data")
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     master_path = cfg.resume_path(config, "master")
     master_path.parent.mkdir(parents=True)
@@ -1073,7 +1073,7 @@ def test_never_mention_warns_only_for_posting_company_locked_or_bare_note(master
 def test_prepare_on_a_listed_posting_without_requirements_reads_them_off_its_text(tmp_path, monkeypatch, capsys):
     """The job search sent the posting's text but no requirement list: that text becomes a pasted
     posting - the AI's next task - instead of asking the user to copy the page (2026-11-05)."""
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     config = cfg.defaults()
     master_path = cfg.resume_path(config, "master")
     master_path.parent.mkdir(parents=True, exist_ok=True)

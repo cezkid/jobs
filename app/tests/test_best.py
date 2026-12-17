@@ -6,7 +6,7 @@ import cfg
 import rank
 import store
 import today
-from conftest import make_job
+from conftest import use_private, make_job
 from resume import knockout
 
 CONFIG = cfg.load(cfg.PROFILES / "example.yml")
@@ -70,7 +70,7 @@ def test_language_ask_backed_only_by_a_working_level_language():
 
 
 def test_resume_languages_below_working_level_back_nothing(tmp_path, monkeypatch):
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     path = cfg.resume_path(CONFIG, "master")
     path.parent.mkdir(parents=True)
     path.write_text(RESUME + "languages: [English (Native), Spanish (Fluent), French (Conversational), Portuguese]\n",
@@ -163,7 +163,7 @@ def test_ties_by_listing_id():
 def test_no_resume_match_neutral_and_said(conn, tmp_path, monkeypatch):
     assert best.match(job("x", STRONG), None) == (0.5, None)
     assert best.match(job("x"), facts()) == (0.5, None)
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     assert best.resume_facts(CONFIG, NOW.date()) is None
     store.upsert(conn, [job("x", STRONG)], "2026-10-04T11:00:00Z")
     lists, has_resume = today.best_rows(conn, CONFIG, NOW)
@@ -174,7 +174,7 @@ def test_no_resume_match_neutral_and_said(conn, tmp_path, monkeypatch):
 
 # their resume file read: why line says how many asks it backs
 def test_resume_file_read_and_match_said(tmp_path, monkeypatch):
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     path = cfg.resume_path(CONFIG, "master")
     path.parent.mkdir(parents=True)
     path.write_text(RESUME, encoding="utf-8")

@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import cfg
+
 ROOT = Path(__file__).resolve().parent.parent
 KINDS = ("commit", "pr")
 CREDIT = re.compile(
@@ -114,7 +116,7 @@ def main() -> None:
     s.add_argument("--pr", action="store_true", help="file is PR text, not a commit message")
     sub.add_parser("author", help="fail when the commit being made is authored by Claude and credit is off")
     h = sub.add_parser("hook", help="install the commit-msg hook in a git checkout")
-    h.add_argument("repo", nargs="?", default=str(ROOT / ".data" / "upstream"))
+    h.add_argument("repo", nargs="?", default=str(cfg.DATA / "upstream"))
     args = ap.parse_args()
     if args.action in ("off", "on"):
         choose(args.action == "on")

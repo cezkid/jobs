@@ -14,6 +14,7 @@ import launch
 import shortcut
 import vscode_ext
 import notify
+from conftest import use_private
 
 FIXTURES = Path(__file__).parent / "fixtures"
 DONE = type("Done", (), {"returncode": 0})  # subprocess.run result of a code call that worked
@@ -22,6 +23,7 @@ DONE = type("Done", (), {"returncode": 0})  # subprocess.run result of a code ca
 def test_launch_creates_private_folders_on_fresh_install(tmp_path, monkeypatch):
     # fresh install ships none of them => START HERE.md promised a file list the user never saw
     monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "has_claude", lambda: False)
     monkeypatch.setattr(launch, "chosen_ai", lambda: None)
     monkeypatch.setattr(launch, "write_workspace", lambda choice: None)
@@ -41,6 +43,7 @@ def test_launch_creates_private_folders_on_fresh_install(tmp_path, monkeypatch):
 def launch_calls(tmp_path, monkeypatch, running: bool) -> list:
     calls = []
     monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "has_claude", lambda: True)
     monkeypatch.setattr(launch, "ensure_claude_trust", lambda: None)
     monkeypatch.setattr(launch, "ensure_chat_sidebar", lambda: None)
@@ -68,6 +71,7 @@ def ready_after_launch(tmp_path, monkeypatch, running=False, current=True, code=
                  "ensure_schedule"):
         monkeypatch.setattr(launch, name, lambda: None)
     monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "has_claude", lambda: True)
     monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
     monkeypatch.setattr(launch, "write_workspace", lambda choice: None)
@@ -92,15 +96,11 @@ def test_launch_with_window_open_signals_ready_after_both_calls(tmp_path, monkey
     # extension already started => it writes nothing more; w/o this the splash sits over the open
     # window until its cap
     seen = []
-    real = cfg.ROOT / ".data" / launch.READY_MARKER
-    before = real.stat().st_mtime_ns if real.exists() else None
 
     def code(args, quiet=False):
         seen.append((len(args), (tmp_path / ".data" / launch.READY_MARKER).exists()))
         return 0
     assert ready_after_launch(tmp_path, monkeypatch, running=True, code=code)
-    # path read per call from cfg.ROOT: the install's own .data untouched
-    assert (real.stat().st_mtime_ns if real.exists() else None) == before
     assert seen == [(2, False), (3, False)]  # folder, then folder + page: signal only after both
 
 
@@ -555,6 +555,7 @@ def test_copilot_window_gets_its_chat_sidebar_without_claude(tmp_path, monkeypat
     # Copilot's chat lives in the same right-hand sidebar => closed once, it must come back too
     calls = []
     monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "has_claude", lambda: False)
     monkeypatch.setattr(launch, "chosen_ai", lambda: "copilot")
     monkeypatch.setattr(launch, "write_workspace", lambda choice: calls.append(("workspace", choice)))
@@ -818,9 +819,9 @@ class FakeWindow:
 
 
 def link_setup(tmp_path, monkeypatch, running=True):
-    # temp folder: a request in the dev checkout's .data would open in the developer's own window
+    # the fake extension watches tmp_path's .data
     import jobs
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "vscode_running", lambda paths=None: running)
     # a claim under suite load can pass the 2 s link wait; a window that claims costs no time
     monkeypatch.setattr(jobs, "LINK_WAIT", jobs.SHOW_CLAIM_WAIT)
@@ -1184,7 +1185,7 @@ def test_one_install_call_for_only_what_the_profile_lacks(tmp_path, monkeypatch,
     import vscode_ext
     paths = profile_paths(tmp_path, monkeypatch)
     monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
-    monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)  # INSTALLED_RECORD lands in a throwaway .data
+    use_private(monkeypatch, tmp_path)  # INSTALLED_RECORD lands in a throwaway .data
     record = tmp_path / ".data" / launch.INSTALLED_RECORD
     assert launch.ensure_profile(tmp_path / "jobs", paths)
     calls = []
@@ -1676,10 +1677,11 @@ def test_window_behind_without_a_record_only_when_a_window_came_up_this_run(tmp_
     assert not launch.window_behind(data, paths)
 
 
-def test_window_update_installs_now_and_says_how_to_finish(monkeypatch, capsys):
+def test_window_update_installs_now_and_says_how_to_finish(tmp_path, monkeypatch, capsys):
     # owner 2026-10-05: 0.24 shipped, the open window kept running 0.19 and links quietly went to
     # the browser - nobody said a restart was needed
     installs = []
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "chosen_ai", lambda: "copilot")
     monkeypatch.setattr(launch, "ensure_extensions", lambda choice: installs.append(choice) or True)
     monkeypatch.setattr(launch, "code_command", lambda args: ["/bin/code", *args])

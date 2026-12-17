@@ -29,7 +29,7 @@ import cfg
 import locks
 from apply import questions
 
-FILE = cfg.ROOT / "My Settings" / "Saved answers.yml"
+FILE = cfg.PRIVATE / "My Settings" / "Saved answers.yml"
 HEADER = ("# Your own answers from application forms, reused on the next one - each named to you before\n"
           "# Submit. Tell the chat to forget one; nothing else removes them.\n")
 MAX_CHARS = 2000

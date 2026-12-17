@@ -263,7 +263,7 @@ def report(tally: Tally) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="count claim drift in tailored resumes + letters (read-only)")
-    ap.add_argument("root", nargs="?", type=Path, default=cfg.ROOT, help="folder holding My Jobs/")
+    ap.add_argument("root", nargs="?", type=Path, default=cfg.PRIVATE, help="folder holding My Jobs/")
     ap.add_argument("--show", action="store_true", help="also print each hit with its line (claim text)")
     args = ap.parse_args()
     print(report(measure(args.root, args.show)))

@@ -141,7 +141,7 @@ def job_folder(root: Path, conn, row: dict, stage: str, made: bool, at: datetime
 
 
 def fill(root: Path | None = None, now: datetime | None = None) -> list[Path]:
-    root, now = root or cfg.ROOT, now or datetime.now(timezone.utc)
+    root, now = root or cfg.PRIVATE, now or datetime.now(timezone.utc)
     if why := refuse_reason(root):
         raise SystemExit(f"demo: {why}")
     for name in CHECKED:
@@ -173,7 +173,7 @@ def fill(root: Path | None = None, now: datetime | None = None) -> list[Path]:
 
 def main() -> None:
     written = fill()
-    print(f"demo: {len(written)} files written under {cfg.ROOT} - next: uv run app/jobs.py today")
+    print(f"demo: {len(written)} files written under {cfg.PRIVATE} - next: uv run app/jobs.py today")
 
 
 if __name__ == "__main__":

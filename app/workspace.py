@@ -198,7 +198,7 @@ def tab_labels(root: Path | None = None) -> dict:
     number out of a folder name => one rule per job number on disk (tailor.job_dir_for rewrites them
     when a folder is made); keyed on the number, so a job filed under another stage keeps its name.
     Folder not covered yet => "Resume 12 - Acme - Data Analyst" (the folder's name)."""
-    root = root or cfg.ROOT
+    root = root or cfg.PRIVATE
     out = {"**/My Resume/*_Resume.pdf": "My resume"}
     out |= {f"**/My Jobs/*/*/{pattern}": f"{kind.capitalize()} ${{dirname}}" for pattern, kind in JOB_TABS.items()}
     nums = set()
@@ -228,13 +228,17 @@ def render(ai: str | None, home: Path | None = None, root: Path | None = None, s
     return HEADER + json.dumps(settings(ai, home, root, set_up, look), indent=2) + "\n"
 
 
+# read per call: a test points it at a throwaway folder (VS Code reloads the open window on each write)
+SETTINGS_FILE = cfg.ROOT / ".vscode" / "settings.json"
+
+
 def write(ai: str | None, path: Path | None = None, home: Path | None = None, root: Path | None = None,
           set_up: bool | None = None, look: str | None = None) -> bool:
     """Only when changed: VS Code reloads the window's settings on every write, open or not.
     set_up None => read now (search settings file exists); look None => read now (.data/look)."""
     import look as looks
-    path = path or (cfg.ROOT / ".vscode" / "settings.json")
-    text = render(ai, home, root, cfg.config_path().exists() if set_up is None else set_up,
+    path = path or SETTINGS_FILE
+    text = render(ai, home, root, cfg.SETTINGS.exists() if set_up is None else set_up,
                   looks.current() if look is None else look)
     try:
         if path.read_text(encoding="utf-8") == text:

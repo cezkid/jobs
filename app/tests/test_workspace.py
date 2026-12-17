@@ -8,6 +8,7 @@ import pytest
 import cfg
 import look
 import workspace
+from conftest import use_private
 
 HOME = Path("/Users/someone")
 
@@ -139,7 +140,7 @@ def test_settings_file_generated_not_tracked():
 def test_start_here_leaves_the_file_list_once_set_up(tmp_path, monkeypatch):
     # "type set me up" stayed in the file list for good, weeks after setup
     path, search = tmp_path / ".vscode" / "settings.json", tmp_path / "Search settings.yml"
-    monkeypatch.setenv("JOBS_CONFIG", str(search))
+    monkeypatch.setattr(cfg, "SETTINGS", search)
     workspace.write("claude", path)
     assert "START HERE.md" not in load(path.read_text(encoding="utf-8"))["files.exclude"]
     search.write_text("{}\n", encoding="utf-8")
@@ -170,8 +171,8 @@ def test_setup_saving_search_settings_hides_start_here_in_the_open_window(tmp_pa
     search = tmp_path / "My Settings" / "Search settings.yml"
     search.parent.mkdir()
     search.write_text((cfg.PROFILES / "example.yml").read_text(encoding="utf-8"), encoding="utf-8")
-    monkeypatch.setenv("JOBS_CONFIG", str(search))
     monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
     jobs.check_settings()
     written = load((tmp_path / ".vscode" / "settings.json").read_text(encoding="utf-8"))

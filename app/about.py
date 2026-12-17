@@ -22,7 +22,7 @@ import cfg
 import locks
 import rank
 
-FILE = cfg.ROOT / "My Settings" / "About me.yml"
+FILE = cfg.PRIVATE / "My Settings" / "About me.yml"
 HEADER = ("# Notes about you beyond your resume - your own words, each saved after you said yes.\n"
           "# Private: only this computer. Tell the chat to change or forget one.\n")
 # kind -> (plain name, what it's used for). Order = order on the page.

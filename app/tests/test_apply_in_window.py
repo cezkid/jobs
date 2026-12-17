@@ -18,6 +18,7 @@ from chrome_process import DEVTOOLS_ANSWER_S, headless_chrome
 
 import cfg
 import launch
+from conftest import use_private
 from apply import browser, dom, form, questions, window
 from apply.cdp import CDP
 from apply.systems import (adp, ashby, breezy, greenhouse, icims, jazzhr, lever, manatal, oracle, paycom, paylocity,
@@ -1071,8 +1072,8 @@ class FakeExtension:
 
 
 def window_setup(tmp_path, monkeypatch, running=True):
-    # temp folder: a request in the dev checkout's .data would reach the developer's own window
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    # the fake extension watches tmp_path's .data
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "vscode_running", lambda paths=None: running)
 
 

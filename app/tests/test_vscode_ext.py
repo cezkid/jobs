@@ -253,12 +253,13 @@ def test_dashboard_sent_click_moves_the_folder_and_undo_moves_it_back(tmp_path):
     import test_status
     jobs = tmp_path / "My Jobs"
     test_status.make_folder(jobs, "Example Co - Data Analyst", "https://jobs.example.com/1", "Example Co", "Data Analyst", "ex-1")
-    settings = tmp_path / "Search settings.yml"
+    settings = tmp_path / "My Settings" / "Search settings.yml"
+    settings.parent.mkdir()
     import yaml
     example = yaml.safe_load((vscode_ext.SOURCE.parent / "profiles" / "example.yml").read_text(encoding="utf-8"))
     settings.write_text(yaml.safe_dump({**example, "db": str(tmp_path / "jobs.db"),
                                         "resume": {**example.get("resume", {}), "jobs_dir": str(jobs)}}), encoding="utf-8")
-    env = {**__import__("os").environ, "JOBS_CONFIG": str(settings)}
+    env = {**__import__("os").environ, "JOBS_PRIVATE_ROOT": str(tmp_path)}
     root = vscode_ext.SOURCE.parent.parent
     subprocess.run(["uv", "run", "app/jobs.py", "status", "sort"], cwd=root, env=env, check=True, capture_output=True)
     [made] = (jobs / "1 To apply").iterdir()

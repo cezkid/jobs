@@ -12,19 +12,13 @@ import locks
 import status
 import store
 import today
-from conftest import make_job
+from conftest import make_job, use_private
 from test_status import make_folder
 
 CONFIG = cfg.load(cfg.PROFILES / "example.yml")
 CHECK = "2026-09-29T12:00:00Z"
 NOW = datetime(2026, 9, 29, 13, 0, tzinfo=timezone.utc)
 ROOT = Path(__file__).resolve().parents[2]
-
-
-@pytest.fixture(autouse=True)
-def no_resume(monkeypatch):
-    # a resume left in a developer checkout would reorder the jobs these pages expect
-    monkeypatch.setattr(best, "resume_facts", lambda config, today: None)
 
 
 def page(conn, jobs_dir, todo=()) -> str:
@@ -299,7 +293,7 @@ def test_today_morning_check_stale(conn, tmp_path):
 def test_not_finished_only_when_true(tmp_path, monkeypatch):
     resume = tmp_path / "Resume details.yml"
     config = cfg.merge(CONFIG, {"resume": {"master": str(resume)}})
-    monkeypatch.setattr(cfg, "ROOT", Path("/"))
+    monkeypatch.setattr(cfg, "PRIVATE", Path("/"))
     todo = today.unfinished(config, tmp_path, morning_check_on=False)
     assert [t.split(".")[0] for t in todo] == ["Your resume isn't in yet", "The morning job check is off"]
     resume.write_text("x", encoding="utf-8")
@@ -331,8 +325,7 @@ def test_builds_under_a_second_on_a_full_list(conn, tmp_path):
 
 
 def test_write_is_whole_and_locked(conn, tmp_path, monkeypatch):
-    monkeypatch.setattr(cfg, "DATA", tmp_path / ".data")
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(today, "unfinished", lambda config: [])
     config = cfg.merge(CONFIG, {"db": ".data/jobs.db"})
     out = today.write(config, tmp_path / "Today.md", NOW)
@@ -395,12 +388,14 @@ def test_chat_brief_never_reads_resume_or_settings(conn, tmp_path):
     assert "Nothing new since the last check." in today.brief(conn, CONFIG, tmp_path, NOW, [])
 
 
-def test_chat_brief_starts_setup_before_setup_silent_on_failure(capsys):
+def test_chat_brief_starts_setup_before_setup_silent_on_failure(tmp_path, monkeypatch, capsys):
+    use_private(monkeypatch, tmp_path)
     # a "hi" before setup got no help: the first chat waited for the exact words "set me up"
     today.print_brief()
     assert capsys.readouterr() == (today.NOT_SET_UP + "\n", "")
     assert "job-setup" in today.NOT_SET_UP
-    cfg.config_path().write_text("{", encoding="utf-8")
+    cfg.SETTINGS.parent.mkdir()
+    cfg.SETTINGS.write_text("{", encoding="utf-8")
     today.print_brief()
     assert capsys.readouterr() == ("", "")
 

@@ -1,6 +1,16 @@
+import importlib
+import re
+import sys
+from pathlib import Path
+
 import pytest
 
 import cfg
+
+# modules whose import-time paths name the user's files; any other loaded app module is checked too
+PATH_MODULES = ("about", "ai", "apply.answers", "apply.browser", "apply.lab", "autorun", "daily", "doctor", "jobs",
+                "launch", "look", "resume.facts", "resume.feedback", "resume.gaps", "resume.import_pdf",
+                "resume.typeface", "sent", "status", "today", "update", "vscode_ext", "workspace")
 
 
 def test_every_profile_loads_with_defaults():
@@ -17,14 +27,32 @@ def test_missing_config_names_setup(tmp_path):
         cfg.load(tmp_path / "config.yml")
 
 
-def test_tests_never_reach_the_checkouts_own_settings():
-    assert cfg.config_path() != cfg.SETTINGS and not cfg.config_path().exists()
+def test_no_module_path_reaches_the_checkouts_own_files():
+    # a seeded never_mention note, resume or Today.md in a checkout changed test results or was overwritten
+    for name in PATH_MODULES:
+        importlib.import_module(name)
+    private = {*cfg.PRIVATE_DIRS, ".data", "Today.md"}
+    assert not cfg.PRIVATE.resolve().is_relative_to(cfg.ROOT.resolve())
+    leaks = [f"{m.__name__}.{k}" for m in list(sys.modules.values())
+             if str(getattr(m, "__file__", None) or "").startswith(str(cfg.APP))
+             for k, v in vars(m).items() if isinstance(v, Path) and v.is_relative_to(cfg.ROOT)
+             and v.relative_to(cfg.ROOT).parts[:1] and v.relative_to(cfg.ROOT).parts[0] in private]
+    assert leaks == []
 
 
-def test_env_var_selects_config(tmp_path, monkeypatch):
+def test_no_code_joins_the_program_folder_to_the_users_files():
+    # cfg.ROOT / ".data" inside a function reached a checkout's own files from a test; web/ + docs/ are
+    # developer tools (site QA, measurements), never run by the program
+    joins = re.compile(r'ROOT\s*/\s*"(\.data|My Settings|My Resume|My Jobs|Today\.md)')
+    found = [f"{p.relative_to(cfg.ROOT)}:{n}" for p in sorted(cfg.APP.rglob("*.py")) if p.relative_to(cfg.APP).parts[0] not in ("tests", "web", "docs")
+             for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if joins.search(line)]
+    assert found == []
+
+
+def test_load_reads_the_search_settings_file(tmp_path, monkeypatch):
     path = tmp_path / "mine.yml"
     path.write_text("profile: {name: Nurse roles}\npasses: []\n", encoding="utf-8")
-    monkeypatch.setenv("JOBS_CONFIG", str(path))
+    monkeypatch.setattr(cfg, "SETTINGS", path)
     config = cfg.load()
     assert config["profile"]["name"] == "Nurse roles"
     assert config["api"]["page_limit"] == 100
