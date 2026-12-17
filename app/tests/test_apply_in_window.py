@@ -1072,7 +1072,7 @@ class FakeExtension:
 
 
 def window_setup(tmp_path, monkeypatch, running=True):
-    # temp folder: a request in the dev checkout's .data would reach the developer's own window
+    # the fake extension watches tmp_path's .data
     use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "vscode_running", lambda paths=None: running)
 

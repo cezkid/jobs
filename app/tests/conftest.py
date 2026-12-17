@@ -1,7 +1,9 @@
+import atexit
 import os
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -19,7 +21,8 @@ for _name in ("HOME", "USERPROFILE"):
 os.environ["APPDATA"] = str(FAKE_HOME / "AppData" / "Roaming")
 os.environ.pop("JOBS_VSCODE_DIR", None)
 # cfg.PRIVATE: the checkout's own My Settings, My Resume, My Jobs, .data, Today.md never reached
-os.environ["JOBS_PRIVATE_ROOT"] = tempfile.mkdtemp(prefix="jobs-test-private-")
+PRIVATE_ROOT = os.environ["JOBS_PRIVATE_ROOT"] = tempfile.mkdtemp(prefix="jobs-test-private-")
+atexit.register(shutil.rmtree, PRIVATE_ROOT, ignore_errors=True)
 
 import pytest  # noqa: E402
 
@@ -89,8 +92,7 @@ def no_real_vscode(request, monkeypatch, tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def no_real_schedule(monkeypatch, tmp_path):
-    # a launch in a test re-installs the daily check when its stamp is missing (autorun.ensure_current):
-    # the stamp lives in the checkout's .data, never written from a test
+    # a launch in a test re-installs the daily check when its stamp is missing (autorun.ensure_current)
     import autorun
     monkeypatch.setattr(autorun, "STAMP", tmp_path / ".schedule-stamp")
     # ... nor the computer's real schedule read: a test sees none installed
@@ -98,18 +100,28 @@ def no_real_schedule(monkeypatch, tmp_path):
 
 
 def use_private(monkeypatch, root: Path) -> None:
-    """cfg's user files under root, for this test and the processes it starts."""
+    """The user's files under root, for this test and the processes it starts: every loaded app
+    module's path under cfg.PRIVATE moves (cfg.DATA, about.FILE, ai.CHOICE_FILE ...)."""
     import cfg
     monkeypatch.setenv("JOBS_PRIVATE_ROOT", str(root))
-    monkeypatch.setattr(cfg, "PRIVATE", root)
-    monkeypatch.setattr(cfg, "DATA", root / ".data")
-    monkeypatch.setattr(cfg, "SETTINGS", root / "My Settings" / "Search settings.yml")
+    old = cfg.PRIVATE
+    for module in [m for m in list(sys.modules.values()) if str(getattr(m, "__file__", None) or "").startswith(str(cfg.APP))]:
+        for name, value in list(vars(module).items()):
+            if isinstance(value, Path) and value.is_relative_to(old):
+                monkeypatch.setattr(module, name, root / value.relative_to(old))
+
+
+@pytest.fixture(autouse=True)
+def no_real_workspace_file(monkeypatch, tmp_path):
+    # VS Code reloads the open window on each write of the checkout's .vscode/settings.json (tailor writes it)
+    import workspace
+    monkeypatch.setattr(workspace, "SETTINGS_FILE", tmp_path / ".vscode" / "settings.json")
 
 
 @pytest.fixture(autouse=True)
 def no_chrome_watch(monkeypatch):
-    # every page_at starts a watcher process that may quit the Chrome on the checkout's own
-    # Job Finder profile: never from a test (its own tests call REAL_START_WATCH)
+    # every page_at starts a watcher process that may quit a Job Finder Chrome: never from a test
+    # (its own tests call REAL_START_WATCH)
     monkeypatch.setattr(_browser, "start_watch", lambda: None)
 
 

@@ -13,9 +13,9 @@ USER_AGENT = "Mozilla/5.0 (compatible; CEZ-Job-Finder; +https://jobs.enrriquez.c
 APP = Path(__file__).resolve().parent
 # program files: app/, guides, START HERE.md, .claude/, .vscode/ - the folder VS Code opens
 ROOT = APP.parent
-# user's files (My Settings, My Resume, My Jobs, .data, Today.md): ROOT for users; tests set
-# JOBS_PRIVATE_ROOT to a throwaway folder, so no test reads or writes a checkout's own files
-PRIVATE = Path(os.environ.get("JOBS_PRIVATE_ROOT") or ROOT)
+# user's files (My Settings, My Resume, My Jobs, .data, Today.md): ROOT for users. Tests only set
+# JOBS_PRIVATE_ROOT: the window and the start scripts read these files under ROOT
+PRIVATE = Path(os.environ.get("JOBS_PRIVATE_ROOT") or ROOT).resolve()
 DEFAULTS = APP / "defaults.yml"
 PROFILES = APP / "profiles"
 SETTINGS = PRIVATE / "My Settings" / "Search settings.yml"

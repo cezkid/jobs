@@ -135,7 +135,7 @@ def item(row: dict, *details: str) -> list[str]:
     return [f"- **Job {row['num']}** - {named}", *(f"  - {d}" for d in details if d)]
 
 
-def card(conn, row: dict, detail: str, says: list[str], dirs: dict[str, Path] | None = None, root: Path = cfg.PRIVATE,
+def card(conn, row: dict, detail: str, says: list[str], dirs: dict[str, Path] | None = None, root: Path | None = None,
          tail: str = "", why: str | None = None) -> dict:
     """One job, as both the page and the dashboard show it: says[0] = the main thing to do.
     why = the row's `[reasons]` (new jobs: AGENTS.md, each job carries its one-line why).
@@ -143,8 +143,8 @@ def card(conn, row: dict, detail: str, says: list[str], dirs: dict[str, Path] | 
     job_dir = (dirs or {}).get(row.get("key"))
     return {"num": row["num"], "title": row.get("title") or "", "company": row.get("company") or "",
             "company_url": companies.link(conn, row),
-            "detail": detail, "url": row.get("url") or None, "resume": rel(resume_pdf(job_dir), root),
-            "folder": rel(job_dir, root), "say": says, "tail": tail, "why": why}
+            "detail": detail, "url": row.get("url") or None, "resume": rel(resume_pdf(job_dir), root or cfg.PRIVATE),
+            "folder": rel(job_dir, root or cfg.PRIVATE), "say": says, "tail": tail, "why": why}
 
 
 def card_md(c: dict) -> list[str]:
@@ -192,7 +192,7 @@ def tiles(counts: dict[str, int], new: int, best_id: str = "best") -> list[dict]
     return [{"label": label, "value": n, "section": sec} for label, n, sec in shown if n]
 
 
-def waiting_section(conn, now: str, dirs: dict[str, Path] | None = None, root: Path = cfg.PRIVATE) -> dict | None:
+def waiting_section(conn, now: str, dirs: dict[str, Path] | None = None, root: Path | None = None) -> dict | None:
     rows = status.waiting(conn, now)
     if not rows:
         return None
@@ -204,7 +204,7 @@ def waiting_section(conn, now: str, dirs: dict[str, Path] | None = None, root: P
     return {"id": "waiting", "title": "Waiting on you", "note": None, "cards": cards, "more": more}
 
 
-def waiting(conn, now: str, dirs: dict[str, Path] | None = None, root: Path = cfg.PRIVATE) -> list[str]:
+def waiting(conn, now: str, dirs: dict[str, Path] | None = None, root: Path | None = None) -> list[str]:
     return section_md(waiting_section(conn, now, dirs, root))
 
 
@@ -222,7 +222,7 @@ def follow_up_rows(conn, now: str, days: dict[str, int]) -> list[dict]:
 
 
 def follow_up_section(conn, now: str, days: dict[str, int], dirs: dict[str, Path] | None = None,
-                      root: Path = cfg.PRIVATE) -> dict | None:
+                      root: Path | None = None) -> dict | None:
     rows = follow_up_rows(conn, now, days)
     if not rows:
         return None
@@ -240,12 +240,12 @@ def follow_up_section(conn, now: str, days: dict[str, int], dirs: dict[str, Path
             "more": more}
 
 
-def follow_up(conn, now: str, days: dict[str, int], dirs: dict[str, Path] | None = None, root: Path = cfg.PRIVATE) -> list[str]:
+def follow_up(conn, now: str, days: dict[str, int], dirs: dict[str, Path] | None = None, root: Path | None = None) -> list[str]:
     return section_md(follow_up_section(conn, now, days, dirs, root))
 
 
 def interviews_section(conn, now: str, days: dict[str, int], dirs: dict[str, Path] | None = None,
-                       root: Path = cfg.PRIVATE) -> dict | None:
+                       root: Path | None = None) -> dict | None:
     """Jobs at the interview stage, until a follow-up is due (they move to Follow up then)."""
     due = {r["key"] for r in follow_up_rows(conn, now, days)}
     rows = [r for r in status.in_progress(conn) if r["state"] == "interview" and r["key"] not in due]
@@ -313,11 +313,11 @@ def best_sections(conn, config: dict, lists: dict[str, list[dict]], has_resume: 
     return [best_section(conn, config, rows, has_resume, k) for k, rows in lists.items()]
 
 
-def unfinished(config: dict, data: Path = cfg.DATA, morning_check_on: bool | None = None,
+def unfinished(config: dict, data: Path | None = None, morning_check_on: bool | None = None,
                last_ok: datetime | None = None, now: datetime | None = None) -> list[str]:
     """Setup steps still open, only the ones that are. Email is optional: listed only when
     started and left half done, never as a nudge to add it."""
-    out = []
+    data, out = data or cfg.DATA, []
     if not cfg.resume_path(config, "master").exists():
         out.append(f"Your resume isn't in yet. {say(words('import'))}")
     elif not (data / "gaps.json").exists():
@@ -345,7 +345,7 @@ def todo_item(line: str) -> dict:
     return {"text": text, "say": rest.strip("`") if rest else None}
 
 
-def model(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], root: Path = cfg.PRIVATE) -> dict:
+def model(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], root: Path | None = None) -> dict:
     """What the page shows, as data: the Markdown page + the window's dashboard both drawn from it.
     Paths relative to root (the page's folder), `/` between parts."""
     now_iso = now.astimezone(timezone.utc).strftime(store.ISO)
@@ -386,7 +386,7 @@ def render(m: dict) -> str:
     return "\n".join(out)
 
 
-def build(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], root: Path = cfg.PRIVATE) -> str:
+def build(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], root: Path | None = None) -> str:
     """now = local time the page is for (shown in its heading); every section hides when empty.
     root = folder the page sits in: its resume links are relative to it."""
     return render(model(conn, config, jobs_dir, now, todo, root))
@@ -456,8 +456,8 @@ def lock():
     return locks.held(cfg.DATA / "today.lock", "another chat is updating the Today page - try again in a minute")
 
 
-def write(config: dict, page: Path = PAGE, now: datetime | None = None) -> Path:
-    conn = store.connect(cfg.db_path(config))
+def write(config: dict, page: Path | None = None, now: datetime | None = None) -> Path:
+    page, conn = page or PAGE, store.connect(cfg.db_path(config))
     try:
         with lock():
             m = model(conn, config, cfg.resume_path(config, "jobs_dir"), now or datetime.now().astimezone(),
@@ -472,7 +472,7 @@ def write(config: dict, page: Path = PAGE, now: datetime | None = None) -> Path:
     return page
 
 
-def refresh(config: dict, page: Path = PAGE) -> Path:
+def refresh(config: dict, page: Path | None = None) -> Path:
     """The one rebuild the launcher + the window extension both call: job folders filed under their
     stage (one moved by hand, one a file kept from moving last time), then the page. Filing never
     stops the page: what can't move now waits for the next one."""

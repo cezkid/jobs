@@ -819,7 +819,7 @@ class FakeWindow:
 
 
 def link_setup(tmp_path, monkeypatch, running=True):
-    # temp folder: a request in the dev checkout's .data would open in the developer's own window
+    # the fake extension watches tmp_path's .data
     import jobs
     use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "vscode_running", lambda paths=None: running)
@@ -1677,10 +1677,11 @@ def test_window_behind_without_a_record_only_when_a_window_came_up_this_run(tmp_
     assert not launch.window_behind(data, paths)
 
 
-def test_window_update_installs_now_and_says_how_to_finish(monkeypatch, capsys):
+def test_window_update_installs_now_and_says_how_to_finish(tmp_path, monkeypatch, capsys):
     # owner 2026-10-05: 0.24 shipped, the open window kept running 0.19 and links quietly went to
     # the browser - nobody said a restart was needed
     installs = []
+    use_private(monkeypatch, tmp_path)
     monkeypatch.setattr(launch, "chosen_ai", lambda: "copilot")
     monkeypatch.setattr(launch, "ensure_extensions", lambda choice: installs.append(choice) or True)
     monkeypatch.setattr(launch, "code_command", lambda args: ["/bin/code", *args])

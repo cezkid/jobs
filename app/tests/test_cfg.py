@@ -1,4 +1,5 @@
 import importlib
+import re
 import sys
 from pathlib import Path
 
@@ -37,6 +38,15 @@ def test_no_module_path_reaches_the_checkouts_own_files():
              for k, v in vars(m).items() if isinstance(v, Path) and v.is_relative_to(cfg.ROOT)
              and v.relative_to(cfg.ROOT).parts[:1] and v.relative_to(cfg.ROOT).parts[0] in private]
     assert leaks == []
+
+
+def test_no_code_joins_the_program_folder_to_the_users_files():
+    # cfg.ROOT / ".data" inside a function reached a checkout's own files from a test; web/ + docs/ are
+    # developer tools (site QA, measurements), never run by the program
+    joins = re.compile(r'ROOT\s*/\s*"(\.data|My Settings|My Resume|My Jobs|Today\.md)')
+    found = [f"{p.relative_to(cfg.ROOT)}:{n}" for p in sorted(cfg.APP.rglob("*.py")) if p.relative_to(cfg.APP).parts[0] not in ("tests", "web", "docs")
+             for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if joins.search(line)]
+    assert found == []
 
 
 def test_load_reads_the_search_settings_file(tmp_path, monkeypatch):
