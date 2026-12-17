@@ -52,12 +52,12 @@ def refuse_reason(out_dir: Path) -> str | None:
 @contextlib.contextmanager
 def rooted(root: Path):
     """Point Job Finder's folders at one case's mini root, as the tests do; put them back after."""
-    saved = cfg.ROOT, cfg.DATA
-    cfg.ROOT, cfg.DATA = root, root / ".data"
+    saved = cfg.PRIVATE, cfg.DATA
+    cfg.PRIVATE, cfg.DATA = root, root / ".data"
     try:
         yield cfg.defaults()
     finally:
-        cfg.ROOT, cfg.DATA = saved
+        cfg.PRIVATE, cfg.DATA = saved
 
 
 def check_line(out_dir: Path, case: str) -> str:

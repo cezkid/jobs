@@ -23,7 +23,7 @@ import status
 import store
 from text import inert_md
 
-PAGE = cfg.ROOT / "Today.md"
+PAGE = cfg.PRIVATE / "Today.md"
 # same page as data for the window's dashboard (app/vscode/today.js); beside the page's own .data/
 DASHBOARD = Path(".data") / "today.json"
 DASHBOARD_VERSION = 1
@@ -135,7 +135,7 @@ def item(row: dict, *details: str) -> list[str]:
     return [f"- **Job {row['num']}** - {named}", *(f"  - {d}" for d in details if d)]
 
 
-def card(conn, row: dict, detail: str, says: list[str], dirs: dict[str, Path] | None = None, root: Path = cfg.ROOT,
+def card(conn, row: dict, detail: str, says: list[str], dirs: dict[str, Path] | None = None, root: Path = cfg.PRIVATE,
          tail: str = "", why: str | None = None) -> dict:
     """One job, as both the page and the dashboard show it: says[0] = the main thing to do.
     why = the row's `[reasons]` (new jobs: AGENTS.md, each job carries its one-line why).
@@ -192,7 +192,7 @@ def tiles(counts: dict[str, int], new: int, best_id: str = "best") -> list[dict]
     return [{"label": label, "value": n, "section": sec} for label, n, sec in shown if n]
 
 
-def waiting_section(conn, now: str, dirs: dict[str, Path] | None = None, root: Path = cfg.ROOT) -> dict | None:
+def waiting_section(conn, now: str, dirs: dict[str, Path] | None = None, root: Path = cfg.PRIVATE) -> dict | None:
     rows = status.waiting(conn, now)
     if not rows:
         return None
@@ -204,7 +204,7 @@ def waiting_section(conn, now: str, dirs: dict[str, Path] | None = None, root: P
     return {"id": "waiting", "title": "Waiting on you", "note": None, "cards": cards, "more": more}
 
 
-def waiting(conn, now: str, dirs: dict[str, Path] | None = None, root: Path = cfg.ROOT) -> list[str]:
+def waiting(conn, now: str, dirs: dict[str, Path] | None = None, root: Path = cfg.PRIVATE) -> list[str]:
     return section_md(waiting_section(conn, now, dirs, root))
 
 
@@ -222,7 +222,7 @@ def follow_up_rows(conn, now: str, days: dict[str, int]) -> list[dict]:
 
 
 def follow_up_section(conn, now: str, days: dict[str, int], dirs: dict[str, Path] | None = None,
-                      root: Path = cfg.ROOT) -> dict | None:
+                      root: Path = cfg.PRIVATE) -> dict | None:
     rows = follow_up_rows(conn, now, days)
     if not rows:
         return None
@@ -240,12 +240,12 @@ def follow_up_section(conn, now: str, days: dict[str, int], dirs: dict[str, Path
             "more": more}
 
 
-def follow_up(conn, now: str, days: dict[str, int], dirs: dict[str, Path] | None = None, root: Path = cfg.ROOT) -> list[str]:
+def follow_up(conn, now: str, days: dict[str, int], dirs: dict[str, Path] | None = None, root: Path = cfg.PRIVATE) -> list[str]:
     return section_md(follow_up_section(conn, now, days, dirs, root))
 
 
 def interviews_section(conn, now: str, days: dict[str, int], dirs: dict[str, Path] | None = None,
-                       root: Path = cfg.ROOT) -> dict | None:
+                       root: Path = cfg.PRIVATE) -> dict | None:
     """Jobs at the interview stage, until a follow-up is due (they move to Follow up then)."""
     due = {r["key"] for r in follow_up_rows(conn, now, days)}
     rows = [r for r in status.in_progress(conn) if r["state"] == "interview" and r["key"] not in due]
@@ -345,7 +345,7 @@ def todo_item(line: str) -> dict:
     return {"text": text, "say": rest.strip("`") if rest else None}
 
 
-def model(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], root: Path = cfg.ROOT) -> dict:
+def model(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], root: Path = cfg.PRIVATE) -> dict:
     """What the page shows, as data: the Markdown page + the window's dashboard both drawn from it.
     Paths relative to root (the page's folder), `/` between parts."""
     now_iso = now.astimezone(timezone.utc).strftime(store.ISO)
@@ -386,7 +386,7 @@ def render(m: dict) -> str:
     return "\n".join(out)
 
 
-def build(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], root: Path = cfg.ROOT) -> str:
+def build(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], root: Path = cfg.PRIVATE) -> str:
     """now = local time the page is for (shown in its heading); every section hides when empty.
     root = folder the page sits in: its resume links are relative to it."""
     return render(model(conn, config, jobs_dir, now, todo, root))
@@ -437,7 +437,7 @@ def print_brief() -> None:
     """Hook entry: the not-set-up line before setup; nothing on any failure - a new chat must
     never open on an error."""
     try:
-        if not cfg.config_path().exists():
+        if not cfg.SETTINGS.exists():
             print(NOT_SET_UP)
             return
         config = cfg.load()
@@ -499,7 +499,7 @@ def main() -> None:
         print(build(conn, config, cfg.resume_path(config, "jobs_dir"), datetime.now().astimezone(), unfinished(config)))
         return
     page = refresh(config) if args.refresh else write(config)
-    print(f"written: {os.path.relpath(page, cfg.ROOT)}")
+    print(f"written: {os.path.relpath(page, cfg.PRIVATE)}")
 
 
 if __name__ == "__main__":

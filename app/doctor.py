@@ -36,8 +36,8 @@ class Env:
     scheduled_program: Callable[[], str | None] = lambda: scheduled_program()
     window_behind: Callable[[], bool] = lambda: __import__("launch").window_behind()
     ai_extension: Callable[[str], bool] = lambda name: ai_extension_installed(name)
-    settings_path: Callable[[], Path] = cfg.config_path
-    resume_path: Path = field(default_factory=lambda: cfg.ROOT / "My Resume" / "Resume details.yml")
+    settings_path: Callable[[], Path] = lambda: cfg.SETTINGS
+    resume_path: Path = field(default_factory=lambda: cfg.PRIVATE / "My Resume" / "Resume details.yml")
     fonts_installed: Callable[[], list[str]] = lambda: __import__("resume.typeface", fromlist=["x"]).installed()
     email_env: Path = field(default_factory=lambda: cfg.EMAIL_ENV)
     chosen_font: Callable[[], str] = lambda: chosen_font_name()

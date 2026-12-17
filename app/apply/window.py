@@ -993,11 +993,11 @@ def ask(request: dict, wait: float):
     """The window's answer to a request, None when it never took it or never answered."""
     import cfg
     import jobs
-    name = jobs.send_request(request, cfg.ROOT)
+    name = jobs.send_request(request, cfg.PRIVATE)
     if not name:
         return None
     try:
-        return jobs.window_answer(name, cfg.ROOT, wait)
+        return jobs.window_answer(name, cfg.PRIVATE, wait)
     except TimeoutError:
         return None
 
@@ -1059,7 +1059,7 @@ def attach() -> tuple[CDP, str]:
     if launch.window_behind():
         sys.exit(f"not filled: {launch.BEHIND} - {FALLBACK}. {launch.RESTART_LINE}")
     with holding_page() as (local, seen):
-        if not jobs.send_request({"url": local}, cfg.ROOT) or not seen.wait(OPEN_WAIT):
+        if not jobs.send_request({"url": local}, cfg.PRIVATE) or not seen.wait(OPEN_WAIT):
             sys.exit(f"not filled: the Job Finder window didn't open a tab for the form - {FALLBACK}")
         answer = ask({"do": ATTACH, "url": local}, ATTACH_WAIT)
         if not isinstance(answer, dict) or answer.get("ok") is not True:
@@ -1159,7 +1159,7 @@ def hold() -> None:
     import socket
     import cfg
     import locks
-    state = cfg.ROOT / ".data" / HOLD_STATE
+    state = cfg.DATA / HOLD_STATE
     server = socket.create_server(("127.0.0.1", 0))
     server.settimeout(HOLD_TICK)
     token = secrets.token_hex(16)
@@ -1211,7 +1211,7 @@ def reach(wait: float = 600):
     import socket
     import cfg
     try:
-        known = json.loads((cfg.ROOT / ".data" / HOLD_STATE).read_text(encoding="utf-8"))
+        known = json.loads((cfg.DATA / HOLD_STATE).read_text(encoding="utf-8"))
         conn = socket.create_connection(("127.0.0.1", int(known["port"])), 2)
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -1232,7 +1232,7 @@ def start() -> None:
     import cfg
     detach = ({"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
               else {"start_new_session": True})
-    log = cfg.ROOT / ".data" / HOLD_LOG
+    log = cfg.DATA / HOLD_LOG
     log.parent.mkdir(parents=True, exist_ok=True)
     with open(log, "ab") as err:
         subprocess.Popen([sys.executable, str(Path(__file__).resolve().parents[1] / "jobs.py"), "apply-form", "hold"],
@@ -1245,7 +1245,7 @@ def forward(step: str, slug: str, url: str | None = None) -> None:
     import locks
     found = reach()
     if found is None:
-        with locks.held(cfg.ROOT / ".data" / HOLD_LOCK, f"another chat is starting {HELPER} - try again in a minute", 30):
+        with locks.held(cfg.DATA / HOLD_LOCK, f"another chat is starting {HELPER} - try again in a minute", 30):
             if (found := reach()) is None:
                 start()
                 deadline = time.monotonic() + HOLD_START

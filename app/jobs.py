@@ -171,12 +171,12 @@ CLEARED = "cleared: sign-ins + site data of pages opened in the Job Finder windo
 def clear_signins(wait: float | None = None, answer_wait: float = CLEAR_WAIT) -> None:
     import cfg
     import launch
-    name = launch.vscode_running() and send_request({"do": CLEAR_REQUEST}, cfg.ROOT, wait)
+    name = launch.vscode_running() and send_request({"do": CLEAR_REQUEST}, cfg.PRIVATE, wait)
     if not name:
         # also a VS Code w/o its browser (before 1.109): nothing kept there
         sys.exit("not cleared: the Job Finder window isn't open - open CEZ Job Finder, then run this again")
     try:
-        answer = window_answer(name, cfg.ROOT, answer_wait)
+        answer = window_answer(name, cfg.PRIVATE, answer_wait)
     except TimeoutError:
         sys.exit("not sure it cleared: the window took the request but never answered - run this again")
     if not isinstance(answer, dict) or answer.get("ok") is not True:
@@ -216,12 +216,12 @@ def show_in_window(files: list[str], wait: float | None = None, answer_wait: flo
     import launch
     if not launch.vscode_running() or (launch.window_running_version() or (0,)) < SHOW_SINCE:
         return False
-    name = send_request({"do": SHOW_REQUEST, "files": [str(Path(f).resolve()) for f in files]}, cfg.ROOT,
+    name = send_request({"do": SHOW_REQUEST, "files": [str(Path(f).resolve()) for f in files]}, cfg.PRIVATE,
                         SHOW_CLAIM_WAIT if wait is None else wait)
     if not name:
         return False
     try:
-        answer = window_answer(name, cfg.ROOT, SHOW_WAIT if answer_wait is None else answer_wait)
+        answer = window_answer(name, cfg.PRIVATE, SHOW_WAIT if answer_wait is None else answer_wait)
     except TimeoutError:
         return False
     return isinstance(answer, dict) and answer.get("ok") is True
@@ -259,7 +259,7 @@ def open_for_user(target: str, outside: bool = False, wait: float | None = None)
     if not web_link(target):
         sys.exit(f"not opened: {target!r} is not a file here or a web link (https://...)")
     # outside: a site that fails inside the window (Google sign-in)
-    if not outside and launch.vscode_running() and send_to_window(target, cfg.ROOT, wait):
+    if not outside and launch.vscode_running() and send_to_window(target, cfg.PRIVATE, wait):
         print(IN_WINDOW)
         return
     webbrowser.open(target)
@@ -282,7 +282,7 @@ def check_settings() -> None:
     # setup runs this right after saving search settings => START HERE ("type set me up") leaves
     # the open window's file list now, not at next launch; no-op when nothing changed
     launch.write_workspace(launch.chosen_ai())
-    print(f"ok: {cfg.config_path()}")
+    print(f"ok: {cfg.SETTINGS}")
 
 
 def main() -> None:

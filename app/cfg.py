@@ -11,15 +11,19 @@ NAME = "CEZ Job Finder"
 # (a site that refuses it is the site saying no; the user goes on in their own window)
 USER_AGENT = "Mozilla/5.0 (compatible; CEZ-Job-Finder; +https://jobs.enrriquez.com)"
 APP = Path(__file__).resolve().parent
+# program files: app/, guides, START HERE.md, .claude/, .vscode/ - the folder VS Code opens
 ROOT = APP.parent
+# user's files (My Settings, My Resume, My Jobs, .data, Today.md): ROOT for users; tests set
+# JOBS_PRIVATE_ROOT to a throwaway folder, so no test reads or writes a checkout's own files
+PRIVATE = Path(os.environ.get("JOBS_PRIVATE_ROOT") or ROOT)
 DEFAULTS = APP / "defaults.yml"
 PROFILES = APP / "profiles"
-SETTINGS = ROOT / "My Settings" / "Search settings.yml"
+SETTINGS = PRIVATE / "My Settings" / "Search settings.yml"
 # user's own folders: created empty at launch so VS Code's file list matches START HERE.md
 # before anything is saved - user sees what is private on day one
 PRIVATE_DIRS = ("My Resume", "My Jobs", "My Settings")
 # hidden from user in VS Code: db, log, email password, AI task files
-DATA = ROOT / ".data"
+DATA = PRIVATE / ".data"
 EMAIL_ENV = DATA / "email.env"
 DAILY_LOG = DATA / "daily.log"
 # q= alone matches description prose => off-lane titles for any occupation; w/ q_fields=title it
@@ -31,13 +35,9 @@ MIN_FOLLOW_UP_DAYS = 5
 GEOGRAPHY_PARAMS = {"regions", "countries", "cities", "metros"}
 
 
-def config_path() -> Path:
-    return Path(os.environ.get("JOBS_CONFIG") or SETTINGS)
-
-
 def ensure_private_dirs(root: Path | None = None) -> None:
     for name in PRIVATE_DIRS:
-        ((root or ROOT) / name).mkdir(parents=True, exist_ok=True)
+        ((root or PRIVATE) / name).mkdir(parents=True, exist_ok=True)
 
 
 def merge(base: dict, over: dict) -> dict:
@@ -52,7 +52,7 @@ def defaults() -> dict:
 
 
 def load(path: Path | None = None) -> dict:
-    path = path or config_path()
+    path = path or SETTINGS
     if not path.exists():
         raise SystemExit(
             f"{path} missing. Ask your AI to set up {NAME} (job-setup skill), "
@@ -102,13 +102,13 @@ def q_problem(params: dict) -> str | None:
 
 
 def db_path(config: dict) -> Path:
-    path = ROOT / config["db"]
+    path = PRIVATE / config["db"]
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def resume_path(config: dict, key: str) -> Path:
-    return ROOT / config["resume"][key]
+    return PRIVATE / config["resume"][key]
 
 
 def resume_font(config: dict) -> str:
@@ -131,7 +131,7 @@ def top_line_title(config: dict) -> bool:
 def load_or_defaults() -> dict:
     """Merged settings when the user has them, the shipped defaults when they do not - for the
     commands that can run off an explicit path before setup (resume-render --master)."""
-    return load() if config_path().exists() else defaults()
+    return load() if SETTINGS.exists() else defaults()
 
 
 def tier_order(config: dict) -> list[str]:

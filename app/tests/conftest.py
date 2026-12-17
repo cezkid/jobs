@@ -18,7 +18,8 @@ for _name in ("HOME", "USERPROFILE"):
     os.environ[_name] = str(FAKE_HOME)
 os.environ["APPDATA"] = str(FAKE_HOME / "AppData" / "Roaming")
 os.environ.pop("JOBS_VSCODE_DIR", None)
-os.environ["JOBS_CONFIG"] = str(FAKE_HOME / "no-search-settings.yml")
+# cfg.PRIVATE: the checkout's own My Settings, My Resume, My Jobs, .data, Today.md never reached
+os.environ["JOBS_PRIVATE_ROOT"] = tempfile.mkdtemp(prefix="jobs-test-private-")
 
 import pytest  # noqa: E402
 
@@ -96,10 +97,13 @@ def no_real_schedule(monkeypatch, tmp_path):
     monkeypatch.setattr(autorun, "PLIST", tmp_path / "no-launch-agent.plist")
 
 
-@pytest.fixture(autouse=True)
-def no_owner_settings(monkeypatch, tmp_path):
-    # cfg.config_path() names a missing file, so no test reads the search settings of a developer checkout
-    monkeypatch.setenv("JOBS_CONFIG", str(tmp_path / "no-search-settings.yml"))
+def use_private(monkeypatch, root: Path) -> None:
+    """cfg's user files under root, for this test and the processes it starts."""
+    import cfg
+    monkeypatch.setenv("JOBS_PRIVATE_ROOT", str(root))
+    monkeypatch.setattr(cfg, "PRIVATE", root)
+    monkeypatch.setattr(cfg, "DATA", root / ".data")
+    monkeypatch.setattr(cfg, "SETTINGS", root / "My Settings" / "Search settings.yml")
 
 
 @pytest.fixture(autouse=True)

@@ -61,7 +61,8 @@ uv run app/jobs.py find
 Every command: `uv run app/jobs.py <command>`; bare call lists them.
 Tests: `uv run pytest` (parallel, ~5 min; live gates hit freehire API); `--changed` only what a change
 reaches, `--app` / `--site` / `--touched` one part of the suite.
-Search settings merge over `app/defaults.yml`; `JOBS_CONFIG=<path>` points elsewhere.
+Search settings merge over `app/defaults.yml`. `JOBS_PRIVATE_ROOT=<folder>` moves the user's files (My Settings, My
+Resume, My Jobs, `.data`, `Today.md`) there; tests set it, so no test reaches a checkout's own files.
 All code under `app/`; root = user folders, `Guides/`, `docs/` (install page, GitHub Pages).
 
 ### Where things are

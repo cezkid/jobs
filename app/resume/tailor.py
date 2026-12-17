@@ -782,7 +782,7 @@ def job_dir_for(root: Path, job: dict, num: int, stage: str) -> Path:
         return found
     path = root / stage / folder_name(job, num)
     path.mkdir(parents=True, exist_ok=True)
-    if root.resolve() == (cfg.ROOT / "My Jobs").resolve():
+    if root.resolve() == (cfg.PRIVATE / "My Jobs").resolve():
         # its tabs named "12 resume" etc. from now on (workspace.tab_labels); VS Code reads it live
         try:
             import launch
@@ -861,7 +861,7 @@ def from_listing(job: dict, command: str = "tailor") -> None:
     """A listed posting w/o a requirement list: its own text saved as a pasted posting, the AI reads
     the requirements off it (`posting`). The file is named by the row's slug => `prepare --posting`
     keeps its job number (`listed_row`), link or no link."""
-    text_file = cfg.ROOT / ".data" / "postings" / f"{job['public_slug']}.txt"
+    text_file = cfg.DATA / "postings" / f"{job['public_slug']}.txt"
     text_file.parent.mkdir(parents=True, exist_ok=True)
     head = " - ".join(filter(None, [job.get("title"), job.get("company")]))
     text_file.write_text(f"{head}\n\n{job['text']}\n", encoding="utf-8")

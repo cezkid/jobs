@@ -24,7 +24,7 @@ PDF_EXTENSION = "tomoki1207.pdf"
 YAML_EXTENSION = "redhat.vscode-yaml"
 START_PAGE = cfg.ROOT / "START HERE.md"
 # once set up, START HERE ("type set me up") is the wrong page: Today (waiting on you, new jobs)
-TODAY_PAGE = cfg.ROOT / "Today.md"
+TODAY_PAGE = cfg.PRIVATE / "Today.md"
 # page for the window extension (app/vscode/start.js) to open formatted as it starts, then delete.
 # Named in the same call as the folder on a cold start, it opens as plain text and stays text on
 # every later launch (measured 2026-09-26); the extension opens it formatted at once (probe b)
@@ -965,7 +965,7 @@ def write_workspace(choice: str | None) -> None:
     import workspace
     try:
         # search settings saved => START HERE leaves the file list (it only says "type set me up")
-        workspace.write(choice, set_up=cfg.config_path().exists())
+        workspace.write(choice, set_up=cfg.SETTINGS.exists())
     except OSError:
         pass  # last launch's file still opens the window
 
@@ -1062,11 +1062,11 @@ def version_tuple(text: object) -> tuple[int, ...] | None:
 
 def record_window_installed(data: Path | None = None) -> None:
     """INSTALLED_RECORD = this release's window extension, once it is in the profile. Read per
-    call (cfg.ROOT) like `mark_ready`: tests point ROOT at a throwaway folder."""
+    call (cfg.DATA) like `mark_ready`."""
     import vscode_ext
     if not window_extension_current():
         return
-    data = data or cfg.ROOT / ".data"
+    data = data or cfg.DATA
     try:
         version = vscode_ext.manifest()["version"]
         record = data / INSTALLED_RECORD
@@ -1082,7 +1082,7 @@ def window_running_version(data: Path | None = None) -> tuple[int, ...] | None:
     """Window extension version the open Job Finder window runs (its RUNNING_RECORD); None: no
     record, or the window that wrote it is gone."""
     try:
-        record = json.loads(((data or cfg.ROOT / ".data") / RUNNING_RECORD).read_text(encoding="utf-8"))
+        record = json.loads(((data or cfg.DATA) / RUNNING_RECORD).read_text(encoding="utf-8"))
         return version_tuple(record["version"]) if process_alive(int(record["pid"])) else None
     except (OSError, TypeError, ValueError, KeyError):
         return None
@@ -1095,7 +1095,7 @@ def window_behind(data: Path | None = None, paths: VSCodePaths | None = None) ->
     """
     import vscode_ext
     paths = paths or vscode_paths()
-    data = data or cfg.ROOT / ".data"
+    data = data or cfg.DATA
     if not vscode_running(paths):
         return False
     installed_now = version_tuple(installed_version(vscode_ext.extension_id()))
@@ -1156,7 +1156,7 @@ def first_page(settings: Path | None = None, page: Path | None = None) -> Path:
     """START HERE until search settings exist, then Today, rebuilt now so a page last written days
     ago never shows old news. Rebuild fails => the last Today page still beats setup steps; none
     yet => START HERE. The launcher itself must never fail on it."""
-    settings, page = settings or cfg.config_path(), page or TODAY_PAGE
+    settings, page = settings or cfg.SETTINGS, page or TODAY_PAGE
     if not settings.exists():
         return START_PAGE
     try:
@@ -1169,8 +1169,8 @@ def first_page(settings: Path | None = None, page: Path | None = None) -> Path:
 
 def mark_start_page(page: Path | None, data: Path | None = None) -> None:
     """Launch stamp always; `page` => marker naming it for the extension, None => no marker left.
-    Read per call (cfg.ROOT), never cfg.DATA: tests point ROOT at a throwaway folder."""
-    data = data or cfg.ROOT / ".data"
+    Read per call (cfg.DATA): a test points it at a throwaway folder."""
+    data = data or cfg.DATA
     try:
         data.mkdir(parents=True, exist_ok=True)
         (data / LAUNCH_STAMP).write_text(time.strftime("%Y-%m-%dT%H:%M:%S%z") + "\n", encoding="utf-8")
@@ -1186,8 +1186,8 @@ def mark_start_page(page: Path | None, data: Path | None = None) -> None:
 def mark_ready(data: Path | None = None) -> None:
     """Ready signal for the loading splash, from the launcher: only where the window extension
     won't write it (window already open, extension not at this release, no window, launch failed).
-    Read per call (cfg.ROOT) like `mark_start_page`."""
-    data = data or cfg.ROOT / ".data"
+    Read per call (cfg.DATA) like `mark_start_page`."""
+    data = data or cfg.DATA
     try:
         data.mkdir(parents=True, exist_ok=True)
         (data / READY_MARKER).write_text(time.strftime("%Y-%m-%dT%H:%M:%S%z") + "\n", encoding="utf-8")

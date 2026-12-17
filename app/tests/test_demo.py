@@ -6,11 +6,12 @@ import cfg
 import store
 import today
 import demo
+from conftest import use_private
 
 
 def test_demo_fills_every_today_section(tmp_path, monkeypatch):
     # live looks at the window showed an empty Today page => sections went unchecked
-    monkeypatch.setattr(cfg, "ROOT", tmp_path)
+    use_private(monkeypatch, tmp_path)
     demo.fill(tmp_path)
     config = cfg.load(tmp_path / "My Settings" / "Search settings.yml")
     conn = store.connect(tmp_path / demo.DB)
@@ -31,7 +32,7 @@ def test_demo_fills_every_today_section(tmp_path, monkeypatch):
 def test_demo_refuses_the_live_install(tmp_path, monkeypatch):
     # demo jobs over the owner's own folder => their real job list + statuses gone
     live = demo.LIVE_INSTALL
-    monkeypatch.setattr(cfg, "ROOT", live)
+    monkeypatch.setattr(cfg, "PRIVATE", live)
     with pytest.raises(SystemExit, match="live install"):
         demo.main()
     assert not (live / "My Jobs").exists()
