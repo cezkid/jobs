@@ -17,6 +17,10 @@ def test_missing_config_names_setup(tmp_path):
         cfg.load(tmp_path / "config.yml")
 
 
+def test_tests_never_reach_the_checkouts_own_settings():
+    assert cfg.config_path() != cfg.SETTINGS and not cfg.config_path().exists()
+
+
 def test_env_var_selects_config(tmp_path, monkeypatch):
     path = tmp_path / "mine.yml"
     path.write_text("profile: {name: Nurse roles}\npasses: []\n", encoding="utf-8")

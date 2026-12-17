@@ -18,6 +18,7 @@ for _name in ("HOME", "USERPROFILE"):
     os.environ[_name] = str(FAKE_HOME)
 os.environ["APPDATA"] = str(FAKE_HOME / "AppData" / "Roaming")
 os.environ.pop("JOBS_VSCODE_DIR", None)
+os.environ["JOBS_CONFIG"] = str(FAKE_HOME / "no-search-settings.yml")
 
 import pytest  # noqa: E402
 
@@ -97,8 +98,7 @@ def no_real_schedule(monkeypatch, tmp_path):
 
 @pytest.fixture(autouse=True)
 def no_owner_settings(monkeypatch, tmp_path):
-    # a developer checkout holds the owner's own My Settings (and through it their resume): a test sees
-    # none set up, as on a clean checkout. A test that needs settings sets JOBS_CONFIG itself
+    # cfg.config_path() names a missing file, so no test reads the search settings of a developer checkout
     monkeypatch.setenv("JOBS_CONFIG", str(tmp_path / "no-search-settings.yml"))
 
 
