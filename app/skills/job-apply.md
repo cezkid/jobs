@@ -312,6 +312,15 @@ Ashby's own "Autofill from resume" fills contact boxes only - tell a user who th
    (`prepare` lists them); a Portfolio file box, the data-keeping and text-message ticks, a lone tick
    ("I Acknowledge") and a voluntary survey are theirs. A folded questionnaire: they open it on the page. Phone
    and the other rules: `app/docs/apply/comeet.md`.
+   Jobvite (`jobs.jobvite.com/<tenant>/job/<id>`): pages in one app. `prepare` + `fill` per page on their tab: the
+   Resume + Cover letter go to Jobvite when chosen (say so before `fill`), the rest by their Next at the latest. A
+   "Data Consent" page (location list + I Accept: background checks, past employers) is theirs, as are the
+   self-identification blocks (gender, Hispanic or Latino, race, veteran: only their saved answers, if they said yes), the
+   "Your Name" + "Today's Date" signature boxes, "Attach LinkedIn profile", a Portfolio file and Next / Send
+   Application. Their click on Next -> `prepare` again, then `fill`. `app/docs/apply/jobvite.md`.
+   A Jobgether link (`jobgether.com/offer/...`): `prepare` finds the employer's own posting by title + text (its company
+   name is often wrong - never use it) and prints the job list's company for that posting: name the real employer to
+   the user before `fill` (the job list's name can be wrong too); none found -> it prints the steps; pass them on.
 4. `uv run app/jobs.py apply-form fill <job number>` -> opens the form in Job Finder's Chrome,
    fills, prints one line per question + "required answered X of Y". "the posting says it's
    closed" -> nothing filled; ask, then `status set <job> closed`. `FAIL`/`ASK` -> tell the user plainly, fix, record the

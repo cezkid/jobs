@@ -37,6 +37,7 @@ is lost - only a window no fill could reach anyway.
 | Recruiterflow | `recruiterflow.com/<firm>/jobs/<id>` (`?utm_source=` tail) - a recruiting firm's own site | `apply-form`, Job Finder's own Chrome; questions from the form definition inside the posting page (plain HTTP); employer questions found by their labels; resume sent on choosing it and read back into the name / email / phone / LinkedIn boxes (names typed after), the rest at Submit; Experience / Education rows left to the user | `recruiterflow.md` |
 | Dover | `app.dover.com/apply/<co>/<uuid>` (`?utm_source=` tail) | `apply-form`, Job Finder's own Chrome; questions from the posting's form definition (plain HTTP); its "Autofill from resume" box never used; everything, resume too, sent at Apply (its Submit) | `dover.md` |
 | Comeet | `www.comeet.com/jobs/<co>/<co uid>/<slug>/<job uid>` (`comeet.co`, `?utm_source=` tail) - not an employer's own site that embeds it | `apply-form`, Job Finder's own Chrome; questions from the posting page's data (plain HTTP); the form opens in a frame on another host; everything, resume too, sent at Submit | `comeet.md` |
+| Jobvite | `jobs.jobvite.com/<tenant>/job/<id>` (also `/careers/<tenant>/job/<id>`, form `+ /apply`, `?utm_source=` tail) | `apply-form`, Job Finder's own Chrome; boxes read off the user's tab page by page (consent page, Next and the signature stay theirs); resume + cover letter sent on choosing them, the rest by Next at the latest | `jobvite.md` |
 
 Careers-site postings (freehire `source` radancy): the job list's link is the employer's own page;
 `prepare` reads it once and goes on with the system its Apply leads to (`apply/careers_page.py`,
@@ -51,6 +52,8 @@ In's own form behind a Built In sign-in: the user signs in + applies there with 
 pages behind a Cloudflare check) and startup.jobs (`startupjobs`) the same way, by the row's own title (Himalayas 14 of
 60, startup.jobs 10 of 15 found one, 2026-10-30); none found -> the user finds the employer's own posting. Wellfound (`wellfound`,
 `wellfound.com/jobs/<id>-<slug>`: Teamtailor's link shape, never Teamtailor; pages answer 403) the same way - few resolve, its Apply is behind a Wellfound sign-in. None found -> `prepare` says its steps (`listing_copy.own_form`, [wellfound.md](wellfound.md)): no filler - its form can't be measured in the lab.
+Jobgether (`jobgether`, `jobgether.com/offer/<24 hex>-<slug>`, behind a Cloudflare check) the same, by the row's own title + its text after the
+"This is a fully remote job ..." opening, never by its company name (it is often another firm's: one posting listed as two other companies, 2026-12-17); 2 of 2 copies of that one resolved to the employer's Jobvite posting; 15 of 90 random US rows resolved to a system here (Workday 8, Greenhouse 7), 2026-12-17. The job search's rows mostly carry no `url`: the best rows' `apply_url` is asked header-only (3 at most). None found -> `own_form` says its steps.
 A posting the system says is gone, or a page that refuses the read: `prepare` ends on one line ("<system>: ... - nothing read"), never a traceback.
 
 Not yet: Dayforce (form shows only after a bot check - [dayforce.md](dayforce.md)), iCIMS on an employer's own domain. Where the form's questions were read ahead

@@ -66,6 +66,7 @@ before changing it: each records what was measured and rejected, so a retired ru
 | Applying | [apply/gem.md](apply/gem.md) | Gem forms (`jobs.gem.com`): the job board's GraphQL read, boxes found by label, dropdown lists in a floating layer, LinkedIn check, resume only at Apply |
 | Applying | [apply/dover.md](apply/dover.md) | Dover forms (`app.dover.com/apply/<co>/<uuid>`): form definition over HTTP, MUI widgets, the autofill box left alone, read back, everything at Apply |
 | Applying | [apply/comeet.md](apply/comeet.md) | Comeet forms (`www.comeet.com/jobs/...`): questions from the posting page's data over HTTP, the Apply toggle, the form's frame, tenant switches, phone box, dropdowns, resume only at Submit |
+| Applying | [apply/jobvite.md](apply/jobvite.md) | Jobvite forms (`jobs.jobvite.com/<tenant>/job/<id>`): consent page, box ids, hidden file boxes, signature, what leaves when (measured 2026-12-17) |
 | Applying | [apply/sent.md](apply/sent.md) | Was it sent? Sent page + applied list per system, browser-history check, what it can't see |
 | Applying | [apply/answers.md](apply/answers.md) | What an application asks, read ahead when a resume is made; answers drafted + pasted for systems w/o a filler; questions never drafted |
 | Applying | [apply/interview.md](apply/interview.md) | Interview practice + debrief: what each rule rests on, how a stated fact reaches the resume, declined |

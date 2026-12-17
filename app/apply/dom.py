@@ -420,12 +420,12 @@ def fill(page, q: dict, resume_file: str | None, later: bool = False, worded: bo
     kind, value, control = q["kind"], q["answer"], info["kind"]
     also = also_written(q.get("key"), value)
     el = members[0]
-    if control not in ("radio", "checkboxes", "checkbox"):  # those inputs often sit hidden under a styled label
-        el.scroll_into_view_if_needed()
-    if kind == "file":
+    if kind == "file":  # the input often sits hidden behind its Select button: nothing to scroll to
         if q.get("key") not in ("resume", "cover_letter"):
             return f"ASK not the resume box ({q['title']}) - the user uploads their own file there"
         return put_file(el, resume_file) if value is True and resume_file else "skipped - upload not approved"
+    if control not in ("radio", "checkboxes", "checkbox"):  # those inputs often sit hidden under a styled label
+        el.scroll_into_view_if_needed()
     if control == "select":
         return put_select(el, "Yes" if kind == "yesno" and yes(value) else "No" if kind == "yesno" else value, also)
     if control == "checkbox":

@@ -156,7 +156,8 @@ SIGNING_PATTERN = (r"terms (?:and|&) conditions|terms of (?:use|service)|privacy
                    r"\b(?:sms|text messag\w*|texts|automated (?:calls|messages))\b.{0,40}\b(?:receive|agree|consent)|"
                    r"\breceive (?:\w+ ){0,3}(?:sms|texts|text messages|automated calls)\b|"
                    r"\b(?:may|can) we (?:text|sms) you\b|\bpermission to (?:text|sms|message) you\b|(?<!digital )\bsignature\b|\be-?sign|"
-                   r"\bsign (?:here|below|electronically)\b|\btype (?:your )?(?:full |legal )?name to sign\b")
+                   r"\bsign (?:here|below|electronically)\b|\btype (?:your )?(?:full |legal )?name to sign\b|"
+                   r"\bi (?:accept|decline)\b")
 SIGN_ON_PAGE = "yours to do on the page"
 # a text-message opt-in among those: left unticked on every form once the user said so
 # (`text_messages: false` in search settings, owner 2026-10-26) - it no longer stops the page
