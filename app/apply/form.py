@@ -206,8 +206,8 @@ def window_opener(system, step: str):
     return window.page_at
 
 
-def copied_from(config: dict, url: str) -> str | None:
-    """The employer's own posting link for a board's copy on the job list (apply/listing_copy.py)."""
+def copied_from(config: dict, url: str) -> tuple[str, str] | None:
+    """(the employer's own posting link, its row's company) for a board's copy on the job list (apply/listing_copy.py)."""
     import store
     conn = store.connect(cfg.db_path(config))
     try:
@@ -217,7 +217,7 @@ def copied_from(config: dict, url: str) -> str | None:
     if not row:
         return None
     title = row["title"] if row["source"] in listing_copy.TITLED else None
-    return listing_copy.apply_link(row["description"], config["api"]["base"], title=title)
+    return listing_copy.resolve(row["description"], config["api"]["base"], title=title)
 
 
 def prepare(slug: str, url: str, in_window: bool = False) -> None:
@@ -227,12 +227,14 @@ def prepare(slug: str, url: str, in_window: bool = False) -> None:
     system = systems.for_url(url)
     form = None if system else readahead.load(folder / tailor.JOB_DATA)
     if system is None and listing_copy.matches(url):
-        # a board's copy (EchoJobs, Built In, Himalayas, startup.jobs): the job search's row of the employer's own system for the same posting
-        if found := copied_from(config, url):
-            print(f"the posting is a copy - the employer's own posting is {found}")
+        # a board's copy (EchoJobs, Built In, Himalayas, startup.jobs, Wellfound, Jobgether): the job search's row of the employer's own system for the same posting
+        if copy := copied_from(config, url):
+            found, company = copy
+            print(f"the posting is a copy - the employer's own posting is {found} (job list company: {company or 'none'}) - "
+                  "name the real employer to the user before fill; a board's company name can be another firm's")
             url, system = found, systems.for_url(found)
         elif own := listing_copy.own_form(url):
-            # the board's Apply is its own form behind its sign-in (Built In, Wellfound): its steps, the user's
+            # the board's Apply isn't filled here (Built In, Wellfound, Jobgether): its steps, the user's
             sys.exit(own)
         else:
             sys.exit("this posting is a job board's copy (its Apply shows only to that board's signed-in users, or "

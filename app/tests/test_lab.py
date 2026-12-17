@@ -287,3 +287,6 @@ def test_canary_still_blocks_every_kind_with_named_reads(page):
     # Comeet: the tenant after /jobs/ - the platform's name and "jobs" are none (2026-12-11)
     assert lab.tenants("https://www.comeet.com/jobs/acmetest/00.000/software-engineer/A1.234", ["Comeet"],
                        {"controls": []}) == ["acmetest"]
+    # Jobvite: one host, the tenant first - or after /careers/ (2026-12-17)
+    for link in ("https://jobs.jobvite.com/acmetest/job/oAbCdEfG/apply", "https://jobs.jobvite.com/careers/acmetest/job/oAbCdEfG"):
+        assert lab.tenants(link, ["Jobvite"], {"controls": []}) == ["acmetest"], link

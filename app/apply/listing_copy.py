@@ -30,21 +30,38 @@ Wellfound (`wellfound`, `wellfound.com/jobs/<id>-<slug>`): its Apply is Wellfoun
 pages answer 403 to a plain read. That sample matched only other Wellfound pages, so few resolve - it is here so `prepare`
 says the board's-copy line: its link has Teamtailor's shape, and read as one it crashed on the 403 (2026-11-23, a posting
 the employer's own Greenhouse board had already closed). None found -> `own_form` says its steps (app/docs/apply/wellfound.md).
+
+Jobgether (`jobgether`, `jobgether.com/offer/<24 hex>-<slug>`; pages behind a Cloudflare check): the row keeps
+the employer's own title, and its description opens with "This is a fully remote job, the offer is available
+from: <places>" then the employer's text. Its company name is often another firm's (2026-12-17: one posting
+listed as two other companies; the real employer only in the text), so the company is never used: the title +
+the text decide, as for every board. Its Apply goes to the employer's own site (Jobgether FAQ, not measured
+here: the page can't be loaded in the lab). None found -> `own_form` says so.
+
+The job search's rows mostly carry no `url` (`apply_url`, a pass-through, instead: freehire.md "url blank"):
+the best matching rows' `apply_url` is asked header-only for the employer's link, as the job check does.
 """
 import html
 import re
+from urllib.parse import urlsplit
 
 import httpx
 
 from apply import systems
 
-LINK = re.compile(r"https?://(?:www\.)?(?:(?:echojobs\.io|builtin\.com)/job/|himalayas\.app/companies/[^/]+/jobs/|startup\.jobs/|wellfound\.com/jobs/)",
+JOBGETHER = r"jobgether\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?offer/"  # an optional locale part
+LINK = re.compile(r"https?://(?:www\.)?(?:(?:echojobs\.io|builtin\.com)/job/|himalayas\.app/companies/[^/]+/jobs/|startup\.jobs/|wellfound\.com/jobs/|" + JOBGETHER + ")",
                   re.I)
-SOURCES = ("echojobs", "builtin", "himalayas", "startupjobs", "wellfound")
-TITLED = ("builtin", "himalayas", "startupjobs", "wellfound")  # boards whose row title is the employer's own (no <h1> in the description)
+SOURCES = ("echojobs", "builtin", "himalayas", "startupjobs", "wellfound", "jobgether")
+TITLED = ("builtin", "himalayas", "startupjobs", "wellfound", "jobgether")  # boards whose row title is the employer's own (no <h1> in the description)
 TITLE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.I | re.S)
 TAG = re.compile(r"<[^>]+>")
 SAME = 0.6
+# Jobgether's first line: the places the offer is open from ("United States", "Ohio (USA), Texas (USA)"), then the
+# employer's text in the next tag (300 of 300 rows, 2026-12-17)
+AVAILABLE = re.compile(r"^\s*(?:<[^>]+>\s*)*This is a fully remote job, the offer is available from:([^<]{0,300})", re.I)
+FOLLOWS = 3  # pass-through links asked per copy
+MIN_WORDS = 15  # fewer distinct words on either side: too short to say two postings are one
 WORDS = 150
 
 
@@ -54,9 +71,15 @@ WELLFOUND_RESUME = "https://wellfound.com/profile/edit/resume"
 
 
 def own_form(url: str) -> str | None:
-    """A board whose Apply is its own form, behind its own sign-in, when the job search lists no copy from the
-    employer's site: what `prepare` says instead of filling - the steps as measured, each the user's (None:
-    another board). Built In 2026-10-29; Wellfound 2026-11-24 (app/docs/apply/wellfound.md)."""
+    """A board whose Apply is not filled here, when the job search lists no copy from the employer's site: what
+    `prepare` says instead of filling - the steps, each the user's (None: another board). Built In 2026-10-29; Jobgether 2026-12-17; Wellfound 2026-11-24 (app/docs/apply/wellfound.md)."""
+    if re.match(r"https?://(?:www\.)?" + JOBGETHER, url.strip(), re.I):
+        return ("this posting is on Jobgether and the job search lists no copy from the employer's own site - Jobgether's "
+                "Apply goes on to the employer's own site (its FAQ; the page sits behind a bot check, so unmeasured here), "
+                "not filled here. Steps, each the user's: 1. jobs.py open --outside \"<the posting link>\" (their own "
+                "browser) - they click Apply and copy the link the employer's form opens at. 2. prepare again with that "
+                "link. The company name on the job list may be another firm's: the posting's text (\"Position at "
+                "<employer>\") names the real one")
     if "builtin.com" in url.casefold():
         return ("this posting is on Built In and the job search lists no copy from the employer's own site - its "
                 "Apply is Built In's own form, behind a Built In sign-in, not filled here: open the posting in the "
@@ -81,14 +104,23 @@ def matches(url: str) -> bool:
     return bool(LINK.match(url.strip()))
 
 
+def places(description: str | None) -> list[str]:
+    """The places a Jobgether copy says the offer is open from, lower case, "(USA)" and "United States" left off."""
+    m = AVAILABLE.match(description or "")
+    found = [p.strip().removesuffix("(USA)").strip().casefold() for p in (m.group(1) if m else "").split(",")]
+    return [p for p in found if p and p != "united states"]
+
+
 def words(text: str | None) -> set[str]:
-    plain = html.unescape(TAG.sub(" ", text or "")).casefold()
+    plain = html.unescape(TAG.sub(" ", AVAILABLE.sub("", text or ""))).casefold()
     return set(re.findall(r"[a-z0-9]+", plain)[:WORDS])
 
 
 def overlap(a: str | None, b: str | None) -> float:
     wa, wb = words(a), words(b)
-    return len(wa & wb) / max(1, min(len(wa), len(wb)))
+    if min(len(wa), len(wb)) < MIN_WORDS:
+        return 0.0
+    return len(wa & wb) / min(len(wa), len(wb))
 
 
 def original(description: str | None) -> tuple[str, str] | None:
@@ -104,10 +136,36 @@ def plain_link(url: str) -> str:
     return url.split("?utm_source=")[0].split("&utm_source=")[0]
 
 
-def apply_link(description: str | None, base: str, get=httpx.get, title: str | None = None) -> str | None:
-    """The employer's own posting link for a copied posting: the job search's row of another source with
-    the same title and the same opening text whose link a system here fills (or Workday's), the closest
-    first -> that link; none -> None. `title`: the row's own, for a board that keeps it (TITLED)."""
+def fillable_sources() -> set[str]:
+    return {s for system in systems.SYSTEMS for s in getattr(system, "SOURCES", ())}
+
+
+def passed_to(row: dict, base: str, head) -> str:
+    """Where the row's own pass-through link (`apply_url`, on the job search's own host) leads: header-only,
+    redirect not followed, '' when nowhere."""
+    url = row.get("apply_url") or ""
+    if urlsplit(url).hostname != urlsplit(base).hostname:
+        return ""
+    try:
+        r = head(url, follow_redirects=False, timeout=30)
+    except (httpx.HTTPError, ValueError):
+        return ""
+    return plain_link(r.headers.get("location", "")) if r.is_redirect else ""
+
+
+def near(row: dict, open_from: list[str]) -> bool:
+    """The row's own place names one of the places the copy is open from."""
+    where = " ".join([row.get("location") or "", *(row.get("cities") or [])]).casefold()
+    return any(p in where for p in open_from)
+
+
+def resolve(description: str | None, base: str, get=httpx.get, title: str | None = None, head=httpx.head) -> tuple[str, str] | None:
+    """The employer's own posting for a copied posting -> (link, the row's company), or None: the job search's rows
+    of another source with the same title and the same opening text (overlap >= SAME) whose link a system here
+    fills (or Workday's). A row with no `url` has its pass-through link asked header-only (`passed_to`, at most
+    FOLLOWS asks, only rows whose source a system here fills). Two different links at the best overlap -> the one
+    whose place matches a place the copy is open from; else None (never a guess). `title`: the row's own, for a
+    board that keeps it (TITLED)."""
     found = (" ".join(title.split()), description or "") if title and title.strip() else original(description)
     if not found:
         return None
@@ -118,9 +176,27 @@ def apply_link(description: str | None, base: str, get=httpx.get, title: str | N
         rows = r.json().get("data") or []
     except (httpx.HTTPError, ValueError):
         return None
-    hits = sorted(((overlap(text, row.get("description")), plain_link(row.get("url") or ""))
-                   for row in rows
+    hits = sorted(((-overlap(text, row.get("description")), n, row) for n, row in enumerate(rows)
                    if row.get("source") not in SOURCES and " ".join((row.get("title") or "").split()).casefold() == title.casefold()),
-                  reverse=True)
-    return next((link for score, link in hits
-                 if score >= SAME and link and (systems.for_url(link) or systems.elsewhere(link))), None)
+                  key=lambda hit: hit[:2])
+    fills, asked, linked = fillable_sources(), 0, []
+    for score, _, row in hits:
+        if -score < SAME:
+            break
+        link = plain_link(row.get("url") or "")
+        if not link and row.get("source") in fills and asked < FOLLOWS:
+            asked += 1
+            link = passed_to(row, base, head)
+        if link and (systems.for_url(link) or systems.elsewhere(link)):
+            linked.append((round(-score, 3), link, row))
+    best = [hit for hit in linked if hit[0] == max(h[0] for h in linked)]
+    if len({link for _, link, _ in best}) > 1:
+        best = [hit for hit in best if near(hit[2], places(description))]
+    if not best or len({link for _, link, _ in best}) != 1:
+        return None
+    return best[0][1], best[0][2].get("company") or ""
+
+
+def apply_link(description: str | None, base: str, get=httpx.get, title: str | None = None, head=httpx.head) -> str | None:
+    """`resolve`'s link alone (None: no copy found, or two different ones with nothing to tell them apart)."""
+    return (resolve(description, base, get, title, head) or (None,))[0]

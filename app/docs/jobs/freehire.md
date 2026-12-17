@@ -252,8 +252,13 @@ AWS, Vanguard, Ford, Booz Allen) => no source block.
   `cities=` value). Metro rows still carry loose tags (Saint Paul MN, Menlo Park CA 1 each) => keep
   `states:`. Geography facet like the rest: alone in its pass.
 - **Reposter pollution** (2026-09-15). `jobgether` re-lists other employers' postings, held 4 of
-  top 12 rows. Every profile blocklists it; `uv run app/jobs.py rank --suspects` lists companies spanning
+  top 12 rows. Every profile blocklists the company `jobgether`; that catches only rows naming it (most name another
+  firm, below, and pass); `uv run app/jobs.py rank --suspects` lists companies spanning
   `rank.suspect_min_categories` enrichment categories.
+- **`jobgether` company names** (2026-12-17). One employer's posting came as two rows under two other firms' names;
+  the real employer only in the text ("Position at <employer>"), the closing line names the wrong firm too. Its
+  rows open "This is a fully remote job, the offer is available from: <places>" (300 of 300 sampled). Match a copy by
+  title + text, never company (`apply/listing_copy.py`). `source=jobvite` rows carry `external_id` `<tenant>:<id>`.
 - **Test postings live in results** (2026-09-19). `builtin-integration-sandbox` ("Senior
   Financial Analyst - Job 89 9/19/2026 ...") held 5 of 100 finance remote rows, also in
   `software_engineering`; no `enrichment.requirements` => cannot be tailored. Example profile

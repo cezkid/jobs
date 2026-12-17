@@ -13,7 +13,7 @@ import pytest
 from chrome_process import CHROME_POLL_S, DEVTOOLS_ANSWER_S, headless_chrome
 
 from apply import answers, browser, form, questions, systems
-from apply.systems import adp, ashby, bamboohr, breezy, greenhouse, icims, jazzhr, lever, loxo, manatal, oracle, paycom, paylocity, smartrecruiters, teamtailor, ukg, workable, workday, zoho
+from apply.systems import adp, ashby, bamboohr, breezy, greenhouse, icims, jazzhr, jobvite, lever, loxo, manatal, oracle, paycom, paylocity, smartrecruiters, teamtailor, ukg, workable, workday, zoho
 
 CONTACT = {"name": "Ada King Lovelace", "email": "ada@example.com", "phone": "555-0100",
            "links": ["linkedin.com/in/ada", "github.com/ada"]}
@@ -88,7 +88,7 @@ def test_optional_members_take_what_the_shared_code_passes(system):
 
 # systems whose answers form.recheck reads back off the page (shown value, never the filler's word);
 # the other systems are left as filled until they join this list
-IN_SCOPE = [greenhouse, ashby, lever, jazzhr, workable, bamboohr, oracle, icims, smartrecruiters, ukg, paylocity, adp, paycom, manatal, breezy, teamtailor, zoho, loxo]
+IN_SCOPE = [greenhouse, ashby, lever, jazzhr, workable, bamboohr, oracle, icims, smartrecruiters, ukg, paylocity, adp, paycom, manatal, breezy, teamtailor, zoho, loxo, jobvite]
 
 
 @pytest.mark.parametrize("system", IN_SCOPE, ids=lambda s: s.__name__.rsplit(".", 1)[-1])

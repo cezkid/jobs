@@ -318,3 +318,13 @@ def test_greenhouse_education_filled_per_school_from_resume_details(page, monkey
     assert greenhouse.fill(page, school | {"answer": "Springfield Community College"}, None) == \
         "ASK school 'Springfield Community College' not on the form's list - the user picks theirs (or Other) on the page"
 
+
+
+def test_fill_hidden_file_input_without_scrolling_to_it(page, tmp_path):
+    """A file input hidden behind its Select button (Jobvite): set at once, not after a 30 s scroll wait."""
+    pdf = tmp_path / "Test_Resume.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+    page.set_content('<label for="hidden-file">Resume</label><input type="file" id="hidden-file" style="display:none">')
+    q = {"id": '[id="hidden-file"]', "title": "Resume", "kind": "file", "key": "resume", "answer": True}
+    assert dom.fill(page, q, str(pdf)) == "ok"
+    assert page.eval_on_selector("#hidden-file", "e => e.files[0].name") == "Test_Resume.pdf"
