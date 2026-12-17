@@ -96,6 +96,13 @@ def no_real_schedule(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_owner_settings(monkeypatch, tmp_path):
+    # a developer checkout holds the owner's own My Settings (and through it their resume): a test sees
+    # none set up, as on a clean checkout. A test that needs settings sets JOBS_CONFIG itself
+    monkeypatch.setenv("JOBS_CONFIG", str(tmp_path / "no-search-settings.yml"))
+
+
+@pytest.fixture(autouse=True)
 def no_chrome_watch(monkeypatch):
     # every page_at starts a watcher process that may quit the Chrome on the checkout's own
     # Job Finder profile: never from a test (its own tests call REAL_START_WATCH)
