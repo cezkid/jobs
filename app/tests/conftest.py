@@ -18,6 +18,7 @@ for _name in ("HOME", "USERPROFILE"):
     os.environ[_name] = str(FAKE_HOME)
 os.environ["APPDATA"] = str(FAKE_HOME / "AppData" / "Roaming")
 os.environ.pop("JOBS_VSCODE_DIR", None)
+os.environ["JOBS_CONFIG"] = str(FAKE_HOME / "no-search-settings.yml")
 
 import pytest  # noqa: E402
 
@@ -93,6 +94,12 @@ def no_real_schedule(monkeypatch, tmp_path):
     monkeypatch.setattr(autorun, "STAMP", tmp_path / ".schedule-stamp")
     # ... nor the computer's real schedule read: a test sees none installed
     monkeypatch.setattr(autorun, "PLIST", tmp_path / "no-launch-agent.plist")
+
+
+@pytest.fixture(autouse=True)
+def no_owner_settings(monkeypatch, tmp_path):
+    # cfg.config_path() names a missing file, so no test reads the search settings of a developer checkout
+    monkeypatch.setenv("JOBS_CONFIG", str(tmp_path / "no-search-settings.yml"))
 
 
 @pytest.fixture(autouse=True)
