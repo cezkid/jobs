@@ -1,3 +1,4 @@
+import ast
 import importlib
 import re
 import sys
@@ -42,10 +43,20 @@ def test_no_module_path_reaches_the_checkouts_own_files():
 
 def test_no_code_joins_the_program_folder_to_the_users_files():
     # cfg.ROOT / ".data" inside a function reached a checkout's own files from a test
-    joins = re.compile(r'ROOT\s*/\s*"(\.data|My Settings|My Resume|My Jobs|Today\.md)')
+    target = r"""f?["'](\.data|My Settings|My Resume|My Jobs|Today\.md)"""
+    joins = re.compile(rf"\b(ROOT|SRC|REPO|parents\[\d\]|parent)\)?\s*/\s*{target}|joinpath\(\s*{target}")
     found = [f"{p.relative_to(cfg.ROOT)}:{n}" for p in sorted(cfg.APP.rglob("*.py")) if p.relative_to(cfg.APP).parts[0] != "tests"
              for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if joins.search(line)]
     assert found == []
+
+
+def test_cfg_imports_only_the_standard_library():
+    # app/web/qa.py imports cfg in its own env (playwright only): a pyyaml import on top broke it
+    for path in (cfg.APP / "cfg.py", cfg.APP / "software.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        names = [a.name.split(".")[0] for n in tree.body if isinstance(n, ast.Import) for a in n.names]
+        names += [n.module.split(".")[0] for n in tree.body if isinstance(n, ast.ImportFrom) and n.module]
+        assert [n for n in names if n not in sys.stdlib_module_names and n != "software"] == [], path.name
 
 
 def test_load_reads_the_search_settings_file(tmp_path, monkeypatch):

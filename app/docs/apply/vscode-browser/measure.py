@@ -82,8 +82,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(SRC / "app")]
 import formsite  # noqa: E402
 import rawkit  # noqa: E402
+from apply import lab  # noqa: E402
 from apply.cdp import CDP  # noqa: E402
-import cfg  # noqa: E402
 
 CODE = "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
 CLI = "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"  # the binary itself opens a window
@@ -92,7 +92,7 @@ TITLE = f"JF form {UNIQ}"
 RESUME = D / "Test_Resume.pdf"
 READS = ("GET", "HEAD", "OPTIONS")
 SCRUB: list[tuple[str, str]] = []  # (tenant text, placeholder): raw adds the links' tenant parts (rawkit.scrub_pairs)
-TENANTS = cfg.DATA / "measure" / "tenants.txt"  # every measured org, for the anonymity grep (lab.py's file)
+TENANTS = lab.OUT / "tenants.txt"  # every measured org, for the anonymity grep (lab.py's file)
 
 
 def now():
@@ -140,7 +140,7 @@ def launch(port=None, trust=True):
     args = [CODE, "--user-data-dir", D / "data", "--extensions-dir", D / "ext", "--shared-data-dir", D / "shared",
             *(["--disable-workspace-trust"] if trust else []),
             *([f"--remote-debugging-port={port}"] if port else []), "--new-window", F]
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("ELECTRON_", "VSCODE_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ELECTRON_", "VSCODE_", "JOBS_PRIVATE_ROOT"))}
     env["JF_PROBE_HOLD"] = str(HOLD)
     t = time.time()
     proc = subprocess.Popen([str(a) for a in args], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1786,7 +1786,8 @@ def detach(result):
     """The shipped fill path end to end on the local form: what's attached once it ends."""
     proc, result["launch"] = launch()
     home, other, close = formsite.serve(TITLE)
-    env = {**os.environ, "JOBS_VSCODE_DIR": str(D)}
+    # children read the scratch copy's own .data (F), never a JOBS_PRIVATE_ROOT
+    env = {**{k: v for k, v in os.environ.items() if k != "JOBS_PRIVATE_ROOT"}, "JOBS_VSCODE_DIR": str(D)}
     runs = result["runs"] = []
     try:
         time.sleep(5)  # the shipped extension's link watcher up

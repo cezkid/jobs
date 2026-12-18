@@ -7,7 +7,7 @@ read-only, no network, no AI call.
 
   uv run app/docs/resume/measure/claim_drift.py [root] [--show]
 
-root = the folder holding `My Jobs/` (default: this checkout's). Each `My Jobs/<stage>/<job>/.data/`:
+root = the folder holding `My Jobs/` (default: cfg.PRIVATE). Each `My Jobs/<stage>/<job>/.data/`:
   task.md + tailored.json        each bullet vs its sources' facts, the summary vs every fact
   letter-task.md + letter.json   each paragraph vs the facts it cites (their own sentence left out)
 The facts are the ones the AI saw: the payload in the task file (handoff.TASK), not today's resume.

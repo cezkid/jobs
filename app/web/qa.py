@@ -2454,10 +2454,10 @@ def main() -> int:
         print(line)
     done = {"": "all pages pass", "--engines": "WebKit + Firefox pass", "--self-test": "every injected fault caught",
             "--perf": "perf within budget", "--perf --self-test": "every injected perf fault caught",
-            "--lighthouse": f"Lighthouse within budget; reports in {LH_OUT.relative_to(ROOT)}/"}[mode]
+            "--lighthouse": f"Lighthouse within budget; reports in {LH_OUT}/"}[mode]
     shots = mode in ("", "--engines") and (SHOTS or failed)
     print(f"{len(failed)} problem(s)" if failed else done,
-          f"; screenshots in {SCREENS.relative_to(ROOT)}/" if shots else "", sep="")
+          f"; screenshots in {SCREENS}/" if shots else "", sep="")
     return 1 if failed else 0
 
 

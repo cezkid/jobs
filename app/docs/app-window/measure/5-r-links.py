@@ -37,12 +37,15 @@ import urllib.parse
 import zlib
 
 D, SRC, OUT, SHOT = (pathlib.Path(a).resolve() for a in sys.argv[1:5])
+sys.path.insert(0, str(SRC / "app"))
+import cfg  # noqa: E402
+
 F, HOLD = D / "f", D / "hold"
 UNIQ = secrets.token_hex(4)
 SCHEME = "cezprobe-r"
 # LaunchServices won't bind a URL scheme to an app under /tmp (kLSApplicationNotFoundErr, measured) =>
-# the applet sits in the checkout's ignored .data/, ad-hoc signed; unregistered + deleted at the end
-APPLET = SRC / ".data/probe-applet/cezprobe.app"
+# the applet sits in the ignored .data/ (never a JOBS_PRIVATE_ROOT under /tmp), ad-hoc signed; deleted at the end
+APPLET = cfg.DATA / "probe-applet" / "cezprobe.app"
 LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 log, lock = [], threading.Lock()
 
