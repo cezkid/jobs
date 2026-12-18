@@ -1,8 +1,6 @@
 import os
 from pathlib import Path
 
-import yaml
-
 import software
 
 # what the user sees: Desktop icon, notifications, guides; installers + docs spell it out
@@ -48,6 +46,7 @@ def merge(base: dict, over: dict) -> dict:
 
 
 def defaults() -> dict:
+    import yaml  # here, not on top: app/web/qa.py's own env has no pyyaml and reads cfg.DATA
     return yaml.safe_load(DEFAULTS.read_text(encoding="utf-8"))
 
 
@@ -58,6 +57,7 @@ def load(path: Path | None = None) -> dict:
             f"{path} missing. Ask your AI to set up {NAME} (job-setup skill), "
             "or copy app/profiles/example.yml there and edit it."
         )
+    import yaml
     config = merge(defaults(), yaml.safe_load(path.read_text(encoding="utf-8")) or {})
     for p in config["passes"]:
         if problem := q_problem(p["params"]):

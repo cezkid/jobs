@@ -169,8 +169,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "app"))
+import cfg  # noqa: E402
+
 DOCS = ROOT / "docs"
-SCREENS = ROOT / ".data" / "screens"
+SCREENS = cfg.DATA / "screens"
 
 PHONE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
             "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
@@ -1956,7 +1959,7 @@ def run_self_test(base: str) -> list[str]:
 # ---- --perf: home timed in Chrome, new docs/ vs the frozen polish-base copy ----------------------
 
 BASELINE_SHA = "e704f973b2303671e1f30b4a6bae200e1e2f43b2"  # polish base (plan-dxn notes; was c7b9a106, site/redesign start)
-BASELINE = ROOT / ".data" / "site-baseline"
+BASELINE = cfg.DATA / "site-baseline"
 ANDROID_UA = ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36")
 NOGPU = ["--disable-gpu", "--disable-software-rasterizer"]
@@ -2267,7 +2270,7 @@ LH_PERF = {"mobile": 99, "desktop": 100}   # Performance, median of LH_RUNS
 LH_EVERY_RUN = ("accessibility", "best-practices")  # 100 on every run
 SEO_EXEMPT = {"canonical"}                  # canonical names https://jobs.enrriquez.com, not localhost
 SEO_EXEMPT_404 = {"is-crawlable"}           # 404 is noindex on purpose
-LH_OUT = ROOT / ".data" / "site-qa"
+LH_OUT = cfg.DATA / "site-qa"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 

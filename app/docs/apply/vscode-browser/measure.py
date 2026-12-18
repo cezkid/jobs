@@ -83,6 +83,7 @@ sys.path[:0] = [str(HERE), str(SRC / "app")]
 import formsite  # noqa: E402
 import rawkit  # noqa: E402
 from apply.cdp import CDP  # noqa: E402
+import cfg  # noqa: E402
 
 CODE = "/Applications/Visual Studio Code.app/Contents/MacOS/Code"
 CLI = "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"  # the binary itself opens a window
@@ -91,7 +92,7 @@ TITLE = f"JF form {UNIQ}"
 RESUME = D / "Test_Resume.pdf"
 READS = ("GET", "HEAD", "OPTIONS")
 SCRUB: list[tuple[str, str]] = []  # (tenant text, placeholder): raw adds the links' tenant parts (rawkit.scrub_pairs)
-TENANTS = SRC / ".data" / "measure" / "tenants.txt"  # every measured org, for the anonymity grep (lab.py's file)
+TENANTS = cfg.DATA / "measure" / "tenants.txt"  # every measured org, for the anonymity grep (lab.py's file)
 
 
 def now():

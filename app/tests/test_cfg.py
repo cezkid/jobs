@@ -41,10 +41,9 @@ def test_no_module_path_reaches_the_checkouts_own_files():
 
 
 def test_no_code_joins_the_program_folder_to_the_users_files():
-    # cfg.ROOT / ".data" inside a function reached a checkout's own files from a test; web/ + docs/ are
-    # developer tools (site QA, measurements), never run by the program
+    # cfg.ROOT / ".data" inside a function reached a checkout's own files from a test
     joins = re.compile(r'ROOT\s*/\s*"(\.data|My Settings|My Resume|My Jobs|Today\.md)')
-    found = [f"{p.relative_to(cfg.ROOT)}:{n}" for p in sorted(cfg.APP.rglob("*.py")) if p.relative_to(cfg.APP).parts[0] not in ("tests", "web", "docs")
+    found = [f"{p.relative_to(cfg.ROOT)}:{n}" for p in sorted(cfg.APP.rglob("*.py")) if p.relative_to(cfg.APP).parts[0] != "tests"
              for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if joins.search(line)]
     assert found == []
 
