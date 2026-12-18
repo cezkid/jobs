@@ -3,6 +3,7 @@ Facts: app/docs/apply/rippling.md."""
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 
 from apply import browser, questions, systems
@@ -94,11 +95,45 @@ def test_rippling_saved_answers_pick_its_own_options():
     assert got[titled(a, "How did you hear")["id"]] == ["Company Careers Page"]
 
 
-def test_rippling_closed_or_formless_posting_said_plainly():
+def answers(monkeypatch, status=200, error=None, **body):
+    asked = []
+
+    def get(url, **kw):
+        asked.append(url)
+        if error:
+            raise error
+        return httpx.Response(status, request=httpx.Request("GET", url), **body)
+    monkeypatch.setattr(rippling.httpx, "get", get)
+    return asked
+
+
+def test_rippling_questions_read_from_the_job_api(monkeypatch):
+    post = json.loads((FIXTURES / "tenant-a.json").read_text())
+    asked = answers(monkeypatch, json=post)
+    assert rippling.questions(POSTING + "?utm_source=freehire.me") == rippling.from_definition(post)
+    assert rippling.closed(POSTING) is None
+    assert asked[0] == f"{rippling.API}/acme/jobs/{ID}"  # the posting page answers a Cloudflare challenge
+
+
+def test_rippling_closed_or_formless_posting_said_plainly(monkeypatch):
     with pytest.raises(ValueError, match="may have closed"):
         rippling.from_definition({"activeJobApplication": None})
-    with pytest.raises(ValueError, match="may have closed"):
-        rippling.job_post("<html>no data</html>")
+    answers(monkeypatch, 404, json={"ok": False, "error": "There was a client validation error"})
+    assert "may have closed" in rippling.closed(POSTING)
+    answers(monkeypatch, json={"activeJobApplication": None})
+    assert "may have closed" in rippling.closed(POSTING)
+
+
+@pytest.mark.parametrize("kw", [
+    {"status": 404, "json": {"error_code": "RESOURCE_NOT_FOUND", "message": "Job Board not found"}},
+    {"status": 403, "text": "Just a moment..."},
+    {"status": 200, "text": "<html>Just a moment...</html>"},
+    {"status": 200, "json": []},
+    {"error": httpx.ConnectError("down")},
+])
+def test_rippling_no_answer_never_read_as_closed(monkeypatch, kw):
+    answers(monkeypatch, **kw)
+    assert rippling.closed(POSTING).startswith("can't tell")
 
 
 @pytest.mark.parametrize("texts, value, pick", [

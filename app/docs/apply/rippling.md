@@ -11,19 +11,21 @@ each, canary ok: 0 received, 9 blocked), + the posting page of every link on the
 GET (13 read; 2 s apart, 0 429). 2026-10-27: 24 more posting pages by plain GET (2 s apart), 1
 `measure` + 3 page probes (throwaway Chrome, block + canary, nothing typed), 3 `apply-form try`
 (tenants B, C twice, D), and one real application filled by hand through the Chrome extension
-(tenant A). Raw notes + saved pages: `.data/measure/` (private, not shipped).
+(tenant A). 2026-12-17: the job API by plain GET - 44 open links (18 tenants) and 12 gone links
+(7 tenants), no wait between requests, 0 429. Raw notes + saved pages: `.data/measure/` (private, not shipped).
 
 ## Links
 
 | Link | Answer (plain GET) |
 |---|---|
-| `/<employer>/jobs/<id>` | posting page, form definition inside (13 of 15 open links 2026-10-06; 21 of 24 2026-10-27) |
-| same, posting gone | 308 -> `/<employer>/jobs?rr_message=job_not_found` (2 of 15 "open", 1 of 1 closed; 3 of 24) |
+| `ats.rippling.com/<employer>/jobs/<id>` and `/<employer>/jobs` | 403 Cloudflare challenge, `Cf-Mitigated: challenge` (3 of 3 tenants, 2026-12-17) |
+| `api.rippling.com/platform/api/ats/v1/board/<employer>/jobs/<id>` | JSON job post, form definition inside (44 of 44 open links, 18 tenants, 2026-12-17) |
+| same, posting gone | 404 `{"ok": false, "error": "There was a client validation error"}` (12 of 12 gone links, 7 tenants; unknown id the same, 2026-12-17) |
+| same, board unknown or slug in another case | 404 `{"error_code": "RESOURCE_NOT_FOUND", "message": "Job Board not found"}` (2026-12-17): read as "can't tell", never closed |
 
 ## Form definition
 
-In the posting page's `__NEXT_DATA__`: `props.pageProps.apiData.jobPost.activeJobApplication`
-(also `/_next/data/<build>/en-US/<employer>/jobs/<id>/apply.json`). No separate request.
+In the job API's answer: `activeJobApplication`, plus `eeocQuestionnaireEnabledForJobPost`.
 
 - `basicQuestions: [{oid, fieldType, title, required}]`
 - `additionalQuestions: [{name, id, form: {questions, sections, skipLogic}}]` (null on 13 of 24), each
@@ -31,7 +33,7 @@ In the posting page's `__NEXT_DATA__`: `props.pageProps.apiData.jobPost.activeJo
   isMultiSelectEnabled, isOtherEnabled, allowComments, maxChars?}`
 - one `uniqueKey` can sit in two groups (tenant B, 2026-10-27): question id = `customQuestions.<group id>.<uniqueKey>`,
   the page's own `data-testid` for that question
-- `jobPost.eeocQuestionnaireEnabledForJobPost` true on 12 of 13 (2026-10-06): the EEO block is drawn
+- `eeocQuestionnaireEnabledForJobPost` true on 12 of 13 (2026-10-06): the EEO block is drawn
 
 Public job list per employer: `GET api.rippling.com/platform/api/ats/v1/board/<employer>/jobs` ->
 `[{uuid, name, department, url, workLocation}]` (1 probe).
@@ -118,5 +120,5 @@ script read. Contact details + answers: at Apply (never clicked - unmeasured pas
 
 ## Closed posting
 
-308 to the employer's job list with `rr_message=job_not_found` (6 of 6 gone links). Plain GET,
-no page load. Open read as closed: 0 of 34.
+The job API answers 404 (`closed()`); no page load. Gone read as 404: 12 of 12. Open read as closed:
+0 of 44 (2026-12-17). The posting page answers a Cloudflare challenge to a plain GET (Links).

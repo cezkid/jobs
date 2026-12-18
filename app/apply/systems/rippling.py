@@ -1,9 +1,8 @@
-"""Rippling Recruiting (ats.rippling.com): questions from the form definition inside the posting page,
+"""Rippling Recruiting (ats.rippling.com): questions from the form definition in Rippling's job API answer,
 answers put in its React form by each box's own `data-testid` (the definition's ids).
 
 Measured facts and why each rule exists: app/docs/apply/rippling.md.
 """
-import json
 import re
 from datetime import date
 from pathlib import Path
@@ -20,7 +19,7 @@ POSTING_URL = re.compile(r"https?://ats\.rippling\.com/([\w-]+)/jobs/([0-9a-f]{8
 SOURCES = ("rippling",)
 EXAMPLES = ("https://ats.rippling.com/acme/jobs/0e4c8300-8a74-4858-9a83-3e9566b708fb",
             "https://ats.rippling.com/acme-careers/jobs/0e4c8300-8a74-4858-9a83-3e9566b708fb?utm_source=freehire.me")
-# questions() is one plain GET of the posting page, no browser: the live test runs it
+# questions() is one GET of the job API, no browser: the live test runs it
 QUESTIONS_OVER_HTTP = True
 # the resume goes to Rippling's storage as soon as it is chosen, then is read to fill boxes (rippling.md)
 FILE_ON_CHOICE = True
@@ -30,7 +29,7 @@ SEARCHED_AS_TYPED = ("location",)
 SEARCHED_WITH = "Google"
 # first name: on all 24 forms read (rippling.md "Form definition")
 READY = '[data-testid="input-first_name"]'
-NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S)
+API = "https://api.rippling.com/platform/api/ats/v1/board"
 # Rippling's own boxes, by the definition's oid: (kind, key); the page's box is data-testid=<oid>
 BASIC = {"first_name": ("text", "first_name"), "last_name": ("text", "last_name"), "email": ("email", "email"),
          "phone_number": ("phone", "phone"), "current_company": ("text", None),
@@ -119,33 +118,34 @@ def from_definition(post: dict) -> list[dict]:
     return out
 
 
-def posting_page(url: str):
-    """The posting page, plain GET; a gone posting answers 308 to the job list (rippling.md "Closed posting")."""
-    r = httpx.get(posting_url(url), timeout=30, follow_redirects=False)
-    if r.status_code in (301, 302, 307, 308) and "job_not_found" in (r.headers.get("location") or ""):
+def job_post(url: str) -> dict:
+    """The posting's form definition from Rippling's public job API: its pages answer a plain GET with a
+    Cloudflare challenge (rippling.md "Links"); a gone posting answers 404."""
+    employer, posting = parse_url(url)
+    r = httpx.get(f"{API}/{employer}/jobs/{posting}", timeout=30)
+    if r.status_code == 404:
+        if "Job Board not found" in r.text:  # renamed board or a slug in another case, not a gone posting
+            raise httpx.HTTPStatusError("the employer's Rippling board wasn't found", request=r.request, response=r)
         raise ValueError("posting not found on Rippling - it may have closed")
     r.raise_for_status()
-    return r
-
-
-def job_post(html: str) -> dict:
-    m = NEXT_DATA.search(html or "")
-    if not m:
-        raise ValueError("no application form on the posting page - it may have closed")
-    post = (((json.loads(m.group(1)).get("props") or {}).get("pageProps") or {}).get("apiData") or {}).get("jobPost")
-    if not post:
-        raise ValueError("no application form on the posting page - it may have closed")
+    try:
+        post = r.json()
+    except ValueError as e:
+        raise httpx.DecodingError("Rippling's job API answer is not JSON", request=r.request) from e
+    if not isinstance(post, dict):
+        raise httpx.DecodingError("Rippling's job API answer is not a job post", request=r.request)
     return post
 
 
 def questions(url: str) -> list[dict]:
-    return from_definition(job_post(posting_page(url).text))
+    return from_definition(job_post(url))
 
 
 def closed(url: str) -> str | None:
-    """Why the form isn't there (form.closed): None = Rippling still has the posting."""
+    """Why the form isn't there (form.closed): None = Rippling still has the posting and its form."""
     try:
-        job_post(posting_page(url).text)
+        if not job_post(url).get("activeJobApplication"):
+            return "the posting shows no application form - it may have closed"
     except ValueError as e:
         return str(e)
     except httpx.HTTPError as e:
