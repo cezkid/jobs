@@ -74,7 +74,10 @@ function activate(context) {
   probe(context, out, opened, warmed);
 }
 
-function deactivate() {}
+// closing the window: VS Code waits for this, so a job just removed is saved
+function deactivate() {
+  return Promise.all([...keepers].map((k) => k.saved()));
+}
 
 function mtime(file) {
   try { return fs.statSync(file).mtimeMs; } catch { return null; }
@@ -229,10 +232,11 @@ function readModel(root) {
 
 // jobs acted on whose rebuilt list isn't in yet: off the page + the Jobs panel (today.statusKeeper, readModel)
 const gone = new Set();
+const keepers = new Set();
 
 // status buttons + the "..." menu: saved by `jobs.py status`, Undo after (today.statusKeeper)
 function keeperFor(root, refresh, tellFn) {
-  return today.statusKeeper({
+  const keeper = today.statusKeeper({
     run: (args) => {
       const uv = findUv();
       return uv ? start.runJobs({ execFile: childProcess.execFile, uv, root, args }) : Promise.reject(new Error("no uv"));
@@ -241,6 +245,8 @@ function keeperFor(root, refresh, tellFn) {
     tell: tellFn,
     gone,
   });
+  keepers.add(keeper);
+  return keeper;
 }
 
 // Today dashboard (custom editor on Today.md, workspace association app/workspace.py): drawn from
@@ -252,7 +258,9 @@ function showToday(document, panel, fontDir) {
   const at = (rel) => path.join(root, ...rel.split("/"));
   const fonts = pageFonts(panel, fontDir);
   let m = null;
+  let closed = false;
   const draw = () => {
+    if (closed) return;
     const nonce = crypto.randomBytes(16).toString("base64");
     let reason;
     ({ m, reason } = readModel(root));
@@ -264,7 +272,7 @@ function showToday(document, panel, fontDir) {
   };
   // status buttons + the "..." menu: Undo in the page's status line; the Jobs panel follows
   const keeper = keeperFor(root, draw, (text, how) => {
-    tell(panel, text, how);
+    if (!closed) tell(panel, text, how);
     if (jobsTree) jobsTree.load();
   });
   // fallback's Try again: rebuild the list (page redraws when it's rewritten), else just read it again
@@ -286,6 +294,7 @@ function showToday(document, panel, fontDir) {
   ];
   todayDraws.add(draw);
   panel.onDidDispose(() => {
+    closed = true;
     todayDraws.delete(draw);
     subs.forEach((s) => s.dispose());
   });
@@ -1018,7 +1027,10 @@ function findUv() {
 
 function refreshToday(root, done = () => {}) {
   const uv = findUv();
-  if (!uv) return false;  // last page stays: still better than none
+  if (!uv) {
+    done(new Error("no uv"));
+    return false;  // last page stays: still better than none
+  }
   if (refreshing) {
     refreshNext = [...(refreshNext || []), done];
     return true;

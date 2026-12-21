@@ -1059,6 +1059,23 @@ test("statusKeeper: a failed save or Undo puts the job where it really stands an
   await u.tick(today.UNDO_MS);
   u.refreshes[0](new Error("no list"));
   assert.deepEqual([...u.gone], [13]);
+  // the next good list clears it too: never hidden for the rest of the day
+  u.k.set(14, "closed");
+  await u.settle();
+  await u.tick(today.UNDO_MS);
+  u.refreshes[1](null);
+  assert.equal(u.gone.size, 0);
+});
+
+// the page closed before a save failed: its line throws, the saves after it still have to run
+test("statusKeeper: a line that can't be shown never drops the next save", async () => {
+  const runs = [];
+  const k = today.statusKeeper({ run: async (args) => { runs.push(args[2]); throw new Error("exit 1"); }, refresh: () => {},
+    tell: (text, how) => { if (how.back) throw new Error("disposed"); }, wait: () => 0, clear: () => {} });
+  k.set(5, "closed");
+  k.set(6, "closed");
+  await k.saved();
+  assert.deepEqual(runs, ["5", "6"]);
 });
 
 test("without: a job acted on is off every list, its count too, until the rebuilt one is in", () => {

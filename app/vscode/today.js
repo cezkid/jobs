@@ -418,7 +418,8 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
   let last = null;
   let timer = null;
   const acted = new Set();
-  const next = (fn) => (queue = queue.then(fn));
+  // one step that throws (page closed meanwhile) must not drop the saves after it
+  const next = (fn) => (queue = queue.then(fn).catch(() => {}));
   const off = (num) => { gone.add(num); acted.add(num); };
   const on = (num) => { gone.delete(num); acted.delete(num); };
   const rebuildLater = () => {
@@ -426,10 +427,16 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
     timer = wait(() => next(() => {
       const nums = [...acted];
       acted.clear();
-      refresh((err) => { if (!err) nums.filter((n) => !acted.has(n)).forEach((n) => gone.delete(n)); });
+      refresh((err) => {
+        // no new list: still off the page, the next good one clears them
+        if (err) nums.filter((n) => gone.has(n)).forEach((n) => acted.add(n));
+        else nums.filter((n) => !acted.has(n)).forEach((n) => gone.delete(n));
+      });
     }), UNDO_MS);
   };
   return {
+    // resolves once every click so far is saved
+    saved: () => queue,
     set: (num, id, words = "") => {
       const s = STATUS_SET[id];
       // a double click's 2nd half: already leaving
