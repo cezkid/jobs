@@ -40,6 +40,11 @@ const LEADS = new Set(["waiting"]);
 // sections drawn folded (owner 2026-10-30): heading + count shown, jobs one click away; opened = state.open
 const FOLDED = new Set(["waiting", "follow_up"]);
 const QUIET = new Set(["closed"]);
+// "..." menu on a job (owner 2026-12-21: a listing that stopped taking applications had no way off the
+// page): say.json id -> item text. Only in sections whose rows carry no closing button of their own
+const REMOVE_ITEMS = [{ id: "closed", label: "Remove - no longer accepting applications" },
+  { id: "not_sending", label: "Remove - not interested" }];
+const hasRemoveMenu = (sectionId) => sectionId === "waiting" || isBest(sectionId);
 // Literata = the install site's face (one look from site to window; the resume keeps Caladea), shipped in
 // the vsix (OFL, media/fonts/OFL-literata.txt; built by app/web/assets.py): the webview may load only from
 // there. Variable: each file holds weights 400-700, so 500 + 600 are real cuts
@@ -59,6 +64,7 @@ const STATUS_SET = {
   sent: { state: "applied", done: "marked as sent" },
   heard_back: { state: "heard_back", done: "marked as heard back" },
   closed: { state: "closed", done: "marked as closed" },
+  not_sending: { state: "not_sending", done: "marked as not interested" },
 };
 const UNDO_MS = 10000;
 
@@ -216,7 +222,12 @@ function model(raw, sayJson) {
     const clean = cleanPath(rel);
     return clean ? { path: clean, action: act({ type: "open", path: clean, how }) } : null;
   };
-  const card = (c) => {
+  const removeMenu = (num) => REMOVE_ITEMS.map(({ id, label }) => {
+    const t = tpls.find((x) => x.id === id);
+    const b = t && sayButton(t.words.replace("{n}", num));
+    return b ? { ...b, label } : null;
+  }).filter(Boolean);
+  const card = (c, sectionId) => {
     const num = Number.isInteger(c.num) && c.num > 0 ? c.num : null;
     if (!num) return null;
     const url = cleanUrl(c.url);
@@ -225,6 +236,7 @@ function model(raw, sayJson) {
     return {
       num, title: str(c.title), company, detail: str(c.detail), why: str(c.why),
       say: (Array.isArray(c.say) ? c.say : []).map(sayButton).filter(Boolean),
+      menu: hasRemoveMenu(sectionId) ? removeMenu(num) : [],
       posting: url ? { action: act({ type: "posting", url }) } : null,
       site: site && company ? { action: act({ type: "company", url: site }) } : null,
       resume: open(c.resume, "file"),
@@ -245,7 +257,7 @@ function model(raw, sayJson) {
     sections: raw.sections.filter((s) => s && Array.isArray(s.cards)).map((s) => ({
       id: str(s.id, 30), title: str(s.title, 80), note: str(s.note, 600),
       guide: s.guide && typeof s.guide === "object" ? guideLink(s.guide) : null,
-      cards: s.cards.map(card).filter(Boolean), more: line(s.more),
+      cards: s.cards.map((c) => card(c, s.id)).filter(Boolean), more: line(s.more),
       total: Number.isInteger(s.total) && s.total > 0 ? s.total : null,
     })),
     todo: (Array.isArray(raw.todo) ? raw.todo : []).map(line).filter(Boolean),
@@ -551,6 +563,10 @@ section > h2, .fold > summary h2 { font-size: 1.2rem; margin: 0; padding: 0 0 6p
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; padding-top: 8px; }
 .meta { font-size: 0.9rem; color: var(--text-2); margin-left: auto; }
 .card .meta { margin: 0 0 0 auto; padding-left: 6px; }
+/* "..." menu: the browser's own popover (Esc, click outside + focus return built in), hung under its button */
+.menu { position-area: bottom span-left; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  width: max-content; margin: 4px 0; inset: auto; padding: 4px;
+  max-width: calc(100vw - 16px); border: 1px solid var(--edge); border-radius: 8px; background: var(--desk); color: var(--text); }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px;
   padding: 10px 0; }
@@ -608,6 +624,9 @@ button[disabled] { cursor: progress; opacity: 0.75; }
 button.done, button.done:hover, button.done:active { border-color: transparent; background: none; box-shadow: none;
   transform: none; color: var(--text-2); font-weight: 500; cursor: default; }
 button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+button.dots { min-width: 32px; padding: 5px 6px; border-color: transparent; }
+.menu button { display: block; width: 100%; padding: 8px 12px; border-color: transparent; text-align: left; font-weight: 500; }
+.menu button:focus-visible { outline-offset: -3px; }
 body.vscode-high-contrast button { border-color: var(--edge); }
 body.vscode-high-contrast button.go { border-width: 3px; padding: 3px 10px; }
 body.vscode-high-contrast button.quiet { border-style: dashed; }
@@ -896,9 +915,10 @@ const SCRIPT = `(${page})(acquireVsCodeApi(), document, window, ${CLEAR_MS}, ${U
 // restart = start.restartLine when a newer copy of the window extension waits (quiet, never yellow)
 function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready = false, restart = null }) {
   const h = escapeHtml;
-  const btn = (text, action, { cls = "", title = "", busy = "", name = "", key = "", about = "" } = {}) =>
+  const btn = (text, action, { cls = "", title = "", busy = "", name = "", key = "", about = "", hides = "" } = {}) =>
     `<button type="button" data-a="${action}"${key ? ` data-k="${h(key)}"` : ""}${busy ? ` data-busy="${h(busy)}"` : ""}`
     + `${cls ? ` class="${cls}"` : ""}${title ? ` title="${h(title)}"` : ""}${name ? ` aria-label="${h(name)}"` : ""}`
+    + `${hides ? ` popovertarget="${h(hides)}" popovertargetaction="hide"` : ""}`
     + `${about ? ` aria-describedby="${h(about)}"` : ""}>${h(text)}</button>`;
   // accessible name carries the job: 10 "Apply" buttons read the same to a screen reader
   const named = (text, num) => (num && !text.toLowerCase().includes(`job ${num}`) ? `${text}, Job ${num}` : "");
@@ -917,6 +937,14 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
     const links = [link(c.resume, "Resume", "resume"), link(c.folder, "Folder", "folder")].filter(Boolean);
     return links.length ? `<span class="meta">${links.join(" · ")}</span>` : "";
   };
+  // pre = as the heading ids: a job in two tabs has a menu in each
+  const menu = (c, pre = "") => {
+    if (!c.menu.length) return "";
+    const id = `${pre}m-${c.num}`;
+    const items = c.menu.map((b) => btn(b.label, b.action, { title: sayTitle(b, mode), name: named(b.label, c.num), hides: id }));
+    return `<button type="button" class="dots" popovertarget="${id}" title="More" aria-label="More for Job ${c.num}">\u22EF</button>`
+      + `<div class="menu" id="${id}" popover role="group" aria-label="More for Job ${c.num}">${items.join("")}</div>`;
+  };
   // title opens the posting, company its website on record (owner 2026-10-03); no link on record
   // => plain words, never a web search
   const title = (c) => (c.posting ? btn(c.title, c.posting.action, { cls: "link named", title: "Open the posting",
@@ -931,12 +959,12 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
   // job number = its id in the chat: bold, body size, same on cards + rows
   const card = (c, lead) => `<article class="card" aria-labelledby="j-${c.num}" data-job="${c.num}"><h3 id="j-${c.num}"><span class="num">Job ${c.num}</span> `
     + `${title(c)}</h3>` + (c.company ? `<p>${company(c)}</p>` : "") + (facts(c) ? `<p class="detail">${h(facts(c))}</p>` : "")
-    + `<div class="acts">${acts(c, lead)}${meta(c)}</div></article>`;
+    + `<div class="acts">${acts(c, lead)}${meta(c)}${menu(c)}</div></article>`;
   // one line a job where it fits: number, title, company, detail/why + its buttons + links
   // pre: a job shown in two tabs (All + its own) keeps each heading id its own
   const row = (c, lead, pre = "") => `<li data-job="${c.num}"><div class="what"><h3 id="${pre}j-${c.num}"><b>Job ${c.num}</b> - ${title(c)}`
     + `${c.company ? `, ${company(c)}` : ""}</h3>${facts(c) ? ` <span class="detail">- ${h(facts(c))}</span>` : ""}</div>`
-    + `<span class="acts">${acts(c, lead)}${meta(c)}</span></li>`;
+    + `<span class="acts">${acts(c, lead)}${meta(c)}${menu(c, pre)}</span></li>`;
   // a line w/ one button: the button's description = the line's own words ("Turn it on" - what?)
   let lines = 0;
   const line = (x, go, name = "") => {

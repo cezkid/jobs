@@ -63,8 +63,9 @@ test("every row runs an action from today.model's own list, same index", () => {
   assert.ok(rows.length > 10);
   for (const r of rows) assert.ok(m.actions[r.action], `row ${r.label} has no action`);
   const next = groups[0].items[0];
-  assert.deepStrictEqual(next.rows.map((r) => r.label), ["Apply", "I sent it", "Open the job posting", "Show its folder"]);
-  assert.deepStrictEqual(next.rows.map((r) => m.actions[r.action].type), ["say", "status", "posting", "open"]);
+  assert.deepStrictEqual(next.rows.map((r) => r.label), ["Apply", "I sent it", "Open the job posting", "Show its folder",
+    "Remove - no longer accepting applications", "Remove - not interested"]);
+  assert.deepStrictEqual(next.rows.map((r) => m.actions[r.action].type), ["say", "status", "posting", "open", "status", "status"]);
   // same action object the page's button holds
   assert.strictEqual(next.rows[1].action, m.sections[0].cards[0].say[1].action);
 });

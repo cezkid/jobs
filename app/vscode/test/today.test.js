@@ -944,7 +944,31 @@ test("status buttons: recorded here, outlined, named w/ the job, never busy, no 
     assert.doesNotMatch(page, /data-k="\d+:(sent|heard_back|closed)"[^>]*(data-busy|class="go")/);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(today.STATUS_SET).map(([k, v]) => [k, v.state])),
-    { sent: "applied", heard_back: "heard_back", closed: "closed" });
+    { sent: "applied", heard_back: "heard_back", closed: "closed", not_sending: "not_sending" });
+});
+
+// a Best job whose posting stopped taking applications had only "Apply": no way off the page
+test("... menu: every best + waiting job can be removed, recorded here; none where a closing button shows", () => {
+  const m = today.model(FULL, say);
+  for (const s of m.sections) {
+    const has = s.id === "waiting" || today.isBest(s.id);
+    for (const c of s.cards) {
+      assert.deepEqual(c.menu.map((b) => m.actions[b.action]), has
+        ? [{ type: "status", id: "closed", num: c.num, words: `job ${c.num} is closed` },
+          { type: "status", id: "not_sending", num: c.num, words: `I'm not interested in job ${c.num}` }] : []);
+    }
+  }
+  assert.match(html(m, "new"), /class="dots" popovertarget="m-100"/);
+  // each opener names a menu that exists once (a job shows in two tabs); an item closes its own menu
+  const raw = structuredClone(FULL);
+  const best = raw.sections.find((s) => s.id === "best");
+  raw.sections = [{ ...best, id: "best_remote" }, { ...best, id: "best_nearby", cards: best.cards.map((c) => ({ ...c, num: c.num + 500 })) }];
+  const tabbed = html(today.model(raw, say), "new");
+  const ids = [...tabbed.matchAll(/ id="([^"]+)" popover/g)].map((x) => x[1]);
+  assert.ok(ids.length > best.cards.length);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual([...tabbed.matchAll(/class="dots" popovertarget="([^"]+)"/g)].map((x) => x[1]), ids);
+  assert.equal((tabbed.match(/popovertargetaction="hide"/g) || []).length, ids.length * 2);
 });
 
 // a click that said nothing, or an Undo that took back a chat's later change, breaks trust in the list
