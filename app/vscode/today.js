@@ -63,8 +63,8 @@ const LOOK_FILE = path.join(".data", "look");
 const STATUS_SET = {
   sent: { state: "applied", done: "marked as sent" },
   heard_back: { state: "heard_back", done: "marked as heard back" },
-  closed: { state: "closed", done: "marked as closed" },
-  not_sending: { state: "not_sending", done: "marked as not interested" },
+  closed: { state: "closed", done: "removed - marked as closed" },
+  not_sending: { state: "not_sending", done: "removed - not interested" },
 };
 const UNDO_MS = 10000;
 
@@ -386,7 +386,6 @@ function startingLine(ai, ready = false) {
 
 // a 2nd chat button while one is opening: said, never silently dropped
 const STILL_OPENING = "One moment - the last one is still opening.";
-const STILL_SAVING = "One moment - the last change is still being saved.";
 
 // status line once a click recorded it / took it back / failed
 function statusLine(id, num) {
@@ -397,50 +396,92 @@ function undoneLine(num) {
   return `Undone - Job ${num} is back where it was.`;
 }
 
+function undoLate(num) {
+  return `Too late to undo that here - tell the chat where Job ${num} stands.`;
+}
+
 function statusFailed(id, num, words) {
   return `Couldn't save that for Job ${num}. Try again, or say "${words}" in the chat.`;
 }
 
 const UNDO_FAILED = "Couldn't undo that - tell the chat where the job really stands.";
 
-// one-click status, no chat. run(args) = `jobs.py ...args`, rejects on failure; refresh() =
-// rebuild Today (page redraws from it); tell(text, { undo }) = status line, undo => its Undo button.
-// One change at a time; Undo takes back the last one only, within UNDO_MS, by the state it set
-// (status undo --from: never a later change made in a chat)
-function statusKeeper({ run, refresh, tell, now = () => Date.now() }) {
-  let busy = false;
+// one-click status, no chat. The job leaves the page at the click; saving and the list's rebuild (seconds:
+// every job is sorted again) run behind it (owner 2026-12-21: "seems like it's just frozen then removes").
+// run(args) = `jobs.py ...args`, rejects on failure; tell(text, { undo, leave, back }) = status line, its Undo
+// button, the job number to take off / put back; gone = numbers off the page until a rebuilt list has them right
+// (readModel leaves them out); refresh(done) = rebuild Today, done(err). Saves go one after another, no click is
+// refused; Undo takes back the last one only, within UNDO_MS, by the state it set (status undo --from: never a
+// later change made in a chat). Rebuild waits until Undo has run out, one for all the clicks before it
+function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.now(), wait = setTimeout, clear = clearTimeout }) {
+  let queue = Promise.resolve();
   let last = null;
-  const once = async (fn) => {
-    if (busy) return tell(STILL_SAVING);
-    busy = true;
-    try { await fn(); } finally { busy = false; }
+  let timer = null;
+  const acted = new Set();
+  const next = (fn) => (queue = queue.then(fn));
+  const off = (num) => { gone.add(num); acted.add(num); };
+  const on = (num) => { gone.delete(num); acted.delete(num); };
+  const rebuildLater = () => {
+    clear(timer);
+    timer = wait(() => next(() => {
+      const nums = [...acted];
+      acted.clear();
+      refresh((err) => { if (!err) nums.filter((n) => !acted.has(n)).forEach((n) => gone.delete(n)); });
+    }), UNDO_MS);
   };
   return {
-    set: (num, id, words = "") => once(async () => {
+    set: (num, id, words = "") => {
       const s = STATUS_SET[id];
-      if (!s || !Number.isInteger(num) || num < 1) return;
-      try {
-        await run(["status", "set", String(num), s.state]);
-      } catch {
-        return tell(statusFailed(id, num, words));
-      }
-      last = { num, state: s.state, until: now() + UNDO_MS };
-      tell(statusLine(id, num), { undo: true });
-      refresh();
-    }),
-    undo: () => once(async () => {
+      // a double click's 2nd half: already leaving
+      if (!s || !Number.isInteger(num) || num < 1 || gone.has(num)) return queue;
+      const mine = { num, state: s.state, until: now() + UNDO_MS, failed: false };
+      last = mine;
+      off(num);
+      tell(statusLine(id, num), { undo: true, leave: num });
+      rebuildLater();
+      return next(async () => {
+        try {
+          await run(["status", "set", String(num), s.state]);
+        } catch {
+          mine.failed = true;
+          if (last === mine) last = null;
+          on(num);
+          tell(statusFailed(id, num, words), { back: num });
+        }
+      });
+    },
+    // num = the job a pop-up's own Undo names (an older pop-up can outlive the last change); none = the page's button
+    undo: (num = null) => {
       const was = last;
-      last = null;
-      if (!was || now() > was.until) return;
-      try {
-        await run(["status", "undo", String(was.num), "--from", was.state]);
-      } catch {
-        return tell(UNDO_FAILED);
+      if (!was || now() > was.until || (num !== null && was.num !== num)) {
+        if (num !== null) tell(undoLate(num));
+        return queue;
       }
-      tell(undoneLine(was.num));
-      refresh();
-    }),
+      last = null;
+      on(was.num);
+      tell(undoneLine(was.num), { back: was.num });
+      rebuildLater();
+      return next(async () => {
+        if (was.failed) return;
+        try {
+          await run(["status", "undo", String(was.num), "--from", was.state]);
+        } catch {
+          off(was.num);
+          tell(UNDO_FAILED, { leave: was.num });
+        }
+      });
+    },
   };
+}
+
+// the model w/o the jobs just acted on: the list on disk still holds them until it's rebuilt
+function without(m, gone) {
+  if (!m || !gone.size) return m;
+  const sections = m.sections.map((s) => {
+    const cards = s.cards.filter((c) => !gone.has(c.num));
+    return { ...s, cards, total: s.total == null ? null : s.total - (s.cards.length - cards.length) };
+  });
+  return { ...m, sections: sections.filter((s) => s.cards.length || s.more) };
 }
 
 // one say button press: words into the chat, never sent; returns the mode that ran.
@@ -621,6 +662,8 @@ button.link:hover { background: none; box-shadow: none; text-decoration-thicknes
 button.link:active { box-shadow: none; text-decoration-thickness: 3px; }
 button.named { font-size: inherit; font-weight: inherit; line-height: inherit; overflow-wrap: anywhere; }
 button[disabled] { cursor: progress; opacity: 0.75; }
+[data-job][hidden] { display: none; }
+.moving { overflow: hidden; pointer-events: none; }
 button.done, button.done:hover, button.done:active { border-color: transparent; background: none; box-shadow: none;
   transform: none; color: var(--text-2); font-weight: 500; cursor: default; }
 button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
@@ -814,6 +857,39 @@ function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
       save();
     });
   }
+  // a job acted on leaves at once, Undo or a failed save puts it back where it was; its tab's (or folded
+  // section's) count follows. On no row: the page was redrawn w/o it => ask for a redraw
+  const MOVE_MS = 200;
+  const count = (el, by) => {
+    const panel = el.closest('[role="tabpanel"]');
+    const box = panel ? doc.querySelector(`[aria-controls="${panel.id}"] .count`) : (el.closest("details") || doc.createElement("i")).querySelector(".count");
+    if (box) box.textContent = String(Math.max(0, Number(box.textContent) + by));
+  };
+  const place = (num, out) => {
+    const rows = jobs().filter((j) => j.dataset.job === String(num));
+    if (!out && !rows.length) vscode.postMessage({ redraw: true });
+    for (const el of rows.filter((j) => Boolean(j.dataset.away) !== out)) {
+      if (out) {
+        el.dataset.away = "1";
+        // keyboard: on to the next job, not back to the top of the page
+        if (el.contains(doc.activeElement)) {
+          const near = [el.nextElementSibling, el.previousElementSibling].find((x) => x && !x.dataset.away);
+          const to = near && (near.querySelector("button.dots") || near.querySelector("button"));
+          if (to) to.focus({ preventScroll: true });
+        }
+      } else {
+        delete el.dataset.away;
+        el.hidden = false;
+      }
+      count(el, out ? -1 : 1);
+      const end = () => { el.classList.remove("moving"); el.hidden = Boolean(el.dataset.away); hold(); };
+      if (!el.offsetHeight || win.matchMedia("(prefers-reduced-motion: reduce)").matches) { end(); continue; }
+      const here = { height: `${el.offsetHeight}px`, opacity: 1 };
+      const shut = { height: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px" };
+      el.classList.add("moving");
+      el.animate(out ? [here, shut] : [shut, here], { duration: MOVE_MS, easing: "ease-out" }).onfinish = end;
+    }
+  };
   markLast();
   if (state.y) win.scrollTo(0, state.y);
   hold();
@@ -886,6 +962,8 @@ function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
     const d = e.data || {};
     if (d.type === "status") {
       show(String(d.text || ""), d.hold ? 0 : now() + (d.undo ? undoMs : clearMs), Boolean(d.undo));
+      if (d.leave) place(d.leave, true);
+      if (d.back) place(d.back, false);
       if (d.done && pressed) { state.done = { key: pressed, label: String(d.done) }; save(); }
       mark();
     }
@@ -1286,7 +1364,7 @@ module.exports = {
   VIEW_TYPE, WELCOME_TYPE, AI_NAMES, START_LABELS, startLabel, setupReady, afterStart, SHOW_CHAT, ALLOW_HERE, CHOOSE_RESUME, WELCOME_GUIDES, guideAction, SIGN_IN, SIGN_IN_ANY, setupLine, welcome,
   DATA, VERSION, OPENABLE, FONT_DIR, FONTS, fontFaces, BEST_SHOWN, isBest, ROWS_AFTER, CHAT_OPEN, CLAUDE_ID, CLAUDE_TESTED, CLAUDE_NEW_CHAT,
   escapeHtml, templates, templateFor, cleanUrl, cleanSite, openLink, readingPane, cleanPath, model, claudeTested, sayMode, claudeNewChatArgs, sayText, sayTitle,
-  howLine, jobOf, readyLine, doneLabel, CLEAR_MS, SLOW_MS, busyLabel, startingLine, say, STILL_OPENING, STILL_SAVING,
-  STATUS_SET, UNDO_MS, statusLine, undoneLine, statusFailed, UNDO_FAILED, statusKeeper,
+  howLine, jobOf, readyLine, doneLabel, CLEAR_MS, SLOW_MS, busyLabel, startingLine, say, STILL_OPENING,
+  STATUS_SET, UNDO_MS, statusLine, undoneLine, undoLate, statusFailed, UNDO_FAILED, statusKeeper, without,
   LOOKS, LOOK_FILE, lookOf, lookDone, lookSwitch, csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, fallback,
 };

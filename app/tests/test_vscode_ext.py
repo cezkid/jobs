@@ -271,7 +271,7 @@ def test_dashboard_sent_click_moves_the_folder_and_undo_moves_it_back(tmp_path):
               f"require('path').join({json.dumps(str(jobs))}, d)).length);"
               "const k = t.statusKeeper({ run: (args) => s.runJobs({ execFile: require('child_process').execFile,"
               f" uv: 'uv', root: {json.dumps(str(root))}, args, env: process.env }}),"
-              " refresh: () => {}, tell: (text, how) => told.push([text, !!(how && how.undo)]) });"
+              " refresh: () => {}, wait: () => 0, clear: () => {}, tell: (text, how) => told.push([text, !!(how && how.undo)]) });"
               f"(async () => {{ await k.set({num}, 'sent', 'I sent job {num}'); const sent = where();"
               " await k.undo(); console.log(JSON.stringify({ sent, back: where(), told })); })();")
     run = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=120, env=env)
@@ -280,6 +280,56 @@ def test_dashboard_sent_click_moves_the_folder_and_undo_moves_it_back(tmp_path):
     assert out["sent"] == ["2 Applied"] and out["back"] == ["1 To apply"], out
     assert out["told"] == [[f"Job {num} marked as sent.", True], [f"Undone - Job {num} is back where it was.", False]]
     assert [d.name for d in (jobs / "1 To apply").iterdir()] == [made.name]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_a_removed_job_leaves_the_page_at_once_and_undo_puts_it_back(tmp_path):
+    # the page side needs a real browser: height, focus and the popover are not in the node tests' fake page
+    from playwright.sync_api import sync_playwright
+
+    from apply import browser
+    exe = browser.chrome()
+    cards = [{"num": n, "title": f"Role {n}", "company": "Example Co", "say": [f"apply to job {n}"]} for n in range(1, 5)]
+    raw = {"version": 1, "date": "Monday", "sections": [
+        {"id": "best_remote", "title": "Remote", "cards": cards[:2], "total": 40, "more": None},
+        {"id": "best_nearby", "title": "Near you", "cards": cards[2:], "total": 2, "more": None}]}
+    script = (f"const t = require({json.dumps(str(vscode_ext.SOURCE / 'today.js'))});"
+              f"const s = require({json.dumps(str(vscode_ext.SOURCE / 'say.json'))});"
+              f"process.stdout.write(t.render(t.model({json.dumps(raw)}, s), {{ mode: 'copy', nonce: 'n1' }}));")
+    page_html = subprocess.run(["node", "-e", script], capture_output=True, encoding="utf-8", check=True).stdout
+    vscode = ("<script nonce='n1'>window.posted = []; window.acquireVsCodeApi = () => ({ getState: () => null, setState() {},"
+              " postMessage: (m) => window.posted.push(m) });</script>")
+    with sync_playwright() as p:
+        chrome = p.chromium.launch(executable_path=exe)
+        page = chrome.new_page(viewport={"width": 360, "height": 700})
+        failed = []
+        page.on("pageerror", lambda e: failed.append(str(e)))
+        page.set_content(page_html.replace("<body ", f"{vscode}<body class='vscode-light' ", 1))
+        shown = lambda: page.locator("#p-best-all li[data-job]:visible").evaluate_all("els => els.map((e) => e.dataset.job)")  # noqa: E731
+        counts = lambda: page.locator("[data-tab] .count").all_inner_texts()  # noqa: E731
+        tell = lambda **how: page.evaluate("(d) => window.postMessage(d, '*')", {"type": "status", "text": "x", **how})  # noqa: E731
+        before, counted = shown(), counts()
+        assert counted == ["42", "40", "2"]
+        num = before[1]
+        page.locator(f"#p-best-all [data-job='{num}'] button.dots").click()
+        page.locator(".menu:popover-open button").first.click()
+        assert "action" in page.evaluate("window.posted.at(-1)")
+        tell(leave=int(num), undo=True)
+        gone = page.locator(f"#p-best-all [data-job='{num}']")
+        gone.wait_for(state="hidden", timeout=2000)
+        assert shown() == [n for n in before if n != num] and counts()[0] == "41"
+        # keyboard goes on from the next job, not from the top of the page
+        assert page.evaluate("document.activeElement.closest('[data-job]').dataset.job") == before[2]
+        tell(back=int(num))
+        gone.wait_for(state="visible", timeout=2000)
+        page.locator(".moving").first.wait_for(state="detached", timeout=2000)
+        assert shown() == before and counts() == counted
+        # drawn again w/o it meanwhile: Undo asks for a new page instead of doing nothing
+        tell(back=99)
+        page.wait_for_timeout(50)
+        assert page.evaluate("window.posted.at(-1)") == {"redraw": True}
+        chrome.close()
+    assert not failed
 
 
 def test_setup_form_and_job_setup_agree():

@@ -914,19 +914,36 @@ test("page: look click marks it at once + sends the word; extension's answer win
   assert.ok(!w.posted.some((p) => "action" in p), "no chat words sent");
 });
 
-// fake jobs.py for statusKeeper: records each run, fails when told to, answers when released
-function keeper({ fail = [] } = {}) {
+// fake jobs.py for statusKeeper: records each run, fails when told to; slow = each run waits for release()
+function keeper({ fail = [], slow = false } = {}) {
   const runs = [];
   const told = [];
-  let refreshed = 0;
-  const clock = { t: 0 };
+  const refreshes = [];
+  const held = [];
+  const gone = new Set();
+  const clock = { t: 0, timer: null };
   const k = today.statusKeeper({
-    run: async (args) => { runs.push(args.join(" ")); if (fail.includes(args[1])) throw new Error("exit 1"); return ""; },
-    refresh: () => { refreshed++; },
-    tell: (text, how) => told.push([text, Boolean(how && how.undo)]),
+    run: async (args) => {
+      runs.push(args.join(" "));
+      if (slow) await new Promise((ok) => held.push(ok));
+      if (fail.includes(args[1])) throw new Error("exit 1");
+      return "";
+    },
+    refresh: (done) => { refreshes.push(done); },
+    tell: (text, how = {}) => told.push([text, how]),
+    gone,
     now: () => clock.t,
+    wait: (fn, ms) => (clock.timer = { fn, at: clock.t + ms }),
+    clear: () => { clock.timer = null; },
   });
-  return { k, runs, told, clock, refreshed: () => refreshed };
+  const settle = () => new Promise((ok) => setImmediate(ok));
+  const tick = async (ms) => {
+    clock.t += ms;
+    const due = clock.timer;
+    if (due && due.at <= clock.t) { clock.timer = null; due.fn(); }
+    await settle();
+  };
+  return { k, runs, told, clock, gone, refreshes, tick, settle, release: async () => { held.shift()(); await settle(); } };
 }
 
 // "I sent it" opening a chat to say what one click could record cost a chat per job (re-critique P2)
@@ -972,54 +989,89 @@ test("... menu: every best + waiting job can be removed, recorded here; none whe
 });
 
 // a click that said nothing, or an Undo that took back a chat's later change, breaks trust in the list
-test("statusKeeper: set => line w/ Undo + refresh; Undo within 10 s takes back that state only", async () => {
-  const s = keeper();
-  await s.k.set(13, "sent", "I sent job 13");
-  assert.deepEqual(s.runs, ["status set 13 applied"]);
-  assert.deepEqual(s.told, [["Job 13 marked as sent.", true]]);
-  assert.equal(s.refreshed(), 1);
+test("statusKeeper: job leaves at the click, before the save; Undo within 10 s takes back that state only", async () => {
+  const s = keeper({ slow: true });
+  s.k.set(13, "sent", "I sent job 13");
+  // nothing saved yet: line, Undo + the job off the page are there already
+  assert.deepEqual(s.told, [["Job 13 marked as sent.", { undo: true, leave: 13 }]]);
+  assert.deepEqual([...s.gone], [13]);
+  await s.settle();
   s.clock.t = today.UNDO_MS;
-  await s.k.undo();
+  s.k.undo();
+  assert.deepEqual(s.told.at(-1), ["Undone - Job 13 is back where it was.", { back: 13 }]);
+  assert.equal(s.gone.size, 0);
+  assert.deepEqual(s.runs, ["status set 13 applied"], "undo waits for the save it takes back");
+  await s.release();
   assert.deepEqual(s.runs.at(-1), "status undo 13 --from applied");
-  assert.deepEqual(s.told.at(-1), ["Undone - Job 13 is back where it was.", false]);
-  assert.equal(s.refreshed(), 2);
-  // Undo once only
+  await s.release();
+  // Undo once only; past 10 s nothing taken back
   await s.k.undo();
-  assert.equal(s.runs.length, 2);
-  // past 10 s: nothing taken back
-  await s.k.set(14, "closed");
+  s.k.set(14, "closed");
+  await s.settle();
   s.clock.t += today.UNDO_MS + 1;
-  await s.k.undo();
+  s.k.undo();
   assert.deepEqual(s.runs, ["status set 13 applied", "status undo 13 --from applied", "status set 14 closed"]);
   assert.equal(today.statusLine("heard_back", 7), "Job 7 marked as heard back.");
-  await s.k.set(15, "not_sending");
-  assert.deepEqual(s.told.at(-1), ["Job 15 marked as not interested.", true]);
-  await s.k.undo();
-  assert.deepEqual(s.runs.slice(-2), ["status set 15 not_sending", "status undo 15 --from not_sending"]);
+  assert.equal(today.statusLine("closed", 7), "Job 7 removed - marked as closed.");
+  assert.equal(today.statusLine("not_sending", 7), "Job 7 removed - not interested.");
+});
+
+// several cleared in a row: a refused click read as frozen (owner 2026-12-21)
+test("statusKeeper: every click taken, saved in turn, one rebuild once Undo has run out", async () => {
+  const s = keeper({ slow: true });
+  s.k.set(13, "closed");
+  s.k.set(14, "not_sending");
+  s.k.set(14, "not_sending");
+  assert.deepEqual(s.told.map(([, how]) => how.leave), [13, 14], "a double click counts once");
+  await s.settle();
+  assert.deepEqual(s.runs, ["status set 13 closed"]);
+  await s.release();
+  await s.release();
+  assert.deepEqual(s.runs, ["status set 13 closed", "status set 14 not_sending"]);
+  await s.tick(today.UNDO_MS - 1);
+  assert.equal(s.refreshes.length, 0);
+  await s.tick(1);
+  assert.equal(s.refreshes.length, 1);
+  // off the page until the rebuilt list is in; one removed meanwhile stays off
+  s.k.set(15, "closed");
+  assert.deepEqual([...s.gone], [13, 14, 15]);
+  s.refreshes[0](null);
+  assert.deepEqual([...s.gone], [15]);
+  // an older pop-up's Undo never takes back another job's change
+  s.k.undo(14);
+  assert.deepEqual(s.told.at(-1), [today.undoLate(14), {}]);
+  assert.deepEqual([...s.gone], [15]);
 });
 
 // a failed save must say so in plain words + the chat route, never a silent "marked"
-test("statusKeeper: failure lines; one change at a time", async () => {
+test("statusKeeper: a failed save or Undo puts the job where it really stands and says so; a failed rebuild keeps it off", async () => {
   const s = keeper({ fail: ["set"] });
   await s.k.set(13, "heard_back", "I heard back from job 13");
-  assert.deepEqual(s.told, [[`Couldn't save that for Job 13. Try again, or say "I heard back from job 13" in the chat.`, false]]);
-  assert.equal(s.refreshed(), 0);
+  assert.deepEqual(s.told.at(-1), [`Couldn't save that for Job 13. Try again, or say "I heard back from job 13" in the chat.`, { back: 13 }]);
+  assert.equal(s.gone.size, 0);
   await s.k.undo();
   assert.equal(s.runs.length, 1, "nothing to undo after a failed save");
   const u = keeper({ fail: ["undo"] });
   await u.k.set(13, "sent");
   await u.k.undo();
-  assert.deepEqual(u.told.at(-1), [today.UNDO_FAILED, false]);
-  // 2nd click while the first saves
-  const b = keeper();
-  const first = b.k.set(13, "sent");
-  await b.k.set(14, "sent");
-  await first;
-  assert.deepEqual(b.runs, ["status set 13 applied"]);
-  assert.deepEqual(b.told[0], [today.STILL_SAVING, false]);
+  assert.deepEqual(u.told.at(-1), [today.UNDO_FAILED, { leave: 13 }]);
+  assert.deepEqual([...u.gone], [13]);
+  await u.tick(today.UNDO_MS);
+  u.refreshes[0](new Error("no list"));
+  assert.deepEqual([...u.gone], [13]);
 });
 
-// "Starting Claude" when Claude already runs reads as the program being slow for no reason
+test("without: a job acted on is off every list, its count too, until the rebuilt one is in", () => {
+  const m = today.model(FULL, say);
+  const best = m.sections.find((s) => s.id === "best");
+  const left = today.without(m, new Set([best.cards[0].num]));
+  const now = left.sections.find((s) => s.id === "best");
+  assert.equal(now.cards.length, best.cards.length - 1);
+  assert.equal(now.total, best.total == null ? null : best.total - 1);
+  assert.equal(left.actions, m.actions, "button numbers stay as drawn");
+  assert.equal(today.without(m, new Set()), m);
+});
+
 test("busy label + starting line honest: Starting Claude only while it isn't running yet", () => {
   assert.equal(today.busyLabel("claude", false), "Starting Claude…");
   assert.equal(today.busyLabel("claude", true), "Opening the chat…");

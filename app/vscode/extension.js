@@ -216,6 +216,7 @@ function readModel(root) {
       else m = today.model(JSON.parse(fs.readFileSync(at(today.DATA), "utf8")), say);
     }
   } catch {}
+  m = today.without(m, gone);
   if (refreshing) reason = "updating";
   // a file a button names may have moved since (job filed under another stage) => no button
   const cards = m ? [...m.sections.flatMap((s) => s.cards), ...(m.next && m.next.card ? [m.next.card] : [])] : [];
@@ -226,15 +227,19 @@ function readModel(root) {
   return { m, reason };
 }
 
-// I sent it / I heard back / It's closed: saved by `jobs.py status`, Undo after (today.statusKeeper)
+// jobs acted on whose rebuilt list isn't in yet: off the page + the Jobs panel (today.statusKeeper, readModel)
+const gone = new Set();
+
+// status buttons + the "..." menu: saved by `jobs.py status`, Undo after (today.statusKeeper)
 function keeperFor(root, refresh, tellFn) {
   return today.statusKeeper({
     run: (args) => {
       const uv = findUv();
       return uv ? start.runJobs({ execFile: childProcess.execFile, uv, root, args }) : Promise.reject(new Error("no uv"));
     },
-    refresh: () => refreshToday(root, refresh),
+    refresh: (done) => refreshToday(root, (err) => { done(err); refresh(); }),
     tell: tellFn,
+    gone,
   });
 }
 
@@ -257,8 +262,11 @@ function showToday(document, panel, fontDir) {
     panel.webview.html = m ? today.render(m, { mode: sayModeNow(root), ai, nonce, fonts, look: currentLook(root), ready: chatWarm(ai), restart })
       : today.fallback({ nonce, reason, fonts });
   };
-  // I sent it / I heard back / It's closed: Undo in the page's status line
-  const keeper = keeperFor(root, draw, (text, how) => tell(panel, text, how));
+  // status buttons + the "..." menu: Undo in the page's status line; the Jobs panel follows
+  const keeper = keeperFor(root, draw, (text, how) => {
+    tell(panel, text, how);
+    if (jobsTree) jobsTree.load();
+  });
   // fallback's Try again: rebuild the list (page redraws when it's rewritten), else just read it again
   const retry = () => {
     const started = !refreshing && refreshToday(root, draw);
@@ -274,7 +282,7 @@ function showToday(document, panel, fontDir) {
   const subs = [
     watcher, watcher.onDidChange(draw), watcher.onDidCreate(draw),
     panel.onDidChangeViewState(() => { if (panel.visible) draw(); }),
-    panel.webview.onDidReceiveMessage((msg) => act(root, at, document.uri, m, msg, panel, retry, keeper).catch(() => {})),
+    panel.webview.onDidReceiveMessage((msg) => act(root, at, document.uri, m, msg, panel, retry, keeper, draw).catch(() => {})),
   ];
   todayDraws.add(draw);
   panel.onDidDispose(() => {
@@ -514,8 +522,12 @@ function showJobs(context) {
   const view = vscode.window.createTreeView(jobs.VIEW_ID, { treeDataProvider: provider, showCollapseAll: true });
   // the panel's own lines: a toast, Undo as its button; "starting" lines in the status bar
   const tellJobs = (text, how = {}) => {
+    if (how.leave || how.back) {
+      load();
+      todayDraws.forEach((draw) => draw());
+    }
     if (how.undo) {
-      vscode.window.showInformationMessage(text, "Undo").then((pick) => { if (pick) keeper.undo(); }, () => {});
+      vscode.window.showInformationMessage(text, "Undo").then((pick) => { if (pick) keeper.undo(how.leave); }, () => {});
     } else if (how.hold) vscode.window.setStatusBarMessage(text, today.CLEAR_MS);
     else vscode.window.showInformationMessage(text);
   };
@@ -551,7 +563,7 @@ function showJobs(context) {
   }
   context.subscriptions.push(...subs, { dispose: () => clearTimeout(timer) });
   load();
-  return { view, state };
+  return { view, state, load };
 }
 
 // job folders under 2 Applied + the files in each (jobs.appliedFolders reads the names)
@@ -646,16 +658,18 @@ function noteRunning(context) {
 
 // status line on the page: clears after today.CLEAR_MS unless hold; done = pressed button's label;
 // undo = an Undo button beside it, both gone after today.UNDO_MS
-function tell(panel, text, { done = null, hold = false, undo = false } = {}) {
-  panel.webview.postMessage({ type: "status", text, done, hold, undo });
+// leave / back = number of the job to take off the page / put back
+function tell(panel, text, { done = null, hold = false, undo = false, leave = null, back = null } = {}) {
+  panel.webview.postMessage({ type: "status", text, done, hold, undo, leave, back });
 }
 
-async function act(root, at, page, m, msg, panel, retry, keeper) {
+async function act(root, at, page, m, msg, panel, retry, keeper, draw) {
   if (msg && typeof msg.look === "string") {
     if (today.LOOKS.some((l) => l.word === msg.look)) switchLook(root, msg.look, panel);
     return;
   }
   if (msg && msg.undo === true) return keeper.undo();
+  if (msg && msg.redraw === true) return draw();
   const index = msg && Number.isInteger(msg.action) ? msg.action : null;
   if (index === today.SHOW_PAGE) return vscode.commands.executeCommand("vscode.openWith", page, start.PREVIEW_EDITOR);
   if (index === today.TRY_AGAIN) return retry();
@@ -993,6 +1007,7 @@ async function sayWords(root, words, status, busy = () => {}, lines = null, how 
 
 // true while a rebuild runs: the fallback says "being updated", not "couldn't be read"
 let refreshing = false;
+let refreshNext = null;  // asked for while one runs: that one may have read the list before the change
 
 // rebuilds Today in the background; done() once it ends. false = couldn't start (no uv)
 function findUv() {
@@ -1004,9 +1019,19 @@ function findUv() {
 function refreshToday(root, done = () => {}) {
   const uv = findUv();
   if (!uv) return false;  // last page stays: still better than none
+  if (refreshing) {
+    refreshNext = [...(refreshNext || []), done];
+    return true;
+  }
   refreshing = true;
   childProcess.execFile(uv, ["run", "app/jobs.py", "today", "--refresh"],
-    { cwd: root, windowsHide: true, timeout: 120000 }, () => { refreshing = false; done(); });
+    { cwd: root, windowsHide: true, timeout: 120000 }, (err) => {
+      refreshing = false;
+      done(err);
+      const asked = refreshNext;
+      refreshNext = null;
+      if (asked) refreshToday(root, (e) => asked.forEach((d) => d(e)));
+    });
   return true;
 }
 
