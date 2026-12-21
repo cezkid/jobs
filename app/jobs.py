@@ -279,6 +279,10 @@ def check_settings() -> None:
         # H-1B permit has limits, so "without restriction" forms now ask each time
         print("ask once: work permit says 'allowed without restriction' and 'needs sponsorship later' - "
               "CPT, OPT and H-1B work has limits. Ask the work-permit question again (job-setup)")
+    from apply import browser
+    if not config.get("application_browser") and len(have := browser.installed()) > 1:
+        print(f"ask once: which browser should applications open in? On this computer: {', '.join(have)} -> "
+              "application_browser in search settings (job-setup #0 `browser`)")
     # setup runs this right after saving search settings => START HERE ("type set me up") leaves
     # the open window's file list now, not at next launch; no-op when nothing changed
     launch.write_workspace(launch.chosen_ai())

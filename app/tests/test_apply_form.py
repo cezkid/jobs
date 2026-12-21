@@ -1016,6 +1016,46 @@ def test_brave_is_opened_before_edge_and_chrome_before_both(monkeypatch):
     assert browser.chrome() == CHROME_EXE
 
 
+def test_the_browser_named_at_setup_is_opened_first(monkeypatch, capsys):
+    installed(monkeypatch, {BRAVE_EXE, EDGE_EXE, CHROME_EXE})
+    for want, exe in (("brave", BRAVE_EXE), ("edge", EDGE_EXE), ("chrome", CHROME_EXE)):
+        monkeypatch.setattr(browser.cfg, "load_or_defaults", lambda want=want: {"application_browser": want})
+        assert browser.chrome() == exe
+    # named, then uninstalled: an application still opens, in the first one there is
+    installed(monkeypatch, {EDGE_EXE})
+    monkeypatch.setattr(browser.cfg, "load_or_defaults", lambda: {"application_browser": "brave"})
+    assert browser.chrome() == EDGE_EXE and browser.installed() == ["edge"]
+
+
+def test_settings_check_asks_for_the_browser_once_and_only_with_a_choice(tmp_path, monkeypatch, capsys):
+    import jobs
+    import launch
+    config = {"application_browser": None}
+    monkeypatch.setattr(browser.cfg, "load", lambda: config)
+    monkeypatch.setattr(launch, "write_workspace", lambda ai: None)
+    monkeypatch.setattr(browser, "installed", lambda: ["brave", "edge"])
+    jobs.check_settings()
+    assert "ask once: which browser" in (said := capsys.readouterr().out) and "brave, edge" in said
+    config["application_browser"] = "brave"
+    jobs.check_settings()
+    assert "browser" not in capsys.readouterr().out
+    config["application_browser"] = None
+    monkeypatch.setattr(browser, "installed", lambda: ["edge"])
+    jobs.check_settings()
+    assert "browser" not in capsys.readouterr().out
+
+
+def test_a_browser_that_cannot_be_filled_is_refused_by_name(monkeypatch):
+    import copy
+    base = browser.cfg.defaults()
+    assert "application_browser" in base and set(browser.BROWSERS) == {"chrome", "brave", "edge"}
+    bad = {**copy.deepcopy(base), "passes": [], "application_browser": "firefox"}
+    monkeypatch.setattr(browser.cfg, "merge", lambda *a: bad)
+    monkeypatch.setattr(browser.cfg, "read_yaml", lambda p: {})
+    with pytest.raises(ValueError, match="application_browser: 'firefox'"):
+        browser.cfg.load(browser.cfg.APP / "defaults.yml")
+
+
 def test_a_running_brave_on_the_profile_is_found_on_windows(tmp_path, monkeypatch):
     monkeypatch.setattr(browser.sys, "platform", "win32")
     monkeypatch.setattr(browser, "PROFILE", tmp_path)

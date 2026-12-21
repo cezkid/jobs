@@ -30,36 +30,66 @@ PORT_FILE = PROFILE / "job-finder-port"
 # held (flock) by the one watcher that quits Job Finder's Chrome once its last window closes (watch)
 WATCH_FILE = PROFILE / "job-finder-watch"
 WATCH_POLL_S, IDLE_POLLS = 5, 3  # quit ~10-15 s after the last window closes
-CHROME = [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    # Chrome installed w/o admin rights lands per user
-    str(Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe"),
-    "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
-    # a browser the user chose to install goes before the one Windows ships (owner 2026-12-14)
-    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-    r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
-    r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
-    str(Path(os.environ.get("LOCALAPPDATA", "")) / "BraveSoftware" / "Brave-Browser" / "Application" / "brave.exe"),
-    "brave-browser", "brave",
-    # Chromium w/ same debugging protocol, on every Windows 10/11 => no Chrome install asked of user
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
+# the browsers an application can open in (all Chromium: same debugging protocol), in the order tried when the
+# user named none: one they installed themselves goes before the one Windows ships (owner 2026-12-14)
+BROWSERS = {
+    "chrome": [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        # Chrome installed w/o admin rights lands per user
+        str(Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe"),
+        "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+    ],
+    "brave": [
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+        r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+        str(Path(os.environ.get("LOCALAPPDATA", "")) / "BraveSoftware" / "Brave-Browser" / "Application" / "brave.exe"),
+        "brave-browser", "brave",
+    ],
+    "edge": [
+        # on every Windows 10/11 => no Chrome install asked of user
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "microsoft-edge", "microsoft-edge-stable",
+    ],
+}
 # which browser made the profile; Chromium's own "Last Browser" (Windows, UTF-16 path) answers for a profile without it.
 # File names, joined to PROFILE at each call: a test that moves PROFILE must never reach the real profile
 MADE_BY_NAME = "job-finder-browser"
 LAST_BROWSER_NAME = "Last Browser"
 
 
-def chrome() -> str:
-    for c in CHROME:
+def program(name: str) -> str | None:
+    for c in BROWSERS[name]:
         if shutil.which(c):
             return shutil.which(c)
         if Path(c).exists():
             return c
-    sys.exit("Google Chrome not found - install Chrome, or fill the form by hand from the answers file")
+    return None
+
+
+def installed() -> list[str]:
+    return [name for name in BROWSERS if program(name)]
+
+
+def chosen() -> str | None:
+    """`application_browser` in search settings (asked at setup); None: no choice, or no settings yet."""
+    try:
+        return cfg.load_or_defaults().get("application_browser")
+    except (SystemExit, OSError, KeyError, ValueError, TypeError):
+        return None
+
+
+def chrome() -> str:
+    want = chosen()
+    for name in sorted(BROWSERS, key=lambda n: n != want):
+        if exe := program(name):
+            return exe
+    sys.exit("No browser found that can open applications - install Chrome, Brave or Edge, or fill the form by hand "
+             "from the answers file")
 
 
 def made_by() -> str | None:
@@ -269,6 +299,8 @@ def _open_tab(url: str) -> tuple[int, str]:
     if port := live_port():
         return port, new_tab(port, url)
     exe = chrome()
+    if (want := chosen()) and not program(want):
+        print(f"{want.capitalize()} is not on this computer - the application opens in {Path(exe).stem} instead")
     own_profile(exe)
     port = free_port()
     PORT_FILE.write_text(str(port))
