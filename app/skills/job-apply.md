@@ -3,7 +3,8 @@
 Fill a job application for the user, stopping before Submit (and before every Save / Next unless they said yes to
 `continue_on_apply` - below). Every supported system
 (every one listed in `app/docs/apply/apply-systems.md`, Workday too since 2026-10-22) through Job
-Finder's own Chrome window - #Other systems below. Workday through the Claude Chrome extension
+Finder's own browser window - #Other systems below; "Chrome" there + in printed lines = the browser they
+chose (`application_browser`: Chrome, Brave or Edge), so name that one to them. Workday through the Claude Chrome extension
 (Steps below) only as the fallback: a step the window route can't fill, or the user already applying
 there. A system w/o a filler whose questions were read ahead
 (Recruitee - `app/docs/apply/answers.md`): `apply-form prepare` drafts from them, then

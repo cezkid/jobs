@@ -1093,6 +1093,52 @@ def test_a_profile_another_browser_made_is_kept_beside_and_comes_back_with_it(tm
     assert (profile / "Default" / "Cookies").read_text() == "edge sign-ins" and not (tmp_path / "apply-browser.msedge").exists()
 
 
+def test_a_profile_with_no_record_is_chromes_and_never_handed_to_another_browser(tmp_path, monkeypatch):
+    # a Mac's Chrome profile holds no "Last Browser": picking Brave stamped Chrome's sign-ins as Brave's
+    profile = tmp_path / "apply-browser"
+    monkeypatch.setattr(browser, "PROFILE", profile)
+    monkeypatch.setattr(browser, "program", lambda name: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    (profile / "Default").mkdir(parents=True)
+    (profile / "Default" / "Cookies").write_text("chrome sign-ins")
+    browser.own_profile("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser")
+    assert (tmp_path / "apply-browser.google chrome" / "Default" / "Cookies").exists()
+    assert browser.made_by() == "brave browser" and not (profile / "Default").exists()
+
+
+def test_a_switch_that_fails_half_way_puts_the_first_profile_back(tmp_path, monkeypatch):
+    # a file held in the kept profile failed the 2nd move: no profile left, its sign-ins never found again
+    profile, kept = tmp_path / "apply-browser", tmp_path / "apply-browser.brave"
+    monkeypatch.setattr(browser, "PROFILE", profile)
+    for folder, name in ((profile, "msedge"), (kept, "brave")):
+        folder.mkdir()
+        (folder / browser.MADE_BY_NAME).write_text(name)
+    move = Path.rename
+    held = [True]
+
+    def rename(self, target):
+        if held[0] and self == kept:
+            raise PermissionError("in use")
+        return move(self, target)
+    monkeypatch.setattr(browser.Path, "rename", rename)
+    with pytest.raises(SystemExit, match="open in Brave, but files of the Edge window"):
+        browser.own_profile(BRAVE_EXE)
+    assert browser.made_by() == "msedge" and kept.exists()
+    held[0] = False
+    browser.own_profile(BRAVE_EXE)
+    assert browser.made_by() == "brave" and (tmp_path / "apply-browser.msedge").exists() and not kept.exists()
+
+
+def test_a_window_open_in_another_browser_is_reused_and_says_so(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(browser, "PROFILE", tmp_path)
+    (tmp_path / browser.MADE_BY_NAME).write_text("msedge")
+    monkeypatch.setattr(browser, "live_port", lambda: 55211)
+    monkeypatch.setattr(browser, "new_tab", lambda port, url: "t1")
+    monkeypatch.setattr(browser, "chosen", lambda: "brave")
+    monkeypatch.setattr(browser, "program", lambda name: BRAVE_EXE)
+    assert browser._open_tab("https://jobs.example.com/1") == (55211, "t1")
+    assert "still open in Edge" in (said := capsys.readouterr().out) and "opens in Brave" in said
+
+
 def test_a_new_profile_is_marked_with_its_browser(tmp_path, monkeypatch):
     monkeypatch.setattr(browser, "PROFILE", tmp_path / "apply-browser")
     assert browser.made_by() is None

@@ -92,31 +92,55 @@ def chrome() -> str:
              "from the answers file")
 
 
+def stem(exe: str) -> str:
+    """"msedge", "brave", "google chrome": the program's file name, a Windows path read the same on any computer."""
+    return re.split(r"[\\/]", exe)[-1].casefold().removesuffix(".exe")
+
+
+def label(name: str) -> str:
+    return next((b.capitalize() for b in BROWSERS if b in name), name)
+
+
 def made_by() -> str | None:
-    """Name of the browser whose files the profile holds ("msedge", "brave"); None: unknown or no profile."""
+    """Name of the browser whose files the profile holds ("msedge", "brave"); None: no profile, or an empty one."""
     try:
-        return (PROFILE / MADE_BY_NAME).read_text().strip() or None
+        if name := (PROFILE / MADE_BY_NAME).read_text().strip():
+            return name
     except OSError:
         pass
     try:
-        return Path((PROFILE / LAST_BROWSER_NAME).read_bytes().decode("utf-16-le").strip("\x00\n ")).stem.casefold() or None
+        if name := stem((PROFILE / LAST_BROWSER_NAME).read_bytes().decode("utf-16-le").strip("\x00\n ")):
+            return name
     except (OSError, UnicodeDecodeError):
-        return None
+        pass
+    # no record (Mac, Linux: Chromium writes none): from before the marker, when Chrome was the only one opened there
+    return stem(program("chrome") or "chrome") if (PROFILE / "Default").exists() else None
 
 
 def own_profile(exe: str) -> None:
     """Each browser gets its own profile: one browser on another's files can refuse to start or damage them.
     The other browser's profile is kept beside (apply-browser.<name>, its sign-ins too) and comes back with it."""
-    name = Path(exe).stem.casefold()
-    made = made_by()
-    if made and made != name and PROFILE.exists():
-        try:
-            PROFILE.rename(PROFILE.with_name(f"{PROFILE.name}.{made}"))
-        except OSError:  # Windows: a window of the other browser still holds its files
-            sys.exit(f"the application window now opens in {name}, and a {made} window from before is still open - "
-                     f"close every {made} window Job Finder opened, then try again")
-        if (mine := PROFILE.with_name(f"{PROFILE.name}.{name}")).exists():
+    name, made = stem(exe), made_by()
+    kept, mine = (PROFILE.with_name(f"{PROFILE.name}.{n}") for n in (made, name))
+    moved = False
+    try:
+        if made and made != name:
+            PROFILE.rename(kept)
+            moved = True
+        elif not made and mine.exists() and PROFILE.exists():
+            with contextlib.suppress(OSError):  # not empty: used as it is
+                PROFILE.rmdir()
+        if mine.exists() and not PROFILE.exists():
             mine.rename(PROFILE)
+    except OSError:  # Windows: a browser window, or an antivirus scan, still holds a file in one of them
+        if moved and not PROFILE.exists():
+            with contextlib.suppress(OSError):
+                kept.rename(PROFILE)
+        sys.exit(f"applications now open in {label(name)}, but files of the {label(made or name)} window from before are "
+                 "still in use - close every browser window Job Finder opened, then try again")
+    if moved:
+        print(f"applications now open in {label(name)}: the user signs in to employer sites again there; "
+              f"{label(made)}'s sign-ins are kept for when it's used again")
     PROFILE.mkdir(parents=True, exist_ok=True)
     (PROFILE / MADE_BY_NAME).write_text(name)
 
@@ -296,11 +320,14 @@ def new_tab(port: int, url: str) -> str:
 
 
 def _open_tab(url: str) -> tuple[int, str]:
+    want = chosen()
     if port := live_port():
+        if want and (there := made_by()) and (picked := program(want)) and stem(picked) != there:
+            print(f"the application window is still open in {label(there)} - close it, and the next one opens in {label(want)}")
         return port, new_tab(port, url)
     exe = chrome()
-    if (want := chosen()) and not program(want):
-        print(f"{want.capitalize()} is not on this computer - the application opens in {Path(exe).stem} instead")
+    if want and not program(want):
+        print(f"{label(want)} is not on this computer - the application opens in {label(stem(exe))} instead")
     own_profile(exe)
     port = free_port()
     PORT_FILE.write_text(str(port))

@@ -178,7 +178,7 @@ def test_setup_saving_search_settings_hides_start_here_in_the_open_window(tmp_pa
     written = load((tmp_path / ".vscode" / "settings.json").read_text(encoding="utf-8"))
     assert written["files.exclude"]["START HERE.md"] is True
     assert written == workspace.settings("claude", set_up=True)  # the launcher's own file: no other key moves
-    assert capsys.readouterr().out.startswith("ok: ")
+    assert capsys.readouterr().out.splitlines()[-1].startswith("ok: ")
 
 
 # light / dark picked => the window stays that way, whatever the computer's look
