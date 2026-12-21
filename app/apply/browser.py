@@ -30,26 +30,119 @@ PORT_FILE = PROFILE / "job-finder-port"
 # held (flock) by the one watcher that quits Job Finder's Chrome once its last window closes (watch)
 WATCH_FILE = PROFILE / "job-finder-watch"
 WATCH_POLL_S, IDLE_POLLS = 5, 3  # quit ~10-15 s after the last window closes
-CHROME = [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    # Chrome installed w/o admin rights lands per user
-    str(Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe"),
-    "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
-    # Chromium w/ same debugging protocol, on every Windows 10/11 => no Chrome install asked of user
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-]
+# the browsers an application can open in (all Chromium: same debugging protocol), in the order tried when the
+# user named none: one they installed themselves goes before the one Windows ships (owner 2026-12-14)
+BROWSERS = {
+    "chrome": [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        # Chrome installed w/o admin rights lands per user
+        str(Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe"),
+        "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+    ],
+    "brave": [
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+        r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+        str(Path(os.environ.get("LOCALAPPDATA", "")) / "BraveSoftware" / "Brave-Browser" / "Application" / "brave.exe"),
+        "brave-browser", "brave",
+    ],
+    "edge": [
+        # on every Windows 10/11 => no Chrome install asked of user
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "microsoft-edge", "microsoft-edge-stable",
+    ],
+}
+# which browser made the profile; Chromium's own "Last Browser" (Windows, UTF-16 path) answers for a profile without it.
+# File names, joined to PROFILE at each call: a test that moves PROFILE must never reach the real profile
+MADE_BY_NAME = "job-finder-browser"
+LAST_BROWSER_NAME = "Last Browser"
 
 
-def chrome() -> str:
-    for c in CHROME:
+def program(name: str) -> str | None:
+    for c in BROWSERS[name]:
         if shutil.which(c):
             return shutil.which(c)
         if Path(c).exists():
             return c
-    sys.exit("Google Chrome not found - install Chrome, or fill the form by hand from the answers file")
+    return None
+
+
+def installed() -> list[str]:
+    return [name for name in BROWSERS if program(name)]
+
+
+def chosen() -> str | None:
+    """`application_browser` in search settings (asked at setup); None: no choice, or no settings yet."""
+    try:
+        return cfg.load_or_defaults().get("application_browser")
+    except (SystemExit, OSError, KeyError, ValueError, TypeError):
+        return None
+
+
+def chrome() -> str:
+    want = chosen()
+    for name in sorted(BROWSERS, key=lambda n: n != want):
+        if exe := program(name):
+            return exe
+    sys.exit("No browser found that can open applications - install Chrome, Brave or Edge, or fill the form by hand "
+             "from the answers file")
+
+
+def stem(exe: str) -> str:
+    """"msedge", "brave", "google chrome": the program's file name, a Windows path read the same on any computer."""
+    return re.split(r"[\\/]", exe)[-1].casefold().removesuffix(".exe")
+
+
+def label(name: str) -> str:
+    return next((b.capitalize() for b in BROWSERS if b in name), name)
+
+
+def made_by() -> str | None:
+    """Name of the browser whose files the profile holds ("msedge", "brave"); None: no profile, or an empty one."""
+    try:
+        if name := (PROFILE / MADE_BY_NAME).read_text().strip():
+            return name
+    except OSError:
+        pass
+    try:
+        if name := stem((PROFILE / LAST_BROWSER_NAME).read_bytes().decode("utf-16-le").strip("\x00\n ")):
+            return name
+    except (OSError, UnicodeDecodeError):
+        pass
+    # no record (Mac, Linux: Chromium writes none): from before the marker, when Chrome was the only one opened there
+    return stem(program("chrome") or "chrome") if (PROFILE / "Default").exists() else None
+
+
+def own_profile(exe: str) -> None:
+    """Each browser gets its own profile: one browser on another's files can refuse to start or damage them.
+    The other browser's profile is kept beside (apply-browser.<name>, its sign-ins too) and comes back with it."""
+    name, made = stem(exe), made_by()
+    kept, mine = (PROFILE.with_name(f"{PROFILE.name}.{n}") for n in (made, name))
+    moved = False
+    try:
+        if made and made != name:
+            PROFILE.rename(kept)
+            moved = True
+        elif not made and mine.exists() and PROFILE.exists():
+            with contextlib.suppress(OSError):  # not empty: used as it is
+                PROFILE.rmdir()
+        if mine.exists() and not PROFILE.exists():
+            mine.rename(PROFILE)
+    except OSError:  # Windows: a browser window, or an antivirus scan, still holds a file in one of them
+        if moved and not PROFILE.exists():
+            with contextlib.suppress(OSError):
+                kept.rename(PROFILE)
+        sys.exit(f"applications now open in {label(name)}, but files of the {label(made or name)} window from before are "
+                 "still in use - close every browser window Job Finder opened, then try again")
+    if moved:
+        print(f"applications now open in {label(name)}: the user signs in to employer sites again there; "
+              f"{label(made)}'s sign-ins are kept for when it's used again")
+    PROFILE.mkdir(parents=True, exist_ok=True)
+    (PROFILE / MADE_BY_NAME).write_text(name)
 
 
 def live_port() -> int | None:
@@ -82,7 +175,7 @@ def running() -> tuple[int, int] | None:
     """(process id, debugging port) off the command line of a Chrome running on Job Finder's profile."""
     if sys.platform == "win32":
         command = ["powershell", "-NoProfile", "-Command",
-                   "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" | "
+                   "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='brave.exe' OR Name='msedge.exe'\" | "
                    "ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"]
     else:
         command = ["ps", "-axww", "-o", "pid=,command="]
@@ -227,12 +320,18 @@ def new_tab(port: int, url: str) -> str:
 
 
 def _open_tab(url: str) -> tuple[int, str]:
+    want = chosen()
     if port := live_port():
+        if want and (there := made_by()) and (picked := program(want)) and stem(picked) != there:
+            print(f"the application window is still open in {label(there)} - close it, and the next one opens in {label(want)}")
         return port, new_tab(port, url)
-    PROFILE.mkdir(parents=True, exist_ok=True)
+    exe = chrome()
+    if want and not program(want):
+        print(f"{label(want)} is not on this computer - the application opens in {label(stem(exe))} instead")
+    own_profile(exe)
     port = free_port()
     PORT_FILE.write_text(str(port))
-    subprocess.Popen([chrome(), f"--remote-debugging-port={port}", f"--user-data-dir={PROFILE}",
+    subprocess.Popen([exe, f"--remote-debugging-port={port}", f"--user-data-dir={PROFILE}",
                       "--no-first-run", "--no-default-browser-check", url],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     # our own port, not live_port(): its process scan would run every half second while Chrome starts

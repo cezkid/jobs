@@ -996,6 +996,156 @@ def test_another_profiles_chrome_is_never_closed(tmp_path, monkeypatch):
     browser.restart()
 
 
+BRAVE_EXE = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+EDGE_EXE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+CHROME_EXE = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+
+
+def installed(monkeypatch, present: set[str]) -> None:
+    monkeypatch.setattr(browser.shutil, "which", lambda name: None)
+    monkeypatch.setattr(browser.Path, "exists", lambda self: str(self) in present)
+
+
+def test_brave_is_opened_before_edge_and_chrome_before_both(monkeypatch):
+    # owner 2026-12-14, a Windows computer with Brave and no Chrome: every application opened in Edge
+    installed(monkeypatch, {BRAVE_EXE, EDGE_EXE})
+    assert browser.chrome() == BRAVE_EXE
+    installed(monkeypatch, {EDGE_EXE})
+    assert browser.chrome() == EDGE_EXE
+    installed(monkeypatch, {BRAVE_EXE, EDGE_EXE, CHROME_EXE})
+    assert browser.chrome() == CHROME_EXE
+
+
+def test_the_browser_named_at_setup_is_opened_first(monkeypatch, capsys):
+    installed(monkeypatch, {BRAVE_EXE, EDGE_EXE, CHROME_EXE})
+    for want, exe in (("brave", BRAVE_EXE), ("edge", EDGE_EXE), ("chrome", CHROME_EXE)):
+        monkeypatch.setattr(browser.cfg, "load_or_defaults", lambda want=want: {"application_browser": want})
+        assert browser.chrome() == exe
+    # named, then uninstalled: an application still opens, in the first one there is
+    installed(monkeypatch, {EDGE_EXE})
+    monkeypatch.setattr(browser.cfg, "load_or_defaults", lambda: {"application_browser": "brave"})
+    assert browser.chrome() == EDGE_EXE and browser.installed() == ["edge"]
+
+
+def test_settings_check_asks_for_the_browser_once_and_only_with_a_choice(tmp_path, monkeypatch, capsys):
+    import jobs
+    import launch
+    config = {"application_browser": None}
+    monkeypatch.setattr(browser.cfg, "load", lambda: config)
+    monkeypatch.setattr(launch, "write_workspace", lambda ai: None)
+    monkeypatch.setattr(browser, "installed", lambda: ["brave", "edge"])
+    jobs.check_settings()
+    assert "ask once: which browser" in (said := capsys.readouterr().out) and "brave, edge" in said
+    config["application_browser"] = "brave"
+    jobs.check_settings()
+    assert "browser" not in capsys.readouterr().out
+    config["application_browser"] = None
+    monkeypatch.setattr(browser, "installed", lambda: ["edge"])
+    jobs.check_settings()
+    assert "browser" not in capsys.readouterr().out
+
+
+def test_a_browser_that_cannot_be_filled_is_refused_by_name(monkeypatch):
+    import copy
+    base = browser.cfg.defaults()
+    assert "application_browser" in base and set(browser.BROWSERS) == {"chrome", "brave", "edge"}
+    bad = {**copy.deepcopy(base), "passes": [], "application_browser": "firefox"}
+    monkeypatch.setattr(browser.cfg, "merge", lambda *a: bad)
+    monkeypatch.setattr(browser.cfg, "read_yaml", lambda p: {})
+    with pytest.raises(ValueError, match="application_browser: 'firefox'"):
+        browser.cfg.load(browser.cfg.APP / "defaults.yml")
+
+
+def test_a_running_brave_on_the_profile_is_found_on_windows(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser.sys, "platform", "win32")
+    monkeypatch.setattr(browser, "PROFILE", tmp_path)
+    asked = []
+
+    def run(command, **kwargs):
+        asked.append(" ".join(command))
+        listed = f"812 brave.exe --remote-debugging-port=55211 --user-data-dir={tmp_path}\n"
+        return browser.subprocess.CompletedProcess(command, 0, listed, "")
+    monkeypatch.setattr(browser.subprocess, "run", run)
+    assert browser.running() == (812, 55211)
+    assert "Name='brave.exe'" in asked[0]
+
+
+def test_a_profile_another_browser_made_is_kept_beside_and_comes_back_with_it(tmp_path, monkeypatch):
+    # one browser on another's files can refuse to start, and it cannot read the other's sign-ins
+    profile = tmp_path / "apply-browser"
+    monkeypatch.setattr(browser, "PROFILE", profile)
+    (profile / "Default").mkdir(parents=True)
+    (profile / "Default" / "Cookies").write_text("edge sign-ins")
+    # a profile from before the marker: Chromium's own record of the browser that last used it
+    (profile / "Last Browser").write_bytes(EDGE_EXE.encode("utf-16-le"))
+    assert browser.made_by() == "msedge"
+
+    browser.own_profile(BRAVE_EXE)
+    assert (tmp_path / "apply-browser.msedge" / "Default" / "Cookies").read_text() == "edge sign-ins"
+    assert browser.made_by() == "brave" and not (profile / "Default").exists()
+
+    (profile / "brave sign-ins").write_text("x")
+    browser.own_profile(BRAVE_EXE)  # same browser: nothing moves
+    assert (profile / "brave sign-ins").exists() and not (tmp_path / "apply-browser.brave").exists()
+
+    browser.own_profile(EDGE_EXE)
+    assert (tmp_path / "apply-browser.brave" / "brave sign-ins").exists()
+    assert (profile / "Default" / "Cookies").read_text() == "edge sign-ins" and not (tmp_path / "apply-browser.msedge").exists()
+
+
+def test_a_profile_with_no_record_is_chromes_and_never_handed_to_another_browser(tmp_path, monkeypatch):
+    # a Mac's Chrome profile holds no "Last Browser": picking Brave stamped Chrome's sign-ins as Brave's
+    profile = tmp_path / "apply-browser"
+    monkeypatch.setattr(browser, "PROFILE", profile)
+    monkeypatch.setattr(browser, "program", lambda name: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    (profile / "Default").mkdir(parents=True)
+    (profile / "Default" / "Cookies").write_text("chrome sign-ins")
+    browser.own_profile("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser")
+    assert (tmp_path / "apply-browser.google chrome" / "Default" / "Cookies").exists()
+    assert browser.made_by() == "brave browser" and not (profile / "Default").exists()
+
+
+def test_a_switch_that_fails_half_way_puts_the_first_profile_back(tmp_path, monkeypatch):
+    # a file held in the kept profile failed the 2nd move: no profile left, its sign-ins never found again
+    profile, kept = tmp_path / "apply-browser", tmp_path / "apply-browser.brave"
+    monkeypatch.setattr(browser, "PROFILE", profile)
+    for folder, name in ((profile, "msedge"), (kept, "brave")):
+        folder.mkdir()
+        (folder / browser.MADE_BY_NAME).write_text(name)
+    move = Path.rename
+    held = [True]
+
+    def rename(self, target):
+        if held[0] and self == kept:
+            raise PermissionError("in use")
+        return move(self, target)
+    monkeypatch.setattr(browser.Path, "rename", rename)
+    with pytest.raises(SystemExit, match="open in Brave, but files of the Edge window"):
+        browser.own_profile(BRAVE_EXE)
+    assert browser.made_by() == "msedge" and kept.exists()
+    held[0] = False
+    browser.own_profile(BRAVE_EXE)
+    assert browser.made_by() == "brave" and (tmp_path / "apply-browser.msedge").exists() and not kept.exists()
+
+
+def test_a_window_open_in_another_browser_is_reused_and_says_so(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(browser, "PROFILE", tmp_path)
+    (tmp_path / browser.MADE_BY_NAME).write_text("msedge")
+    monkeypatch.setattr(browser, "live_port", lambda: 55211)
+    monkeypatch.setattr(browser, "new_tab", lambda port, url: "t1")
+    monkeypatch.setattr(browser, "chosen", lambda: "brave")
+    monkeypatch.setattr(browser, "program", lambda name: BRAVE_EXE)
+    assert browser._open_tab("https://jobs.example.com/1") == (55211, "t1")
+    assert "still open in Edge" in (said := capsys.readouterr().out) and "opens in Brave" in said
+
+
+def test_a_new_profile_is_marked_with_its_browser(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser, "PROFILE", tmp_path / "apply-browser")
+    assert browser.made_by() is None
+    browser.own_profile(CHROME_EXE)
+    assert browser.made_by() == "chrome" and list(tmp_path.iterdir()) == [tmp_path / "apply-browser"]
+
+
 # the watcher (browser.watch) runs on a Mac only: it locks w/ fcntl, which Windows lacks
 MAC_WATCHER = pytest.mark.skipif(sys.platform == "win32", reason="Mac-only Chrome watcher (fcntl)")
 TEST_WATCH_POLL_S = 0.5

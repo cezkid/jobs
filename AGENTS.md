@@ -77,6 +77,9 @@ everything: never ask them to type a command, edit a file, open a terminal or in
   may still be open. A job board's copy sinks below the employer's own posting (`app/docs/jobs/best-next.md`).
 - "Dark mode" / "light mode" / "match my computer" -> `uv run app/jobs.py look dark|light|auto`
   (switches at once), confirm in one line. Today has the same switch at the top.
+- "Use Brave / Chrome / Edge for applications" -> `application_browser` in their search settings (asked at
+  setup). Each browser has its own sign-ins (`.data/apply-browser`, the others kept beside as
+  `.data/apply-browser.<name>`): they sign in to employer sites again there. Firefox + Safari can't.
 - "Remove CEZ Job Finder" -> `uv run app/jobs.py autorun off`, then `uv run app/jobs.py clear-signins`
   (window sign-ins live outside the folder; deleting it leaves them), then they delete the folder
   themselves (`docs/privacy.html#delete`). Chats stay in their AI account - delete them there;

@@ -135,7 +135,7 @@ def history_files(platform: str = sys.platform, home: Path = Path.home()) -> lis
     """(browser, file, kind) for every history on this computer, Job Finder's window included."""
     key = "linux" if platform.startswith("linux") else platform
     expand = lambda p: Path(str(p).replace("~", str(home), 1))  # noqa: E731
-    out = [("Job Finder window", f, "chromium") for f in sorted((cfg.DATA / "apply-browser").glob("*/History"))]
+    out = [("Job Finder window", f, "chromium") for f in sorted(cfg.DATA.glob("apply-browser*/*/History"))]
     if key in CHROMIUM and CHROMIUM[key][0]:
         base, browsers = CHROMIUM[key]
         for b in browsers:

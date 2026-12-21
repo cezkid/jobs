@@ -201,8 +201,17 @@ Chrome just started -> its only tab; restored tabs beside it -> a new tab of our
 from `parse_url`, last part) -> attach to it (the one in front, else newest), no new tab. Another Chrome on the same
 profile would just hand the link to the first, no port to attach to.
 
-No Chrome on Windows -> Edge (ships w/ Windows 10/11), same flags + profile. Measured 2026-09-28,
-Edge via `page_at`: `webdriver` `false`; window outlives command (PowerShell + Bash tool both).
+Browser = `application_browser` in search settings (`chrome`, `brave`, `edge`; asked at setup, owner
+2026-12-21). No choice, or that one not installed -> Chrome, then Brave, then Edge (ships w/ Windows
+10/11), same flags (`browser.BROWSERS`, in order). Measured 2026-09-28, Edge via `page_at`: `webdriver` `false`; window
+outlives command (PowerShell + Bash tool both). Measured 2026-12-14, Brave on Windows (Chromium 159)
+via `page_at`: `webdriver` `false`, one live form filled + its resume uploaded; Brave's ad blocking
+on a form's own checks (captcha) is unmeasured.
+
+Each browser has its own profile. `.data/apply-browser` is the one in use, and `job-finder-browser`
+in it names its browser. When the browser changes (`browser.own_profile`), the other browser's
+profile moves beside it as `.data/apply-browser.<name>`, sign-ins too, and comes back with that
+browser. The user signs in to each employer site again in the new browser.
 
 ## Forms over several pages
 

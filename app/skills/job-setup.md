@@ -33,6 +33,9 @@ their summary. Fields + values:
   `needs_sponsorship`, `ask_each_time` (all null).
 - `languages` -> #3's languages line is answered; still ask the level when they gave none, never
   guess it.
+- `browser` (`chrome` / `brave` / `edge`) -> `application_browser`: where applications open. Empty ->
+  `check-settings` prints "ask once: which browser ..." w/ the ones on this computer when there are
+  several: ONE clickable question, those as its options, save it. One only -> no question.
 - `news` -> `popup` = no email question in #5; `email` = walk them through email in #5. The
   morning time stays 08:00 unless they ask - say they can change it any time.
 - `resume` = path of the file they picked, inside `My Resume/` (the page already ran

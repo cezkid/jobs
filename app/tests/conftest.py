@@ -44,7 +44,9 @@ REAL_START_WATCH = _browser.start_watch
 CODE_NAMES = {"code", "code.cmd", "code.exe"}
 # Chrome under a made-up home hangs on its first page load (measured: 2 lab tests time out);
 # the tests start it on its own throwaway profile, so the real home is safe to give it
-BROWSER_NAMES = {"google chrome", "chromium", "google-chrome", "google-chrome-stable", "msedge", "chrome.exe", "msedge.exe"}
+BROWSER_NAMES = {"google chrome", "chromium", "google-chrome", "google-chrome-stable", "msedge", "chrome.exe", "msedge.exe",
+                 "brave", "brave-browser", "brave browser", "brave.exe",
+                 "microsoft edge", "microsoft-edge", "microsoft-edge-stable"}
 _real_which = shutil.which
 _real_popen_init = subprocess.Popen.__init__
 

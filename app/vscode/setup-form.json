@@ -66,6 +66,13 @@
       {"value": "ask_each_time", "label": "Ask me on each application"}
      ]},
     {"id": "languages", "type": "text", "short": "Other languages", "from_resume": "my languages", "label": "Other languages you speak, and how well", "max": 200, "hint": "Optional. For example: Spanish - fluent."},
+    {"id": "browser", "type": "choice", "short": "Open applications in", "label": "Which browser should job applications open in?",
+     "hint": "Pick one you have. Job Finder fills the form there, in a window of its own. Firefox and Safari can't be filled.",
+     "options": [
+      {"value": "chrome", "label": "Chrome"},
+      {"value": "brave", "label": "Brave"},
+      {"value": "edge", "label": "Edge"}
+     ]},
     {"id": "news", "type": "choice", "short": "New jobs", "label": "New jobs are checked each morning. How should we tell you?",
      "options": [
       {"value": "popup", "label": "A pop-up on this computer"},

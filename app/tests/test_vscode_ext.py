@@ -292,7 +292,7 @@ def test_setup_form_and_job_setup_agree():
     assert len({f["id"] for f in fields}) == len(fields)
     for f in fields:
         assert f"`{f['id']}`" in section, f["id"]
-        if f["id"] in ("work_permit", "level", "training", "news", "hours"):
+        if f["id"] in ("work_permit", "level", "training", "news", "hours", "browser"):
             for o in f["options"]:
                 assert f"`{o['value']}`" in section, (f["id"], o["value"])
     assert "`resume`" in section and "`no_resume: true`" in section and ".data/setup-form.json" in section

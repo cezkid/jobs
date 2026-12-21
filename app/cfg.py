@@ -79,6 +79,9 @@ def load(path: Path | None = None) -> dict:
         raise ValueError(f"blocklist.max_level: {config['blocklist']['max_level']!r} - entry, mid, senior or null")
     if bad := [s for s in config["rank"].get("avoid_skills") or [] if not (isinstance(s, str) and s.strip())]:
         raise ValueError(f"rank.avoid_skills {bad} - skill names as words, e.g. [Java]")
+    # apply/browser.py BROWSERS' keys (browser imports cfg)
+    if config.get("application_browser") not in (None, "chrome", "brave", "edge"):
+        raise ValueError(f"application_browser: {config['application_browser']!r} - chrome, brave, edge or null")
     floor = config["rank"].get("salary_floor_usd")
     if isinstance(floor, bool) or not isinstance(floor, (int, float)) or floor < 0:
         raise ValueError(f"rank.salary_floor_usd: {floor!r} - a yearly USD number, 0 = no floor")

@@ -115,6 +115,10 @@ continue_on_apply: null
 # first application (null, STANDING). A required one stays theirs either way (owner 2026-10-26).
 text_messages: null
 
+# The browser applications open in: chrome, brave or edge, asked at setup; not installed = the first of the
+# three that is. null = no choice made: the same order. Firefox and Safari can't be filled.
+application_browser: null
+
 # The email typed into an employer's sign-in or new-account page (Workday, Taleo, UKG); null = the one on
 # the resume. The password is never typed - the user types it and clicks Sign In / Create Account.
 account_email: null
