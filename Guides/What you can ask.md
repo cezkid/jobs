@@ -63,7 +63,9 @@ a button with the words to say. Click a job's title to read the posting, its com
 company's website (when it's known) - it opens beside the page, like an email. Click another
 job and it takes its place; close it and Today fills the window again. A page you've clicked
 into (a form you started) stays open. A page that won't work
-there (some sign-ins): ask in the chat, such as "Open job 3's posting in my browser". Click a
+there (some sign-ins): ask in the chat, such as "Open job 3's posting in my browser". A job
+under Best jobs or Waiting on you that you don't want, or that stopped taking applications: click
+the three dots beside it, then Remove (Undo shows for 10 seconds). Click a
 button and its words go into the chat (with Claude, a new chat opens beside the page with them
 typed in; with ChatGPT: click the chat box, paste, press Enter). Nothing is sent until you press
 Enter.

@@ -7,6 +7,7 @@
   {"id": "follow_up", "words": "write a follow-up for job {n}", "label": "Write a follow-up"},
   {"id": "heard_back", "words": "I heard back from job {n}", "label": "I heard back"},
   {"id": "closed", "words": "job {n} is closed", "label": "It's closed"},
+  {"id": "not_sending", "words": "I'm not interested in job {n}", "label": "Not interested"},
   {"id": "practise", "words": "practise my interview for job {n}", "label": "Practise the interview"},
   {"id": "had_interview", "words": "I had the interview for job {n}", "label": "I had the interview"},
   {"id": "still_open", "words": "is job {n} still open?", "label": "Still open?"},

@@ -34,14 +34,16 @@ function jobLabel(num, title, company) {
   return what ? `Job ${num} - ${what}` : `Job ${num}`;
 }
 
-// a card's rows: its say buttons (status ones record it, as on the page), then its links + files
+// a card's rows: its say buttons (status ones record it, as on the page), its links + files, its "..." menu
 function cardRows(card) {
-  const rows = card.say.map((b) => ({ label: b.label, icon: b.status ? ICONS.status : ICONS.say, action: b.action,
-    tooltip: b.status ? "Saves it here, no chat - you can undo it" : `Puts "${b.words}" in the chat` }));
+  const buttonRow = (b) => ({ label: b.label, icon: b.status ? ICONS.status : ICONS.say, action: b.action,
+    tooltip: b.status ? "Saves it here, no chat - you can undo it" : `Puts "${b.words}" in the chat` });
+  const rows = card.say.map(buttonRow);
   if (card.posting) rows.push({ label: "Open the job posting", icon: ICONS.posting, action: card.posting.action });
   if (card.site) rows.push({ label: "Open the company website", icon: ICONS.company, action: card.site.action });
   if (card.resume) rows.push({ label: "Open its resume", icon: ICONS.resume, action: card.resume.action });
   if (card.folder) rows.push({ label: "Show its folder", icon: ICONS.folder, action: card.folder.action });
+  rows.push(...card.menu.map(buttonRow));
   return rows;
 }
 
