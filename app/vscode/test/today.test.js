@@ -992,6 +992,10 @@ test("statusKeeper: set => line w/ Undo + refresh; Undo within 10 s takes back t
   await s.k.undo();
   assert.deepEqual(s.runs, ["status set 13 applied", "status undo 13 --from applied", "status set 14 closed"]);
   assert.equal(today.statusLine("heard_back", 7), "Job 7 marked as heard back.");
+  await s.k.set(15, "not_sending");
+  assert.deepEqual(s.told.at(-1), ["Job 15 marked as not interested.", true]);
+  await s.k.undo();
+  assert.deepEqual(s.runs.slice(-2), ["status set 15 not_sending", "status undo 15 --from not_sending"]);
 });
 
 // a failed save must say so in plain words + the chat route, never a silent "marked"
