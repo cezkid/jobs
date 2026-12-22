@@ -94,8 +94,8 @@ def code_calls(log: Path) -> list[list[str]]:
 
 
 def installs_by_id(log: Path) -> list[list[str]]:
-    return [c for c in code_calls(log) if ["--install-extension", WINDOW_ID] == c[c.index("--install-extension"):][:2]
-            and "--force" in c] if any("--install-extension" in c for c in code_calls(log)) else []
+    return [c for c in code_calls(log) if "--install-extension" in c and "--force" in c
+            and c[c.index("--install-extension") + 1] == WINDOW_ID]
 
 
 def uninstalls(log: Path) -> list[list[str]]:
