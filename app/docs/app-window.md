@@ -44,7 +44,7 @@ no window, Code never running there (no `code.lock`). Raw outputs + scripts:
 
 Job Finder's own extension: `app/vscode/` (plain JS, no build, no npm), packed by
 `app/vscode_ext.py` into `.data/vscode/cez-job-finder.window-<version>.vsix` (installed from there,
-never from `app/`). Content change => new version + `releases.txt` line (tested). Probe = same
+never from `app/`). A release = a new `version` in `package.json` (the Marketplace refuses the same version twice). The vsix also carries the program under `extension/program/` (`git archive HEAD`, the main.zip file set; needs a git checkout). Measured 2026-12-22: vsix 5,758,998 bytes, build 0.6 s. Probe = same
 extension w/ `JOBS_VSCODE_PROBE=<out.json>` set (cold scratch start passes env to the extension
 host): after a settle delay writes tabs, theme, extensions, filtered commands, key settings, then
 quits the window; `JOBS_VSCODE_PROBE_HOLD=<dir>` keeps it up first, serving a driver's requests (#r). VS Code 1.140.0 darwin-x64, Claude Code 2.1.288, ChatGPT 26.930.31730, 2026-10-03.

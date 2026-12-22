@@ -15,45 +15,19 @@ import vscode_ext
 NS = {"v": "http://schemas.microsoft.com/developer/vsx-schema/2011"}
 
 
-def test_changed_extension_content_carries_a_new_version():
-    # same version, new content => VS Code keeps the old build on an update, exit 0, no word said
-    last_version, last_hash = vscode_ext.releases()[-1]
-    assert vscode_ext.content_hash() == last_hash, (
-        "app/vscode changed: bump version in package.json + append '<version> "
-        f"{vscode_ext.content_hash()}' to releases.txt")
-    assert vscode_ext.manifest()["version"] == last_version
-
-
-def test_extension_versions_only_go_up():
-    # an older version is refused on install (exit 0 anyway) => user keeps the stale build
-    versions = [tuple(int(n) for n in v.split(".")) for v, _ in vscode_ext.releases()]
-    assert versions == sorted(set(versions))
-    hashes = [h for _, h in vscode_ext.releases()]
-    assert len(hashes) == len(set(hashes))
-
-
-def test_released_extension_lines_never_rewritten():
-    # rewriting a past line's hash would let content change under a version already shipped
-    shown = subprocess.run(["git", "show", f"HEAD:app/vscode/{vscode_ext.RELEASES.name}"],
-                           cwd=vscode_ext.cfg.ROOT, capture_output=True, text=True)
-    if shown.returncode:
-        return  # not committed yet, or no git (zip install)
-    committed = [tuple(l.split()) for l in shown.stdout.splitlines() if l.strip() and not l.startswith("#")]
-    assert vscode_ext.releases()[:len(committed)] == committed
-
-
 def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     # malformed vsix => install fails at launch and the window opens without its start page
     path = vscode_ext.build(tmp_path)
     pkg = vscode_ext.manifest()
     assert path.name == f"cez-job-finder.window-{pkg['version']}.vsix"
     with zipfile.ZipFile(path) as z:
-        assert sorted(z.namelist()) == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
-                                        "extension/extension.js", "extension/jobs.js",
-                                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
-                                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
-                                        "extension/say.json", "extension/setup-form.json", "extension/setup.js",
-                                        "extension/start.js", "extension/today.js"]
+        own = sorted(n for n in z.namelist() if not n.startswith(vscode_ext.PROGRAM_DIR + "/"))
+        assert own == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
+                       "extension/extension.js", "extension/jobs.js",
+                       "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
+                       "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
+                       "extension/say.json", "extension/setup-form.json", "extension/setup.js",
+                       "extension/start.js", "extension/today.js"]
         identity = ElementTree.fromstring(z.read("extension.vsixmanifest")).find("v:Metadata/v:Identity", NS)
         ElementTree.fromstring(z.read("[Content_Types].xml"))
         packed = json.loads(z.read("extension/package.json"))
@@ -61,6 +35,34 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
         pkg["publisher"], pkg["name"], pkg["version"])
     assert packed == pkg
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_program_in_the_vsix_is_the_download_file_set_with_a_content_type_per_entry(tmp_path):
+    # a missing content type => the Marketplace or VS Code refuses the package
+    path = vscode_ext.build(tmp_path)
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        types = ElementTree.fromstring(z.read("[Content_Types].xml"))
+    prog = vscode_ext.PROGRAM_DIR + "/"
+    assert prog + "app/jobs.py" in names and prog + "AGENTS.md" in names
+    assert not [n for n in names if n.startswith(prog + "docs/")]
+    private = (*vscode_ext.cfg.PRIVATE_DIRS, ".data", ".venv", ".git")
+    assert not [n for n in names if n.startswith(tuple(prog + d + "/" for d in private))]
+    ns = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+    exts = {e.get("Extension") for e in types.iter(ns + "Default")}
+    parts = {e.get("PartName") for e in types.iter(ns + "Override")}
+    for name in names:
+        if name == "[Content_Types].xml":
+            continue
+        suffix = Path(name).suffix
+        assert (suffix in exts) if suffix else ("/" + name in parts), name
+
+
+def test_vsix_build_needs_a_git_checkout(tmp_path, monkeypatch):
+    # an installed folder has no .git => it never builds, it installs by id
+    monkeypatch.setattr(vscode_ext.cfg, "ROOT", tmp_path)
+    with pytest.raises(RuntimeError, match="git checkout"):
+        vscode_ext.build(tmp_path / "out")
 
 
 def test_extension_never_reads_files_from_the_program_folder():
