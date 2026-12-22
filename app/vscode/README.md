@@ -26,9 +26,29 @@ The extension is free. It needs a paid AI plan: Claude Pro, ChatGPT Plus or GitH
 
 Outside a Job Finder folder, the extension shows no page or list, writes nothing and starts no program until you choose to set up. It adds an optional editor choice for two Job Finder files, the command CEZ Job Finder: Set up, and one question, shown one time, about setting up. In a folder that you do not trust, it starts no program.
 
+## What setup puts on your computer
+
+Setup starts only when you choose Set up. It then does these steps:
+
+- It downloads the program `uv` from GitHub (astral-sh/uv, one fixed version, its checksum verified), if your computer has no `uv`. `uv` then gets Python and the Python packages that the app needs.
+- It makes the folder `jobs` in your home folder and puts the app there. The app comes inside this extension. Its source code is public.
+- It adds extensions to a VS Code profile of its own: the chat panel of your AI (Claude or ChatGPT; GitHub Copilot is part of VS Code), a PDF viewer (tomoki1207.pdf) and a YAML checker (redhat.vscode-yaml).
+- It puts a CEZ Job Finder icon on your Desktop.
+
+After you set up your search, the app checks for new jobs on a schedule, on your computer. For an application form, it opens a window of the Chrome, Edge or Brave browser that you already have. To remove all of it: https://jobs.enrriquez.com/privacy.html#delete
+
 ## Your data
 
-Your files stay on your computer. Your resume and the jobs you work on go to your own AI account. Read what stays and what leaves: https://jobs.enrriquez.com/privacy.html
+Your files stay on your computer. The extension sends nothing to its maker, and it has no analytics.
+
+What leaves your computer, and when:
+
+- **The job search (freehire.me):** your search words and filters, and which listed jobs you work on, with your IP address. Sent at each job check and when you work on a job. It is used to find and show jobs. Your resume is not sent.
+- **Your AI (Anthropic, OpenAI or GitHub, the one you choose):** your resume, the postings that you work on and what you type in the chat. Sent when you use the chat, to your own account, under that company's terms. It is not made anonymous.
+- **An employer's hiring site:** the resume and the answers that you apply with. Sent only when you apply to that employer. It is not made anonymous.
+- **GitHub, the Python Package Index and the Visual Studio Marketplace:** downloads of the programs above and of updates. They see your IP address and nothing about your resume, search or jobs.
+
+Each of these services keeps data under its own privacy policy, in the countries where it operates. The full table: https://jobs.enrriquez.com/privacy.html
 
 ## Links
 
