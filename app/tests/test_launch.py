@@ -1292,9 +1292,26 @@ def test_window_update_installs_by_id_outside_a_checkout_only(monkeypatch):
     launch.window_update()
     assert steps == ["id", "rest"]
     steps.clear()
+    launch.window_update(fetch=False)  # update.main asked the Marketplace in this start already
+    assert steps == ["rest"]
+    steps.clear()
     monkeypatch.setattr(launch, "developer_checkout", lambda: True)
     launch.window_update()
     assert steps == ["rest"]
+
+
+def test_quiet_code_call_holds_no_pipe_so_its_time_limit_holds(monkeypatch):
+    # measured 2026-12-22 on Windows: with pipes, a 2 s limit returned after 8.1 s, because the
+    # process that code.cmd starts keeps the pipes open after cmd.exe is killed
+    import subprocess
+    seen = {}
+    monkeypatch.setattr(launch, "code_command", lambda args: ["code", *args])
+    monkeypatch.setattr(launch.subprocess, "run", lambda command, **kw: seen.update(kw) or type("R", (), {"returncode": 0}))
+    assert launch.code(["--version"], quiet=True, timeout=5) == 0
+    assert seen["stdout"] is subprocess.DEVNULL and seen["stderr"] is subprocess.DEVNULL
+    assert "capture_output" not in seen and seen["timeout"] == 5
+    launch.code(["--version"])
+    assert seen["stdout"] is None and seen["stderr"] is None
 
 
 def test_users_own_pdf_viewer_in_the_profile_kept(tmp_path, monkeypatch):

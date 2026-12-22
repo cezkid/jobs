@@ -5,8 +5,8 @@
 line, steps). Site tests run in the developer checkout only: no `.git` (installed copy, may keep a
 stale `docs/`) -> skipped. Every `docs/**/*.html` but `mac/` + `win/` (install scripts) is a page.
 Not in the app download: `/docs/** export-ignore` (`.gitattributes`) keeps the site out of the
-program the vsix carries (`git archive HEAD`) and of `main.zip`; an empty `docs/` entry stays so updates clear a stale copy
-(anchored + `/**` measured, why in `.gitattributes`; `test_update.py` checks it).
+program the vsix carries (`git archive HEAD`, files only: no `docs/` entry) and of `main.zip` (an empty `docs/` entry
+stays, so an install script clears a stale copy; anchored + `/**` measured, why in `.gitattributes`).
 
 ## What is where
 

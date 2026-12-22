@@ -8,6 +8,7 @@ from pathlib import Path
 
 import cfg
 import launch
+import locks
 import vscode_ext
 
 # gitignored => never in the program folder; swap must never touch them either
@@ -29,6 +30,10 @@ RECORD = Path(".data") / "program-files.json"
 SKIPPED = Path(".data") / "update-skipped"
 # digest of the file set as last swapped in: the window extension compares it with the one it carries
 DIGEST = Path(".data") / "program-digest"
+# The start script and an open window can both update. One swap runs at a time.
+SWAP_LOCK = Path(".data") / "update.lock"
+SWAP_LOCK_WAIT_S = 120
+BUSY = "Another update is running; continuing."
 
 
 def digest(path: Path) -> str:
@@ -121,7 +126,10 @@ def update(root: Path) -> str:
     fetched = launch.install_newest_window_extension()
     folder = launch.installed().get(vscode_ext.extension_id().lower())
     try:
-        swapped = folder is not None and (folder / "program").is_dir() and swap_in(folder / "program", root)
+        with locks.held(root / SWAP_LOCK, BUSY, SWAP_LOCK_WAIT_S):
+            swapped = folder is not None and (folder / "program").is_dir() and swap_in(folder / "program", root)
+    except SystemExit:
+        return BUSY
     except Kept as kept:
         (root / SKIPPED).write_text("\n".join(kept.files) + "\n", encoding="utf-8")
         n = len(kept.files)
@@ -137,7 +145,7 @@ def main() -> None:
     if said == UP_TO_DATE:
         # new window extension into the profile now, by the NEW program (this process still holds
         # the old modules); an open window on the old one gets a plain restart line
-        subprocess.run([sys.executable, str(cfg.ROOT / "app" / "jobs.py"), "window-update"], check=False)
+        subprocess.run([sys.executable, str(cfg.ROOT / "app" / "jobs.py"), "window-update", launch.FETCHED_FLAG], check=False)
 
 
 if __name__ == "__main__":

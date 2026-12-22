@@ -99,17 +99,23 @@ def test_vscode_settings_survive_update(tmp_path, monkeypatch):
     assert Path(".vscode") / "settings.json" in update.KEEP
 
 
-def test_empty_docs_entry_clears_stale_site_copy(tmp_path, monkeypatch):
-    # docs/** export-ignore leaves only an empty docs/ entry => stale site copy goes
-    write(tmp_path / "docs" / "index.html", "old site")
-    (extension(tmp_path, monkeypatch, {"app/jobs.py": "new"}) / "program" / "docs").mkdir()
+def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path, monkeypatch):
+    # The start script and an open window can both run the update. A swap that runs beside
+    # another one can lose program folders.
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    write(tmp_path / "app" / "jobs.py", "old")
+    write(tmp_path / update.SWAP_LOCK, "")
+    monkeypatch.setattr(update, "SWAP_LOCK_WAIT_S", 0)
+    assert update.update(tmp_path) == update.BUSY
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    (tmp_path / update.SWAP_LOCK).unlink()
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
+    assert not (tmp_path / update.SWAP_LOCK).exists()
 
-    assert update.update(tmp_path) == "Up to date."
-    assert (tmp_path / "docs").is_dir()
-    assert list((tmp_path / "docs").iterdir()) == []
 
-
-@pytest.mark.parametrize("said, runs_new", [(update.UP_TO_DATE, True), (update.OFFLINE, False), (update.IN_USE, False)])
+@pytest.mark.parametrize("said, runs_new", [(update.UP_TO_DATE, True), (update.OFFLINE, False), (update.IN_USE, False),
+                                            (update.BUSY, False)])
 def test_update_hands_the_window_extension_to_the_new_program(monkeypatch, capsys, said, runs_new):
     # owner 2026-10-05: update shipped a new window extension, the window never got it until the
     # next cold launch. The NEW program installs it (this process still holds the old modules)
@@ -118,7 +124,9 @@ def test_update_hands_the_window_extension_to_the_new_program(monkeypatch, capsy
     monkeypatch.setattr(update.subprocess, "run", lambda args, check: calls.append(args))
     update.main()
     assert capsys.readouterr().out == f"{said}\n"
-    assert calls == ([[update.sys.executable, str(update.cfg.ROOT / "app" / "jobs.py"), "window-update"]] if runs_new else [])
+    # the flag: this start asked the Marketplace already, the new program must not ask again
+    assert calls == ([[update.sys.executable, str(update.cfg.ROOT / "app" / "jobs.py"), "window-update",
+                       update.launch.FETCHED_FLAG]] if runs_new else [])
 
 
 def test_update_skips_when_it_would_wipe_an_edit_made_here(tmp_path, monkeypatch):

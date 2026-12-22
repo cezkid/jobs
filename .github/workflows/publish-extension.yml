@@ -16,14 +16,21 @@ concurrency:
 
 jobs:
   publish:
+    # A fork, or a manual run from another branch, publishes nothing.
+    if: github.repository == 'cezkid/jobs' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: marketplace
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the bridge test reads an old release commit
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: Test the release path
+        run: uv run pytest --sandboxed -q -n 0 app/tests/test_vscode_ext.py app/tests/test_update.py app/tests/test_bridge.py app/tests/test_publish_workflow.py
       - name: Compute the version
         id: version
         env:
@@ -33,6 +40,14 @@ jobs:
         id: build
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: echo "vsix=$(uv run app/vscode_ext.py --version "$VERSION")" >> "$GITHUB_OUTPUT"
+        run: |
+          vsix="$(uv run app/vscode_ext.py --version "$VERSION")"
+          test -f "$vsix"
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+      - name: Install vsce from the lockfile
+        working-directory: .github/publish
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Publish with trusted publishing
-        run: npx --yes @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath "${{ steps.build.outputs.vsix }}"
+        env:
+          VSIX: ${{ steps.build.outputs.vsix }}
+        run: .github/publish/node_modules/.bin/vsce publish --oidc --skip-duplicate --packagePath "$VSIX"

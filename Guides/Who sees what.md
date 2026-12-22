@@ -34,7 +34,7 @@ the folder. If you deleted the folder first, remove the add-on yourself in VS Co
 your computer as you can open them, including saved form answers and the email app password.
 
 **Updates:** each time it starts, CEZ Job Finder asks the Visual Studio Marketplace (Microsoft) for the newest
-CEZ Job Finder add-on. The program comes inside the add-on, so a start downloads nothing from GitHub.
+CEZ Job Finder add-on. The program comes inside the add-on.
 The installer scripts download the program from GitHub once, at install time.
 
 **Settings Sync:** if you turned it on in VS Code, VS Code can install the add-on on your other

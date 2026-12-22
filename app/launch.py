@@ -803,7 +803,7 @@ $link.Save()
 
 
 def create_desktop_icon() -> None:
-    """Installer + setup step: the Desktop icon, made when missing. A scratch run (JOBS_VSCODE_DIR) writes
+    """Installer + setup step: the Desktop icon, made or made again. A scratch run (JOBS_VSCODE_DIR) writes
     under the scratch folder, never the owner's Desktop. Exit 1 w/ one plain line when it can't."""
     paths = vscode_paths()
     if sys.platform == "win32":
@@ -944,8 +944,10 @@ def code(args: list[str], quiet: bool = False, timeout: float | None = None) -> 
     # VS Code started cold inherits console => launcher's terminal window stays up until VS Code
     # quits, and closing it can take VS Code down (measured 2026-09-28, Windows Terminal)
     own_hidden_console = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    return subprocess.run(command, check=False, capture_output=quiet, creationflags=own_hidden_console,
-                          timeout=timeout).returncode
+    # A pipe stays open in the process that code.cmd starts, and the time limit then waits for it.
+    unread = subprocess.DEVNULL if quiet else None
+    return subprocess.run(command, check=False, stdout=unread, stderr=unread,
+                          creationflags=own_hidden_console, timeout=timeout).returncode
 
 
 # AI chat panel per choice; Copilot's chat is built into VS Code => nothing to add
@@ -1131,13 +1133,18 @@ def window_behind(data: Path | None = None, paths: VSCodePaths | None = None) ->
     return bool(running) and running < installed_now
 
 
-def window_update() -> None:
+# `jobs.py window-update` gets it from update.main: this start asked the Marketplace already.
+FETCHED_FLAG = "--fetched"
+
+
+def window_update(fetch: bool = True) -> None:
     """`jobs.py update`, run by the new program: its window extension into the profile now, and
     one plain line when the open window still runs the old one. No profile yet => the next
-    launch makes it + installs there (never into the default profile from here)."""
+    launch makes it + installs there (never into the default profile from here). `fetch` False:
+    this start asked the Marketplace already (update.main), so no second request goes out."""
     if not profile_location() or not code_command([]):
         return
-    if not developer_checkout():
+    if fetch and not developer_checkout():
         install_newest_window_extension()
     ensure_extensions(chosen_ai())
     if window_behind():

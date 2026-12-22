@@ -323,7 +323,7 @@ def main() -> None:
         launch.create_desktop_icon()
     elif name == "window-update":
         import launch
-        launch.window_update()
+        launch.window_update(fetch=launch.FETCHED_FLAG not in args)
     else:
         run_module(COMMANDS[name][0], args)
 

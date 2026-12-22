@@ -1,0 +1,8 @@
+{
+  "name": "cez-job-finder-publish",
+  "private": true,
+  "description": "The publish job installs vsce from this lockfile, so each run gets the same files.",
+  "dependencies": {
+    "@vscode/vsce": "4.1.1"
+  }
+}

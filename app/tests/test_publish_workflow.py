@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "publish-extension.yml"
+PUBLISH_TOOLS = WORKFLOW.parents[1] / "publish"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
@@ -82,14 +83,55 @@ def test_every_action_is_pinned_by_commit_sha():
         assert FULL_SHA.match(use.split("@", 1)[1]), use
 
 
-def test_vsce_publish_uses_oidc_skip_duplicate_package_path_and_exact_version():
+def test_vsce_publish_uses_oidc_skip_duplicate_and_package_path():
     _, doc = load()
     commands = publish_command(doc)
     assert len(commands) == 1
     command = commands[0]
-    assert re.search(r"@vscode/vsce@4\.\d+\.\d+ publish ", command)
     for option in ("--oidc", "--skip-duplicate", "--packagePath"):
         assert option in command
+
+
+def test_vsce_comes_from_the_lockfile_and_runs_no_install_script():
+    # The publish right is live in this job: npx with no lockfile lets a new release of any
+    # package in the vsce tree run there.
+    text, doc = load()
+    steps = doc["jobs"]["publish"]["steps"]
+    assert "npx" not in text
+    install = [s for s in steps if s.get("run", "").startswith("npm ci")]
+    assert len(install) == 1 and "--ignore-scripts" in install[0]["run"]
+    assert install[0]["working-directory"] == PUBLISH_TOOLS.relative_to(WORKFLOW.parents[2]).as_posix()
+    assert publish_command(doc)[0].startswith(".github/publish/node_modules/.bin/vsce publish ")
+    pkg = json.loads((PUBLISH_TOOLS / "package.json").read_text(encoding="utf-8"))
+    assert re.fullmatch(r"4\.\d+\.\d+", pkg["dependencies"]["@vscode/vsce"])
+    lock = json.loads((PUBLISH_TOOLS / "package-lock.json").read_text(encoding="utf-8"))
+    assert lock["packages"]["node_modules/@vscode/vsce"]["version"] == pkg["dependencies"]["@vscode/vsce"]
+    for name, entry in lock["packages"].items():
+        if name:
+            assert entry.get("integrity", "").startswith("sha512-"), name
+
+
+def test_only_main_of_this_repository_publishes():
+    # workflow_dispatch runs from any branch, and a fork's main gets the push trigger too
+    _, doc = load()
+    job = doc["jobs"]["publish"]
+    assert "github.repository == 'cezkid/jobs'" in job["if"]
+    assert "github.ref == 'refs/heads/main'" in job["if"]
+    assert job["environment"] == "marketplace"
+
+
+def test_tests_run_before_the_version_is_public_and_a_failed_build_fails_the_job():
+    _, doc = load()
+    steps = doc["jobs"]["publish"]["steps"]
+    runs = [s.get("run", "") for s in steps]
+    tested = [i for i, run in enumerate(runs) if "pytest" in run]
+    published = [i for i, run in enumerate(runs) if "vsce publish" in run]
+    assert tested and tested[0] < published[0]
+    for name in ("test_vscode_ext.py", "test_update.py", "test_bridge.py"):
+        assert name in runs[tested[0]]
+    build = [s for s in steps if s.get("id") == "build"][0]["run"]
+    assert 'echo "vsix=$(' not in build, "a command substitution inside echo hides a failed build"
+    assert 'test -f "$vsix"' in build
 
 
 def test_vsce_is_the_only_publish_step_and_node_is_22_or_newer():
@@ -105,4 +147,6 @@ def test_vsix_comes_from_the_repo_builder():
     _, doc = load()
     build = [s for s in doc["jobs"]["publish"]["steps"] if s.get("id") == "build"]
     assert "uv run app/vscode_ext.py" in build[0]["run"]
-    assert "steps.build.outputs.vsix" in publish_command(doc)[0]
+    publish = [s for s in doc["jobs"]["publish"]["steps"] if "vsce publish" in s.get("run", "")][0]
+    assert publish["env"]["VSIX"] == "${{ steps.build.outputs.vsix }}"
+    assert '--packagePath "$VSIX"' in publish["run"] and "${{" not in publish["run"]
