@@ -1,4 +1,8 @@
 import re
+import subprocess
+import sys
+
+import pytest
 
 import cfg
 from window import brand
@@ -24,7 +28,7 @@ def test_windows_launcher_is_still_one_command_line():
     header = [line for line in lines if line.startswith(("@echo off", "cd /d ", "set ", "::"))]
     commands = [line for line in lines if line not in header]
     assert lines[:3] == header[:3] and len(commands) == 1 and lines[-1] == commands[0]
-    assert commands[0].endswith(" & exit /b")
+    assert commands[0].endswith(" && exit /b 0 || (type nul > .data\\window-ready & exit /b 1)")
 
 
 def test_windows_launcher_shows_the_splash_before_update_and_closes_it_when_launch_fails():
@@ -38,13 +42,27 @@ def test_windows_launcher_shows_the_splash_before_update_and_closes_it_when_laun
         # before any uv run: Smart App Control blocked uv's unsigned python.exe (os error 4551)
         r"powershell -NoProfile -ExecutionPolicy Bypass -File app\install\venv-windows.ps1 & ",
         "uv run app/jobs.py update & ",
-        # || binds tighter than &: ready signal only when launch fails, exit either way
-        r"uv run app/jobs.py launch || type nul > .data\window-ready & ",
-        "exit /b",
+        # an exit on each path; `(...) & exit /b` after the brackets exits 0 when the launch fails (measured)
+        r"uv run app/jobs.py launch && exit /b 0 || (type nul > .data\window-ready & exit /b 1)",
     ]
     assert line == "".join(steps)
     # start /b shares the console: hidden, the installer's own PowerShell window would vanish
     assert "windowstyle" not in line.lower() and "hidden" not in line.lower()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="runs the line in cmd.exe")
+@pytest.mark.parametrize("update_exit, launch_exit, script_exit", [(0, 0, 0), (2, 0, 0), (0, 1, 1), (2, 1, 1)])
+def test_windows_launcher_exits_1_only_when_the_launch_fails(tmp_path, update_exit, launch_exit, script_exit):
+    # setup from the extension reads this exit code: 0 after a failed launch showed "opening" with no window
+    line = START.read_bytes().decode("ascii").split("\r\n")[-2]
+    tail = line[line.index("uv run app/jobs.py update"):]
+    stand_in = tail.replace("uv run app/jobs.py update", f"cmd /c exit {update_exit}").replace(
+        "uv run app/jobs.py launch", f"cmd /c exit {launch_exit}")
+    (tmp_path / ".data").mkdir()
+    script = tmp_path / "start.bat"
+    script.write_bytes(f'@echo off\r\ncd /d "%~dp0"\r\n{stand_in}\r\n'.encode("ascii"))
+    assert subprocess.run(["cmd.exe", "/d", "/c", str(script)], check=False).returncode == script_exit
+    assert (tmp_path / ".data" / "window-ready").exists() == bool(launch_exit)
 
 
 def test_windows_splash_source_keeps_the_rules():

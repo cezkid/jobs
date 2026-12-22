@@ -38,9 +38,10 @@ What the user double-clicks to open Job Finder. Art = `app/install/icon.svg` (ma
   Before it: flat black mark, read cheap.
 - Killed: Swipe (Notes look-alike small), Morning (reads weather / calendar), Marked J (one letter
   says little; Microsoft advises no letters), Marker (highlighter pen = PDF-highlighting apps).
-- Files: `app/install/icon.icns` (Mac), `app/install/icon.ico` (Windows) by `uv run --with pillow
+- Files: `app/install/icon.icns` (Mac), `app/install/icon.ico` (Windows), `app/vscode/media/icon.png`
+  (256 px, Marketplace listing) by `uv run --with pillow
   python app/install/icons.py` - headless Chrome renders, Pillow packs. Dev step, output
-  committed, neither a runtime dependency. Art changed => rerun, commit both.
+  committed, neither a runtime dependency. Art changed => rerun, commit all three.
   `ICON_PREVIEW=<png>` also writes a light + dark preview sheet.
 - Mac: `make-icon-mac.sh [path]` - osacompile applet, `applet.icns` swapped in, `Assets.car` +
   `CFBundleIconName` removed (else the asset catalog's generic script picture wins), ad-hoc

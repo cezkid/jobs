@@ -155,6 +155,61 @@ privacy-maintainer:
     rows: ^\| .* \| maintainer \|
     are:
     - '| Code fix only, after user says yes | maintainer | Everyone who uses CEZ Job Finder; public on GitHub under the user''s own GitHub account name |'
+home-marketplace:
+  page: index.html
+  text: 'Visual Studio Marketplace (Microsoft) What they get: The name of the CEZ Job Finder add-on, as for any add-on. Nothing about your resume, search or jobs. When: Each time the app starts, to get the newest add-on.'
+  why: same as privacy-marketplace, short
+  rests_on: &marketplace
+  - file: AGENTS.md
+    rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
+    are:
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+  - file: app/launch.py
+    contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
+home-uv:
+  page: index.html
+  text: 'GitHub (the program uv) What they get: A download of the program uv. Nothing about you. When: One time, at setup, only if your computer has no uv.'
+  why: same as privacy-uv, short
+  rests_on: &uv
+  - file: AGENTS.md
+    rows: ^\| .* \| GitHub \(astral-sh/uv releases\) \|
+    are:
+    - '| Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |'
+  - file: app/vscode/install.js
+    contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
+privacy-marketplace:
+  page: privacy.html
+  text: Visual Studio Marketplace (Microsoft)The name of the CEZ Job Finder add-on and what VS Code sends with every add-on request. Nothing about your resume, search or jobs.Each time the app starts, to get the newest add-on. VS Code also checks add-ons on its own schedule.
+  why: 'privacy table: each start asks the Marketplace for the newest window extension; the program comes inside it'
+  rests_on:
+  - file: AGENTS.md
+    rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
+    are:
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+  - file: app/launch.py
+    contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
+privacy-uv:
+  page: privacy.html
+  text: GitHub (the program uv)A download of the program uv, nothing about you.One time, when the add-on sets the app up, only if your computer has no uv.
+  why: 'privacy table: setup from the extension downloads uv from GitHub, pinned, only when the computer has none'
+  rests_on:
+  - file: AGENTS.md
+    rows: ^\| .* \| GitHub \(astral-sh/uv releases\) \|
+    are:
+    - '| Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |'
+  - file: app/vscode/install.js
+    contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
+privacy-updates:
+  page: privacy.html
+  text: 'Installing and updating downloads from GitHub, Microsoft, Astral and the Python Package Index. They see your IP address. Each time it starts, the app gets the newest add-on, with the program inside it, from the Visual Studio Marketplace. The installer scripts download the program from GitHub once, at install time.'
+  why: 'a start gets the extension (with the program) from the Marketplace; main.zip stays in the install scripts only'
+  rests_on:
+  - file: AGENTS.md
+    contains: 'the install scripts download the program (`main.zip`) from GitHub at install time too'
+  - file: app/launch.py
+    contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
+  - file: app/vscode_ext.py
+    contains: PROGRAM_DIR
 privacy-hiring-analytics:
   page: privacy.html
   text: 'Employers’ hiring sites run their own analytics. As we read JazzHR’s page script in October 2026 (not measured live), JazzHR sends your name, email, phone and town to its analytics company, Gainsight, when you click Submit – for about 1 in 100 applicants. In our October 2026 check of an employer’s Dover page, the page recorded every visit for its analytics company, PostHog: what you type in its boxes and your resume’s file name go as you type, before you click Apply. On Jobvite forms, our December 2026 check saw the employer’s Google Analytics tag report the visit to Google as the page loads and as you fill boxes, and on some forms LinkedIn’s apply widget and Google’s reCAPTCHA contacted as the page loads; what those requests hold we did not measure.'
@@ -185,7 +240,7 @@ vscode-usage-data:
     contains: vscode-ours
 privacy-delete:
   page: privacy.html
-  text: 'Ask the chat to turn off the daily check and clear the sign-ins from pages you opened in the app’s window – VS Code keeps them outside the folder. Then delete the CEZ Job Finder folder.'
+  text: 'Ask the chat to turn off the daily check, clear the sign-ins from pages you opened in the app’s window and remove the CEZ Job Finder add-on from VS Code. VS Code keeps the sign-ins outside the folder. Then delete the CEZ Job Finder folder.'
   why: window sign-ins live in VS Code's storage for the folder, not in it (probe s); the chat clears them w/ jobs.py clear-signins, the extension running VS Code's own clear (probe t)
   rests_on: &window-signins
   - file: app/workspace.py
@@ -198,11 +253,17 @@ privacy-delete:
     contains: const CLEAR_STORAGE = "workbench.action.browser.clearWorkspaceStorage";
   - file: AGENTS.md
     contains: '`uv run app/jobs.py autorun off`, then `uv run app/jobs.py clear-signins`'
+  - file: AGENTS.md
+    contains: remove-extension
+  - file: app/jobs.py
+    contains: '"remove-extension": (None,'
+  - file: app/launch.py
+    contains: '"--uninstall-extension"'
   - file: app/docs/app-window.md
     contains: '"cleared", exit 0, 1.1 s => next `/whoami` sent no cookie, 0 cookie rows left.'
 home-remove:
   page: index.html
-  text: 'Ask the chat to turn off the daily check and clear the sign-ins from pages opened in the app’s window – VS Code keeps them outside the folder. Then delete the CEZ Job Finder folder. More'
+  text: 'Ask the chat to turn off the daily check, clear the sign-ins from pages opened in the app’s window and remove the CEZ Job Finder add-on from VS Code. VS Code keeps the sign-ins outside the folder. Then delete the CEZ Job Finder folder. More'
   why: same as privacy-delete, short
   rests_on: *window-signins
 privacy-stays:
@@ -270,15 +331,15 @@ terms-jobs-source:
     contains: Polls freehire's keyless job API
 terms-updates:
   page: terms.html
-  text: The app updates itself from GitHub each time it starts. An update replaces the program and its guides, never your resume, jobs, settings or job list.
-  why: start scripts run jobs.py update (GitHub main.zip) before launch; private folders never swapped
+  text: The app updates itself each time it starts. An update replaces the program and its guides, never your resume, jobs, settings or job list.
+  why: start scripts run jobs.py update (installed window extension's program) before launch; private folders never swapped
   rests_on:
   - file: app/install/start-mac.sh
     contains: uv run app/jobs.py update
   - file: app/install/start-windows.bat
     contains: uv run app/jobs.py update
   - file: app/update.py
-    contains: ZIP_URL = "https://github.com/cezkid/jobs/archive/refs/heads/main.zip"
+    contains: fetched = launch.install_newest_window_extension()
   - file: app/update.py
     contains: 'PRIVATE = {*cfg.PRIVATE_DIRS, ".data", ".venv"}'
   - file: app/cfg.py

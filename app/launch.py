@@ -562,80 +562,6 @@ def copy_settings(source: Path, target: Path) -> None:
             pass
 
 
-# Settings Sync sends every extension in a profile, ours too (pinned + version) => another computer
-# signed in to the same account asks the Marketplace for an id that isn't there, or later someone
-# else's under that id (app/docs/app-window.md #5). Sync skips machine-scoped ones + ignored ids
-SYNC_IGNORED = "settingsSync.ignoredExtensions"
-
-
-def keep_out_of_sync(paths: VSCodePaths | None = None) -> None:
-    """After installs, cold start only: ours marked machine-scoped in the profile's list (each
-    install rewrites the entry); sync on => its id in `ignoredExtensions` too (app-wide key, default
-    profile's settings only; that one id added, the rest of the file byte for byte)."""
-    paths = paths or vscode_paths()
-    location = profile_location(paths)
-    if not location or vscode_running(paths):
-        return
-    import vscode_ext
-    try:
-        ours = vscode_ext.extension_id().lower()
-    except (OSError, ValueError, KeyError):
-        return
-    mark_machine_scoped(paths.data / "User" / "profiles" / location / "extensions.json", ours)
-    if sync_on(paths):
-        try:
-            text = paths.settings.read_text(encoding="utf-8") if paths.settings.exists() else ""
-            merged = add_to_list_setting(text, SYNC_IGNORED, ours)
-            if merged != text:
-                paths.settings.parent.mkdir(parents=True, exist_ok=True)
-                paths.settings.write_text(merged, encoding="utf-8")
-        except OSError:
-            pass
-
-
-def mark_machine_scoped(listing: Path, ident: str) -> None:
-    try:
-        entries = json.loads(listing.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return
-    if not isinstance(entries, list):
-        return
-    changed = False
-    for entry in entries:
-        try:
-            if entry["identifier"]["id"].lower() != ident:
-                continue
-            metadata = entry.get("metadata") if isinstance(entry.get("metadata"), dict) else {}
-        except (KeyError, TypeError, AttributeError):
-            continue
-        if metadata.get("isMachineScoped") is not True:
-            entry["metadata"] = {**metadata, "isMachineScoped": True}
-            changed = True
-    if changed:
-        try:
-            temp = listing.with_name(listing.name + ".jobfinder")
-            temp.write_text(json.dumps(entries), encoding="utf-8")
-            os.replace(temp, listing)
-        except OSError:
-            pass
-
-
-def sync_on(paths: VSCodePaths) -> bool:
-    # VS Code keeps "sync.enable" app-wide in the default state db (1.140 bundle: storage scope -1)
-    state = paths.global_storage / "state.vscdb"
-    if not state.exists():
-        return False
-    try:
-        db = sqlite3.connect(f"{state.as_uri()}?mode=ro", uri=True, timeout=2)
-        try:
-            row = db.execute("SELECT value FROM ItemTable WHERE key = 'sync.enable'").fetchone()
-        finally:
-            db.close()
-    except sqlite3.Error:
-        return False
-    return bool(row) and str(row[0]).strip() == "true"
-
-
 def ensure_profile_settings(settings: Path) -> None:
     text = settings.read_text(encoding="utf-8") if settings.exists() else ""
     merged = text
@@ -744,26 +670,6 @@ def settings_values(text: str) -> dict | None:
 def settings_keys(text: str) -> set[str] | None:
     values = settings_values(text)
     return None if values is None else set(values)
-
-
-def add_to_list_setting(text: str, key: str, item: str) -> str:
-    """`item` into list setting `key`, rest of the file byte for byte (see `add_setting`).
-
-    Key missing => added; already listed (any case) or not a list => unchanged.
-    """
-    # comments blanked, same length => offsets in `bare` are offsets in `text`
-    bare = JSONC_TOKEN.sub(lambda m: m.group(0) if m.group(0).startswith('"') else " " * len(m.group(0)), text)
-    if f'"{key}"' not in bare:
-        return add_setting(text, f'"{key}": [{json.dumps(item)}]')
-    found = re.search(rf'"{re.escape(key)}"\s*:\s*\[', bare)
-    end = bare.find("]", found.end()) if found else -1
-    if end < 0:
-        return text
-    inside = bare[found.end():end]
-    if json.dumps(item).lower() in inside.lower():
-        return text
-    separator = ", " if inside.strip() else ""
-    return text[:found.end()] + json.dumps(item) + separator + text[found.end():]
 
 
 def quiet_keys() -> dict[str, str]:
@@ -881,6 +787,44 @@ def ensure_windows_icon(done: Path = WINDOWS_ICON_DONE, run=autorun.powershell) 
         pass
 
 
+def windows_create_shortcut_script(launcher: Path = WINDOWS_LAUNCHER, icon: Path = WINDOWS_ICON,
+                                   desktop: Path | None = None, folder: Path = cfg.ROOT) -> str:
+    import shortcut
+    launcher, icon, folder = (autorun.ps_single_quoted_body(v) for v in (launcher, icon, folder))
+    desk = "[Environment]::GetFolderPath('Desktop')" if desktop is None else f"'{autorun.ps_single_quoted_body(desktop)}'"
+    return f"""$ErrorActionPreference = 'Stop'
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ({desk}) '{cfg.NAME}.lnk'))
+$link.TargetPath = '{launcher}'
+$link.WorkingDirectory = '{folder}'
+$link.IconLocation = '{icon},0'
+$link.WindowStyle = {shortcut.SHOW_MINIMIZED}
+$link.Save()
+"""
+
+
+def create_desktop_icon() -> None:
+    """Installer + setup step: the Desktop icon, made or made again. A scratch run (JOBS_VSCODE_DIR) writes
+    under the scratch folder, never the owner's Desktop. Exit 1 w/ one plain line when it can't."""
+    paths = vscode_paths()
+    if sys.platform == "win32":
+        desktop = paths.desktop if scratch_dir() else None
+        if desktop:
+            desktop.mkdir(parents=True, exist_ok=True)
+        made = autorun.powershell(windows_create_shortcut_script(desktop=desktop)).returncode == 0
+        target = desktop or "your Desktop"
+    elif sys.platform == "darwin":
+        app = paths.desktop / f"{cfg.NAME}.app"
+        subprocess.run(["bash", str(MAC_ICON_MAKER), str(app)], check=False, capture_output=True,
+                       env={**os.environ, "HOME": str(paths.home)})
+        made = app.is_dir()
+        target = paths.desktop if scratch_dir() else "your Desktop"
+    else:
+        sys.exit(f"{cfg.NAME} makes its icon on Windows and on a Mac only.")
+    if not made:
+        sys.exit(f"{cfg.NAME} could not put its icon on {target}.")
+    print(f"The {cfg.NAME} icon is on {target}.")
+
+
 def ensure_start_shortcut(path: Path | None = None) -> None:
     # Start Menu shortcut carrying our app id => morning toast says CEZ Job Finder w/ its icon,
     # not "Windows PowerShell". Bytes from Python (shortcut.py): no compiled code. Rewritten when
@@ -896,6 +840,15 @@ def ensure_start_shortcut(path: Path | None = None) -> None:
         path.write_bytes(data)
     except (OSError, ValueError):
         pass
+
+
+def ensure_toast_wiring() -> None:
+    # Windows holds one jobfinder: key and one Start Menu entry for each user, and vscode_paths
+    # cannot redirect them. A scratch run (JOBS_VSCODE_DIR) leaves them on the owner's install.
+    if scratch_dir():
+        return
+    register_protocol()
+    ensure_start_shortcut()
 
 
 def claude_project_keys(folder: Path) -> list[str]:
@@ -970,28 +923,58 @@ def write_workspace(choice: str | None) -> None:
         pass  # last launch's file still opens the window
 
 
-def code_command(args: list[str]) -> list[str] | None:
+# what quotes cannot carry through cmd.exe: a quote, a line end, a last backslash (it eats the closing quote)
+CMD_REFUSED = re.compile(r'["\r\n\0]|\\$')
+CMD_VARIABLE = re.compile(r"(?=%([^%:]+)[^%]*%)")
+# names that cmd.exe fills in w/o an environment variable of that name
+CMD_DYNAMIC_VARIABLES = frozenset({"cd", "date", "time", "random", "errorlevel", "cmdextversion", "cmdcmdline",
+                                   "highestnumanodenumber"})
+
+
+def cmd_line(parts: list[str]) -> list[str] | str:
+    """`code` on Windows is code.cmd, run by cmd.exe: w/o quotes around each part an `&` in a name (a profile
+    `R&D`) ends the command and starts another. ValueError: a part quotes cannot carry (same rule: install.js spawnPlan)."""
+    if sys.platform != "win32" or not parts[0].lower().endswith((".cmd", ".bat")):
+        return parts
+    variables = {name.lower() for name in os.environ} | CMD_DYNAMIC_VARIABLES
+    for part in parts:
+        if CMD_REFUSED.search(part) or any(found.lower() in variables for found in CMD_VARIABLE.findall(part)):
+            raise ValueError(f"cmd.exe cannot carry {part!r}")
+    quoted = " ".join(f'"{part}"' for part in parts)
+    # `/s` strips the outer pair of quotes and reads the rest as it is; a string stops Python's own `\"` quoting
+    return f'"{os.environ.get("ComSpec", "cmd.exe")}" /d /s /c "{quoted}"'
+
+
+def code_command(args: list[str], profile: list[str] | None = None) -> list[str] | str | None:
     """The one place a code call is built (launcher, `jobs.py open`, `window-setup`); None w/o VS Code.
 
     Job Finder's profile made => `--profile` on every call: installs land in its list, not the
     default profile's, and a file opens in its window. Not made yet => no flag (an unknown name
-    fails: "Profile ... not found.", exit 1).
+    fails: "Profile ... not found.", exit 1). `profile`: the flags of another profile, in their place.
     """
     exe = shutil.which("code")
     if not exe:
         return None
-    profile = ["--profile", cfg.NAME] if profile_location() else []
-    return [exe, *scratch_args(), *profile, *args]
+    if profile is None:
+        profile = ["--profile", cfg.NAME] if profile_location() else []
+    return cmd_line([exe, *scratch_args(), *profile, *args])
 
 
-def code(args: list[str], quiet: bool = False) -> int:
-    command = code_command(args)
+def code(args: list[str], quiet: bool = False, timeout: float | None = None) -> int:
+    try:
+        command = code_command(args)
+    except ValueError:
+        sys.exit(f"{cfg.NAME} can't start VS Code: a folder or file name here holds a quote mark or a %NAME% "
+                 "that Windows can't pass on - rename it, then try again")
     if not command:
         sys.exit(f"VS Code not found; run the {cfg.NAME} installer again")
     # VS Code started cold inherits console => launcher's terminal window stays up until VS Code
     # quits, and closing it can take VS Code down (measured 2026-09-28, Windows Terminal)
     own_hidden_console = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    return subprocess.run(command, check=False, capture_output=quiet, creationflags=own_hidden_console).returncode
+    # A pipe stays open in the process that code.cmd starts, and the time limit then waits for it.
+    unread = subprocess.DEVNULL if quiet else None
+    return subprocess.run(command, check=False, stdout=unread, stderr=unread,
+                          creationflags=own_hidden_console, timeout=timeout).returncode
 
 
 # AI chat panel per choice; Copilot's chat is built into VS Code => nothing to add
@@ -1007,6 +990,94 @@ def installed_version(name: str) -> str | None:
         return None
 
 
+# the Marketplace call that fetches the newest window extension (offline: ends early or at this cap)
+INSTALL_BY_ID_TIMEOUT = 60
+
+
+def developer_checkout() -> bool:
+    return (cfg.ROOT / ".git").exists()
+
+
+def install_newest_window_extension() -> bool:
+    """The newest Marketplace build of the window extension, by id, no version pin: it carries its own
+    program, which `jobs.py update` swaps in. False when the call fails or the computer is offline."""
+    import vscode_ext
+    try:
+        return code(["--install-extension", vscode_ext.extension_id(), "--force"], quiet=True,
+                    timeout=INSTALL_BY_ID_TIMEOUT) == 0
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError, SystemExit):
+        return False
+
+
+# one uninstall call took 0.3 s (app/docs/app-window.md #y); past this VS Code never answered
+UNINSTALL_TIMEOUT = 30
+# the downloads of a first start (AI panel, PDF viewer, YAML checker, the window) on a slow line; past this the start goes on
+EXTENSIONS_INSTALL_TIMEOUT = 300
+
+
+# the window extension's id in an install made before the Marketplace listing (same id: app/vscode/start.js)
+RETIRED_EXTENSION_ID = "cez-job-finder.window"
+
+
+def profile_extension_lists() -> list[tuple[list[str], dict[str, Path]]]:
+    """(the `code` profile flags, the extensions its list names) of every named profile (Job Finder's,
+    one the user made) and of the default one."""
+    paths = vscode_paths()
+    named = [p for p in (read_storage(paths) or {}).get("userDataProfiles") or []
+             if isinstance(p, dict) and p.get("name") and p.get("location")]
+    lists = [(["--profile", str(p["name"])], paths.data / "User" / "profiles" / str(p["location"]) / "extensions.json") for p in named]
+    lists.append(([], paths.extensions / "extensions.json"))
+    return [(flags, installed(paths.extensions, listing)) for flags, listing in lists if listing.exists()]
+
+
+def window_extension_holders() -> list[tuple[list[str], str]]:
+    """(profile flags, id) of each profile list that names the window extension, by its id or the retired
+    one. An uninstall call takes one id out of one list (#y)."""
+    import vscode_ext
+    ids = (vscode_ext.extension_id().lower(), RETIRED_EXTENSION_ID)
+    return [(flags, name) for flags, names in profile_extension_lists() for name in ids if name in names]
+
+
+def retired_extension_holders() -> list[tuple[list[str], str]]:
+    """Lists that name the retired id beside the current one. Both register the same commands and pages,
+    so the one that starts second fails (#aa). A list with the retired id alone keeps it: its window needs it."""
+    import vscode_ext
+    try:
+        current = vscode_ext.extension_id().lower()
+    except (OSError, ValueError, KeyError):
+        return []  # manifest unreadable: the window still opens
+    return [(flags, RETIRED_EXTENSION_ID) for flags, names in profile_extension_lists()
+            if RETIRED_EXTENSION_ID in names and current in names]
+
+
+def uninstall_from(holders: list[tuple[list[str], str]]) -> None:
+    """One call for each holder; a call that fails, or a profile name cmd.exe cannot carry, leaves its list
+    as it is - `doctor` names a retired id that stays."""
+    for profile, name in holders:
+        try:
+            command = code_command(["--uninstall-extension", name], profile=profile)
+            if not command:
+                return
+            # no pipes: one stays open in the process that code.cmd starts, and the time limit waits for it
+            subprocess.run(command, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=UNINSTALL_TIMEOUT,
+                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+
+
+def uninstall_window_extension() -> tuple[bool, str]:
+    """The window extension out of each profile that lists it, one call each: a call removes it from
+    one profile only. (ok, plain line) from the lists after the calls; never raises. Scratch run: scratch dirs only."""
+    holders = window_extension_holders()
+    if not holders:
+        return True, f"nothing to remove: the {cfg.NAME} add-on is not in VS Code"
+    uninstall_from(holders)
+    if window_extension_holders():
+        return False, (f"not sure the {cfg.NAME} add-on is removed from VS Code - close VS Code, then run this again, "
+                       "or remove it in VS Code's Extensions list")
+    return True, f"removed: the {cfg.NAME} add-on from VS Code"
+
+
 def missing_extensions(choice: str | None) -> list[tuple[str, str]]:
     """(install arg, plain name) of each one Job Finder's window lacks; read off its list, no code call."""
     import vscode_ext
@@ -1018,11 +1089,16 @@ def missing_extensions(choice: str | None) -> list[tuple[str, str]]:
     if not has_extension(YAML_EXTENSION):
         missing.append((YAML_EXTENSION, "the resume typo checker"))
     try:
-        # other version listed (older or newer) => this release's copy; VS Code refuses an older
-        # one w/o --force yet exits 0 (app/docs/app-window.md #4)
-        if installed_version(vscode_ext.extension_id()) != vscode_ext.manifest()["version"]:
+        if not developer_checkout():
+            # installed folder: by id from the Marketplace, never built; a listed copy of any
+            # version stays, `jobs.py update` moves it on
+            if installed_version(vscode_ext.extension_id()) is None:
+                missing.append((vscode_ext.extension_id(), f"{cfg.NAME}'s window"))
+        # developer checkout: other version listed (older or newer) => this checkout's build; VS Code
+        # refuses an older one w/o --force yet exits 0 (app/docs/app-window.md #4)
+        elif installed_version(vscode_ext.extension_id()) != vscode_ext.manifest()["version"]:
             missing.append((str(vscode_ext.build()), f"{cfg.NAME}'s window"))
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, RuntimeError):
         pass  # can't build it => the window still opens, just w/o it
     return missing
 
@@ -1035,7 +1111,11 @@ def ensure_extensions(choice: str | None, quiet: bool = True) -> bool:
         if not quiet:
             print("Adding " + ", ".join(name for _, name in missing) + "...")
         args = [a for ext, _ in missing for a in ("--install-extension", ext)]
-        ok = code([*args, "--force"], quiet=True) == 0
+        try:
+            ok = code([*args, "--force"], quiet=True, timeout=EXTENSIONS_INSTALL_TIMEOUT) == 0
+        except subprocess.TimeoutExpired:
+            ok = False  # the next start tries again
+    uninstall_from(retired_extension_holders())
     record_window_installed()
     return ok
 
@@ -1120,12 +1200,19 @@ def window_behind(data: Path | None = None, paths: VSCodePaths | None = None) ->
     return bool(running) and running < installed_now
 
 
-def window_update() -> None:
+# `jobs.py window-update` gets it from update.main: this start asked the Marketplace already.
+FETCHED_FLAG = "--fetched"
+
+
+def window_update(fetch: bool = True) -> None:
     """`jobs.py update`, run by the new program: its window extension into the profile now, and
     one plain line when the open window still runs the old one. No profile yet => the next
-    launch makes it + installs there (never into the default profile from here)."""
+    launch makes it + installs there (never into the default profile from here). `fetch` False:
+    this start asked the Marketplace already (update.main), so no second request goes out."""
     if not profile_location() or not code_command([]):
         return
+    if fetch and not developer_checkout():
+        install_newest_window_extension()
     ensure_extensions(chosen_ai())
     if window_behind():
         print(RESTART_LINE)
@@ -1148,7 +1235,6 @@ def window_setup() -> None:
         print(f"VS Code is open, so {cfg.NAME} gets its own space the next time it starts.")
     if not ensure_extensions(chosen_ai(), quiet=False):
         sys.exit("Could not add everything to VS Code.")
-    keep_out_of_sync()
     print("VS Code is ready.")
 
 
@@ -1230,9 +1316,8 @@ def watch_chrome() -> None:
 
 def open_window() -> None:
     if sys.platform == "win32":
-        register_protocol()
+        ensure_toast_wiring()
         ensure_windows_icon()
-        ensure_start_shortcut()
     if sys.platform == "darwin":
         ensure_mac_icon()
     # before VS Code opens => file list shows the private folders even on a brand-new install
@@ -1257,8 +1342,6 @@ def open_window() -> None:
     # before VS Code opens, into its profile once made => the window comes up with the chat panel,
     # the first click on a resume shows the page, a typo in the resume facts is underlined
     ensure_extensions(choice)
-    # our window extension never synced to another computer (the Marketplace has no such id)
-    keep_out_of_sync()
     # before VS Code opens => no Release Notes tab over Today, no usage reports (ours only)
     ensure_quiet_vscode()
     # installs from before the day's later checks get them

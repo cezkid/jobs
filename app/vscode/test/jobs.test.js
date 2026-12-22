@@ -103,7 +103,7 @@ test("nothing to show: the page's empty line + its button, or a plain not-ready 
 // a second click path in extension.js => panel + page drift apart (owner: no new behaviors)
 test("extension runs panel rows and page buttons through the one doAction", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "extension.js"), "utf8");
-  const body = (name) => src.split(`function ${name}(`)[1].split("\n}\n")[0];
+  const body = (name) => src.split(`function ${name}(`)[1].split(/\r?\n}\r?\n/)[0];
   assert.match(body("act"), /return doAction\(root, at, action, \{/);
   assert.match(body("showJobs"), /doAction\(root, at, action, ui\)/);
   // links, files, status + chat words happen only inside doAction; links through openLink alone,

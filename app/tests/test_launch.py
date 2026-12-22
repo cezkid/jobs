@@ -68,7 +68,7 @@ def launch_calls(tmp_path, monkeypatch, running: bool) -> list:
 def ready_after_launch(tmp_path, monkeypatch, running=False, current=True, code=lambda args, quiet=False: 0) -> bool:
     """main() w/ every machine step stubbed; True = the launcher wrote the splash's ready signal."""
     for name in ("ensure_claude_trust", "ensure_chat_sidebar", "ensure_yaml_checker", "ensure_mac_icon",
-                 "ensure_folder_trusted", "ensure_sign_in_sites_trusted", "keep_out_of_sync", "ensure_quiet_vscode",
+                 "ensure_folder_trusted", "ensure_sign_in_sites_trusted", "ensure_quiet_vscode",
                  "ensure_schedule"):
         monkeypatch.setattr(launch, name, lambda: None)
     monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
@@ -698,6 +698,22 @@ def test_windows_shortcut_script_on_a_real_desktop(tmp_path):
     assert other_old == [other, ",0", "1"]
 
 
+def test_desktop_icon_step_makes_the_shortcut_and_says_one_line(tmp_path, monkeypatch, capsys):
+    # setup (app/vscode/install.js) + install-windows.ps1 call this; the script of the window start only repairs
+    monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "scratch"))
+    monkeypatch.setattr(launch.sys, "platform", "win32")
+    ran = []
+    monkeypatch.setattr(launch.autorun, "powershell", lambda script: ran.append(script) or DONE)
+    launch.create_desktop_icon()
+    desk = launch.vscode_paths().desktop
+    assert desk.is_dir() and str(desk) in ran[0] and f"{cfg.NAME}.lnk" in ran[0]
+    assert f"WindowStyle = {shortcut.SHOW_MINIMIZED}" in ran[0] and "WorkingDirectory" in ran[0]
+    assert capsys.readouterr().out == f"The {cfg.NAME} icon is on {desk}.\n"
+    monkeypatch.setattr(launch.autorun, "powershell", lambda script: subprocess.CompletedProcess([], 1, "", ""))
+    with pytest.raises(SystemExit, match="could not put its icon"):
+        launch.create_desktop_icon()
+
+
 def test_scratch_vscode_keeps_every_path_and_call_off_the_owners(tmp_path, monkeypatch):
     # live looks drove the owner's open VS Code and rewrote their Claude trust + Desktop icon
     scratch = tmp_path / "scratch"
@@ -1201,7 +1217,7 @@ def test_one_install_call_for_only_what_the_profile_lacks(tmp_path, monkeypatch,
     record = tmp_path / ".data" / launch.INSTALLED_RECORD
     assert launch.ensure_profile(tmp_path / "jobs", paths)
     calls = []
-    monkeypatch.setattr(launch, "code", lambda args, quiet=False: calls.append(args) or 0)
+    monkeypatch.setattr(launch, "code", lambda args, quiet=False, timeout=None: calls.append(args) or 0)
     assert launch.ensure_extensions(choice)
     assert not record.exists()  # not listed yet => the running window is told nothing
     ours, version = vscode_ext.extension_id(), vscode_ext.manifest()["version"]
@@ -1220,6 +1236,82 @@ def test_one_install_call_for_only_what_the_profile_lacks(tmp_path, monkeypatch,
     assert record.read_text(encoding="utf-8") == f"{version}\n"
     profile_extension(paths, ours, "0.0.1")  # last release's copy => this one, nothing else
     assert launch.ensure_extensions(choice) and calls == [["--install-extension", vsix, "--force"]]
+
+
+def test_installed_folder_names_the_window_extension_by_id_and_never_builds(tmp_path, monkeypatch):
+    # no .git => no vsix to build; the Marketplace copy is the one to install (by_id)
+    paths = profile_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
+    monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
+    assert launch.ensure_profile(tmp_path / "jobs", paths)
+    ours = vscode_ext.extension_id()
+    assert (ours, f"{launch.cfg.NAME}'s window") in launch.missing_extensions(None)
+    assert not (tmp_path / "vsix").exists()
+    profile_extension(paths, ours, "0.0.1")  # any listed version stays: `jobs.py update` moves it on
+    assert ours not in [ext for ext, _ in launch.missing_extensions(None)]
+
+
+def test_developer_checkout_installs_its_built_vsix_not_the_id(tmp_path, monkeypatch):
+    # a checkout's own edits would be replaced by the Marketplace copy (by_id)
+    paths = profile_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
+    monkeypatch.setattr(launch, "developer_checkout", lambda: True)
+    assert launch.ensure_profile(tmp_path / "jobs", paths)
+    args = [ext for ext, _ in launch.missing_extensions(None)]
+    assert str(tmp_path / "vsix") in " ".join(args) and vscode_ext.extension_id() not in args
+
+
+def test_install_by_id_runs_the_newest_install_and_never_raises(monkeypatch):
+    # offline or a slow Marketplace must not stop an update (by_id)
+    import subprocess
+    calls = []
+    monkeypatch.setattr(launch, "code", lambda args, quiet=False, timeout=None: calls.append((args, quiet, timeout)) or 0)
+    assert launch.install_newest_window_extension()
+    assert calls == [(["--install-extension", vscode_ext.extension_id(), "--force"], True, launch.INSTALL_BY_ID_TIMEOUT)]
+    monkeypatch.setattr(launch, "code", lambda args, quiet=False, timeout=None: 1)
+    assert launch.install_newest_window_extension() is False
+
+    def hung(args, quiet=False, timeout=None):
+        raise subprocess.TimeoutExpired("code", timeout)
+    monkeypatch.setattr(launch, "code", hung)
+    assert launch.install_newest_window_extension() is False
+    monkeypatch.setattr(launch, "code", lambda *a, **k: sys.exit("VS Code not found"))
+    assert launch.install_newest_window_extension() is False
+
+
+def test_window_update_installs_by_id_outside_a_checkout_only(monkeypatch):
+    # by_id: the newest Marketplace build first, then the rest as before
+    steps = []
+    monkeypatch.setattr(launch, "profile_location", lambda *a, **k: "x")
+    monkeypatch.setattr(launch, "code_command", lambda args: ["code"])
+    monkeypatch.setattr(launch, "chosen_ai", lambda: None)
+    monkeypatch.setattr(launch, "window_behind", lambda *a, **k: False)
+    monkeypatch.setattr(launch, "install_newest_window_extension", lambda: steps.append("id"))
+    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: steps.append("rest"))
+    monkeypatch.setattr(launch, "developer_checkout", lambda: False)
+    launch.window_update()
+    assert steps == ["id", "rest"]
+    steps.clear()
+    launch.window_update(fetch=False)  # update.main asked the Marketplace in this start already
+    assert steps == ["rest"]
+    steps.clear()
+    monkeypatch.setattr(launch, "developer_checkout", lambda: True)
+    launch.window_update()
+    assert steps == ["rest"]
+
+
+def test_quiet_code_call_holds_no_pipe_so_its_time_limit_holds(monkeypatch):
+    # measured 2026-12-22 on Windows: with pipes, a 2 s limit returned after 8.1 s, because the
+    # process that code.cmd starts keeps the pipes open after cmd.exe is killed
+    import subprocess
+    seen = {}
+    monkeypatch.setattr(launch, "code_command", lambda args: ["code", *args])
+    monkeypatch.setattr(launch.subprocess, "run", lambda command, **kw: seen.update(kw) or type("R", (), {"returncode": 0}))
+    assert launch.code(["--version"], quiet=True, timeout=5) == 0
+    assert seen["stdout"] is subprocess.DEVNULL and seen["stderr"] is subprocess.DEVNULL
+    assert "capture_output" not in seen and seen["timeout"] == 5
+    launch.code(["--version"])
+    assert seen["stdout"] is None and seen["stderr"] is None
 
 
 def test_users_own_pdf_viewer_in_the_profile_kept(tmp_path, monkeypatch):
@@ -1265,7 +1357,38 @@ def test_code_calls_built_in_one_place():
                 if callee == "shutil.which" and ast.unparse(call.args[0]) in ("'code'", '"code"'):
                     sites.setdefault(name, set()).add(f"which:{func.name}")
     assert sites == {"jobs.py": {"open_for_user"},
-                     "launch.py": {"which:code_command", "code", "ensure_extensions", "open_window", "window_update"}}
+                     "launch.py": {"which:code_command", "code", "uninstall_from",
+                                   "ensure_extensions", "install_newest_window_extension", "open_window",
+                                   "window_update"}}
+
+
+def as_cmd(monkeypatch):
+    monkeypatch.setattr(launch.sys, "platform", "win32")
+    monkeypatch.setenv("ComSpec", "C:/W/cmd.exe")
+    monkeypatch.setenv("JOBS_TEST_SET", "x")
+    monkeypatch.setattr(launch.subprocess, "CREATE_NO_WINDOW", 0, raising=False)
+
+
+def test_a_cmd_start_quotes_every_part(monkeypatch):
+    # code.cmd runs through cmd.exe: a profile `R&D` unquoted ran `code --profile R`, then the program `D`
+    as_cmd(monkeypatch)
+    line = launch.cmd_line(["C:/VS Code/bin/code.cmd", "--profile", "R&D", "--uninstall-extension", "a.b"])
+    assert line == '"C:/W/cmd.exe" /d /s /c ""C:/VS Code/bin/code.cmd" "--profile" "R&D" "--uninstall-extension" "a.b""'
+    assert launch.cmd_line(["C:/VS Code/Code.exe", "R&D"]) == ["C:/VS Code/Code.exe", "R&D"]  # no cmd.exe: Python's own quoting
+    # a lone % and a pair that names no variable stay as they are in cmd.exe: a job folder "50% travel - 100% remote" opens
+    assert "50% travel - 100% remote" in launch.cmd_line(["code.cmd", "50% travel - 100% remote"])
+
+
+@pytest.mark.parametrize("part", ['say "hi"', "a\nb", "C:\\", "%JOBS_TEST_SET%", "x%jobs_test_set:~0,1%", "%CD%", "50%JOBS_TEST_SET%"])
+def test_a_cmd_start_refuses_what_quotes_cannot_carry(monkeypatch, part):
+    as_cmd(monkeypatch)
+    with pytest.raises(ValueError):
+        launch.cmd_line(["code.cmd", "--profile", part])
+
+
+def test_a_cmd_start_is_only_for_windows(monkeypatch):
+    monkeypatch.setattr(launch.sys, "platform", "darwin")
+    assert launch.cmd_line(["/bin/code.cmd", 'a"b&c']) == ["/bin/code.cmd", 'a"b&c']
 
 
 def test_window_setup_says_what_it_does_and_falls_back_while_vscode_runs(tmp_path, monkeypatch, capsys):
@@ -1273,6 +1396,7 @@ def test_window_setup_says_what_it_does_and_falls_back_while_vscode_runs(tmp_pat
     import vscode_ext
     paths = profile_paths(tmp_path, monkeypatch)
     monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
+    monkeypatch.setattr(vscode_ext, "program_files", lambda: {})  # subprocess.run is stubbed below: no git archive
     monkeypatch.setattr(launch.cfg, "ensure_private_dirs", lambda: None)
     monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
     monkeypatch.setattr(launch, "vscode_running", lambda paths=None: True)
@@ -1375,48 +1499,8 @@ def test_running_vscode_profile_state_untouched(tmp_path, monkeypatch):
     assert launch.ensure_profile(tmp_path / "jobs", paths)
     (paths.data / "code.lock").write_text(str(launch.os.getpid()), encoding="utf-8")
     launch.migrate_profile(paths, marker)
-    launch.keep_out_of_sync(paths)
     assert not marker.exists() and not (paths.data / "User" / "profiles" / "cez-job-finder" / "globalStorage").exists()
     assert not paths.settings.exists()
-
-
-def test_window_extension_kept_out_of_settings_sync(tmp_path, monkeypatch):
-    # synced, another computer asks the Marketplace for an id that isn't there (or someone else's)
-    import vscode_ext
-    paths = profile_paths(tmp_path, monkeypatch)
-    ours = vscode_ext.extension_id()
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    profile_extension(paths, launch.PDF_EXTENSION)
-    profile_extension(paths, ours)
-    listing = paths.data / "User" / "profiles" / "cez-job-finder" / "extensions.json"
-    entries = json.loads(listing.read_text(encoding="utf-8"))
-    entries[-1]["metadata"] = {"source": "vsix", "pinned": True, "isMachineScoped": False}
-    listing.write_text(json.dumps(entries), encoding="utf-8")
-    paths.settings.write_text('{"editor.tabSize": 8}', encoding="utf-8")
-    launch.keep_out_of_sync(paths)  # sync off: their settings file untouched
-    entries = {e["identifier"]["id"]: e for e in json.loads(listing.read_text(encoding="utf-8"))}
-    assert entries[ours]["metadata"] == {"source": "vsix", "pinned": True, "isMachineScoped": True}
-    assert "metadata" not in entries[launch.PDF_EXTENSION]
-    assert paths.settings.read_text(encoding="utf-8") == '{"editor.tabSize": 8}'
-    state_db(paths.global_storage / "state.vscdb", [("sync.enable", "true")])
-    launch.keep_out_of_sync(paths)
-    launch.keep_out_of_sync(paths)  # once only
-    assert launch.settings_values(paths.settings.read_text(encoding="utf-8")) == {
-        "editor.tabSize": 8, launch.SYNC_IGNORED: [ours]}
-
-
-def test_sync_ignore_list_edited_in_place():
-    # rewriting the settings file as JSON drops every comment the user wrote in it
-    text = '{\n  // keep\n  "settingsSync.ignoredExtensions": [\n    "a.b", // theirs\n  ],\n}\n'
-    out = launch.add_to_list_setting(text, launch.SYNC_IGNORED, "cez-job-finder.window")
-    assert out == text.replace('[\n', '["cez-job-finder.window", \n', 1)
-    assert launch.settings_values(out)[launch.SYNC_IGNORED] == ["cez-job-finder.window", "a.b"]
-    assert launch.add_to_list_setting(out, launch.SYNC_IGNORED, "CEZ-Job-Finder.window") == out
-    empty = '{"settingsSync.ignoredExtensions": []}'
-    assert launch.add_to_list_setting(empty, launch.SYNC_IGNORED, "x.y") == '{"settingsSync.ignoredExtensions": ["x.y"]}'
-    commented = '{\n  // "settingsSync.ignoredExtensions": ["old"]\n}'
-    assert launch.settings_values(launch.add_to_list_setting(commented, launch.SYNC_IGNORED, "x.y")) == {
-        launch.SYNC_IGNORED: ["x.y"]}
 
 
 def test_ai_found_from_its_extension_is_written_down(tmp_path, monkeypatch):
@@ -1592,6 +1676,20 @@ def test_start_shortcut_written_once_and_rewritten_when_moved(tmp_path, monkeypa
     link.write_bytes(b"old")
     launch.ensure_start_shortcut(link)
     assert shortcut.parse(link.read_bytes())["app_id"] == notify.APP_ID
+
+
+def test_scratch_run_leaves_the_owners_toast_click_and_start_menu_entry(tmp_path, monkeypatch):
+    # Windows holds one of each for a user. A scratch launch that writes them aims the owner's
+    # morning toast and Start Menu entry at the scratch copy.
+    wired = []
+    monkeypatch.setattr(launch, "register_protocol", lambda: wired.append("protocol"))
+    monkeypatch.setattr(launch, "ensure_start_shortcut", lambda: wired.append("start menu"))
+    monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "scratch"))
+    launch.ensure_toast_wiring()
+    assert wired == []
+    monkeypatch.delenv(launch.SCRATCH_ENV)
+    launch.ensure_toast_wiring()
+    assert wired == ["protocol", "start menu"]
 
 
 def test_toast_uses_our_name_only_when_shortcut_exists(tmp_path):
@@ -1774,3 +1872,222 @@ def test_window_start_and_job_check_give_a_windowless_chrome_its_watcher(monkeyp
     launch.watch_chrome()
     assert "watch_chrome()" in inspect.getsource(launch.open_window)
     assert "launch.watch_chrome()" in inspect.getsource(daily.main)
+
+
+class FakeUninstall:
+    """Stands in for `code --uninstall-extension`: a call that works takes the name out of its
+    profile's extension list, as VS Code does; a call given an Exception raises it."""
+
+    def __init__(self, monkeypatch, paths, fails=()):
+        self.calls, self.paths, self.fails = [], paths, dict(fails)
+        monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
+        monkeypatch.setattr(launch.subprocess, "run", self)
+
+    def __call__(self, command, **kw):
+        self.calls.append((command, kw))
+        own = "--profile" in command
+        answer = self.fails.get(own)
+        if isinstance(answer, Exception):
+            raise answer
+        if answer is None:
+            listing(self.paths, own).write_text("[]", encoding="utf-8")
+        return type("R", (), {"returncode": answer or 0})
+
+
+def listing(paths, own):
+    return paths.data / "User" / "profiles" / "cez-job-finder" / "extensions.json" if own else paths.extensions / "extensions.json"
+
+
+def uninstall_setup(tmp_path, monkeypatch, with_profile=True, listed=(True, False)):
+    """`listed`: which of these two extension lists name the window extension (True = Job Finder's profile, False = the
+    default one). A test of another named profile writes that profile's list itself."""
+    paths = profile_paths(tmp_path, monkeypatch)
+    if with_profile:
+        write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
+    name = vscode_ext.extension_id()
+    for own in (True, False) if with_profile else (False,):
+        entries = [{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}] if own in listed else []
+        listing(paths, own).parent.mkdir(parents=True, exist_ok=True)
+        listing(paths, own).write_text(json.dumps(entries), encoding="utf-8")
+    return paths
+
+
+def test_uninstall_window_extension_calls_both_profiles_and_says_removed(tmp_path, monkeypatch):
+    # a call w/o --profile reaches the default profile only, one with it Job Finder's only (app-window.md #y)
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch))
+    assert launch.uninstall_window_extension() == (True, f"removed: the {cfg.NAME} add-on from VS Code")
+    extension = vscode_ext.extension_id()
+    first, second = (c for c, _ in fake.calls)
+    assert first[-4:] == ["--profile", cfg.NAME, "--uninstall-extension", extension]
+    assert second[-2:] == ["--uninstall-extension", extension]
+    assert "--profile" not in fake.calls[1][0]
+    assert all(kw["timeout"] == launch.UNINSTALL_TIMEOUT for _, kw in fake.calls)
+
+
+def test_uninstall_window_extension_holds_no_pipe_so_the_time_limit_holds(tmp_path, monkeypatch):
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch))
+    launch.uninstall_window_extension()
+    for _, kw in fake.calls:
+        assert kw["stdout"] == kw["stderr"] == subprocess.DEVNULL
+        assert not kw.get("capture_output") and not kw.get("text")
+
+
+def test_uninstall_window_extension_calls_only_a_profile_that_lists_it(tmp_path, monkeypatch):
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch, listed=(False,)))
+    assert launch.uninstall_window_extension()[0] is True
+    assert len(fake.calls) == 1 and "--profile" not in fake.calls[0][0]
+
+
+def test_uninstall_window_extension_reaches_a_profile_the_user_made(tmp_path, monkeypatch):
+    paths = uninstall_setup(tmp_path, monkeypatch, listed=())
+    write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME},
+                                               {"location": "abc123", "name": "Work"}]})
+    name = vscode_ext.extension_id()
+    theirs = paths.data / "User" / "profiles" / "abc123" / "extensions.json"
+    theirs.parent.mkdir(parents=True)
+    theirs.write_text(json.dumps([{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}]), encoding="utf-8")
+    calls = []
+
+    def run(command, **kw):
+        calls.append(command)
+        theirs.write_text("[]", encoding="utf-8")
+        return type("R", (), {"returncode": 0})
+
+    monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
+    monkeypatch.setattr(launch.subprocess, "run", run)
+    assert launch.uninstall_window_extension() == (True, f"removed: the {cfg.NAME} add-on from VS Code")
+    assert len(calls) == 1 and calls[0][-4:] == ["--profile", "Work", "--uninstall-extension", name]
+
+
+def test_uninstall_window_extension_without_a_made_profile_calls_the_default_only(tmp_path, monkeypatch):
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch, with_profile=False))
+    assert launch.uninstall_window_extension()[0] is True
+    assert len(fake.calls) == 1 and "--profile" not in fake.calls[0][0]
+
+
+def test_uninstall_window_extension_absent_is_nothing_to_remove_and_runs_nothing(tmp_path, monkeypatch):
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch, listed=()))
+    assert launch.uninstall_window_extension() == (True, f"nothing to remove: the {cfg.NAME} add-on is not in VS Code")
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize("answer", [1, subprocess.TimeoutExpired("code", 1), OSError("no")])
+def test_uninstall_window_extension_never_claims_a_removal_that_failed(tmp_path, monkeypatch, answer):
+    # the result comes from the lists after the calls, not from an exit code or from words VS Code prints
+    FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch), fails={True: answer})
+    ok, line = launch.uninstall_window_extension()
+    assert ok is False and line.startswith("not sure the CEZ Job Finder add-on is removed")
+
+
+def test_uninstall_window_extension_listed_but_no_code_command_never_says_removed(tmp_path, monkeypatch):
+    uninstall_setup(tmp_path, monkeypatch)
+    monkeypatch.setattr(launch.shutil, "which", lambda name: None)
+    monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: 1 / 0)
+    ok, line = launch.uninstall_window_extension()
+    assert ok is False and "Extensions list" in line
+
+
+def test_uninstall_window_extension_scratch_run_touches_only_the_scratch_folders(tmp_path, monkeypatch):
+    paths = uninstall_setup(tmp_path, monkeypatch)
+    fake = FakeUninstall(monkeypatch, paths)
+    launch.uninstall_window_extension()
+    for command, _ in fake.calls:
+        assert command[1:7] == ["--user-data-dir", str(paths.data), "--extensions-dir", str(paths.extensions),
+                                "--shared-data-dir", str(paths.shared)]
+
+
+def test_uninstall_remove_extension_command_prints_the_line_and_exits_by_it(tmp_path, monkeypatch, capsys):
+    jobs, _ = link_setup(tmp_path, monkeypatch)
+    for ok, code_ in ((True, 0), (False, 1)):
+        monkeypatch.setattr(launch, "uninstall_window_extension", lambda ok=ok: (ok, "plain line"))
+        monkeypatch.setattr(jobs.sys, "argv", ["jobs.py", "remove-extension"])
+        with pytest.raises(SystemExit) as stop:
+            jobs.main()
+        assert stop.value.code == code_ and capsys.readouterr().out == "plain line\n"
+
+
+def retired_setup(tmp_path, monkeypatch, own, default):
+    """Job Finder's profile list and the default list, each w/ the ids given."""
+    paths = profile_paths(tmp_path, monkeypatch)
+    write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
+    for is_own, ids in ((True, own), (False, default)):
+        listing(paths, is_own).parent.mkdir(parents=True, exist_ok=True)
+        listing(paths, is_own).write_text(json.dumps([{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}
+                                                       for name in ids]), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
+    monkeypatch.setattr(launch.subprocess, "run", lambda command, **kw: calls.append(command) or type("R", (), {"returncode": 0}))
+    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [])
+    monkeypatch.setattr(launch, "record_window_installed", lambda: None)
+    return calls
+
+
+def test_the_window_extension_has_the_marketplace_id():
+    # the publisher `cez` and the name `job-finder` cannot change after the first publish
+    assert vscode_ext.extension_id() == "cez.job-finder" != launch.RETIRED_EXTENSION_ID
+
+
+def test_retired_add_on_leaves_a_profile_that_lists_the_current_one(tmp_path, monkeypatch):
+    # both in one window: the second fails to start, "command already registered" (app-window.md #aa)
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    assert launch.ensure_extensions(None) is True
+    assert [c[-4:] for c in calls] == [["--profile", cfg.NAME, "--uninstall-extension", retired]]
+
+
+def test_retired_add_on_leaves_only_after_the_install_that_adds_the_current_one(tmp_path, monkeypatch):
+    # uninstall first => the install then fails (offline) and the window has no add-on at all
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired], default=[])
+    paths = launch.vscode_paths()
+    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [(current, "the window")])
+
+    def install(args, quiet=False, timeout=None):
+        calls.append(["install", *args])
+        listing(paths, True).write_text(json.dumps([{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}
+                                                    for name in (retired, current)]), encoding="utf-8")
+        return 0
+    monkeypatch.setattr(launch, "code", install)
+    assert launch.ensure_extensions(None) is True
+    assert [c[0] if c[0] == "install" else c[-2] for c in calls] == ["install", "--uninstall-extension"]
+
+
+def test_a_profile_name_cmd_cannot_carry_is_left_alone(tmp_path, monkeypatch):
+    # no call at all for it; the other holders still get theirs, and doctor names the id that stays
+    retired = launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[], default=[])
+    as_cmd(monkeypatch)
+    monkeypatch.setattr(launch.shutil, "which", lambda name: "C:/VS/bin/code.cmd")
+    launch.uninstall_from([(["--profile", 'my "own"'], retired), (["--profile", "R&D"], retired)])
+    assert len(calls) == 1 and calls[0].endswith('"--profile" "R&D" "--uninstall-extension" "cez-job-finder.window""')
+
+
+def test_an_install_that_never_ends_does_not_hold_the_start(tmp_path, monkeypatch):
+    retired_setup(tmp_path, monkeypatch, own=[], default=[])
+    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [("some.extension", "it")])
+    seen = {}
+
+    def never_ends(args, quiet=False, timeout=None):
+        seen["timeout"] = timeout
+        raise launch.subprocess.TimeoutExpired("code", timeout)
+    monkeypatch.setattr(launch, "code", never_ends)
+    assert launch.ensure_extensions(None) is False and seen["timeout"] == launch.EXTENSIONS_INSTALL_TIMEOUT
+
+
+def test_retired_add_on_stays_where_the_current_one_is_absent(tmp_path, monkeypatch):
+    # an install by id that did not land (offline, no listing) leaves the window its only add-on
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired], default=[retired])
+    assert launch.ensure_extensions(None) is True
+    assert calls == []
+    calls = retired_setup(tmp_path, monkeypatch, own=[current], default=[retired])
+    launch.ensure_extensions(None)
+    assert calls == []
+
+
+def test_uninstall_window_extension_takes_out_the_retired_id_too(tmp_path, monkeypatch):
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[current], default=[retired])
+    launch.uninstall_window_extension()
+    assert calls[0][-4:] == ["--profile", cfg.NAME, "--uninstall-extension", current]
+    assert calls[1][-2:] == ["--uninstall-extension", retired] and "--profile" not in calls[1]

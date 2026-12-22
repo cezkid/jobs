@@ -1,22 +1,21 @@
-import io
-import subprocess
-import zipfile
+import errno
+import shutil
 from pathlib import Path
 
-import httpx
 import pytest
 
 import update
 
-ROOT = Path(__file__).resolve().parents[2]
-
-
-def archive(files: dict[str, str]) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        for name, text in files.items():
-            z.writestr(f"jobs-main/{name}", text)
-    return buf.getvalue()
+def extension(root, monkeypatch, files: dict[str, str], fetched=True):
+    """A fake installed extension folder (beside root) holding `files` as its program/; update finds it by id."""
+    folder = root.with_name(root.name + "-ext")
+    shutil.rmtree(folder, ignore_errors=True)
+    (folder / "program").mkdir(parents=True)
+    for name, text in files.items():
+        write(folder / "program" / name, text)
+    monkeypatch.setattr(update.launch, "installed", lambda: {update.vscode_ext.extension_id().lower(): folder})
+    monkeypatch.setattr(update.launch, "install_newest_window_extension", lambda: fetched)
+    return folder
 
 
 def write(path, text="x"):
@@ -24,14 +23,13 @@ def write(path, text="x"):
     path.write_text(text, encoding="utf-8")
 
 
-def test_zip_replaces_program_keeps_private_folders(tmp_path, monkeypatch):
+def test_installed_extension_program_replaces_program_keeps_private_folders(tmp_path, monkeypatch):
     write(tmp_path / "app" / "gone.py")
     write(tmp_path / "README.md", "old")
     write(tmp_path / "My Settings" / "Search settings.yml", "mine")
     write(tmp_path / "My Resume" / "Resume details.yml", "mine")
     write(tmp_path / ".data" / "jobs.db", "mine")
-    new = archive({"app/jobs.py": "new", "README.md": "new", "My Settings/Search settings.yml": "theirs"})
-    monkeypatch.setattr(update, "download", lambda: new)
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new", "My Settings/Search settings.yml": "theirs"})
 
     assert update.update(tmp_path) == "Up to date."
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
@@ -40,16 +38,13 @@ def test_zip_replaces_program_keeps_private_folders(tmp_path, monkeypatch):
     assert (tmp_path / "My Settings" / "Search settings.yml").read_text(encoding="utf-8") == "mine"
     assert (tmp_path / "My Resume" / "Resume details.yml").read_text(encoding="utf-8") == "mine"
     assert (tmp_path / ".data" / "jobs.db").read_text(encoding="utf-8") == "mine"
-    assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["jobs.db", "program-files.json"]
+    assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["jobs.db", "program-digest", "program-files.json"]
 
 
-def test_offline_leaves_old_copy(tmp_path, monkeypatch):
+def test_offline_without_installed_extension_leaves_old_copy(tmp_path, monkeypatch):
     write(tmp_path / "app" / "jobs.py", "old")
 
-    def offline():
-        raise httpx.ConnectError("no network")
-
-    monkeypatch.setattr(update, "download", offline)
+    extension(tmp_path, monkeypatch, {}, fetched=False).joinpath("program").rmdir()
     assert update.update(tmp_path) == update.OFFLINE
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
 
@@ -58,7 +53,7 @@ def test_git_checkout_pulls_instead(tmp_path, monkeypatch):
     (tmp_path / ".git").mkdir()
     calls = []
     monkeypatch.setattr(update.subprocess, "run", lambda args, check: calls.append(args) or type("R", (), {"returncode": 0}))
-    monkeypatch.setattr(update, "download", lambda: (_ for _ in ()).throw(AssertionError("no zip for git checkout")))
+    monkeypatch.setattr(update.launch, "install_newest_window_extension", lambda: (_ for _ in ()).throw(AssertionError("no install for git checkout")))
     assert update.update(tmp_path) == "Up to date."
     assert calls == [["git", "-C", str(tmp_path), "pull", "--ff-only", "-q"]]
 
@@ -66,8 +61,7 @@ def test_git_checkout_pulls_instead(tmp_path, monkeypatch):
 def test_claude_dont_ask_again_answers_survive_update(tmp_path, monkeypatch):
     write(tmp_path / ".claude" / "settings.json", "old")
     write(tmp_path / ".claude" / "settings.local.json", "mine")
-    new = archive({".claude/settings.json": "new", "app/jobs.py": "new"})
-    monkeypatch.setattr(update, "download", lambda: new)
+    extension(tmp_path, monkeypatch, {".claude/settings.json": "new", "app/jobs.py": "new"})
 
     assert update.update(tmp_path) == "Up to date."
     assert (tmp_path / ".claude" / "settings.json").read_text(encoding="utf-8") == "new"
@@ -79,8 +73,7 @@ def test_folder_in_use_leaves_whole_old_copy(tmp_path, monkeypatch):
     write(tmp_path / "README.md", "old")
     write(tmp_path / "app" / "jobs.py", "old")
     write(tmp_path / "docs" / "index.html", "old")
-    new = archive({"README.md": "new", "app/jobs.py": "new", "brand-new.md": "new", "docs/index.html": "new"})
-    monkeypatch.setattr(update, "download", lambda: new)
+    extension(tmp_path, monkeypatch, {"README.md": "new", "app/jobs.py": "new", "brand-new.md": "new", "docs/index.html": "new"})
     rename = update.Path.rename
 
     def locked(self, target):
@@ -98,41 +91,56 @@ def test_folder_in_use_leaves_whole_old_copy(tmp_path, monkeypatch):
 def test_vscode_settings_survive_update(tmp_path, monkeypatch):
     # gone from an open window => VS Code's own chat back over Claude/ChatGPT, or Copilot shut mid-chat
     write(tmp_path / ".vscode" / "settings.json", "mine")
-    monkeypatch.setattr(update, "download", lambda: archive({"app/jobs.py": "new"}))
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
     assert update.update(tmp_path) == "Up to date."
     assert (tmp_path / ".vscode" / "settings.json").read_text(encoding="utf-8") == "mine"
-    monkeypatch.setattr(update, "download", lambda: archive({".vscode/extensions.json": "new", "app/jobs.py": "new"}))
+    extension(tmp_path, monkeypatch, {".vscode/extensions.json": "new", "app/jobs.py": "new"})
     assert update.update(tmp_path) == "Up to date."
     assert (tmp_path / ".vscode" / "settings.json").read_text(encoding="utf-8") == "mine"
     assert Path(".vscode") / "settings.json" in update.KEEP
 
 
-def test_empty_docs_entry_clears_stale_site_copy(tmp_path, monkeypatch):
-    # docs/** export-ignore leaves only an empty jobs-main/docs/ entry => stale site copy goes
-    write(tmp_path / "docs" / "index.html", "old site")
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("jobs-main/app/jobs.py", "new")
-        z.writestr("jobs-main/docs/", "")
-    monkeypatch.setattr(update, "download", lambda: buf.getvalue())
-
-    assert update.update(tmp_path) == "Up to date."
-    assert (tmp_path / "docs").is_dir()
-    assert list((tmp_path / "docs").iterdir()) == []
-
-
-@pytest.mark.skipif(not (ROOT / ".git").exists(), reason="installed copy: no git")
-def test_download_leaves_site_out_keeps_program_docs():
-    out = subprocess.run(
-        ["git", "-C", str(ROOT), "archive", "--worktree-attributes", "--format=zip", "--prefix=jobs-main/", "HEAD"],
-        capture_output=True, check=True,
-    ).stdout
-    names = zipfile.ZipFile(io.BytesIO(out)).namelist()
-    assert [n for n in names if n.startswith("jobs-main/docs/")] == ["jobs-main/docs/"]
-    assert "jobs-main/app/docs/site.md" in names
+def test_os_litter_in_the_installed_extension_never_changes_the_recorded_digest(tmp_path, monkeypatch):
+    # recorded != the digest the build wrote => the window runs the update at each start, for good
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new"})
+    as_built = update.vscode_ext.program_digest(update.shipped(folder / "program"))
+    for litter in (".DS_Store", "app/Thumbs.db", "app/desktop.ini"):
+        write(folder / "program" / litter, "litter")
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert (tmp_path / update.DIGEST).read_text(encoding="utf-8") == as_built
+    # a folder that lost a program file is another program: it never counts as the built one
+    (folder / "program" / "README.md").unlink()
+    assert update.vscode_ext.program_digest(update.shipped(folder / "program")) != as_built
 
 
-@pytest.mark.parametrize("said, runs_new", [(update.UP_TO_DATE, True), (update.OFFLINE, False), (update.IN_USE, False)])
+def test_update_passes_on_the_line_of_a_disk_that_refuses_the_lock(tmp_path, monkeypatch):
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+
+    def refuse(fd):
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(update.locks, "_try_lock", refuse)
+    assert "No locks available" in update.update(tmp_path)
+
+
+def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path, monkeypatch):
+    # The start script and an open window can both run the update. A swap that runs beside
+    # another one can lose program folders.
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    write(tmp_path / "app" / "jobs.py", "old")
+    monkeypatch.setattr(update, "SWAP_LOCK_WAIT_S", 0)
+    with update.locks.held(tmp_path / update.SWAP_LOCK, "busy"):
+        assert update.update(tmp_path) == update.BUSY
+        assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    # a lock file that a killed update left holds nothing: the next update goes ahead at once
+    write(tmp_path / update.SWAP_LOCK, "")
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
+    assert not (tmp_path / update.SWAP_LOCK).exists()
+
+
+@pytest.mark.parametrize("said, runs_new", [(update.UP_TO_DATE, True), (update.OFFLINE, False), (update.IN_USE, False),
+                                            (update.BUSY, False)])
 def test_update_hands_the_window_extension_to_the_new_program(monkeypatch, capsys, said, runs_new):
     # owner 2026-10-05: update shipped a new window extension, the window never got it until the
     # next cold launch. The NEW program installs it (this process still holds the old modules)
@@ -141,23 +149,27 @@ def test_update_hands_the_window_extension_to_the_new_program(monkeypatch, capsy
     monkeypatch.setattr(update.subprocess, "run", lambda args, check: calls.append(args))
     update.main()
     assert capsys.readouterr().out == f"{said}\n"
-    assert calls == ([[update.sys.executable, str(update.cfg.ROOT / "app" / "jobs.py"), "window-update"]] if runs_new else [])
+    # the flag: this start asked the Marketplace already, the new program must not ask again
+    assert calls == ([[update.sys.executable, str(update.cfg.ROOT / "app" / "jobs.py"), "window-update",
+                       update.launch.FETCHED_FLAG]] if runs_new else [])
 
 
 def test_update_skips_when_it_would_wipe_an_edit_made_here(tmp_path, monkeypatch):
     # 2026-10-29: a feature built + tested in an install vanished at the next start
-    monkeypatch.setattr(update, "download", lambda: archive({"app/jobs.py": "v1", "app/today.js": "v1", "README.md": "v1"}))
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "v1", "app/today.js": "v1", "README.md": "v1"})
     assert update.update(tmp_path) == update.UP_TO_DATE
     write(tmp_path / "app" / "today.js", "edited here")
     write(tmp_path / "app" / "__pycache__" / "x.pyc", "runtime")
-    monkeypatch.setattr(update, "download", lambda: archive({"app/jobs.py": "v2", "app/today.js": "v2", "README.md": "v2"}))
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "v2", "app/today.js": "v2", "README.md": "v2"})
     said = update.update(tmp_path)
     assert said.startswith("Update skipped: 1 program file changed on this computer would be replaced (app/today.js).")
     assert (tmp_path / "app" / "today.js").read_text(encoding="utf-8") == "edited here"
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "v1"
-    assert (tmp_path / update.SKIPPED).read_text(encoding="utf-8") == "app/today.js\n"
+    held_back = update.vscode_ext.program_digest(update.shipped(tmp_path.with_name(tmp_path.name + "-ext") / "program"))
+    assert (tmp_path / update.SKIPPED).read_text(encoding="utf-8").splitlines() == [f"digest: {held_back}", "app/today.js"]
+    assert update.kept_files(tmp_path / update.SKIPPED) == ["app/today.js"]
     # the edit merged upstream => the new copy carries it as it is here: update goes ahead
-    monkeypatch.setattr(update, "download", lambda: archive({"app/jobs.py": "v3", "app/today.js": "edited here", "README.md": "v3"}))
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "v3", "app/today.js": "edited here", "README.md": "v3"})
     assert update.update(tmp_path) == update.UP_TO_DATE
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "v3"
     assert not (tmp_path / update.SKIPPED).exists()
@@ -166,15 +178,55 @@ def test_update_skips_when_it_would_wipe_an_edit_made_here(tmp_path, monkeypatch
 def test_no_record_yet_updates_as_before(tmp_path, monkeypatch):
     # installs from before this check have no record: nothing known to keep, never stuck
     write(tmp_path / "app" / "today.js", "who knows")
-    monkeypatch.setattr(update, "download", lambda: archive({"app/today.js": "v2"}))
+    extension(tmp_path, monkeypatch, {"app/today.js": "v2"})
     assert update.update(tmp_path) == update.UP_TO_DATE
     assert (tmp_path / "app" / "today.js").read_text(encoding="utf-8") == "v2"
     assert (tmp_path / update.RECORD).is_file()
 
 
 def test_kept_settings_files_never_count_as_edits(tmp_path, monkeypatch):
-    monkeypatch.setattr(update, "download", lambda: archive({".claude/settings.json": "{}", "app/jobs.py": "v1"}))
+    extension(tmp_path, monkeypatch, {".claude/settings.json": "{}", "app/jobs.py": "v1"})
     assert update.update(tmp_path) == update.UP_TO_DATE
     write(tmp_path / ".claude" / "settings.local.json", "mine")
-    monkeypatch.setattr(update, "download", lambda: archive({".claude/settings.json": "{}", "app/jobs.py": "v2"}))
+    extension(tmp_path, monkeypatch, {".claude/settings.json": "{}", "app/jobs.py": "v2"})
     assert update.update(tmp_path) == update.UP_TO_DATE
+
+
+def test_installed_extension_program_lands_in_root(tmp_path, monkeypatch):
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "app/vscode/package.json": "{}"})
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
+    assert (tmp_path / "app" / "vscode" / "package.json").is_file()
+
+
+def test_installed_extension_folder_is_whole_after_swap(tmp_path, monkeypatch):
+    write(tmp_path / "app" / "jobs.py", "old")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new", "docs/a.html": "new"})
+    write(folder / "package.json", "{}")
+    before = sorted((p.relative_to(folder).as_posix(), p.read_bytes()) for p in folder.rglob("*") if p.is_file())
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert before == sorted((p.relative_to(folder).as_posix(), p.read_bytes()) for p in folder.rglob("*") if p.is_file())
+    assert (folder / "program" / "app").is_dir()
+
+
+def test_installed_extension_install_failure_starts_with_old_program(tmp_path, monkeypatch):
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "v1"})
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "v1"}, fetched=False)
+    assert update.update(tmp_path) == update.OFFLINE
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "v1"
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "v2"}, fetched=False)
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "v2"
+
+
+def test_installed_extension_equal_content_swaps_nothing(tmp_path, monkeypatch):
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "v1", "README.md": "v1"})
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert update.swap_in(update.launch.installed()[update.vscode_ext.extension_id().lower()] / "program", tmp_path) is False
+    renamed = []
+    rename = update.Path.rename
+    monkeypatch.setattr(update.Path, "rename", lambda self, target: renamed.append(self) or rename(self, target))
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert renamed == []
+    assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["program-digest", "program-files.json"]

@@ -1,7 +1,9 @@
+import hashlib
 import io
 import json
 import re
 import shutil
+import struct
 import subprocess
 import zipfile
 from pathlib import Path
@@ -14,44 +16,20 @@ import vscode_ext
 NS = {"v": "http://schemas.microsoft.com/developer/vsx-schema/2011"}
 
 
-def test_changed_extension_content_carries_a_new_version():
-    # same version, new content => VS Code keeps the old build on an update, exit 0, no word said
-    last_version, last_hash = vscode_ext.releases()[-1]
-    assert vscode_ext.content_hash() == last_hash, (
-        "app/vscode changed: bump version in package.json + append '<version> "
-        f"{vscode_ext.content_hash()}' to releases.txt")
-    assert vscode_ext.manifest()["version"] == last_version
-
-
-def test_extension_versions_only_go_up():
-    # an older version is refused on install (exit 0 anyway) => user keeps the stale build
-    versions = [tuple(int(n) for n in v.split(".")) for v, _ in vscode_ext.releases()]
-    assert versions == sorted(set(versions))
-    hashes = [h for _, h in vscode_ext.releases()]
-    assert len(hashes) == len(set(hashes))
-
-
-def test_released_extension_lines_never_rewritten():
-    # rewriting a past line's hash would let content change under a version already shipped
-    shown = subprocess.run(["git", "show", f"HEAD:app/vscode/{vscode_ext.RELEASES.name}"],
-                           cwd=vscode_ext.cfg.ROOT, capture_output=True, text=True)
-    if shown.returncode:
-        return  # not committed yet, or no git (zip install)
-    committed = [tuple(l.split()) for l in shown.stdout.splitlines() if l.strip() and not l.startswith("#")]
-    assert vscode_ext.releases()[:len(committed)] == committed
-
-
 def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     # malformed vsix => install fails at launch and the window opens without its start page
     path = vscode_ext.build(tmp_path)
     pkg = vscode_ext.manifest()
-    assert path.name == f"cez-job-finder.window-{pkg['version']}.vsix"
+    assert path.name == f"cez.job-finder-{pkg['version']}.vsix"
     with zipfile.ZipFile(path) as z:
-        assert sorted(z.namelist()) == ["[Content_Types].xml", "extension.vsixmanifest", "extension/extension.js", "extension/jobs.js",
-                                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
-                                        "extension/media/fonts/literata.woff2", "extension/package.json",
-                                        "extension/say.json", "extension/setup-form.json", "extension/setup.js",
-                                        "extension/start.js", "extension/today.js"]
+        own = sorted(n for n in z.namelist() if not n.startswith(vscode_ext.PROGRAM_DIR + "/"))
+        assert own == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
+                       "extension/extension.js", "extension/install.js", "extension/jobs.js",
+                       "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
+                       "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
+                       "extension/program-digest.json",
+                       "extension/say.json", "extension/setup-form.json", "extension/setup.js",
+                       "extension/start.js", "extension/today.js"]
         identity = ElementTree.fromstring(z.read("extension.vsixmanifest")).find("v:Metadata/v:Identity", NS)
         ElementTree.fromstring(z.read("[Content_Types].xml"))
         packed = json.loads(z.read("extension/package.json"))
@@ -61,6 +39,84 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     assert not list(tmp_path.glob("*.tmp"))
 
 
+STAMP = "9.8.765"
+
+
+def stamped_parts(tmp_path):
+    path = vscode_ext.build(tmp_path, version=STAMP)
+    with zipfile.ZipFile(path) as z:
+        return path, {n: z.read(n) for n in z.namelist()}
+
+
+def test_stamped_build_carries_the_version_in_both_manifests_and_the_file_name(tmp_path):
+    # the folder's manifest and the installed extension disagree => the window says it is out of date forever
+    path, parts = stamped_parts(tmp_path)
+    assert path.name == f"cez.job-finder-{STAMP}.vsix"
+    assert json.loads(parts["extension/package.json"])["version"] == STAMP
+    assert json.loads(parts[vscode_ext.PROGRAM_DIR + "/app/vscode/package.json"])["version"] == STAMP
+    identity = ElementTree.fromstring(parts["extension.vsixmanifest"]).find("v:Metadata/v:Identity", NS)
+    assert identity.get("Version") == STAMP
+    plain = {**json.loads(parts[vscode_ext.PROGRAM_DIR + "/app/vscode/package.json"]), "version": vscode_ext.manifest()["version"]}
+    assert plain == vscode_ext.manifest()
+
+
+def test_stamped_build_digest_matches_the_program_the_swap_records(tmp_path):
+    # a digest of the unstamped program => every window start runs the update again
+    import update
+    _, parts = stamped_parts(tmp_path)
+    prefix = vscode_ext.PROGRAM_DIR + "/"
+    program = tmp_path / "program"
+    for name, data in parts.items():
+        if name.startswith(prefix):
+            target = program / name[len(prefix):]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    carried = json.loads(parts[vscode_ext.DIGEST_FILE])["digest"]
+    assert carried == vscode_ext.program_digest(update.shipped(program))
+    root = tmp_path / "root"
+    root.mkdir()
+    assert update.swap_in(program, root)
+    assert (root / update.DIGEST).read_text(encoding="utf-8") == carried
+    assert json.loads((root / "app" / "vscode" / "package.json").read_text(encoding="utf-8"))["version"] == STAMP
+
+
+def test_stamped_build_changes_nothing_when_no_version_is_given(tmp_path):
+    first = vscode_ext.build(tmp_path / "a")
+    second = vscode_ext.build(tmp_path / "b")
+    with zipfile.ZipFile(first) as one, zipfile.ZipFile(second) as two:
+        assert {n: one.read(n) for n in one.namelist()} == {n: two.read(n) for n in two.namelist()}
+        assert json.loads(one.read("extension/package.json")) == vscode_ext.manifest()
+        assert json.loads(one.read(vscode_ext.PROGRAM_DIR + "/app/vscode/package.json")) == vscode_ext.manifest()
+
+
+def test_program_in_the_vsix_is_the_download_file_set_with_a_content_type_per_entry(tmp_path):
+    # a missing content type => the Marketplace or VS Code refuses the package
+    path = vscode_ext.build(tmp_path)
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        types = ElementTree.fromstring(z.read("[Content_Types].xml"))
+    prog = vscode_ext.PROGRAM_DIR + "/"
+    assert prog + "app/jobs.py" in names and prog + "AGENTS.md" in names
+    assert not [n for n in names if n.startswith(prog + "docs/")]
+    private = (*vscode_ext.cfg.PRIVATE_DIRS, ".data", ".venv", ".git")
+    assert not [n for n in names if n.startswith(tuple(prog + d + "/" for d in private))]
+    ns = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+    exts = {e.get("Extension") for e in types.iter(ns + "Default")}
+    parts = {e.get("PartName") for e in types.iter(ns + "Override")}
+    for name in names:
+        if name == "[Content_Types].xml":
+            continue
+        suffix = Path(name).suffix
+        assert (suffix in exts) if suffix else ("/" + name in parts), name
+
+
+def test_vsix_build_needs_a_git_checkout(tmp_path, monkeypatch):
+    # an installed folder has no .git => it never builds, it installs by id
+    monkeypatch.setattr(vscode_ext.cfg, "ROOT", tmp_path)
+    with pytest.raises(RuntimeError, match="git checkout"):
+        vscode_ext.build(tmp_path / "out")
+
+
 def test_extension_never_reads_files_from_the_program_folder():
     # Windows locks app/ files an extension holds open => the program update fails half way
     for name in vscode_ext.SHIPPED:
@@ -68,19 +124,22 @@ def test_extension_never_reads_files_from_the_program_folder():
             continue
         source = (vscode_ext.SOURCE / name).read_text(encoding="utf-8")
         local = re.findall(r"require\(\s*['\"](\.[^'\"]*)", source)
-        assert all(Path(r).name in vscode_ext.SHIPPED or f"{Path(r).name}.js" in vscode_ext.SHIPPED for r in local), (
+        known = (*vscode_ext.SHIPPED, Path(vscode_ext.DIGEST_FILE).name)
+        assert all(Path(r).name in known or f"{Path(r).name}.js" in known for r in local), (
             f"{name}: local require not shipped")
         assert "__dirname" not in source and "extensionPath" not in source
-        # extension's own folder (installed copy, never app/) only as the Today page's font folder
+        # extension's own folder (installed copy, never app/) only as the Today page's font folder and
+        # the program folder that setup copies from (a click, never activation)
         uses = re.findall(r"[^\n]*extensionUri[^\n]*", source)
-        assert all("joinPath(context.extensionUri, ...today.FONT_DIR)" in u for u in uses), uses
+        assert all("joinPath(context.extensionUri, ...today.FONT_DIR)" in u
+                   or "path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER)" in u for u in uses), uses
         # files read: launcher's start-page marker, the dashboard's data, the look, which AI, a
         # link jobs.py hands over (taken = renamed in start.LINK_DIR) - all under .data/, never app/;
         # the welcome page's saved answers (setup.ANSWERS); a scratch probe driver's request (reqFile,
         # JOBS_VSCODE_PROBE_HOLD's folder)
         # + resume import's own record of the file it just read (setup.SOURCE)
-        reads = ["at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root", "path.join(root",
-                 "path.join(root", "taken", "reqFile"] if name == "extension.js" else []
+        reads = ["path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
+                 "path.join(root", "path.join(root", "taken", "reqFile"] if name == "extension.js" else []
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
     assert 'MARKER = path.join(".data", ' in starts and 'AI_FILE = path.join(".data", ' in starts
@@ -95,8 +154,9 @@ def test_extension_probe_runs_only_when_a_measurement_asks():
     # probe quits the window => on a user's computer it would close Job Finder at every start
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source.split("function activate(context) {", 1)[1].split("\n}\n", 1)[0]
-    # only the dashboard's registration runs before it: every probe step after the return
-    assert body.lstrip().startswith("context.subscriptions.push(vscode.window.registerCustomEditorProvider(today.VIEW_TYPE")
+    # only the stand-down beside the retired add-on and the dashboard's registration run before it
+    assert body.lstrip().startswith("if (vscode.extensions.getExtension(start.RETIRED_EXTENSION_ID)) return;\n"
+                                    "  context.subscriptions.push(vscode.window.registerCustomEditorProvider(today.VIEW_TYPE")
     assert "const out = process.env[PROBE_ENV];" in body
     assert body.index("if (!out) return;") < body.index("PROBE_EDITOR_ENV") < body.index("probe(context, out, opened, warmed)")
     assert body.count("probe(") == 1
@@ -106,7 +166,8 @@ def test_open_link_watcher_starts_with_every_window_not_only_a_measured_one():
     # registered after the probe's return => `jobs.py open` links never reach a user's window
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source.split("function activate(context) {", 1)[1].split("\n}\n", 1)[0]
-    assert body.count("watchLinks(context);") == 1 and body.index("watchLinks(context);") < body.index("if (!out) return;")
+    assert body.count("startProgramWork(context);") == 1 and body.index("startProgramWork(context);") < body.index("if (!out) return;")
+    assert "watchLinks(context);" in source.split("function startProgramWork(context) {", 1)[1].split("\n}\n", 1)[0]
     watch = source.split("function watchLinks(context) {", 1)[1].split("\n}\n", 1)[0]
     assert "path.join(root, start.LINK_DIR)" in watch and "start.LINK_GLOB" in watch
 
@@ -123,6 +184,63 @@ def test_update_records_and_restart_line_alike_on_both_sides():
     assert body.index("noteRunning(context);") < body.index("if (!out) return;")
     # never reloads the window itself: a chat mid-answer would be cut off
     assert "workbench.action.reloadWindow" not in source
+
+
+def test_program_behind_names_and_gate_alike_on_both_sides():
+    # names out of step => the window never updates, or updates on every start
+    import launch
+    import update
+    starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
+    assert f'PROGRAM_DIGEST = path.join(".data", "{update.DIGEST.name}")' in starts
+    assert f'SKIPPED_DIGEST_PREFIX = "{update.SKIPPED_DIGEST}"' in starts
+    assert f'RETIRED_EXTENSION_ID = "{launch.RETIRED_EXTENSION_ID}"' in starts
+    kept = ", ".join("path.join(" + ", ".join(f'"{part}"' for part in keep.parts) + ")" for keep in update.KEEP)
+    installs = (vscode_ext.SOURCE / "install.js").read_text(encoding="utf-8")
+    assert f"KEEP_FILES = [{kept}]" in installs
+    assert "OS_LITTER = [" + ", ".join(f'"{name}"' for name in update.OS_LITTER) + "];" in installs
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    assert f'require("./{Path(vscode_ext.DIGEST_FILE).name}").digest' in source
+    body = source.split("function updateProgramWhenBehind(root) {", 1)[1].split("\n}\n", 1)[0]
+    # one try, through the gate, never in a developer folder, no error page
+    assert "programUv(root)" in body and "start.programBehind" in body
+    assert 'hasGit: fs.existsSync(path.join(root, ".git"))' in body
+    assert source.count("updateProgramWhenBehind(") == 2
+
+
+def test_program_behind_digest_of_the_build_is_what_the_swap_records(tmp_path):
+    # build and swap out of step => every window start runs the update again
+    import update
+    program = tmp_path / "program"
+    (program / "app").mkdir(parents=True)
+    (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
+    (program / "My Jobs").mkdir()
+    (program / "My Jobs" / "a.txt").write_text("y", encoding="utf-8")
+    root = tmp_path / "root"
+    root.mkdir()
+    assert update.swap_in(program, root)
+    built = vscode_ext.program_digest({"app/jobs.py": hashlib.sha256(b"x").hexdigest()})
+    assert (root / update.DIGEST).read_text(encoding="utf-8") == built
+    (root / update.DIGEST).unlink()
+    assert not update.swap_in(program, root)  # same files: digest written again, nothing swapped
+    assert (root / update.DIGEST).read_text(encoding="utf-8") == built
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_program_behind_digest_read_by_node_equals_the_one_python_wrote(tmp_path):
+    import update
+    program = tmp_path / "program"
+    (program / "app").mkdir(parents=True)
+    (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
+    root = tmp_path / "root"
+    root.mkdir()
+    update.swap_in(program, root)
+    recorded = (root / update.DIGEST).read_text(encoding="utf-8")
+    code = ("const s = require(process.argv[1]); const [c, r] = process.argv.slice(2);"
+            "process.stdout.write(JSON.stringify([s.programBehind({hasGit: false, carried: c, recorded: r}),"
+            "s.programBehind({hasGit: false, carried: c, recorded: ''})]));")
+    run = subprocess.run(["node", "-e", code, str(vscode_ext.SOURCE / "start.js"), recorded, recorded],
+                         capture_output=True, text=True, timeout=60)
+    assert json.loads(run.stdout) == [False, True], run.stdout + run.stderr
 
 
 def test_open_link_folder_and_names_alike_on_both_sides():
@@ -144,7 +262,6 @@ def test_extension_logic_node_tests_pass():
     run = subprocess.run(["node", "--test", *map(str, sorted((vscode_ext.SOURCE / "test").glob("*.test.js")))],
                          capture_output=True, text=True, timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
-    print(next(line for line in run.stdout.splitlines() if line.startswith("ℹ pass")))
 
 
 def test_extension_has_no_link_handler():
@@ -353,3 +470,166 @@ def test_setup_form_and_job_setup_agree():
     # privacy: the training question comes first, before anything about them
     assert fields[0]["id"] == "training"
     assert (vscode_ext.cfg.ROOT / fields[0]["guide"]["path"]).exists()
+
+
+def test_untrusted_folder_manifest_says_limited():
+    # "supported: true" would run the extension at full power in Restricted Mode
+    declared = vscode_ext.manifest()["capabilities"]["untrustedWorkspaces"]
+    assert declared["supported"] == "limited" and declared["description"]
+
+
+def test_untrusted_folder_starts_no_child_process():
+    # a bare call = a stranger's app/jobs.py runs; every child process starts behind programUv
+    lines = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8").splitlines()
+    sites = [i for i, l in enumerate(lines) if re.search(r"childProcess[.](execFile|spawn|exec)", l)]
+    assert sites
+    source = "\n".join(lines)
+    setup_exec = source[source.index("function setupExec"):]
+    setup_exec = setup_exec[:setup_exec.index("\n}\n")]
+    for i in sites:
+        if lines[i] in setup_exec:
+            continue  # a setup click: the installer runs it, see the next test for what it may start
+        assert any("programUv(" in l for l in lines[max(0, i - 12):i]), f"extension.js:{i + 1} runs a program without programUv"
+    assert source.count("exec: setupExec") == 2 and source.count("setupExec") == 3
+    assert source.count("findUv()") == 2  # its definition + programUv
+
+
+def test_setup_click_starts_a_folders_own_script_only_after_a_modal_question_naming_the_folder():
+    # "open" runs <folder>/app/install/start-*: setupAction chooses it only when the program and that script
+    # exist (node tests), and the user sees the full folder path in a modal question first
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
+    ask = "showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON)"
+    assert run.index(ask) < run.index("install.start(")
+    assert run.count("install.start(") == 1 and run.index("action === \"open\"") < run.index(ask)
+    repair = "showInformationMessage(start.repairNotice(dir), { modal: true }, start.SETUP_BUTTON)"
+    assert run.index("install.isJobFinderFolder(fs, dir)") < run.index(repair) < run.index("install.setUp(")
+    assert "start.setupPicks(dir)" in run
+    assert "install.isStartable(fs, defaultFolder(), process.platform)" in source
+    assert 'action === "unsupported"' in run and run.index('action === "unsupported"') < run.index('action === "hold"')
+    # no notice in a remote or Linux window
+    assert "supported: setupIsSupported()" in source[source.index("function offerSetup"):source.index("// runs only from a click")]
+
+
+def test_a_page_of_another_folder_starts_nothing_and_writes_nothing():
+    # Today.md / START HERE.md map by file name in every folder: the page's folder must be the window's own
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    for name in ("showToday", "showWelcome"):
+        body = source[source.index(f"function {name}("):]
+        body = body[:body.index("\n}\n")]
+        assert "showOtherFolder(root, panel, fonts)" in body
+        assert body.index("showOtherFolder(root, panel, fonts)") < body.index("onDidReceiveMessage")
+    other = source[source.index("function showOtherFolder"):]
+    other = other[:other.index("\n}\n")]
+    assert "today.notice(" in other and "onDidReceiveMessage" not in other
+    gate = source[source.index("function ownFolder"):source.index("// the plain line a refused click shows")]
+    assert "fs.realpathSync" in gate and "workspaceFolders" in gate and "own: ownFolder(root)" in gate
+    ready = source[source.index("function markReady"):source.index("async function openPage")]
+    assert "ownFolder(root)" in ready
+    # every click path that runs a program, writes, or opens a link asks the gate first
+    for name in ("switchLook", "chooseResume"):
+        body = source[source.index(f"function {name}("):]
+        assert "refusal(root)" in body[:body.index("\n}\n")], name
+    action = source[source.index("async function doAction"):]
+    action = action[:action.index("\n}\n")]
+    assert action.index('action.type === "posting" || action.type === "company"') < action.index("openLink(url, true)")
+    assert action.index("refusal(root)") < action.index("openLink(url, true)")
+    take = source[source.index("async function takeLink"):]
+    assert "!programRoot()" in take[:take.index("\n}\n")]
+
+
+def test_uv_folder_goes_on_the_path_of_a_trusted_job_finder_window():
+    # the first window after setup belongs to a VS Code that started before ~/.local/bin held uv
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    fn = source[source.index("function putUvOnPath"):source.index("function startProgramWork")]
+    assert "persistent = false" in fn and "collection.clear()" in fn and 'collection.append("PATH"' in fn and "prepend" not in fn
+    assert "process.env.PATH = [process.env.PATH, dir]" in fn
+    body = source[source.index("function startProgramWork"):]
+    assert body.index("programRoot()") < body.index("putUvOnPath(context)") < body.index("watchLinks(context)")
+
+
+def test_links_are_gated_like_programs():
+    # the manifest says an untrusted folder opens no links: the code must hold that
+    declared = vscode_ext.manifest()["capabilities"]["untrustedWorkspaces"]["description"]
+    assert "opens no links" in declared
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    assert source.count("function takeLink") == 1
+
+
+def test_untrusted_folder_starts_no_watcher_before_trust():
+    # link + pane watchers start only through startProgramWork, which waits for trust
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    assert len(re.findall(r"^ +watchLinks[(]context[)];", source, re.M)) == 1
+    assert len(re.findall(r"^ +watchPane[(]context[)];", source, re.M)) == 1
+    body = source[source.index("function startProgramWork"):]
+    assert body.index("programRoot()") < body.index("watchLinks(context)") < body.index("watchPane(context)")
+    assert "onDidGrantWorkspaceTrust" in source
+
+
+def test_extension_is_inert_outside_a_job_finder_folder():
+    # onStartupFinished starts it in every folder: before the check only the two editors and the setup
+    # command register, at most one notice shows, and no program starts without a click
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    body = source[source.index("function activate"):]
+    before = body[:body.index("if (!inFolder) return;")]
+    assert before.count("registerCustomEditorProvider") == 2
+    for call in ("showJobs(", "startProgramWork(", "noteRunning(", "openStartPage(", "watchLinks(", "watchPane(",
+                 "setupExec", "execFile", "spawn", "showInformationMessage", "install."):
+        assert call not in before
+    assert before.count("offerSetup(context, inFolder)") == 1
+    assert "setContext" in before and "cezJobFinder.inFolder" in before
+    jobs = [v for v in vscode_ext.manifest()["contributes"]["views"]["explorer"] if v["id"] == "cezJobFinder.jobs"][0]
+    assert jobs["when"] == "cezJobFinder.inFolder"
+
+
+def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check():
+    pkg = vscode_ext.manifest()
+    command = [c for c in pkg["contributes"]["commands"] if c["command"] == "cezJobFinder.setup"]
+    assert command and command[0]["title"] == "CEZ Job Finder: Set up"
+    hidden = [m["command"] for m in pkg["contributes"]["menus"]["commandPalette"] if m["when"] == "false"]
+    assert "cezJobFinder.setup" not in hidden
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    body = source[source.index("function activate"):]
+    assert body.index("offerSetup(context, inFolder);") < body.index("if (!inFolder) return;")
+    offer = source[source.index("function offerSetup"):source.index("// runs only from a click")]
+    assert offer.index("registerCommand(start.SETUP_COMMAND") < offer.index("start.showSetupNotice(")
+    # the notice shows once, behind the trust check; starting anything is left to the click handler
+    assert "context.globalState.update(start.SETUP_ASKED, true)" in offer and "trusted: vscode.workspace.isTrusted" in offer
+    assert "setupExec" not in offer and "install.setUp" not in offer and "execFile" not in offer
+    run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
+    assert run.index('action === "hold"') < run.index("showQuickPick") < run.index("install.setUp(")
+    assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage(result.line)" in run
+
+
+# the Marketplace takes at most this number of keywords (VS Code doc "Publishing Extensions")
+MARKETPLACE_MAX_TAGS = 30
+
+
+def test_listing_assets_ship_in_the_vsix(tmp_path):
+    pkg = vscode_ext.manifest()
+    assert pkg["icon"] == "media/icon.png" and pkg["categories"] == ["Other"]
+    assert pkg["repository"]["url"] == "https://github.com/cezkid/jobs" and pkg["homepage"].startswith("https://")
+    assert "Marketplace" not in pkg["description"]
+    assert (vscode_ext.SOURCE / "LICENSE.txt").read_text(encoding="utf-8") == (vscode_ext.cfg.ROOT / "LICENSE").read_text(encoding="utf-8")
+    icon = (vscode_ext.SOURCE / "media" / "icon.png").read_bytes()
+    assert icon[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", icon[16:24]) == (256, 256)
+    readme = (vscode_ext.SOURCE / "README.md").read_text(encoding="utf-8")
+    assert "http://" not in readme and ".svg" not in readme and "https://jobs.enrriquez.com/privacy.html" in readme
+    with zipfile.ZipFile(vscode_ext.build(tmp_path)) as z:
+        names = z.namelist()
+        manifest = z.read("extension.vsixmanifest").decode()
+    for name in ("README.md", "LICENSE.txt", "media/icon.png"):
+        assert f"extension/{name}" in names and f'Path="extension/{name}"' in manifest
+    for asset in ("Content.Details", "Content.License", "Icons.Default"):
+        assert f"Microsoft.VisualStudio.Services.{asset}" in manifest
+    # a manifest w/o the Public flag passed the Marketplace's check and was listed as Private (first upload, 2026-12-22)
+    meta = ElementTree.fromstring(manifest).find("{http://schemas.microsoft.com/developer/vsx-schema/2011}Metadata")
+    field = {child.tag.split("}")[1]: child.text for child in meta}
+    assert field["GalleryFlags"] == "Public" and field["Categories"] == "Other"
+    assert field["Tags"] == ",".join(pkg["keywords"]) and len(pkg["keywords"]) <= MARKETPLACE_MAX_TAGS
+    assert field["License"] == "extension/LICENSE.txt" and field["Icon"] == "extension/media/icon.png"
+    properties = {p.get("Id"): p.get("Value") for p in meta.iter("{http://schemas.microsoft.com/developer/vsx-schema/2011}Property")}
+    assert properties["Microsoft.VisualStudio.Services.Content.Pricing"] == "Free"
+    assert properties["Microsoft.VisualStudio.Services.Links.Source"] == pkg["repository"]["url"]
+    assert properties["Microsoft.VisualStudio.Services.Links.Learn"] == pkg["homepage"]
+    assert properties["Microsoft.VisualStudio.Code.Engine"] == pkg["engines"]["vscode"]

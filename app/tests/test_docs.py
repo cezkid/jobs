@@ -111,7 +111,10 @@ RECIPIENT_PHRASES = (
     "what you apply with", "when you click save or submit",
     "your email provider", "only if you turn on email alerts", "sent to yourself",
     "the maintainer", "only if you say yes", "never your files",
+    "visual studio marketplace (microsoft)", "github (the program uv)",
 )
+
+RECIPIENTS = ("freehire.me", "ai", "employer", "marketplace", "github", "email", "maintainer")
 
 
 def test_who_sees_what_matches_privacy_page_item_for_item():
@@ -124,4 +127,4 @@ def test_who_sees_what_matches_privacy_page_item_for_item():
     assert missing == {"index": [], "privacy": []}
     ledger = re.search(r'<ol class="ledger">(.*?)</ol>', home, re.S).group(1)
     leaves = re.search(r'What leaves your computer</h2>\s*<table class="ledger".*?<tbody>(.*?)</tbody>', privacy, re.S).group(1)
-    assert len(re.findall(r"<li\b", ledger)) == leaves.count('<th scope="row">') == 5
+    assert len(re.findall(r"<li\b", ledger)) == leaves.count('<th scope="row">') == len(RECIPIENTS)

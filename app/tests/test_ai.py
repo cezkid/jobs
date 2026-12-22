@@ -3,7 +3,7 @@ import pytest
 import ai
 import jobs
 import update
-from test_update import archive, write
+from test_update import extension as fake_extension, write
 
 
 def extension(folder, name):
@@ -65,6 +65,6 @@ def test_command_prints_and_saves(tmp_path, monkeypatch, capsys):
 def test_update_keeps_saved_ai(tmp_path, monkeypatch):
     write(tmp_path / ".data" / "ai", "copilot\n")
     write(tmp_path / "app" / "jobs.py", "old")
-    monkeypatch.setattr(update, "download", lambda: archive({"app/jobs.py": "new"}))
+    fake_extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
     assert update.update(tmp_path) == "Up to date."
     assert (tmp_path / ".data" / "ai").read_text(encoding="utf-8") == "copilot\n"

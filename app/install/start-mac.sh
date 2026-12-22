@@ -9,4 +9,4 @@ mkdir -p .data
 osascript -l JavaScript app/install/splash-mac.js "$PWD" >/dev/null 2>&1 &
 uv run app/jobs.py update
 # no window to read an error in => say it in a dialog; splash closed first (floats over the alert)
-uv run app/jobs.py launch || { : > .data/window-ready; osascript -e 'display alert "CEZ Job Finder could not start" message "Run the CEZ Job Finder installer again."'; }
+uv run app/jobs.py launch || { : > .data/window-ready; osascript -e 'display alert "CEZ Job Finder could not start" message "Run the CEZ Job Finder installer again."'; exit 1; }

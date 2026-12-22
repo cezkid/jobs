@@ -1316,3 +1316,9 @@ test("page: Best jobs tab picked shows its panel, kept across redraws, arrows mo
   b.listeners.keydown({ key: "ArrowRight", target: b.tabs[2], preventDefault: () => {} });
   assert.ok(!b.panels["p-best-all"].hidden, "wraps to All");
 });
+
+test("notice page: one plain line, no button, no script, text escaped", () => {
+  const html = today.notice({ nonce: "n1", text: "This page <b>belongs</b> to another folder." });
+  assert.ok(html.includes("This page &lt;b&gt;belongs&lt;/b&gt; to another folder."));
+  assert.ok(!/<button|<script/i.test(html));
+});

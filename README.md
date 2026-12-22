@@ -75,8 +75,8 @@ All code under `app/`; root = user folders, `Guides/`, `docs/` (install page, Gi
 - `app/skills/` - skill bodies; stubs in `.claude/skills/` + `.agents/skills/`
 - `app/vscode/` - the window's own VS Code extension (start page, Today dashboard), plain JS, no
   npm. `uv run app/vscode_ext.py` packs it into `.data/vscode/*.vsix` (launch installs it into the
-  CEZ Job Finder profile); content change => bump `version` in `package.json` + a `releases.txt`
-  line (tested). JS tests: `node --test app/vscode/test/*.test.js` (pytest runs them too). Try
+  CEZ Job Finder profile); content change => bump `version` in `package.json` = a release
+  (the vsix also carries the program). JS tests: `node --test app/vscode/test/*.test.js` (pytest runs them too). Try
   it live w/o touching your own VS Code: `uv run python app/tests/demo.py`, then
   `JOBS_VSCODE_DIR=$(mktemp -d /tmp/jfv.XXXX) uv run app/jobs.py launch` (separate VS Code;
   short path - [app-window.md](app/docs/app-window.md)); quit it after

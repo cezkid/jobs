@@ -81,9 +81,12 @@ everything: never ask them to type a command, edit a file, open a terminal or in
   setup). Each browser has its own sign-ins (`.data/apply-browser`, the others kept beside as
   `.data/apply-browser.<name>`): they sign in to employer sites again there. Firefox + Safari can't.
 - "Remove CEZ Job Finder" -> `uv run app/jobs.py autorun off`, then `uv run app/jobs.py clear-signins`
-  (window sign-ins live outside the folder; deleting it leaves them), then they delete the folder
-  themselves (`docs/privacy.html#delete`). Chats stay in their AI account - delete them there;
-  Claude also keeps each chat on this computer 30 days for its chat history (deleted after).
+  (window sign-ins live outside the folder; deleting it leaves them), then `uv run app/jobs.py
+  remove-extension` (the add-on out of each VS Code profile that lists it; last, since
+  clear-signins runs through it), then they delete the folder themselves (`docs/privacy.html#delete`).
+  Chats stay in their AI account - delete them there; Claude also keeps each chat on this computer
+  30 days for its chat history (deleted after). Folder already gone: they remove the add-on in VS Code's
+  Extensions list. Settings Sync and other computers: unmeasured, never promise.
 
 ## Speed - user's time first
 
@@ -271,6 +274,8 @@ when asked, at setup, and before any step sending something new off computer.
 | Copy of each Claude chat (resume, notes read in it) | Claude Code's chat history, `~/.claude/projects/` (outside the folder) | Private - only this computer; deleted after 30 days |
 | Sign-ins + site data of pages opened in the Job Finder window | the window's own browser storage, kept by VS Code outside the folder (this folder only, not their usual browser or other VS Code windows; `uv run app/jobs.py clear-signins` empties it, `app/docs/app-window.md`) | Private - only this computer; the page's own site sees the visit, as in any browser |
 | CEZ Job Finder program | `app/` (hidden) | Public, open source - same for everyone |
+| The extension's name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |
+| Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |
 | Search filters (not resume, not work-permit answer) | freehire.me job search | Sent each time jobs are checked |
 | Which listed job you make a resume for, apply to or check on (its listing id, or a copied posting's title and the ids of its closest same-title jobs - nothing about you) | freehire.me job search | Each time you make a resume for it (fetching the posting + its application questions), ask how it fits your resume (fetching the posting), apply to a job board's copy of it (to find the employer's own posting), or ask if it's still open |
 | Resume + answers you paste | that employer's site (Recruitee ...) | That employer, once you click Submit |
@@ -378,11 +383,11 @@ maintainer or other users - git ignores them, `/report-defect` gates check it.
   (`1 To apply` ... `4 Closed`, `app/docs/jobs/job-folders.md`): `First_Last_Resume.pdf`,
   `Job posting.md`, `Check before sending.md`, `.data/` (AI task + answer files).
 - `.data/` - `jobs.db`, `daily.log`, `email.env`, `ai` (claude | chatgpt | copilot), `setup-form.json` (welcome page form answers, read by `job-setup` #0), `today.json` (Today as data for the window), `resume-source.json` (text the last import handed the AI), `fit/<job>/` (fit read: task, answer, result), `What Job Finder knows about you.md` (`about show`), `start-page`
-  (launcher -> extension: page to open, then deleted), `splash-start` (loading splash began), `window-ready` (page up: splash closes), `window-running.json` (window extension version the open window runs), `window-installed` (version in its profile: newer => Today says restart), `program-files.json` (each shipped file's hash as last updated: an update that would wipe an edit made here skips, `update-skipped` lists it), `profile-migrated`, `vscode/` (built vsix), `vscode-ours` (installer downloaded VS Code => app-wide quiet settings ok), `resume-index.yml`, AI task files for import,
+  (launcher -> extension: page to open, then deleted), `splash-start` (loading splash began), `window-ready` (page up: splash closes), `window-running.json` (window extension version the open window runs), `window-installed` (version in its profile: newer => Today says restart), `program-files.json` (each shipped file's hash as last updated: an update that would wipe an edit made here skips, `update-skipped` lists it), `replaced-<time>/` (their files that had a program file's name, moved aside by setup - never deleted), `program-new/` (setup's copy in progress), `*.lock` (one writer at a time, `app/locks.py`; one left by a stopped command holds nothing), `profile-migrated`, `vscode/` (vsix a developer checkout builds), `program-digest` (sha256 of the program file set last swapped in from the extension), `vscode-ours` (installer downloaded VS Code => app-wide quiet settings ok), `resume-index.yml`, AI task files for import,
   pasted postings + `resume-gaps`.
-- `app/` - all code: `jobs.py` single entry, `launch.py` (Desktop launcher), `workspace.py` (VS Code settings per AI, written at launch, gitignored), `vscode/` (window
-  extension: start page + Today dashboard, plain JS; packed by `vscode_ext.py`), `window/` (look, page css), `update.py`
-  (program-only update: zip, or `git pull` in developer checkout), `cfg.py`, `ingest/`,
+- `app/` - all code: `jobs.py` single entry, `launch.py` (Desktop launcher; `desktop-icon` command makes the icon), `workspace.py` (VS Code settings per AI, written at launch, gitignored), `vscode/` (window
+  extension: start page + Today dashboard, setup steps in `install.js`, plain JS; packed by `vscode_ext.py` w/ the program inside), `window/` (look, page css), `update.py`
+  (program-only update: installs the newest window extension from the Marketplace, swaps its `program/` in; `git pull` in developer checkout), `cfg.py`, `ingest/`,
   `rank.py`, `us_states.py` (US state codes + names: job places, application forms), `places.py` (miles from home to a job's office; town list `us-places.tsv`, GeoNames CC BY 4.0), `ai.py` (which AI: `.data/ai`, `jobs.py ai`), `about.py` (About me notes + What Job Finder knows page), `status.py` (where each job stands: saved ... applied ... offer; files job folders by it), `today.py` (Today page), `asks.py` (one stop for a job check's asks after the fetch), `alert.py`,
   `doctor.py` (read-only self-check), `notify.py`, `daily.py`, `autorun.py`, `locks.py` (chats side by side), `attribution.py` (Claude credit on fixes), `resume/`, `apply/` (application fillers),
   `profiles/` (example search), `skills/`, `install/` (installers, start scripts + loading splash), `deploy/`, `web/` (site generators: `assets.py` files, `pages.py` pages + sitemap), `docs/`, `tests/`.

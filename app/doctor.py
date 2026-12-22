@@ -35,6 +35,7 @@ class Env:
     schedule_elsewhere: Callable[[], Path | None] = lambda: __import__("autorun").elsewhere()
     scheduled_program: Callable[[], str | None] = lambda: scheduled_program()
     window_behind: Callable[[], bool] = lambda: __import__("launch").window_behind()
+    retired_add_on_listed: Callable[[], bool] = lambda: bool(__import__("launch").retired_extension_holders())
     ai_extension: Callable[[str], bool] = lambda name: ai_extension_installed(name)
     settings_path: Callable[[], Path] = lambda: cfg.SETTINGS
     resume_path: Path = field(default_factory=lambda: cfg.PRIVATE / "My Resume" / "Resume details.yml")
@@ -144,6 +145,12 @@ def schedule_program(env: Env) -> Result:
 
 def window_extension(env: Env) -> Result:
     name = "Job Finder window"
+    if env.retired_add_on_listed():
+        # both ids in one list: the new add-on stands down, and window_behind stays true at every restart
+        return Result(name, False, "VS Code still holds the older Job Finder add-on beside the new one, so the new one stays off.",
+                      "Tell the user to close the Job Finder window. Run `uv run app/jobs.py remove-extension`; if it says it is "
+                      "not sure, they remove both CEZ Job Finder add-ons in VS Code's Extensions list. Then they open "
+                      "CEZ Job Finder from the Desktop icon: that start adds the new add-on again.")
     if env.window_behind():
         return Result(name, False, "The open window still runs the version from before the update.",
                       "Tell the user to close the Job Finder window and open it again from the Desktop icon.")
@@ -152,9 +159,10 @@ def window_extension(env: Env) -> Result:
 
 def updates(env: Env) -> Result:
     """app/update.py skips an update that would wipe program files edited on this computer."""
+    import update
     name = "Program updates"
     try:
-        files = [f for f in (env.data / "update-skipped").read_text(encoding="utf-8").splitlines() if f]
+        files = update.kept_files(env.data / update.SKIPPED.name)
     except OSError:
         return Result(name, True, "Nothing held back.")
     return Result(name, False, "Updates are paused: program files were changed on this computer and an update would replace them.",

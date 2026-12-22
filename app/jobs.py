@@ -49,7 +49,9 @@ COMMANDS = {
     "launch": ("launch", "open VS Code on Today (START HERE before setup), chat in right sidebar (Desktop launcher)"),
     "open": (None, "open file or link for user: VS Code tab (PDF too); link as a tab in the Job Finder window, browser when it's closed; --outside: browser always; several (resume + posting): files first, links last - the page stays in front"),
     "clear-signins": (None, "empty sign-ins + site data of pages opened in the Job Finder window (VS Code keeps them outside this folder) - before removing the app"),
+    "remove-extension": (None, "take the CEZ Job Finder add-on out of VS Code (each VS Code profile that lists it) - after clear-signins, before removing the app"),
     "window-setup": (None, "installer step: Job Finder's VS Code profile + its extensions, plain progress lines"),
+    "desktop-icon": (None, "installer step: the CEZ Job Finder icon on the Desktop (Windows shortcut, Mac app), plain line"),
     "window-update": (None, "after update: the new window extension into Job Finder's profile now; says when the open window must restart"),
     "doctor": ("doctor", "read-only offline self-check in plain words: morning check, window, AI, settings, resume, fonts, email; --json"),
     "tui": ("tui", "terminal job browser (developers)"),
@@ -246,7 +248,10 @@ def open_for_user(target: str, outside: bool = False, wait: float | None = None)
     if path.exists():
         # folder too, as launch.py does => lands in Job Finder's window, never the last-used one
         # (-r alone put it in whichever VS Code window was active)
-        command = launch.code_command(["--disable-workspace-trust", str(cfg.ROOT), str(path.resolve())])
+        try:
+            command = launch.code_command(["--disable-workspace-trust", str(cfg.ROOT), str(path.resolve())])
+        except ValueError:
+            command = None  # a name cmd.exe cannot carry: the computer's own app opens it
         if command and opens_as_tab(path):
             subprocess.run(command, check=False)
         else:
@@ -308,12 +313,20 @@ def main() -> None:
         open_all(open_targets([a for a in args if a != "--outside"]), outside="--outside" in args)
     elif name == "clear-signins":
         clear_signins()
+    elif name == "remove-extension":
+        import launch
+        ok, line = launch.uninstall_window_extension()
+        print(line)
+        sys.exit(0 if ok else 1)
     elif name == "window-setup":
         import launch
         launch.window_setup()
+    elif name == "desktop-icon":
+        import launch
+        launch.create_desktop_icon()
     elif name == "window-update":
         import launch
-        launch.window_update()
+        launch.window_update(fetch=launch.FETCHED_FLAG not in args)
     else:
         run_module(COMMANDS[name][0], args)
 
