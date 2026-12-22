@@ -99,6 +99,21 @@ def test_vscode_settings_survive_update(tmp_path, monkeypatch):
     assert Path(".vscode") / "settings.json" in update.KEEP
 
 
+def test_stray_file_in_the_installed_extension_never_changes_the_recorded_digest(tmp_path, monkeypatch):
+    # recorded != carried => the window runs the update at each start, for good
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    carried = "digest-the-build-wrote"
+    write(folder / Path(update.vscode_ext.DIGEST_FILE).name, '{"digest": "' + carried + '"}')
+    write(folder / "program" / ".DS_Store", "litter")
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert (tmp_path / update.DIGEST).read_text(encoding="utf-8") == carried
+    write(tmp_path / "app" / "jobs.py", "edited here")
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "newer"})
+    write(tmp_path.with_name(tmp_path.name + "-ext") / Path(update.vscode_ext.DIGEST_FILE).name, '{"digest": "next"}')
+    assert update.update(tmp_path).startswith("Update skipped")
+    assert (tmp_path / update.SKIPPED).read_text(encoding="utf-8").splitlines()[0] == update.SKIPPED_DIGEST + "next"
+
+
 def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path, monkeypatch):
     # The start script and an open window can both run the update. A swap that runs beside
     # another one can lose program folders.

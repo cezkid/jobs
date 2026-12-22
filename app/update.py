@@ -48,6 +48,15 @@ def shipped(src: Path) -> dict[str, str]:
             if p.is_file() and p.relative_to(src).parts[0] not in PRIVATE}
 
 
+def carried_digest(program: Path) -> str | None:
+    """The digest the build wrote beside `program`: the window compares DIGEST with that one, so a
+    stray file in the installed folder (.DS_Store) must not change what the swap records."""
+    try:
+        return str(json.loads((program.parent / Path(vscode_ext.DIGEST_FILE).name).read_text(encoding="utf-8"))["digest"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def local_edits(root: Path, new: dict[str, str]) -> list[str]:
     """Files changed here since the last swap that the new copy doesn't carry as they are now. No record
     (first update w/ this check) => none known."""
@@ -79,7 +88,7 @@ def kept_files(skipped: Path) -> list[str]:
 def swap_in(program: Path, root: Path) -> bool:
     """Put `program` (a folder the swap only reads) into root. False when it already is the swapped copy."""
     files = shipped(program)
-    digest_text = vscode_ext.program_digest(files)
+    digest_text = carried_digest(program) or vscode_ext.program_digest(files)
     try:
         if json.loads((root / RECORD).read_text(encoding="utf-8")) == files:
             (root / DIGEST).write_text(digest_text, encoding="utf-8")

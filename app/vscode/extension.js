@@ -225,7 +225,7 @@ function programUv(root) {
 let programStarted = false;
 
 // uv sits in ~/.local/bin after a setup, and a VS Code that started before it has no such PATH entry:
-// terminals and the AI extensions' child processes get it here (not measured in a real window)
+// terminals and the AI extensions' child processes get it here
 function putUvOnPath(context) {
   const dir = start.uvFolderToAdd({ platform: process.platform, home: os.homedir(), envPath: process.env.PATH, exists: fs.existsSync });
   const collection = context.environmentVariableCollection;
@@ -1329,6 +1329,8 @@ async function probe(context, out, opened, warmed) {
   report.theme = { kind: vscode.window.activeColorTheme.kind, name: vscode.workspace.getConfiguration("workbench").get("colorTheme") };
   report.folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.toString());
   report.trusted = vscode.workspace.isTrusted;
+  const uvFolder = path.join(os.homedir(), ".local", "bin");
+  report.uv = { found: programRoot() ? programUv(programRoot()) : null, folderOnHostPath: (process.env.PATH || "").split(path.delimiter).includes(uvFolder) };
   report.untrustedLine = vscode.workspace.isTrusted ? null : start.UNTRUSTED_LINE;
   report.claudeActive.atEnd = Boolean(watched && watched.isActive);
   report.active = vscode.extensions.all.filter((e) => e.isActive && !e.packageJSON.isBuiltin && !e.id.startsWith("vscode."))
