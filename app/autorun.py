@@ -77,11 +77,15 @@ def mac_plist(uv: str, root: Path, at: list[tuple[int, int]]) -> bytes:
     })
 
 
+# PowerShell writes in the console code page and Python reads in the ANSI one => both sides UTF-8
+PS_UTF8_OUTPUT = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+
+
 def powershell(script: str) -> subprocess.CompletedProcess:
     # daily run = pythonw, no console => powershell opens its own window each run unless told not to
     hidden = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
-                          capture_output=True, text=True, creationflags=hidden)
+    return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", PS_UTF8_OUTPUT + script],
+                          capture_output=True, encoding="utf-8", errors="replace", creationflags=hidden)
 
 
 def uv_binary(name: str) -> str:

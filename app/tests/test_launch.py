@@ -2,6 +2,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import unquote
@@ -601,8 +602,19 @@ def test_windows_shortcut_path_with_apostrophe_stays_quoted():
 def test_ps_single_quoted_body_reads_back_unchanged_in_powershell():
     # PowerShell ends '...' at a typographic quote too: a typographic one in a job title broke the toast
     text = "O'Brien \u2018a\u2019 \u201ab\u201b"
-    out = autorun.powershell(f"[Console]::OutputEncoding = [Text.Encoding]::UTF8; '{autorun.ps_single_quoted_body(text)}'")
+    out = autorun.powershell(f"'{autorun.ps_single_quoted_body(text)}'")
     assert out.returncode == 0 and out.stdout.strip() == text
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell")
+def test_powershell_output_reads_back_without_python_utf8_mode():
+    # a computer without PYTHONUTF8 read PowerShell's UTF-8 as cp1252: text past ASCII came back garbled
+    probe = ("import sys; sys.path.insert(0, 'app'); import autorun; "
+             "print(ascii(autorun.powershell(\"'caf' + [char]0xE9 + ' ' + [char]0x2019\").stdout.strip()))")
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    out = subprocess.run([sys.executable, "-X", "utf8=0", "-c", probe], cwd=launch.cfg.ROOT, env=env,
+                         capture_output=True, text=True)
+    assert out.stdout.strip() == ascii("café ’"), out.stderr
 
 
 def test_windows_icon_refreshed_once_retried_after_failure(tmp_path):
