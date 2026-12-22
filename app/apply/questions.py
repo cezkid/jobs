@@ -218,6 +218,8 @@ ON_PAGE = (AI_USE, SIGNING)
 UNTITLED = "a box with no question words"
 # a voluntary question filled from the user's saved self-identification, after their yes to it
 VOLUNTARY_SAVED = "your saved voluntary answer"
+# keys of `self_identification` that are settings, not answers
+SELF_ID_SETTINGS = ("fill_on_forms", "asked_at")
 
 
 

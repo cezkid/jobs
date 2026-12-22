@@ -69,18 +69,22 @@ and the answer is theirs, on the page. Caught: AI words + making words (generate
 edited, used...) + their own application (my / your / this ... application, resume, answers,
 materials). Near misses left alone: "experience with AI tools", "used AI in your work", "used AI
 to draft responses to customers".
-Voluntary questions: one exception, the user's consent first - with `self_identification` saved,
-`prepare` asks once whether to fill it on forms (`fill_on_forms`); yes -> filled when exactly one
-option matches, named before Submit; no or unasked -> asked on each form as before (#Saved
-voluntary answers).
+Voluntary questions: one exception, the user's consent first (#Saved voluntary answers).
 
 ## Saved voluntary answers
 
-`self_identification` in search settings, the user's own words, saved only when they ask to reuse
-a disclosure (`job-apply`). Filled only with `fill_on_forms: true`, each one named before Submit
-(source "your saved voluntary answer"); a key not saved, an option list where nothing or more than
-one option matches, or a title asking about two kinds at once ("Veteran and disability status") ->
-asked as before (`questions.voluntary_answer`).
+`self_identification` in search settings, the user's own words, one key per answer, saved the
+moment it is given. Two paths save: setup's offer (`job-setup` #5a) and a user who asks to reuse a
+disclosure on a form (`job-apply`). "I don't wish to answer" saves nothing for that key. "Forget my
+..." removes the key; the chat where it was said still holds it.
+
+`fill_on_forms` is the one consent to fill: set by setup's last question (only after at least one
+answer) or by `prepare`'s once-ask. Filled only with `fill_on_forms: true`, each one named before
+Submit (source "your saved voluntary answer"); a key not saved, an option list where nothing or
+more than one option matches, or a title asking about two kinds at once ("Veteran and disability
+status") -> asked as before (`questions.voluntary_answer`). Race has no key: forms always ask it.
+`asked_at` (a date) records that setup's offer was made, so it never repeats; neither it nor
+`fill_on_forms` counts as an answer.
 
 | Key | Saved as | Questions it answers | Options it picks (Greenhouse, 2026-10-05) |
 |---|---|---|---|
@@ -93,6 +97,8 @@ asked as before (`questions.voluntary_answer`).
 | `pronouns` | the user's words (`He/Him`) | pronoun ("Pronoun", "Pronouns", "Your pronouns") - a menu, or a box to type in | same words, spaces and case aside ("He/Him", "he / him"), or those plus more ("He/Him/His"); never "He/they" (owner 2026-10-26, Workday tenant's Pronoun menu) |
 | `transgender` | `true` / `false` | transgender ("Do you identify as transgender?", "Are you a person of transgender experience?") | Yes / No |
 | `disability` | `true` / `false` | disability, not accommodation nor "disabled veteran" ("Disability Status", "Do you have a disability or chronic condition ...", "Do you live with a disability (as outlined by the ADA)?") | Yes / No, bare or worded ("No, I do not have a disability and have not had one in the past") |
+| `fill_on_forms` | `true` / `false` | (setting) the consent to fill the keys above on forms | - |
+| `asked_at` | a date | (setting) setup offered these questions; set on a decline too | - |
 
 Protected veteran and armed forces stay apart, though both titles can say "veteran": a protected
 veteran is one kind of veteran, so neither answer is read off the other. A veteran's spouse or

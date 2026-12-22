@@ -62,7 +62,7 @@ def test_page_shows_every_store_with_use_who_and_how_to_change(home):
     root, config = home
     config["work_authorization"] |= {"authorized_us": True, "needs_sponsorship": False}
     config["home_address"] = {"street": None, "city": "Riverton", "state": "Ohio", "zip": "45000"}
-    config["self_identification"] = {"protected_veteran": False, "fill_on_forms": True}
+    config["self_identification"] = {"protected_veteran": False, "fill_on_forms": True, "asked_at": "2026-12-22"}
     answers.FILE.parent.mkdir(parents=True)
     answers.FILE.write_text(yaml.safe_dump([{"key": "notice period", "question": "Notice period?", "answer": "2 weeks",
                                              "job": "3", "company": "Acme", "on": "2026-10-01"}]), encoding="utf-8")
@@ -78,6 +78,7 @@ def test_page_shows_every_store_with_use_who_and_how_to_change(home):
                  "Resume details: 2 jobs, 1 schools", "Resume file you gave: My Resume/Original resume.docx",
                  "1. My old employer's name change (2026-10-06)", "30 days by default"):
         assert want in page
+    assert "asked at" not in page and "fill on forms" not in page
     assert page.count("**Used for:**") == page.count("**Who sees it:**") == page.count("**To change it:**") == 11
     assert "edit" not in page.lower()
 

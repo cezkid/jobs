@@ -2798,3 +2798,12 @@ def test_employer_ai_screening_opt_out_asked_in_the_chat_not_ai_help():
     assert a["answer"] is None and questions.YOURS in a["source"]
     said = {**a, "answer": "No, I do not want to opt out", "source": questions.USER_SAID}
     form.refuse([said])  # their answer, typed by the filler
+
+
+def test_fill_on_forms_ask_ignores_settings_keys_and_needs_a_saved_answer():
+    asked = [q("Gender", "choice", options=["Male", "Female"])]
+    ask = lambda selfid: form.fill_on_forms_ask({"self_identification": selfid}, asked)
+    assert ask({"asked_at": "2026-12-22"}) is None  # a decline at setup saves no answer
+    assert ask({"gender": "Male", "asked_at": "2026-12-22"})
+    assert ask({"gender": "Male", "fill_on_forms": False}) is None
+    assert ask({"gender": None}) is None
