@@ -1631,6 +1631,20 @@ def test_start_shortcut_written_once_and_rewritten_when_moved(tmp_path, monkeypa
     assert shortcut.parse(link.read_bytes())["app_id"] == notify.APP_ID
 
 
+def test_scratch_run_leaves_the_owners_toast_click_and_start_menu_entry(tmp_path, monkeypatch):
+    # Windows holds one of each for a user. A scratch launch that writes them aims the owner's
+    # morning toast and Start Menu entry at the scratch copy.
+    wired = []
+    monkeypatch.setattr(launch, "register_protocol", lambda: wired.append("protocol"))
+    monkeypatch.setattr(launch, "ensure_start_shortcut", lambda: wired.append("start menu"))
+    monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "scratch"))
+    launch.ensure_toast_wiring()
+    assert wired == []
+    monkeypatch.delenv(launch.SCRATCH_ENV)
+    launch.ensure_toast_wiring()
+    assert wired == ["protocol", "start menu"]
+
+
 def test_toast_uses_our_name_only_when_shortcut_exists(tmp_path):
     # our id w/o its shortcut => Windows has no such app => no notification at all
     link = tmp_path / "CEZ Job Finder.lnk"

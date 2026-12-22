@@ -842,6 +842,15 @@ def ensure_start_shortcut(path: Path | None = None) -> None:
         pass
 
 
+def ensure_toast_wiring() -> None:
+    # Windows holds one jobfinder: key and one Start Menu entry for each user, and vscode_paths
+    # cannot redirect them. A scratch run (JOBS_VSCODE_DIR) leaves them on the owner's install.
+    if scratch_dir():
+        return
+    register_protocol()
+    ensure_start_shortcut()
+
+
 def claude_project_keys(folder: Path) -> list[str]:
     # Claude looks folder up by forward-slash path, drive letter case-sensitive; VS Code starts it
     # on `c:/...`, terminal on `C:/...` (measured 2026-09-28: backslash or other-case key => untrusted)
@@ -1200,9 +1209,8 @@ def watch_chrome() -> None:
 
 def open_window() -> None:
     if sys.platform == "win32":
-        register_protocol()
+        ensure_toast_wiring()
         ensure_windows_icon()
-        ensure_start_shortcut()
     if sys.platform == "darwin":
         ensure_mac_icon()
     # before VS Code opens => file list shows the private folders even on a brand-new install
