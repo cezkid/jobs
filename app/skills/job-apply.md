@@ -9,8 +9,8 @@ chose (`application_browser`: Chrome, Brave or Edge), so name that one to them. 
 there. A system w/o a filler whose questions were read ahead
 (Recruitee - `app/docs/apply/answers.md`): `apply-form prepare` drafts from them, then
 `apply-form paste <job>` writes `Application answers.md` to paste from - say options weren't read
-ahead. None read ahead: `prepare` says so - offer the tailored PDF + answers by hand, and mention it
-can be taught (`apply-systems.md` #Add a system).
+ahead. None read ahead: `prepare` says so - offer the tailored PDF + answers by hand; teaching it only per
+#Teach Job Finder this form.
 **Apply = one run** ("apply to job 12", Today's Apply button; owner 2026-10-13): resume made for
 the job, form filled, user checks the page + clicks Submit. Carry straight through - no "shall I
 go on?" between steps. Stop only where a rule below needs the user: tailored lines to confirm
@@ -387,16 +387,20 @@ Never click Submit to make the answer true (hard limits).
 
 ## Teach Job Finder this form (extension-only applications)
 
+Teachable form only (owner 2026-12-22): find the system behind the form first (form host or frame
+host - Greenhouse, Comeet, iCIMS often sit on the employer's own domain). Teachable = a hiring system
+or job board many employers' postings use, or an employer's own form when 20+ postings on the job
+list (`jobs.db` `url`, any age) lead to its host. A small company's one-off form, or can't tell ->
+never ask, never build; user asks anyway -> one plain line: Job Finder learns forms many jobs use.
+
 The run needed the Claude Chrome extension because Job Finder has no filler of its own for this
 system (any system `prepare` calls "not supported yet" that you filled by hand in Chrome; a Workday
 step the window route couldn't fill, done through the extension Steps instead - teach that step). The next person on that system shouldn't need the extension (owner 2026-10-22).
 
-- Only for a hiring system many employers use (SuccessFactors, Phenom ...) or a big employer's own
-  site, one many job-list postings lead to (owner 2026-12-22). A small company's one-off form: never asked.
 - When: after "Did you send it?" is answered (never in the same ask - one question per ask), and
   only when a GitHub account is attached: `gh auth status` logged in, or `.data/ai` is copilot
   (signed in to GitHub in VS Code). None attached -> don't ask; no account to send it under.
-- ONE clickable question: "This form needed the Chrome extension. Teach Job Finder to fill <system>
+- ONE clickable question: "This form needed the Chrome extension. Teach Job Finder to fill <system, or the employer's name for its own form>
   in its own window, so you and everyone else using it won't need the extension next time? Only
   the code change goes to the maintainer - none of your resume or answers."
   - Teach it (Recommended) - "I build and test it now, then send it under your GitHub account"

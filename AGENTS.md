@@ -519,5 +519,5 @@ On finding one:
 Never push, fork or open PR/issue w/o that yes. No Claude credit in commits or PR text (no Co-Authored-By, Claude-Session,
 "Generated with Claude Code" lines): repo policy, `attribution` off in `.claude/settings.json`. PR mechanics: `.github/CONTRIBUTING.md`.
 Application filled through the Chrome extension because Job Finder has no filler for that system
-+ a GitHub account attached -> after "Did you send it?", ask once to teach Job Finder that form
-(`job-apply` #Teach Job Finder this form); its yes is this consent.
++ a GitHub account attached + a teachable form (`job-apply` #Teach Job Finder this form decides)
+-> after "Did you send it?", ask once to teach Job Finder that form; its yes is this consent.
