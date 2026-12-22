@@ -22,10 +22,11 @@ RELEASES = SOURCE / "releases.txt"
 # packed into the vsix; releases.txt stays out (build bookkeeping, not extension content).
 # Literata + its licence (OFL asks the licence travel w/ the fonts): the Today + welcome pages' typeface
 SHIPPED = ("package.json", "extension.js", "start.js", "today.js", "jobs.js", "setup.js", "say.json", "setup-form.json",
-           "media/fonts/literata.woff2", "media/fonts/literata-italic.woff2", "media/fonts/OFL-literata.txt")
+           "media/fonts/literata.woff2", "media/fonts/literata-italic.woff2", "media/fonts/OFL-literata.txt",
+           "README.md", "LICENSE.txt", "media/icon.png")
 
 CONTENT_TYPES = """<?xml version="1.0" encoding="utf-8"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension=".json" ContentType="application/json"/><Default Extension=".js" ContentType="application/javascript"/><Default Extension=".vsixmanifest" ContentType="text/xml"/><Default Extension=".woff2" ContentType="font/woff2"/><Default Extension=".txt" ContentType="text/plain"/></Types>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension=".json" ContentType="application/json"/><Default Extension=".js" ContentType="application/javascript"/><Default Extension=".vsixmanifest" ContentType="text/xml"/><Default Extension=".woff2" ContentType="font/woff2"/><Default Extension=".txt" ContentType="text/plain"/><Default Extension=".png" ContentType="image/png"/><Default Extension=".md" ContentType="text/markdown"/></Types>
 """
 
 
@@ -67,7 +68,12 @@ def vsix_manifest(pkg: dict) -> str:
  </Metadata>
  <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
  <Dependencies/>
- <Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets>
+ <Assets>
+  <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/>
+  <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true"/>
+  <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="extension/LICENSE.txt" Addressable="true"/>
+  <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/media/icon.png" Addressable="true"/>
+ </Assets>
 </PackageManifest>
 """
 

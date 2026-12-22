@@ -1,5 +1,5 @@
 """Desktop icon files from the brand art (blackbird on the dark tile): icon.icns (Mac app),
-icon.ico (Windows shortcut). icon.svg = master (64 px up), icon-32.svg + icon-16.svg =
+icon.ico (Windows shortcut), app/vscode/media/icon.png (Marketplace listing). icon.svg = master (64 px up), icon-32.svg + icon-16.svg =
 hand-tuned small rungs (master blurs there). Rendered by headless Chrome, packed by Pillow.
 Dev-only, output committed - Pillow + Chrome are never runtime dependencies.
 
@@ -32,6 +32,7 @@ CHROME = [
 ICNS_TYPES = {16: [b"icp4"], 32: [b"icp5", b"ic11"], 64: [b"ic12"], 128: [b"ic07"],
               256: [b"ic08", b"ic13"], 512: [b"ic09", b"ic14"], 1024: [b"ic10"]}
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
+LISTING_ICON, LISTING_SIZE = HERE.parent / "vscode" / "media" / "icon.png", 256
 # Windows has no Mac safe margin => crop master to the tile + its shadow (tile ~93% of canvas)
 ICO_VIEWBOX = "70 70 884 884"
 # the eye ring (mark.svg's 5.5 units at scale 2.2) clears a 1.5 px stroke from the 128 px icon up
@@ -140,6 +141,7 @@ def main() -> None:
         tmp = Path(t)
         (HERE / "icon.icns").write_bytes(icns(tmp))
         (HERE / "icon.ico").write_bytes(ico(tmp))
+        LISTING_ICON.write_bytes(png(mac_rung(LISTING_SIZE, tmp)))
     if os.environ.get("ICON_PREVIEW"):
         preview(Path(os.environ["ICON_PREVIEW"]))
 

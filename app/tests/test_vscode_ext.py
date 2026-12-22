@@ -2,6 +2,7 @@ import io
 import json
 import re
 import shutil
+import struct
 import subprocess
 import zipfile
 from pathlib import Path
@@ -47,9 +48,10 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     pkg = vscode_ext.manifest()
     assert path.name == f"cez-job-finder.window-{pkg['version']}.vsix"
     with zipfile.ZipFile(path) as z:
-        assert sorted(z.namelist()) == ["[Content_Types].xml", "extension.vsixmanifest", "extension/extension.js", "extension/jobs.js",
+        assert sorted(z.namelist()) == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
+                                        "extension/extension.js", "extension/jobs.js",
                                         "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
-                                        "extension/media/fonts/literata.woff2", "extension/package.json",
+                                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
                                         "extension/say.json", "extension/setup-form.json", "extension/setup.js",
                                         "extension/start.js", "extension/today.js"]
         identity = ElementTree.fromstring(z.read("extension.vsixmanifest")).find("v:Metadata/v:Identity", NS)
@@ -393,3 +395,22 @@ def test_extension_is_inert_outside_a_job_finder_folder():
     assert "setContext" in before and "cezJobFinder.inFolder" in before
     jobs = [v for v in vscode_ext.manifest()["contributes"]["views"]["explorer"] if v["id"] == "cezJobFinder.jobs"][0]
     assert jobs["when"] == "cezJobFinder.inFolder"
+
+
+def test_listing_assets_ship_in_the_vsix(tmp_path):
+    pkg = vscode_ext.manifest()
+    assert pkg["icon"] == "media/icon.png" and pkg["categories"] == ["Other"]
+    assert pkg["repository"]["url"] == "https://github.com/cezkid/jobs" and pkg["homepage"].startswith("https://")
+    assert "Marketplace" not in pkg["description"]
+    assert (vscode_ext.SOURCE / "LICENSE.txt").read_text(encoding="utf-8") == (vscode_ext.cfg.ROOT / "LICENSE").read_text(encoding="utf-8")
+    icon = (vscode_ext.SOURCE / "media" / "icon.png").read_bytes()
+    assert icon[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", icon[16:24]) == (256, 256)
+    readme = (vscode_ext.SOURCE / "README.md").read_text(encoding="utf-8")
+    assert "http://" not in readme and ".svg" not in readme and "https://jobs.enrriquez.com/privacy.html" in readme
+    with zipfile.ZipFile(vscode_ext.build(tmp_path)) as z:
+        names = z.namelist()
+        manifest = z.read("extension.vsixmanifest").decode()
+    for name in ("README.md", "LICENSE.txt", "media/icon.png"):
+        assert f"extension/{name}" in names and f'Path="extension/{name}"' in manifest
+    for asset in ("Content.Details", "Content.License", "Icons.Default"):
+        assert f"Microsoft.VisualStudio.Services.{asset}" in manifest
