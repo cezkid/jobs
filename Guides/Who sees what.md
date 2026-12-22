@@ -25,10 +25,10 @@ me?" to see it all on one page.
 | A download of the program `uv` (nothing about you), only when your computer has none | GitHub, one time, when the add-on sets CEZ Job Finder up |
 | A follow-up email you send | The person you send it to, from your own email |
 
-**Removing CEZ Job Finder:** sign-ins from pages opened in its window stay in VS Code after the
-folder is deleted. Say "Remove CEZ Job Finder" in the chat first: it turns off the daily check
-and clears them. Then delete the folder. The CEZ Job Finder add-on stays in VS Code; outside a
-CEZ Job Finder folder it shows nothing except an offer to set up, one time.
+**Removing CEZ Job Finder:** sign-ins from pages opened in its window, and the CEZ Job Finder
+add-on, stay in VS Code after the folder is deleted. Say "Remove CEZ Job Finder" in the chat first:
+it turns off the daily check, clears the sign-ins and removes the add-on from VS Code. Then delete
+the folder. If you deleted the folder first, remove the add-on yourself in VS Code's Extensions list.
 
 **Kept on this computer, not locked:** your files are plain files - anyone who can sign in to
 your computer as you can open them, including saved form answers and the email app password.

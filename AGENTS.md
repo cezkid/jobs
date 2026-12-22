@@ -81,12 +81,12 @@ everything: never ask them to type a command, edit a file, open a terminal or in
   setup). Each browser has its own sign-ins (`.data/apply-browser`, the others kept beside as
   `.data/apply-browser.<name>`): they sign in to employer sites again there. Firefox + Safari can't.
 - "Remove CEZ Job Finder" -> `uv run app/jobs.py autorun off`, then `uv run app/jobs.py clear-signins`
-  (window sign-ins live outside the folder; deleting it leaves them), then they delete the folder
-  themselves (`docs/privacy.html#delete`). Chats stay in their AI account - delete them there;
-  Claude also keeps each chat on this computer 30 days for its chat history (deleted after).
-  The extension stays in VS Code after the folder goes (outside a Job Finder folder it shows nothing but
-  one setup offer); no `jobs.py` command removes it. Settings Sync on => VS Code can install it on their
-  other computers, same quiet there.
+  (window sign-ins live outside the folder; deleting it leaves them), then `uv run app/jobs.py
+  remove-extension` (the add-on out of VS Code, Job Finder's profile + the default one; last, since
+  clear-signins runs through it), then they delete the folder themselves (`docs/privacy.html#delete`).
+  Chats stay in their AI account - delete them there; Claude also keeps each chat on this computer
+  30 days for its chat history (deleted after). Folder already gone: they remove the add-on in VS Code's
+  Extensions list. Settings Sync and other computers: unmeasured, never promise.
 
 ## Speed - user's time first
 

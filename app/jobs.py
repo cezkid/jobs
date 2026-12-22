@@ -49,6 +49,7 @@ COMMANDS = {
     "launch": ("launch", "open VS Code on Today (START HERE before setup), chat in right sidebar (Desktop launcher)"),
     "open": (None, "open file or link for user: VS Code tab (PDF too); link as a tab in the Job Finder window, browser when it's closed; --outside: browser always; several (resume + posting): files first, links last - the page stays in front"),
     "clear-signins": (None, "empty sign-ins + site data of pages opened in the Job Finder window (VS Code keeps them outside this folder) - before removing the app"),
+    "remove-extension": (None, "take the CEZ Job Finder add-on out of VS Code (Job Finder's profile and the default one) - after clear-signins, before removing the app"),
     "window-setup": (None, "installer step: Job Finder's VS Code profile + its extensions, plain progress lines"),
     "desktop-icon": (None, "installer step: the CEZ Job Finder icon on the Desktop (Windows shortcut, Mac app), plain line"),
     "window-update": (None, "after update: the new window extension into Job Finder's profile now; says when the open window must restart"),
@@ -309,6 +310,11 @@ def main() -> None:
         open_all(open_targets([a for a in args if a != "--outside"]), outside="--outside" in args)
     elif name == "clear-signins":
         clear_signins()
+    elif name == "remove-extension":
+        import launch
+        ok, line = launch.uninstall_window_extension()
+        print(line)
+        sys.exit(0 if ok else 1)
     elif name == "window-setup":
         import launch
         launch.window_setup()

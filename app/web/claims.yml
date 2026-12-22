@@ -240,7 +240,7 @@ vscode-usage-data:
     contains: vscode-ours
 privacy-delete:
   page: privacy.html
-  text: 'Ask the chat to turn off the daily check and clear the sign-ins from pages you opened in the app’s window – VS Code keeps them outside the folder. Then delete the CEZ Job Finder folder.'
+  text: 'Ask the chat to turn off the daily check, clear the sign-ins from pages you opened in the app’s window and remove the CEZ Job Finder add-on from VS Code. VS Code keeps the sign-ins outside the folder. Then delete the CEZ Job Finder folder.'
   why: window sign-ins live in VS Code's storage for the folder, not in it (probe s); the chat clears them w/ jobs.py clear-signins, the extension running VS Code's own clear (probe t)
   rests_on: &window-signins
   - file: app/workspace.py
@@ -253,11 +253,17 @@ privacy-delete:
     contains: const CLEAR_STORAGE = "workbench.action.browser.clearWorkspaceStorage";
   - file: AGENTS.md
     contains: '`uv run app/jobs.py autorun off`, then `uv run app/jobs.py clear-signins`'
+  - file: AGENTS.md
+    contains: remove-extension
+  - file: app/jobs.py
+    contains: '"remove-extension": (None,'
+  - file: app/launch.py
+    contains: '"--uninstall-extension"'
   - file: app/docs/app-window.md
     contains: '"cleared", exit 0, 1.1 s => next `/whoami` sent no cookie, 0 cookie rows left.'
 home-remove:
   page: index.html
-  text: 'Ask the chat to turn off the daily check and clear the sign-ins from pages opened in the app’s window – VS Code keeps them outside the folder. Then delete the CEZ Job Finder folder. More'
+  text: 'Ask the chat to turn off the daily check, clear the sign-ins from pages opened in the app’s window and remove the CEZ Job Finder add-on from VS Code. VS Code keeps the sign-ins outside the folder. Then delete the CEZ Job Finder folder. More'
   why: same as privacy-delete, short
   rests_on: *window-signins
 privacy-stays:
