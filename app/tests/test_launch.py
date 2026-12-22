@@ -1217,7 +1217,7 @@ def test_one_install_call_for_only_what_the_profile_lacks(tmp_path, monkeypatch,
     record = tmp_path / ".data" / launch.INSTALLED_RECORD
     assert launch.ensure_profile(tmp_path / "jobs", paths)
     calls = []
-    monkeypatch.setattr(launch, "code", lambda args, quiet=False: calls.append(args) or 0)
+    monkeypatch.setattr(launch, "code", lambda args, quiet=False, timeout=None: calls.append(args) or 0)
     assert launch.ensure_extensions(choice)
     assert not record.exists()  # not listed yet => the running window is told nothing
     ours, version = vscode_ext.extension_id(), vscode_ext.manifest()["version"]
@@ -1357,9 +1357,38 @@ def test_code_calls_built_in_one_place():
                 if callee == "shutil.which" and ast.unparse(call.args[0]) in ("'code'", '"code"'):
                     sites.setdefault(name, set()).add(f"which:{func.name}")
     assert sites == {"jobs.py": {"open_for_user"},
-                     "launch.py": {"which:code_command", "which:uninstall_from", "code",
+                     "launch.py": {"which:code_command", "code", "uninstall_from",
                                    "ensure_extensions", "install_newest_window_extension", "open_window",
                                    "window_update"}}
+
+
+def as_cmd(monkeypatch):
+    monkeypatch.setattr(launch.sys, "platform", "win32")
+    monkeypatch.setenv("ComSpec", "C:/W/cmd.exe")
+    monkeypatch.setenv("JOBS_TEST_SET", "x")
+    monkeypatch.setattr(launch.subprocess, "CREATE_NO_WINDOW", 0, raising=False)
+
+
+def test_a_cmd_start_quotes_every_part(monkeypatch):
+    # code.cmd runs through cmd.exe: a profile `R&D` unquoted ran `code --profile R`, then the program `D`
+    as_cmd(monkeypatch)
+    line = launch.cmd_line(["C:/VS Code/bin/code.cmd", "--profile", "R&D", "--uninstall-extension", "a.b"])
+    assert line == '"C:/W/cmd.exe" /d /s /c ""C:/VS Code/bin/code.cmd" "--profile" "R&D" "--uninstall-extension" "a.b""'
+    assert launch.cmd_line(["C:/VS Code/Code.exe", "R&D"]) == ["C:/VS Code/Code.exe", "R&D"]  # no cmd.exe: Python's own quoting
+    # a lone % and a pair that names no variable stay as they are in cmd.exe: a job folder "50% travel - 100% remote" opens
+    assert "50% travel - 100% remote" in launch.cmd_line(["code.cmd", "50% travel - 100% remote"])
+
+
+@pytest.mark.parametrize("part", ['say "hi"', "a\nb", "C:\\", "%JOBS_TEST_SET%", "x%jobs_test_set:~0,1%", "%CD%", "50%JOBS_TEST_SET%"])
+def test_a_cmd_start_refuses_what_quotes_cannot_carry(monkeypatch, part):
+    as_cmd(monkeypatch)
+    with pytest.raises(ValueError):
+        launch.cmd_line(["code.cmd", "--profile", part])
+
+
+def test_a_cmd_start_is_only_for_windows(monkeypatch):
+    monkeypatch.setattr(launch.sys, "platform", "darwin")
+    assert launch.cmd_line(["/bin/code.cmd", 'a"b&c']) == ["/bin/code.cmd", 'a"b&c']
 
 
 def test_window_setup_says_what_it_does_and_falls_back_while_vscode_runs(tmp_path, monkeypatch, capsys):
@@ -2004,6 +2033,45 @@ def test_retired_add_on_leaves_a_profile_that_lists_the_current_one(tmp_path, mo
     calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
     assert launch.ensure_extensions(None) is True
     assert [c[-4:] for c in calls] == [["--profile", cfg.NAME, "--uninstall-extension", retired]]
+
+
+def test_retired_add_on_leaves_only_after_the_install_that_adds_the_current_one(tmp_path, monkeypatch):
+    # uninstall first => the install then fails (offline) and the window has no add-on at all
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired], default=[])
+    paths = launch.vscode_paths()
+    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [(current, "the window")])
+
+    def install(args, quiet=False, timeout=None):
+        calls.append(["install", *args])
+        listing(paths, True).write_text(json.dumps([{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}
+                                                    for name in (retired, current)]), encoding="utf-8")
+        return 0
+    monkeypatch.setattr(launch, "code", install)
+    assert launch.ensure_extensions(None) is True
+    assert [c[0] if c[0] == "install" else c[-2] for c in calls] == ["install", "--uninstall-extension"]
+
+
+def test_a_profile_name_cmd_cannot_carry_is_left_alone(tmp_path, monkeypatch):
+    # no call at all for it; the other holders still get theirs, and doctor names the id that stays
+    retired = launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[], default=[])
+    as_cmd(monkeypatch)
+    monkeypatch.setattr(launch.shutil, "which", lambda name: "C:/VS/bin/code.cmd")
+    launch.uninstall_from([(["--profile", 'my "own"'], retired), (["--profile", "R&D"], retired)])
+    assert len(calls) == 1 and calls[0].endswith('"--profile" "R&D" "--uninstall-extension" "cez-job-finder.window""')
+
+
+def test_an_install_that_never_ends_does_not_hold_the_start(tmp_path, monkeypatch):
+    retired_setup(tmp_path, monkeypatch, own=[], default=[])
+    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [("some.extension", "it")])
+    seen = {}
+
+    def never_ends(args, quiet=False, timeout=None):
+        seen["timeout"] = timeout
+        raise launch.subprocess.TimeoutExpired("code", timeout)
+    monkeypatch.setattr(launch, "code", never_ends)
+    assert launch.ensure_extensions(None) is False and seen["timeout"] == launch.EXTENSIONS_INSTALL_TIMEOUT
 
 
 def test_retired_add_on_stays_where_the_current_one_is_absent(tmp_path, monkeypatch):

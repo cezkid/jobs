@@ -248,7 +248,10 @@ def open_for_user(target: str, outside: bool = False, wait: float | None = None)
     if path.exists():
         # folder too, as launch.py does => lands in Job Finder's window, never the last-used one
         # (-r alone put it in whichever VS Code window was active)
-        command = launch.code_command(["--disable-workspace-trust", str(cfg.ROOT), str(path.resolve())])
+        try:
+            command = launch.code_command(["--disable-workspace-trust", str(cfg.ROOT), str(path.resolve())])
+        except ValueError:
+            command = None  # a name cmd.exe cannot carry: the computer's own app opens it
         if command and opens_as_tab(path):
             subprocess.run(command, check=False)
         else:

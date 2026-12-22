@@ -32,21 +32,25 @@ Setup starts only when you choose Set up. It then does these steps:
 
 - It downloads the program `uv` from GitHub (astral-sh/uv, one fixed version, its checksum verified), if your computer has no `uv`. `uv` then gets Python and the Python packages that the app needs.
 - It makes the folder `jobs` in your home folder and puts the app there. The app comes inside this extension. Its source code is public.
-- It adds extensions to a VS Code profile of its own: the chat panel of your AI (Claude or ChatGPT; GitHub Copilot is part of VS Code), a PDF viewer (tomoki1207.pdf) and a YAML checker (redhat.vscode-yaml).
-- It puts a CEZ Job Finder icon on your Desktop.
+- It adds extensions to VS Code: the chat panel of your AI (Claude or ChatGPT; GitHub Copilot is part of VS Code), a PDF viewer (tomoki1207.pdf) and a YAML checker (redhat.vscode-yaml). The first setup adds them to the VS Code profile that you use. When you next start the app with VS Code closed, it makes a profile named CEZ Job Finder and adds them there.
+- It puts a CEZ Job Finder icon on your Desktop. On Windows it also adds a Start menu shortcut and a `jobfinder:` link type, so that a job alert can open the app.
+- In VS Code it marks the app's folder as trusted, puts the sign-in sites of your AI on the trusted list and turns off the usage reports of the YAML checker. For Claude, it also marks the folder as trusted in Claude Code.
 
-After you set up your search, the app checks for new jobs on a schedule, on your computer. For an application form, it opens a window of the Chrome, Edge or Brave browser that you already have. To remove all of it: https://jobs.enrriquez.com/privacy.html#delete
+After you set up your search, the app checks for new jobs on a schedule, on your computer. For an application form, it opens a window of the Chrome, Edge or Brave browser that you already have. To remove it: https://jobs.enrriquez.com/privacy.html#delete
+
+Those steps remove the schedule, the sign-ins, this extension and the folder. They leave these for you to remove: `uv` and its Python, the VS Code profile CEZ Job Finder, the other extensions, the icons and the link type.
 
 ## Your data
 
-Your files stay on your computer. The extension sends nothing to its maker, and it has no analytics.
+Your files stay on your computer. The extension sends nothing to its maker, unless you choose to send a code fix. It has no analytics.
 
-What leaves your computer, and when:
+What leaves your computer, and when. These are the main items; the full table is at the link below.
 
-- **The job search (freehire.me):** your search words and filters, and which listed jobs you work on, with your IP address. Sent at each job check and when you work on a job. It is used to find and show jobs. Your resume is not sent.
-- **Your AI (Anthropic, OpenAI or GitHub, the one you choose):** your resume, the postings that you work on and what you type in the chat. Sent when you use the chat, to your own account, under that company's terms. It is not made anonymous.
-- **An employer's hiring site:** the resume and the answers that you apply with. Sent only when you apply to that employer. It is not made anonymous.
-- **GitHub, the Python Package Index and the Visual Studio Marketplace:** downloads of the programs above and of updates. They see your IP address and nothing about your resume, search or jobs.
+- **The job search (freehire.me):** your search words and filters, the listed jobs that you work on and the companies on your job list, with your IP address. Sent at each job check and when you work on a job. It is used to find and show jobs. Your resume is not sent.
+- **Your AI (Anthropic, OpenAI or GitHub, the one you choose):** your resume, the postings that you work on and what you type in the chat. Sent when you use the chat, to your own account, under that company's terms. With Claude, this includes the text and screenshots of pages that it reads in Chrome. GitHub can share Copilot data with Microsoft. It is not made anonymous.
+- **An employer's hiring site:** the resume and the answers that you apply with. Sent when you apply to that employer. Many sites get the resume file when you choose it, before you click Submit. Some sites also send data to other companies: Google (address suggestions, analytics), PostHog and Gainsight (analytics). It is not made anonymous.
+- **Your email provider:** the morning email, sent to yourself. Sent only if you turn on email alerts.
+- **GitHub, Astral, the Python Package Index and the Visual Studio Marketplace:** downloads of the programs above and of updates. They see your IP address and nothing about your resume, search or jobs.
 
 Each of these services keeps data under its own privacy policy, in the countries where it operates. The full table: https://jobs.enrriquez.com/privacy.html
 

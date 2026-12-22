@@ -923,22 +923,49 @@ def write_workspace(choice: str | None) -> None:
         pass  # last launch's file still opens the window
 
 
-def code_command(args: list[str]) -> list[str] | None:
+# what quotes cannot carry through cmd.exe: a quote, a line end, a last backslash (it eats the closing quote)
+CMD_REFUSED = re.compile(r'["\r\n\0]|\\$')
+CMD_VARIABLE = re.compile(r"(?=%([^%:]+)[^%]*%)")
+# names that cmd.exe fills in w/o an environment variable of that name
+CMD_DYNAMIC_VARIABLES = frozenset({"cd", "date", "time", "random", "errorlevel", "cmdextversion", "cmdcmdline",
+                                   "highestnumanodenumber"})
+
+
+def cmd_line(parts: list[str]) -> list[str] | str:
+    """`code` on Windows is code.cmd, run by cmd.exe: w/o quotes around each part an `&` in a name (a profile
+    `R&D`) ends the command and starts another. ValueError: a part quotes cannot carry (same rule: install.js spawnPlan)."""
+    if sys.platform != "win32" or not parts[0].lower().endswith((".cmd", ".bat")):
+        return parts
+    variables = {name.lower() for name in os.environ} | CMD_DYNAMIC_VARIABLES
+    for part in parts:
+        if CMD_REFUSED.search(part) or any(found.lower() in variables for found in CMD_VARIABLE.findall(part)):
+            raise ValueError(f"cmd.exe cannot carry {part!r}")
+    quoted = " ".join(f'"{part}"' for part in parts)
+    # `/s` strips the outer pair of quotes and reads the rest as it is; a string stops Python's own `\"` quoting
+    return f'"{os.environ.get("ComSpec", "cmd.exe")}" /d /s /c "{quoted}"'
+
+
+def code_command(args: list[str], profile: list[str] | None = None) -> list[str] | str | None:
     """The one place a code call is built (launcher, `jobs.py open`, `window-setup`); None w/o VS Code.
 
     Job Finder's profile made => `--profile` on every call: installs land in its list, not the
     default profile's, and a file opens in its window. Not made yet => no flag (an unknown name
-    fails: "Profile ... not found.", exit 1).
+    fails: "Profile ... not found.", exit 1). `profile`: the flags of another profile, in their place.
     """
     exe = shutil.which("code")
     if not exe:
         return None
-    profile = ["--profile", cfg.NAME] if profile_location() else []
-    return [exe, *scratch_args(), *profile, *args]
+    if profile is None:
+        profile = ["--profile", cfg.NAME] if profile_location() else []
+    return cmd_line([exe, *scratch_args(), *profile, *args])
 
 
 def code(args: list[str], quiet: bool = False, timeout: float | None = None) -> int:
-    command = code_command(args)
+    try:
+        command = code_command(args)
+    except ValueError:
+        sys.exit(f"{cfg.NAME} can't start VS Code: a folder or file name here holds a quote mark or a %NAME% "
+                 "that Windows can't pass on - rename it, then try again")
     if not command:
         sys.exit(f"VS Code not found; run the {cfg.NAME} installer again")
     # VS Code started cold inherits console => launcher's terminal window stays up until VS Code
@@ -984,6 +1011,8 @@ def install_newest_window_extension() -> bool:
 
 # one uninstall call took 0.3 s (app/docs/app-window.md #y); past this VS Code never answered
 UNINSTALL_TIMEOUT = 30
+# the downloads of a first start (AI panel, PDF viewer, YAML checker, the window) on a slow line; past this the start goes on
+EXTENSIONS_INSTALL_TIMEOUT = 300
 
 
 # the window extension's id in an install made before the Marketplace listing (same id: app/vscode/start.js)
@@ -1013,20 +1042,26 @@ def retired_extension_holders() -> list[tuple[list[str], str]]:
     """Lists that name the retired id beside the current one. Both register the same commands and pages,
     so the one that starts second fails (#aa). A list with the retired id alone keeps it: its window needs it."""
     import vscode_ext
-    current = vscode_ext.extension_id().lower()
+    try:
+        current = vscode_ext.extension_id().lower()
+    except (OSError, ValueError, KeyError):
+        return []  # manifest unreadable: the window still opens
     return [(flags, RETIRED_EXTENSION_ID) for flags, names in profile_extension_lists()
             if RETIRED_EXTENSION_ID in names and current in names]
 
 
 def uninstall_from(holders: list[tuple[list[str], str]]) -> None:
-    exe = shutil.which("code")
-    for profile, name in holders if exe else []:
-        command = [exe, *scratch_args(), *profile, "--uninstall-extension", name]
+    """One call for each holder; a call that fails, or a profile name cmd.exe cannot carry, leaves its list
+    as it is - `doctor` names a retired id that stays."""
+    for profile, name in holders:
         try:
+            command = code_command(["--uninstall-extension", name], profile=profile)
+            if not command:
+                return
             # no pipes: one stays open in the process that code.cmd starts, and the time limit waits for it
             subprocess.run(command, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=UNINSTALL_TIMEOUT,
                            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, ValueError, subprocess.SubprocessError):
             continue
 
 
@@ -1076,7 +1111,10 @@ def ensure_extensions(choice: str | None, quiet: bool = True) -> bool:
         if not quiet:
             print("Adding " + ", ".join(name for _, name in missing) + "...")
         args = [a for ext, _ in missing for a in ("--install-extension", ext)]
-        ok = code([*args, "--force"], quiet=True) == 0
+        try:
+            ok = code([*args, "--force"], quiet=True, timeout=EXTENSIONS_INSTALL_TIMEOUT) == 0
+        except subprocess.TimeoutExpired:
+            ok = False  # the next start tries again
     uninstall_from(retired_extension_holders())
     record_window_installed()
     return ok

@@ -455,15 +455,15 @@ const STEPS = [
   ["start", start],
 ];
 
-// opts: ai, programDir (<extension folder>/program), fs, exec(command, args, {cwd, env, timeout,
-// windowsVerbatimArguments}) => Promise<{code, stdout}>, download(url, {timeout}) => Promise<Buffer>,
-// say(line), env, home, platform, arch, codeBin (folder of VS Code's own `code`, or null).
-// Returns {ok: true, folder} or {ok: false, line, step}; a failed step stops the ones after it.
 // in the result only when setup moved files of the user's: the window shows where they are
 function keptFiles(ctx) {
   return ctx.replaced ? { replaced: ctx.replaced } : {};
 }
 
+// opts: ai, programDir (<extension folder>/program), fs, exec(command, args, {cwd, env, timeout,
+// windowsVerbatimArguments}) => Promise<{code, stdout}>, download(url, {timeout}) => Promise<Buffer>,
+// say(line), env, home, platform, arch, codeBin (folder of VS Code's own `code`, or null).
+// Returns {ok: true, folder} or {ok: false, line, step}; a failed step stops the ones after it.
 async function setUp(opts) {
   const say = opts.say || (() => {});
   const ctx = { ...opts, platform: opts.platform || process.platform, arch: opts.arch || process.arch, env: opts.env || process.env };

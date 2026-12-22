@@ -1,6 +1,6 @@
 #!/bin/bash
 # Measures: the new extension ID lands in a window that runs the old ID, then the old ID leaves.
-# usage: collide.sh <scratch dir> <repo root>
+# usage: 9-two-ids-one-window.sh <scratch dir> <repo root>
 D=$1; REPO=$2; rm -rf "$D"; mkdir -p "$D/old" "$D/vsix" "$D/data/User"; cd "$D" || exit 1
 echo '{"workbench.startupEditor":"none"}' > data/User/settings.json
 git -C "$REPO" archive origin/main | tar -x -C "$D/old"
