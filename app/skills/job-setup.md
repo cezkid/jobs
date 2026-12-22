@@ -66,7 +66,7 @@ right / Change something. Narrowing they chose still gets its "hides N, keeps M"
 message (`AGENTS.md` #Lead, narrowing). "Change something" -> ask only the part they name.
 After it, only the asks no file can answer, ONE question at a time, each only when it applies:
 work permit (form empty - never guessed), a language level the resume lacks, clearance (#1),
-`# assumed` dates, a break reason, the page fixes (#3). Everything else waits until they ask.
+`# assumed` dates, a break reason, the page fixes (#3), the voluntary form answers (#5a). Everything else waits until they ask.
 No resume, form only -> ask what the form left empty, one at a time, in #1's order.
 
 Open w/ short paragraph: you'll ask what they're looking for, check how many jobs match, read
@@ -536,6 +536,39 @@ Email too (only if the form or they ask):
   in search settings.
 - Email replaces notification. `email --dry-run` (order above) exits nonzero on bad
   credentials; next scheduled run emails (log tail "emailed").
+
+## 5a. Voluntary form answers
+
+Application forms end with optional questions about the user. Offered once, after #5's autorun,
+right before #6, in its own turn - never in the message that holds #4's "tailor any of these?".
+Skipped when `self_identification` holds `asked_at`, `fill_on_forms` or any answer key. Never
+inferred from their name, resume, school or anything else, and never offered as a guess.
+
+ONE clickable gate, same words for everyone, no lean either way: "Employers' forms end with
+optional questions about you (gender, Hispanic or Latino, veteran, disability and more). Answer
+them here and a form that asks the same question gets your saved answer; leave them and the form
+asks you then. Race has no saved answer - forms always ask it. Saved only on this computer in your
+search settings; what you type here goes to your AI account." Yes, ask me / Not now. Either way
+save `self_identification.asked_at: <today>`. The gate's Yes fills nothing.
+
+Yes -> ONE question per ask, 2-4 options, last option always "I don't wish to answer". Save each
+answer the moment it is given (keys + value forms: `app/docs/apply/answers.md` #Saved voluntary
+answers; a decline saves nothing). In this order:
+- `gender`: Man / Woman / Non-binary
+- `hispanic_latino`: Yes / No
+- `armed_forces` (served or serving now): Yes / No
+- `protected_veteran`, always asked: first say "A protected veteran served in wartime or a
+  campaign, left service disabled, or left within the last 3 years." Yes / No / "I don't wish to
+  answer" - the choice for "not sure" too
+- `veteran_spouse` (spouse or partner of a veteran): Yes / No
+- `disability`: "Yes, I have a disability (or previously had a disability)" / "No, I do not have
+  a disability and have not had one in the past". Forms read the wording back before Submit.
+- `sexual_orientation`: Straight / Gay / Lesbian - Other typed = their word ("Bisexual", "Queer")
+- `transgender`: Yes / No
+- `pronouns`: He/Him / She/Her / They/Them - Other typed = their words
+
+Gave at least one answer -> ONE last question, the only one that sets `fill_on_forms`: "Fill these
+on application forms for you? You see each one named before you submit." Yes / No -> true / false.
 
 ## 6. Wrap up
 
