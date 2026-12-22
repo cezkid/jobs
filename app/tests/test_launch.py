@@ -67,7 +67,7 @@ def launch_calls(tmp_path, monkeypatch, running: bool) -> list:
 def ready_after_launch(tmp_path, monkeypatch, running=False, current=True, code=lambda args, quiet=False: 0) -> bool:
     """main() w/ every machine step stubbed; True = the launcher wrote the splash's ready signal."""
     for name in ("ensure_claude_trust", "ensure_chat_sidebar", "ensure_yaml_checker", "ensure_mac_icon",
-                 "ensure_folder_trusted", "ensure_sign_in_sites_trusted", "keep_out_of_sync", "ensure_quiet_vscode",
+                 "ensure_folder_trusted", "ensure_sign_in_sites_trusted", "ensure_quiet_vscode",
                  "ensure_schedule"):
         monkeypatch.setattr(launch, name, lambda: None)
     monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
@@ -1210,6 +1210,65 @@ def test_one_install_call_for_only_what_the_profile_lacks(tmp_path, monkeypatch,
     assert launch.ensure_extensions(choice) and calls == [["--install-extension", vsix, "--force"]]
 
 
+def test_installed_folder_names_the_window_extension_by_id_and_never_builds(tmp_path, monkeypatch):
+    # no .git => no vsix to build; the Marketplace copy is the one to install (by_id)
+    paths = profile_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
+    monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
+    assert launch.ensure_profile(tmp_path / "jobs", paths)
+    ours = vscode_ext.extension_id()
+    assert (ours, f"{launch.cfg.NAME}'s window") in launch.missing_extensions(None)
+    assert not (tmp_path / "vsix").exists()
+    profile_extension(paths, ours, "0.0.1")  # any listed version stays: `jobs.py update` moves it on
+    assert ours not in [ext for ext, _ in launch.missing_extensions(None)]
+
+
+def test_developer_checkout_installs_its_built_vsix_not_the_id(tmp_path, monkeypatch):
+    # a checkout's own edits would be replaced by the Marketplace copy (by_id)
+    paths = profile_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
+    monkeypatch.setattr(launch, "developer_checkout", lambda: True)
+    assert launch.ensure_profile(tmp_path / "jobs", paths)
+    args = [ext for ext, _ in launch.missing_extensions(None)]
+    assert str(tmp_path / "vsix") in " ".join(args) and vscode_ext.extension_id() not in args
+
+
+def test_install_by_id_runs_the_newest_install_and_never_raises(monkeypatch):
+    # offline or a slow Marketplace must not stop an update (by_id)
+    import subprocess
+    calls = []
+    monkeypatch.setattr(launch, "code", lambda args, quiet=False, timeout=None: calls.append((args, quiet, timeout)) or 0)
+    assert launch.install_newest_window_extension()
+    assert calls == [(["--install-extension", vscode_ext.extension_id(), "--force"], True, launch.INSTALL_BY_ID_TIMEOUT)]
+    monkeypatch.setattr(launch, "code", lambda args, quiet=False, timeout=None: 1)
+    assert launch.install_newest_window_extension() is False
+
+    def hung(args, quiet=False, timeout=None):
+        raise subprocess.TimeoutExpired("code", timeout)
+    monkeypatch.setattr(launch, "code", hung)
+    assert launch.install_newest_window_extension() is False
+    monkeypatch.setattr(launch, "code", lambda *a, **k: sys.exit("VS Code not found"))
+    assert launch.install_newest_window_extension() is False
+
+
+def test_window_update_installs_by_id_outside_a_checkout_only(monkeypatch):
+    # by_id: the newest Marketplace build first, then the rest as before
+    steps = []
+    monkeypatch.setattr(launch, "profile_location", lambda *a, **k: "x")
+    monkeypatch.setattr(launch, "code_command", lambda args: ["code"])
+    monkeypatch.setattr(launch, "chosen_ai", lambda: None)
+    monkeypatch.setattr(launch, "window_behind", lambda *a, **k: False)
+    monkeypatch.setattr(launch, "install_newest_window_extension", lambda: steps.append("id"))
+    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: steps.append("rest"))
+    monkeypatch.setattr(launch, "developer_checkout", lambda: False)
+    launch.window_update()
+    assert steps == ["id", "rest"]
+    steps.clear()
+    monkeypatch.setattr(launch, "developer_checkout", lambda: True)
+    launch.window_update()
+    assert steps == ["rest"]
+
+
 def test_users_own_pdf_viewer_in_the_profile_kept(tmp_path, monkeypatch):
     # two viewers claiming .pdf => VS Code asks which editor on every single click
     paths = profile_paths(tmp_path, monkeypatch)
@@ -1253,7 +1312,8 @@ def test_code_calls_built_in_one_place():
                 if callee == "shutil.which" and ast.unparse(call.args[0]) in ("'code'", '"code"'):
                     sites.setdefault(name, set()).add(f"which:{func.name}")
     assert sites == {"jobs.py": {"open_for_user"},
-                     "launch.py": {"which:code_command", "code", "ensure_extensions", "open_window", "window_update"}}
+                     "launch.py": {"which:code_command", "code", "ensure_extensions", "install_newest_window_extension",
+                                   "open_window", "window_update"}}
 
 
 def test_window_setup_says_what_it_does_and_falls_back_while_vscode_runs(tmp_path, monkeypatch, capsys):
@@ -1261,6 +1321,7 @@ def test_window_setup_says_what_it_does_and_falls_back_while_vscode_runs(tmp_pat
     import vscode_ext
     paths = profile_paths(tmp_path, monkeypatch)
     monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
+    monkeypatch.setattr(vscode_ext, "program_files", lambda: {})  # subprocess.run is stubbed below: no git archive
     monkeypatch.setattr(launch.cfg, "ensure_private_dirs", lambda: None)
     monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
     monkeypatch.setattr(launch, "vscode_running", lambda paths=None: True)
@@ -1363,48 +1424,8 @@ def test_running_vscode_profile_state_untouched(tmp_path, monkeypatch):
     assert launch.ensure_profile(tmp_path / "jobs", paths)
     (paths.data / "code.lock").write_text(str(launch.os.getpid()), encoding="utf-8")
     launch.migrate_profile(paths, marker)
-    launch.keep_out_of_sync(paths)
     assert not marker.exists() and not (paths.data / "User" / "profiles" / "cez-job-finder" / "globalStorage").exists()
     assert not paths.settings.exists()
-
-
-def test_window_extension_kept_out_of_settings_sync(tmp_path, monkeypatch):
-    # synced, another computer asks the Marketplace for an id that isn't there (or someone else's)
-    import vscode_ext
-    paths = profile_paths(tmp_path, monkeypatch)
-    ours = vscode_ext.extension_id()
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    profile_extension(paths, launch.PDF_EXTENSION)
-    profile_extension(paths, ours)
-    listing = paths.data / "User" / "profiles" / "cez-job-finder" / "extensions.json"
-    entries = json.loads(listing.read_text(encoding="utf-8"))
-    entries[-1]["metadata"] = {"source": "vsix", "pinned": True, "isMachineScoped": False}
-    listing.write_text(json.dumps(entries), encoding="utf-8")
-    paths.settings.write_text('{"editor.tabSize": 8}', encoding="utf-8")
-    launch.keep_out_of_sync(paths)  # sync off: their settings file untouched
-    entries = {e["identifier"]["id"]: e for e in json.loads(listing.read_text(encoding="utf-8"))}
-    assert entries[ours]["metadata"] == {"source": "vsix", "pinned": True, "isMachineScoped": True}
-    assert "metadata" not in entries[launch.PDF_EXTENSION]
-    assert paths.settings.read_text(encoding="utf-8") == '{"editor.tabSize": 8}'
-    state_db(paths.global_storage / "state.vscdb", [("sync.enable", "true")])
-    launch.keep_out_of_sync(paths)
-    launch.keep_out_of_sync(paths)  # once only
-    assert launch.settings_values(paths.settings.read_text(encoding="utf-8")) == {
-        "editor.tabSize": 8, launch.SYNC_IGNORED: [ours]}
-
-
-def test_sync_ignore_list_edited_in_place():
-    # rewriting the settings file as JSON drops every comment the user wrote in it
-    text = '{\n  // keep\n  "settingsSync.ignoredExtensions": [\n    "a.b", // theirs\n  ],\n}\n'
-    out = launch.add_to_list_setting(text, launch.SYNC_IGNORED, "cez-job-finder.window")
-    assert out == text.replace('[\n', '["cez-job-finder.window", \n', 1)
-    assert launch.settings_values(out)[launch.SYNC_IGNORED] == ["cez-job-finder.window", "a.b"]
-    assert launch.add_to_list_setting(out, launch.SYNC_IGNORED, "CEZ-Job-Finder.window") == out
-    empty = '{"settingsSync.ignoredExtensions": []}'
-    assert launch.add_to_list_setting(empty, launch.SYNC_IGNORED, "x.y") == '{"settingsSync.ignoredExtensions": ["x.y"]}'
-    commented = '{\n  // "settingsSync.ignoredExtensions": ["old"]\n}'
-    assert launch.settings_values(launch.add_to_list_setting(commented, launch.SYNC_IGNORED, "x.y")) == {
-        launch.SYNC_IGNORED: ["x.y"]}
 
 
 def test_ai_found_from_its_extension_is_written_down(tmp_path, monkeypatch):

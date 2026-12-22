@@ -562,80 +562,6 @@ def copy_settings(source: Path, target: Path) -> None:
             pass
 
 
-# Settings Sync sends every extension in a profile, ours too (pinned + version) => another computer
-# signed in to the same account asks the Marketplace for an id that isn't there, or later someone
-# else's under that id (app/docs/app-window.md #5). Sync skips machine-scoped ones + ignored ids
-SYNC_IGNORED = "settingsSync.ignoredExtensions"
-
-
-def keep_out_of_sync(paths: VSCodePaths | None = None) -> None:
-    """After installs, cold start only: ours marked machine-scoped in the profile's list (each
-    install rewrites the entry); sync on => its id in `ignoredExtensions` too (app-wide key, default
-    profile's settings only; that one id added, the rest of the file byte for byte)."""
-    paths = paths or vscode_paths()
-    location = profile_location(paths)
-    if not location or vscode_running(paths):
-        return
-    import vscode_ext
-    try:
-        ours = vscode_ext.extension_id().lower()
-    except (OSError, ValueError, KeyError):
-        return
-    mark_machine_scoped(paths.data / "User" / "profiles" / location / "extensions.json", ours)
-    if sync_on(paths):
-        try:
-            text = paths.settings.read_text(encoding="utf-8") if paths.settings.exists() else ""
-            merged = add_to_list_setting(text, SYNC_IGNORED, ours)
-            if merged != text:
-                paths.settings.parent.mkdir(parents=True, exist_ok=True)
-                paths.settings.write_text(merged, encoding="utf-8")
-        except OSError:
-            pass
-
-
-def mark_machine_scoped(listing: Path, ident: str) -> None:
-    try:
-        entries = json.loads(listing.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return
-    if not isinstance(entries, list):
-        return
-    changed = False
-    for entry in entries:
-        try:
-            if entry["identifier"]["id"].lower() != ident:
-                continue
-            metadata = entry.get("metadata") if isinstance(entry.get("metadata"), dict) else {}
-        except (KeyError, TypeError, AttributeError):
-            continue
-        if metadata.get("isMachineScoped") is not True:
-            entry["metadata"] = {**metadata, "isMachineScoped": True}
-            changed = True
-    if changed:
-        try:
-            temp = listing.with_name(listing.name + ".jobfinder")
-            temp.write_text(json.dumps(entries), encoding="utf-8")
-            os.replace(temp, listing)
-        except OSError:
-            pass
-
-
-def sync_on(paths: VSCodePaths) -> bool:
-    # VS Code keeps "sync.enable" app-wide in the default state db (1.140 bundle: storage scope -1)
-    state = paths.global_storage / "state.vscdb"
-    if not state.exists():
-        return False
-    try:
-        db = sqlite3.connect(f"{state.as_uri()}?mode=ro", uri=True, timeout=2)
-        try:
-            row = db.execute("SELECT value FROM ItemTable WHERE key = 'sync.enable'").fetchone()
-        finally:
-            db.close()
-    except sqlite3.Error:
-        return False
-    return bool(row) and str(row[0]).strip() == "true"
-
-
 def ensure_profile_settings(settings: Path) -> None:
     text = settings.read_text(encoding="utf-8") if settings.exists() else ""
     merged = text
@@ -744,26 +670,6 @@ def settings_values(text: str) -> dict | None:
 def settings_keys(text: str) -> set[str] | None:
     values = settings_values(text)
     return None if values is None else set(values)
-
-
-def add_to_list_setting(text: str, key: str, item: str) -> str:
-    """`item` into list setting `key`, rest of the file byte for byte (see `add_setting`).
-
-    Key missing => added; already listed (any case) or not a list => unchanged.
-    """
-    # comments blanked, same length => offsets in `bare` are offsets in `text`
-    bare = JSONC_TOKEN.sub(lambda m: m.group(0) if m.group(0).startswith('"') else " " * len(m.group(0)), text)
-    if f'"{key}"' not in bare:
-        return add_setting(text, f'"{key}": [{json.dumps(item)}]')
-    found = re.search(rf'"{re.escape(key)}"\s*:\s*\[', bare)
-    end = bare.find("]", found.end()) if found else -1
-    if end < 0:
-        return text
-    inside = bare[found.end():end]
-    if json.dumps(item).lower() in inside.lower():
-        return text
-    separator = ", " if inside.strip() else ""
-    return text[:found.end()] + json.dumps(item) + separator + text[found.end():]
 
 
 def quiet_keys() -> dict[str, str]:
@@ -984,14 +890,15 @@ def code_command(args: list[str]) -> list[str] | None:
     return [exe, *scratch_args(), *profile, *args]
 
 
-def code(args: list[str], quiet: bool = False) -> int:
+def code(args: list[str], quiet: bool = False, timeout: float | None = None) -> int:
     command = code_command(args)
     if not command:
         sys.exit(f"VS Code not found; run the {cfg.NAME} installer again")
     # VS Code started cold inherits console => launcher's terminal window stays up until VS Code
     # quits, and closing it can take VS Code down (measured 2026-09-28, Windows Terminal)
     own_hidden_console = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    return subprocess.run(command, check=False, capture_output=quiet, creationflags=own_hidden_console).returncode
+    return subprocess.run(command, check=False, capture_output=quiet, creationflags=own_hidden_console,
+                          timeout=timeout).returncode
 
 
 # AI chat panel per choice; Copilot's chat is built into VS Code => nothing to add
@@ -1007,6 +914,25 @@ def installed_version(name: str) -> str | None:
         return None
 
 
+# the Marketplace call that fetches the newest window extension (offline: ends early or at this cap)
+INSTALL_BY_ID_TIMEOUT = 60
+
+
+def developer_checkout() -> bool:
+    return (cfg.ROOT / ".git").exists()
+
+
+def install_newest_window_extension() -> bool:
+    """The newest Marketplace build of the window extension, by id, no version pin: it carries its own
+    program, which `jobs.py update` swaps in. False when the call fails or the computer is offline."""
+    import vscode_ext
+    try:
+        return code(["--install-extension", vscode_ext.extension_id(), "--force"], quiet=True,
+                    timeout=INSTALL_BY_ID_TIMEOUT) == 0
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError, SystemExit):
+        return False
+
+
 def missing_extensions(choice: str | None) -> list[tuple[str, str]]:
     """(install arg, plain name) of each one Job Finder's window lacks; read off its list, no code call."""
     import vscode_ext
@@ -1018,11 +944,16 @@ def missing_extensions(choice: str | None) -> list[tuple[str, str]]:
     if not has_extension(YAML_EXTENSION):
         missing.append((YAML_EXTENSION, "the resume typo checker"))
     try:
-        # other version listed (older or newer) => this release's copy; VS Code refuses an older
-        # one w/o --force yet exits 0 (app/docs/app-window.md #4)
-        if installed_version(vscode_ext.extension_id()) != vscode_ext.manifest()["version"]:
+        if not developer_checkout():
+            # installed folder: by id from the Marketplace, never built; a listed copy of any
+            # version stays, `jobs.py update` moves it on
+            if installed_version(vscode_ext.extension_id()) is None:
+                missing.append((vscode_ext.extension_id(), f"{cfg.NAME}'s window"))
+        # developer checkout: other version listed (older or newer) => this checkout's build; VS Code
+        # refuses an older one w/o --force yet exits 0 (app/docs/app-window.md #4)
+        elif installed_version(vscode_ext.extension_id()) != vscode_ext.manifest()["version"]:
             missing.append((str(vscode_ext.build()), f"{cfg.NAME}'s window"))
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, RuntimeError):
         pass  # can't build it => the window still opens, just w/o it
     return missing
 
@@ -1126,6 +1057,8 @@ def window_update() -> None:
     launch makes it + installs there (never into the default profile from here)."""
     if not profile_location() or not code_command([]):
         return
+    if not developer_checkout():
+        install_newest_window_extension()
     ensure_extensions(chosen_ai())
     if window_behind():
         print(RESTART_LINE)
@@ -1148,7 +1081,6 @@ def window_setup() -> None:
         print(f"VS Code is open, so {cfg.NAME} gets its own space the next time it starts.")
     if not ensure_extensions(chosen_ai(), quiet=False):
         sys.exit("Could not add everything to VS Code.")
-    keep_out_of_sync()
     print("VS Code is ready.")
 
 
@@ -1257,8 +1189,6 @@ def open_window() -> None:
     # before VS Code opens, into its profile once made => the window comes up with the chat panel,
     # the first click on a resume shows the page, a typo in the resume facts is underlined
     ensure_extensions(choice)
-    # our window extension never synced to another computer (the Marketplace has no such id)
-    keep_out_of_sync()
     # before VS Code opens => no Release Notes tab over Today, no usage reports (ours only)
     ensure_quiet_vscode()
     # installs from before the day's later checks get them
