@@ -787,6 +787,44 @@ def ensure_windows_icon(done: Path = WINDOWS_ICON_DONE, run=autorun.powershell) 
         pass
 
 
+def windows_create_shortcut_script(launcher: Path = WINDOWS_LAUNCHER, icon: Path = WINDOWS_ICON,
+                                   desktop: Path | None = None, folder: Path = cfg.ROOT) -> str:
+    import shortcut
+    launcher, icon, folder = (autorun.ps_single_quoted_body(v) for v in (launcher, icon, folder))
+    desk = "[Environment]::GetFolderPath('Desktop')" if desktop is None else f"'{autorun.ps_single_quoted_body(desktop)}'"
+    return f"""$ErrorActionPreference = 'Stop'
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ({desk}) '{cfg.NAME}.lnk'))
+$link.TargetPath = '{launcher}'
+$link.WorkingDirectory = '{folder}'
+$link.IconLocation = '{icon},0'
+$link.WindowStyle = {shortcut.SHOW_MINIMIZED}
+$link.Save()
+"""
+
+
+def create_desktop_icon() -> None:
+    """Installer + setup step: the Desktop icon, made when missing. A scratch run (JOBS_VSCODE_DIR) writes
+    under the scratch folder, never the owner's Desktop. Exit 1 w/ one plain line when it can't."""
+    paths = vscode_paths()
+    if sys.platform == "win32":
+        desktop = paths.desktop if scratch_dir() else None
+        if desktop:
+            desktop.mkdir(parents=True, exist_ok=True)
+        made = autorun.powershell(windows_create_shortcut_script(desktop=desktop)).returncode == 0
+        target = desktop or "your Desktop"
+    elif sys.platform == "darwin":
+        app = paths.desktop / f"{cfg.NAME}.app"
+        subprocess.run(["bash", str(MAC_ICON_MAKER), str(app)], check=False, capture_output=True,
+                       env={**os.environ, "HOME": str(paths.home)})
+        made = app.is_dir()
+        target = paths.desktop if scratch_dir() else "your Desktop"
+    else:
+        sys.exit(f"{cfg.NAME} makes its icon on Windows and on a Mac only.")
+    if not made:
+        sys.exit(f"{cfg.NAME} could not put its icon on {target}.")
+    print(f"The {cfg.NAME} icon is on {target}.")
+
+
 def ensure_start_shortcut(path: Path | None = None) -> None:
     # Start Menu shortcut carrying our app id => morning toast says CEZ Job Finder w/ its icon,
     # not "Windows PowerShell". Bytes from Python (shortcut.py): no compiled code. Rewritten when

@@ -698,6 +698,22 @@ def test_windows_shortcut_script_on_a_real_desktop(tmp_path):
     assert other_old == [other, ",0", "1"]
 
 
+def test_desktop_icon_step_makes_the_shortcut_and_says_one_line(tmp_path, monkeypatch, capsys):
+    # setup (app/vscode/install.js) + install-windows.ps1 call this; the script of the window start only repairs
+    monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "scratch"))
+    monkeypatch.setattr(launch.sys, "platform", "win32")
+    ran = []
+    monkeypatch.setattr(launch.autorun, "powershell", lambda script: ran.append(script) or DONE)
+    launch.create_desktop_icon()
+    desk = launch.vscode_paths().desktop
+    assert desk.is_dir() and str(desk) in ran[0] and f"{cfg.NAME}.lnk" in ran[0]
+    assert f"WindowStyle = {shortcut.SHOW_MINIMIZED}" in ran[0] and "WorkingDirectory" in ran[0]
+    assert capsys.readouterr().out == f"The {cfg.NAME} icon is on {desk}.\n"
+    monkeypatch.setattr(launch.autorun, "powershell", lambda script: subprocess.CompletedProcess([], 1, "", ""))
+    with pytest.raises(SystemExit, match="could not put its icon"):
+        launch.create_desktop_icon()
+
+
 def test_scratch_vscode_keeps_every_path_and_call_off_the_owners(tmp_path, monkeypatch):
     # live looks drove the owner's open VS Code and rewrote their Claude trust + Desktop icon
     scratch = tmp_path / "scratch"

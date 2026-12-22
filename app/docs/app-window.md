@@ -159,6 +159,13 @@ the user's own install + subscriptions.
   `launch.install_newest_window_extension` runs `code --install-extension <id> --force` (no pin, `INSTALL_BY_ID_TIMEOUT`;
   offline or failed => False, never raises; 0.7 s when current, #9; seconds offline: not measured). A developer
   checkout installs its own built vsix instead.
+- Setup steps in JS (`app/vscode/install.js`, no `vscode` import: fs, download and exec come in as
+  parameters): folder (`JOBS_DIR` or `~/jobs`; an empty or Job Finder folder, else refused), uv from
+  PATH or `~/.local/bin` or the pinned release (sha256 checked before any file is written, system `tar`),
+  the program copied from the extension's `program/` (an existing program stays, its next update
+  swaps it), `uv sync`, `jobs.py window-setup`, `jobs.py desktop-icon` (`launch.create_desktop_icon`,
+  also run by `install-windows.ps1`), then the start script. The copy is JS, not `update.swap_in`:
+  on Windows `venv-windows.ps1` must run before any Python, and it lives in the program.
 - Local extension `app/vscode/` (plain JS, no npm), a developer checkout builds its vsix by `app/vscode_ext.py` into
   `.data/vscode/`. Declares
   `untrustedWorkspaces: limited` (#a): before trust it shows the pages as on disk + one plain line,

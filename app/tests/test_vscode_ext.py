@@ -24,7 +24,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     with zipfile.ZipFile(path) as z:
         own = sorted(n for n in z.namelist() if not n.startswith(vscode_ext.PROGRAM_DIR + "/"))
         assert own == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
-                       "extension/extension.js", "extension/jobs.js",
+                       "extension/extension.js", "extension/install.js", "extension/jobs.js",
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
                        "extension/program-digest.json",

@@ -25,7 +25,7 @@ OUT = cfg.DATA / "vscode"
 PROGRAM_DIR = "extension/program"
 DIGEST_FILE = "extension/program-digest.json"
 # Literata + its licence (OFL asks the licence travel w/ the fonts): the Today + welcome pages' typeface
-SHIPPED = ("package.json", "extension.js", "start.js", "today.js", "jobs.js", "setup.js", "say.json", "setup-form.json",
+SHIPPED = ("package.json", "extension.js", "start.js", "today.js", "jobs.js", "setup.js", "install.js", "say.json", "setup-form.json",
            "media/fonts/literata.woff2", "media/fonts/literata-italic.woff2", "media/fonts/OFL-literata.txt",
            "README.md", "LICENSE.txt", "media/icon.png")
 

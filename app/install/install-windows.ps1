@@ -146,14 +146,11 @@ try {
     }
 
     $start = Join-Path $Dir 'app\install\start-windows.bat'
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut(
-        (Join-Path ([Environment]::GetFolderPath('Desktop')) 'CEZ Job Finder.lnk'))
-    $link.TargetPath = $start
-    $link.WorkingDirectory = $Dir
-    $link.IconLocation = (Join-Path $Dir 'app\install\icon.ico') + ',0'
-    # 7 = minimized: the console stays in the taskbar during update + launch, never over the screen
-    $link.WindowStyle = 7
-    $link.Save()
+    Push-Location $Dir
+    uv run app/jobs.py desktop-icon
+    $iconFailed = $LASTEXITCODE
+    Pop-Location
+    if ($iconFailed) { throw 'Could not put the CEZ Job Finder icon on your Desktop.' }
 
     # "Done" only once the window is on its way: closing this window earlier stopped the start
     Write-Host "`nOpening CEZ Job Finder - keep this window open until it appears." -ForegroundColor Cyan
