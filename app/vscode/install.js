@@ -21,7 +21,7 @@ const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
 const AI_WORDS = ["claude", "chatgpt", "copilot"];
 const AI_EXTENSIONS = { claude: "anthropic.claude-code", chatgpt: "openai.chatgpt", copilot: "" };
-// never copied over, never written: the user's own files + what the program makes itself
+// never copied over: the user's own files + what the program makes itself
 const PRIVATE = ["My Resume", "My Jobs", "My Settings", ".data", ".venv"];
 // what marks a Job Finder folder: .venv alone is made by any Python project
 const FOLDER_MARKS = PRIVATE.filter((entry) => entry !== ".venv");
@@ -46,6 +46,7 @@ const SAY = {
   programCopied: "CEZ Job Finder is on this computer.",
   programReplaced: (folder) => `CEZ Job Finder is on this computer. Your files with the same names are kept in ${folder}.`,
   programKept: "CEZ Job Finder is already on this computer. Its next start brings it up to date.",
+  filesKept: (folder) => `Your files that had the same names as CEZ Job Finder's files are kept in ${folder}.`,
   environmentReady: "CEZ Job Finder is ready to run.",
   windowReady: "VS Code is ready.",
   iconDone: "The CEZ Job Finder icon is on your Desktop.",
@@ -349,6 +350,7 @@ function layProgram(ctx) {
     fs.rmSync(staging, { recursive: true, force: true });
     if (!fs.existsSync(path.join(dir, PROGRAM_ENTRY))) {
       const replaced = placeProgram(fs, dir, programDir, staging);
+      ctx.replaced = replaced;
       line = replaced ? SAY.programReplaced(replaced) : SAY.programCopied;
     }
     fs.writeFileSync(path.join(dir, ".data", "ai"), ctx.ai + "\n");
@@ -457,6 +459,11 @@ const STEPS = [
 // windowsVerbatimArguments}) => Promise<{code, stdout}>, download(url, {timeout}) => Promise<Buffer>,
 // say(line), env, home, platform, arch, codeBin (folder of VS Code's own `code`, or null).
 // Returns {ok: true, folder} or {ok: false, line, step}; a failed step stops the ones after it.
+// in the result only when setup moved files of the user's: the window shows where they are
+function keptFiles(ctx) {
+  return ctx.replaced ? { replaced: ctx.replaced } : {};
+}
+
 async function setUp(opts) {
   const say = opts.say || (() => {});
   const ctx = { ...opts, platform: opts.platform || process.platform, arch: opts.arch || process.arch, env: opts.env || process.env };
@@ -477,10 +484,10 @@ async function setUp(opts) {
     try {
       say(await step(ctx));
     } catch (e) {
-      return { ok: false, step: name, line: e instanceof SetupError ? e.message : FAIL.ready };
+      return { ok: false, step: name, line: e instanceof SetupError ? e.message : FAIL.ready, ...keptFiles(ctx) };
     }
   }
-  return { ok: true, folder: ctx.dir };
+  return { ok: true, folder: ctx.dir, ...keptFiles(ctx) };
 }
 
 module.exports = {

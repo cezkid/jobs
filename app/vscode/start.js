@@ -109,7 +109,19 @@ function skippedDigest(text) {
   return first.startsWith(SKIPPED_DIGEST_PREFIX) ? first.slice(SKIPPED_DIGEST_PREFIX.length).trim() : "";
 }
 
-// skipped = the digest that file names, "" when there is none: only the program this extension carries stops it
+function skippedFiles(text) {
+  return String(text || "").split(/\r?\n/).filter((line) => line && !line.startsWith(SKIPPED_DIGEST_PREFIX));
+}
+
+// A skip file with no digest line comes from a program that records no digest: with none recorded,
+// it holds back the carried program. With one recorded, it is a leftover and holds back nothing.
+function heldBack(text, carried, recorded) {
+  const named = skippedDigest(text);
+  if (named || !String(text || "").trim()) return named;
+  return (recorded || "").trim() ? "" : (carried || "").trim();
+}
+
+// skipped = the program that the skip file holds back, "" when none: only the carried program stops the update
 function programBehind({ hasGit, carried, recorded, skipped }) {
   const mine = (carried || "").trim();
   return !hasGit && mine !== "" && mine !== (skipped || "").trim() && mine !== (recorded || "").trim();
@@ -333,7 +345,7 @@ module.exports = {
   RUNNING, INSTALLED, RESTART_LINE, runningRecord, versionParts, restartLine,
   PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, OTHER_FOLDER_LINE, mayRunProgram,
   isOwnFolder, refusalLine, setupSupported, uvFolderToAdd, openNotice, repairNotice, SETUP_UNSUPPORTED_LINE,
-  PROGRAM_DIGEST, UPDATE_SKIPPED, SKIPPED_DIGEST_PREFIX, skippedDigest, programBehind,
+  PROGRAM_DIGEST, UPDATE_SKIPPED, SKIPPED_DIGEST_PREFIX, skippedDigest, skippedFiles, heldBack, programBehind,
   TODAY, START_HERE, MARKER, STAMP, READY, SETTINGS, AI_FILE, STALE_MS, PREVIEW_EDITOR, WARM,
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,

@@ -405,7 +405,11 @@ test("program: a folder with one mark and the user's own same-name files loses n
   const s = scratch();
   const mine = stranger(s);
   const { o, lines } = opts(s);
-  assert.deepStrictEqual(await install.setUp(o), { ok: true, folder: s.dir });
+  const result = await install.setUp(o);
+  assert.equal(result.ok, true);
+  // the window shows this folder after setup: a progress line is gone in seconds
+  assert.ok(result.replaced.startsWith(path.join(s.dir, ".data", "replaced-")) && fs.existsSync(result.replaced));
+  assert.ok(install.SAY.filesKept(result.replaced).includes(result.replaced));
   const after = walk(s.dir);
   const kept = Object.keys(after).filter((rel) => rel.startsWith(`.data${path.sep}replaced-`));
   for (const [rel, body] of Object.entries(mine)) {

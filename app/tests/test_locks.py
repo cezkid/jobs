@@ -1,3 +1,4 @@
+import errno
 import os
 import subprocess
 import sys
@@ -20,6 +21,7 @@ with locks.held(Path(sys.argv[2]), "busy"):
 LONG_AGO_S = 86400
 WRITERS = 6
 ROUNDS = 5
+INSIDE_S = 0.01
 
 
 def test_second_holder_waits_for_the_first(tmp_path):
@@ -81,6 +83,7 @@ def test_one_writer_at_a_time_under_many_threads(tmp_path):
         for _ in range(ROUNDS):
             with locks.held(lock, "busy", wait_s=30):
                 inside.append(1)
+                time.sleep(INSIDE_S)  # with no lock, two writers meet here
                 most.append(len(inside))
                 inside.pop()
 
@@ -90,6 +93,26 @@ def test_one_writer_at_a_time_under_many_threads(tmp_path):
     for thread in threads:
         thread.join()
     assert max(most) == 1 and len(most) == WRITERS * ROUNDS
+
+
+def test_disk_that_refuses_a_lock_says_so_at_once_and_leaks_no_handle(tmp_path, monkeypatch):
+    # "another chat is saving" after a full wait would be false: no other chat exists
+    opened = []
+    real_open, real_close = os.open, os.close
+    monkeypatch.setattr(locks.os, "open", lambda *a, **k: opened.append(real_open(*a, **k)) or opened[-1])
+    closed = []
+    monkeypatch.setattr(locks.os, "close", lambda fd: closed.append(fd) or real_close(fd))
+
+    def refuse(fd):
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(locks, "_try_lock", refuse)
+    started = time.monotonic()
+    with pytest.raises(SystemExit, match="No locks available") as stop:
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
+            pass
+    assert "busy" not in str(stop.value) and time.monotonic() - started < 5
+    assert opened and closed == opened
 
 
 def test_atomic_write_replaces_whole_file_and_leaves_no_temp(tmp_path):

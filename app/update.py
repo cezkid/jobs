@@ -42,19 +42,15 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# files the operating system drops into a folder: never program files (install.js OS_LITTER). One in
+# the installed extension would change the digest, and the window would update at each start.
+OS_LITTER = (".DS_Store", "Thumbs.db", "desktop.ini")
+
+
 def shipped(src: Path) -> dict[str, str]:
     """Hash of every file the swap would put in place, by its path in root."""
     return {p.relative_to(src).as_posix(): digest(p) for p in sorted(src.rglob("*"))
-            if p.is_file() and p.relative_to(src).parts[0] not in PRIVATE}
-
-
-def carried_digest(program: Path) -> str | None:
-    """The digest the build wrote beside `program`: the window compares DIGEST with that one, so a
-    stray file in the installed folder (.DS_Store) must not change what the swap records."""
-    try:
-        return str(json.loads((program.parent / Path(vscode_ext.DIGEST_FILE).name).read_text(encoding="utf-8"))["digest"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
+            if p.is_file() and p.name not in OS_LITTER and p.relative_to(src).parts[0] not in PRIVATE}
 
 
 def local_edits(root: Path, new: dict[str, str]) -> list[str]:
@@ -88,7 +84,7 @@ def kept_files(skipped: Path) -> list[str]:
 def swap_in(program: Path, root: Path) -> bool:
     """Put `program` (a folder the swap only reads) into root. False when it already is the swapped copy."""
     files = shipped(program)
-    digest_text = carried_digest(program) or vscode_ext.program_digest(files)
+    digest_text = vscode_ext.program_digest(files)
     try:
         if json.loads((root / RECORD).read_text(encoding="utf-8")) == files:
             (root / DIGEST).write_text(digest_text, encoding="utf-8")
@@ -146,8 +142,8 @@ def update(root: Path) -> str:
             # read under the lock: another start's install can move the extension to a new folder
             folder = launch.installed().get(vscode_ext.extension_id().lower())
             swapped = folder is not None and (folder / "program").is_dir() and swap_in(folder / "program", root)
-    except SystemExit:
-        return BUSY
+    except SystemExit as stop:
+        return str(stop.code)
     except Kept as kept:
         (root / SKIPPED).write_text("\n".join([SKIPPED_DIGEST + kept.digest, *kept.files]) + "\n", encoding="utf-8")
         n = len(kept.files)

@@ -14,9 +14,12 @@ import time
 from pathlib import Path
 
 POLL_S = 0.2
+NO_LOCK = ("This folder's disk does not let one program hold a file while it writes ({reason}). "
+           "Move the folder to this computer's own disk, then try again.")
 
 
 def _try_lock(fd: int) -> bool:
+    """False when another run holds the lock. Any other OSError is the disk's own and goes to the caller."""
     try:
         if sys.platform == "win32":
             import msvcrt
@@ -24,7 +27,7 @@ def _try_lock(fd: int) -> bool:
         else:
             import fcntl
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
+    except (BlockingIOError, PermissionError):
         return False
     return True
 
@@ -34,15 +37,19 @@ def _acquire(path: Path) -> int | None:
     try:
         fd = os.open(path, os.O_CREAT | os.O_RDWR)
     except PermissionError:
+        if path.is_dir():
+            raise
         return None  # Windows: the last holder is deleting it
-    if _try_lock(fd):
-        try:
-            # a holder that ended deleted the file after this run opened it => this lock guards nothing
-            if os.fstat(fd).st_ino == os.stat(path).st_ino:
-                return fd
-        except FileNotFoundError:
-            pass
-    os.close(fd)
+    try:
+        # a holder that ended deleted the file after this run opened it => this lock guards nothing
+        if _try_lock(fd) and os.fstat(fd).st_ino == os.stat(path).st_ino:
+            locked, fd = fd, None
+            return locked
+    except FileNotFoundError:
+        pass
+    finally:
+        if fd is not None:
+            os.close(fd)
     return None
 
 
@@ -61,7 +68,13 @@ def _release(path: Path, fd: int) -> None:
 def held(path: Path, busy: str, wait_s: float = 60):
     path.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + wait_s
-    while (fd := _acquire(path)) is None:
+    while True:
+        try:
+            fd = _acquire(path)
+        except OSError as refused:
+            raise SystemExit(NO_LOCK.format(reason=refused.strerror or type(refused).__name__)) from None
+        if fd is not None:
+            break
         if time.monotonic() > deadline:
             raise SystemExit(busy) from None
         time.sleep(POLL_S)

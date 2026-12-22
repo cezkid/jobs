@@ -81,6 +81,9 @@ def test_publish_job_runs_no_repo_code():
     checkout = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")][0]
     assert checkout["with"]["sparse-checkout"] == ".github/publish"
     assert checkout["with"]["sparse-checkout-cone-mode"] is False
+    for name in doc["jobs"]:
+        kept = [s["with"]["persist-credentials"] for s in steps(doc, name) if s.get("uses", "").startswith("actions/checkout@")]
+        assert kept == [False], "the checkout leaves no repository token on disk for a later step"
     commands = [run for run in runs(doc, "publish") if run]
     assert [run.split()[0] for run in commands] == ["npm", ".github/publish/node_modules/.bin/vsce"]
     assert all("\n" not in run.strip() for run in commands)

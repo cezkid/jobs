@@ -183,6 +183,7 @@ async function runSetupCommand(context) {
         download: (url, { timeout }) => install.fetchBytes(https.get, url, { timeout: Math.min(timeout || SETUP_DOWNLOAD_LIMIT_MS, SETUP_DOWNLOAD_LIMIT_MS) }),
         say: (line) => progress.report({ message: line }),
       }));
+    if (result.replaced) await vscode.window.showInformationMessage(install.SAY.filesKept(result.replaced), { modal: true });
     if (result.ok) vscode.window.showInformationMessage(start.signInLine(pick.ai));
     else vscode.window.showErrorMessage(result.line);
   } finally {
@@ -255,9 +256,14 @@ function updateProgramWhenBehind(root) {
   try { recorded = fs.readFileSync(path.join(root, start.PROGRAM_DIGEST), "utf8"); } catch {}
   let skippedText = "";
   try { skippedText = fs.readFileSync(path.join(root, start.UPDATE_SKIPPED), "utf8"); } catch {}
+  const skippedAt = mtime(path.join(root, start.UPDATE_SKIPPED));
+  const editedSince = start.skippedFiles(skippedText).some((rel) => {
+    const at = mtime(path.join(root, rel));
+    return at === null || at > skippedAt;
+  });
   const behind = start.programBehind({
     hasGit: fs.existsSync(path.join(root, ".git")), carried, recorded,
-    skipped: start.skippedDigest(skippedText),
+    skipped: editedSince ? "" : start.heldBack(skippedText, carried, recorded),
   });
   const uv = behind && !refreshing ? programUv(root) : null;
   if (!uv) return;

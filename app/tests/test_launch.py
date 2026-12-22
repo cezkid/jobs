@@ -1908,6 +1908,27 @@ def test_uninstall_window_extension_calls_only_a_profile_that_lists_it(tmp_path,
     assert len(fake.calls) == 1 and "--profile" not in fake.calls[0][0]
 
 
+def test_uninstall_window_extension_reaches_a_profile_the_user_made(tmp_path, monkeypatch):
+    paths = uninstall_setup(tmp_path, monkeypatch, listed=())
+    write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME},
+                                               {"location": "abc123", "name": "Work"}]})
+    name = vscode_ext.extension_id()
+    theirs = paths.data / "User" / "profiles" / "abc123" / "extensions.json"
+    theirs.parent.mkdir(parents=True)
+    theirs.write_text(json.dumps([{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}]), encoding="utf-8")
+    calls = []
+
+    def run(command, **kw):
+        calls.append(command)
+        theirs.write_text("[]", encoding="utf-8")
+        return type("R", (), {"returncode": 0})
+
+    monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
+    monkeypatch.setattr(launch.subprocess, "run", run)
+    assert launch.uninstall_window_extension() == (True, f"removed: the {cfg.NAME} add-on from VS Code")
+    assert len(calls) == 1 and calls[0][-4:] == ["--profile", "Work", "--uninstall-extension", name]
+
+
 def test_uninstall_window_extension_without_a_made_profile_calls_the_default_only(tmp_path, monkeypatch):
     fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch, with_profile=False))
     assert launch.uninstall_window_extension()[0] is True

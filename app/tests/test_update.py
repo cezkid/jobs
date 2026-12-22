@@ -1,3 +1,4 @@
+import errno
 import shutil
 from pathlib import Path
 
@@ -99,19 +100,27 @@ def test_vscode_settings_survive_update(tmp_path, monkeypatch):
     assert Path(".vscode") / "settings.json" in update.KEEP
 
 
-def test_stray_file_in_the_installed_extension_never_changes_the_recorded_digest(tmp_path, monkeypatch):
-    # recorded != carried => the window runs the update at each start, for good
-    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
-    carried = "digest-the-build-wrote"
-    write(folder / Path(update.vscode_ext.DIGEST_FILE).name, '{"digest": "' + carried + '"}')
-    write(folder / "program" / ".DS_Store", "litter")
+def test_os_litter_in_the_installed_extension_never_changes_the_recorded_digest(tmp_path, monkeypatch):
+    # recorded != the digest the build wrote => the window runs the update at each start, for good
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new"})
+    as_built = update.vscode_ext.program_digest(update.shipped(folder / "program"))
+    for litter in (".DS_Store", "app/Thumbs.db", "app/desktop.ini"):
+        write(folder / "program" / litter, "litter")
     assert update.update(tmp_path) == update.UP_TO_DATE
-    assert (tmp_path / update.DIGEST).read_text(encoding="utf-8") == carried
-    write(tmp_path / "app" / "jobs.py", "edited here")
-    extension(tmp_path, monkeypatch, {"app/jobs.py": "newer"})
-    write(tmp_path.with_name(tmp_path.name + "-ext") / Path(update.vscode_ext.DIGEST_FILE).name, '{"digest": "next"}')
-    assert update.update(tmp_path).startswith("Update skipped")
-    assert (tmp_path / update.SKIPPED).read_text(encoding="utf-8").splitlines()[0] == update.SKIPPED_DIGEST + "next"
+    assert (tmp_path / update.DIGEST).read_text(encoding="utf-8") == as_built
+    # a folder that lost a program file is another program: it never counts as the built one
+    (folder / "program" / "README.md").unlink()
+    assert update.vscode_ext.program_digest(update.shipped(folder / "program")) != as_built
+
+
+def test_update_passes_on_the_line_of_a_disk_that_refuses_the_lock(tmp_path, monkeypatch):
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+
+    def refuse(fd):
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(update.locks, "_try_lock", refuse)
+    assert "No locks available" in update.update(tmp_path)
 
 
 def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path, monkeypatch):

@@ -192,7 +192,9 @@ def test_program_behind_names_and_gate_alike_on_both_sides():
     assert f'PROGRAM_DIGEST = path.join(".data", "{update.DIGEST.name}")' in starts
     assert f'SKIPPED_DIGEST_PREFIX = "{update.SKIPPED_DIGEST}"' in starts
     kept = ", ".join("path.join(" + ", ".join(f'"{part}"' for part in keep.parts) + ")" for keep in update.KEEP)
-    assert f"KEEP_FILES = [{kept}]" in (vscode_ext.SOURCE / "install.js").read_text(encoding="utf-8")
+    installs = (vscode_ext.SOURCE / "install.js").read_text(encoding="utf-8")
+    assert f"KEEP_FILES = [{kept}]" in installs
+    assert "OS_LITTER = [" + ", ".join(f'"{name}"' for name in update.OS_LITTER) + "];" in installs
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     assert f'require("./{Path(vscode_ext.DIGEST_FILE).name}").digest' in source
     body = source.split("function updateProgramWhenBehind(root) {", 1)[1].split("\n}\n", 1)[0]

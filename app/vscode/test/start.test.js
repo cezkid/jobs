@@ -369,3 +369,18 @@ test("setup texts are plain words", () => {
     assert.ok(!jargon.test(line), line);
   }
 });
+
+test("a skip file of the released program holds back the carried program; a leftover beside a recorded program holds nothing", () => {
+  const old = "app/today.js" + String.fromCharCode(10);
+  assert.equal(start.heldBack(old, "abc", ""), "abc");
+  assert.equal(start.heldBack(old, "abc", "older"), "");
+  assert.equal(start.heldBack(start.SKIPPED_DIGEST_PREFIX + "abc" + String.fromCharCode(10) + "app/today.js", "xyz", ""), "abc");
+  assert.equal(start.heldBack("", "abc", ""), "");
+  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "", skipped: start.heldBack(old, "abc", "") }), false);
+});
+
+test("skippedFiles lists the file names, never the digest line", () => {
+  const text = [start.SKIPPED_DIGEST_PREFIX + "abc", "app/today.js", "README.md", ""].join(String.fromCharCode(13, 10));
+  assert.deepStrictEqual(start.skippedFiles(text), ["app/today.js", "README.md"]);
+  assert.deepStrictEqual(start.skippedFiles(""), []);
+});

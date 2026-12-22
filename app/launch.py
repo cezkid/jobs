@@ -987,12 +987,13 @@ UNINSTALL_TIMEOUT = 30
 
 
 def window_extension_holders() -> list[list[str]]:
-    """The `code` profile flags of each profile whose extension list names the window extension:
-    Job Finder's profile, the default one. An uninstall call takes the name out of its list (#y)."""
+    """The `code` profile flags of each profile whose extension list names the window extension: every
+    named profile (Job Finder's, one the user made), the default one. An uninstall call takes the name out of its list (#y)."""
     import vscode_ext
     paths, name = vscode_paths(), vscode_ext.extension_id().lower()
-    location = profile_location(paths)
-    lists = [(["--profile", cfg.NAME], paths.data / "User" / "profiles" / location / "extensions.json")] if location else []
+    named = [p for p in (read_storage(paths) or {}).get("userDataProfiles") or []
+             if isinstance(p, dict) and p.get("name") and p.get("location")]
+    lists = [(["--profile", str(p["name"])], paths.data / "User" / "profiles" / str(p["location"]) / "extensions.json") for p in named]
     lists.append(([], paths.extensions / "extensions.json"))
     return [flags for flags, listing in lists if listing.exists() and name in installed(paths.extensions, listing)]
 
