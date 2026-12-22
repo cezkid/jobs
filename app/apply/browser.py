@@ -20,10 +20,12 @@ from urllib.parse import quote
 
 import httpx
 
+import autorun
 import cfg
 import locks
 
 PROFILE = cfg.DATA / "apply-browser"
+PROCESS_LIST_TIMEOUT_S = 10
 # port we started Chrome on. Never --remote-debugging-port=0: Chrome then sets
 # navigator.webdriver = true on every page (measured 2026-09, Chrome 154); a fixed port leaves it false
 PORT_FILE = PROFILE / "job-finder-port"
@@ -173,14 +175,14 @@ def answers(port: int) -> bool:
 
 def running() -> tuple[int, int] | None:
     """(process id, debugging port) off the command line of a Chrome running on Job Finder's profile."""
-    if sys.platform == "win32":
-        command = ["powershell", "-NoProfile", "-Command",
-                   "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='brave.exe' OR Name='msedge.exe'\" | "
-                   "ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"]
-    else:
-        command = ["ps", "-axww", "-o", "pid=,command="]
     try:
-        listed = subprocess.run(command, capture_output=True, text=True, timeout=10).stdout
+        if sys.platform == "win32":
+            listed = autorun.powershell(
+                "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='brave.exe' OR Name='msedge.exe'\" | "
+                "ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }", timeout=PROCESS_LIST_TIMEOUT_S).stdout
+        else:
+            listed = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True,
+                                    timeout=PROCESS_LIST_TIMEOUT_S).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     for line in listed.splitlines():

@@ -607,14 +607,14 @@ def test_ps_single_quoted_body_reads_back_unchanged_in_powershell():
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell")
-def test_powershell_output_reads_back_without_python_utf8_mode():
-    # a computer without PYTHONUTF8 read PowerShell's UTF-8 as cp1252: text past ASCII came back garbled
-    probe = ("import sys; sys.path.insert(0, 'app'); import autorun; "
-             "print(ascii(autorun.powershell(\"'caf' + [char]0xE9 + ' ' + [char]0x2019\").stdout.strip()))")
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
-    out = subprocess.run([sys.executable, "-X", "utf8=0", "-c", probe], cwd=launch.cfg.ROOT, env=env,
-                         capture_output=True, text=True)
-    assert out.stdout.strip() == ascii("café ’"), out.stderr
+def test_powershell_text_past_ascii_reads_back_on_any_code_page():
+    # PowerShell wrote the console code page and Python read the ANSI one: text past ASCII came back garbled.
+    # Python's UTF-8 mode hid half of it, so the helper runs in a child with that mode off
+    probe = ("import sys; sys.path.insert(0, sys.argv[1]); import autorun; "
+             "r = autorun.powershell(\"'caf' + [char]0xE9 + ' ' + [char]0x2019; [Console]::Error.WriteLine('err' + [char]0xE9)\"); "
+             "print(ascii((r.stdout.strip(), r.stderr.strip())))")
+    out = subprocess.run([sys.executable, "-X", "utf8=0", "-c", probe, str(cfg.APP)], capture_output=True, text=True)
+    assert out.stdout.strip() == ascii(("caf" + chr(0xE9) + " " + chr(0x2019), "err" + chr(0xE9))), out.stderr
 
 
 def test_windows_icon_refreshed_once_retried_after_failure(tmp_path):
