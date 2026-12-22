@@ -69,6 +69,15 @@ function mayRunProgram({ trusted, jobFinder }) {
   return trusted === true && jobFinder === true;
 }
 
+// the folder's program is behind this extension's when the digest `update.swap_in` left in .data is not
+// the one the vsix carries. No digest at all counts as behind; a .git folder (developer) never is
+const PROGRAM_DIGEST = path.join(".data", "program-digest");
+
+function programBehind({ hasGit, carried, recorded }) {
+  const mine = (carried || "").trim();
+  return !hasGit && mine !== "" && mine !== (recorded || "").trim();
+}
+
 // marker = launcher's pick, already rebuilt; only our two pages, whatever else the file says
 function choosePage({ marker, settingsExist, todayExists }) {
   const named = (marker || "").trim();
@@ -211,6 +220,7 @@ function warmUpPlan(ai) {
 module.exports = {
   RUNNING, INSTALLED, RESTART_LINE, runningRecord, versionParts, restartLine,
   PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, mayRunProgram,
+  PROGRAM_DIGEST, programBehind,
   TODAY, START_HERE, MARKER, STAMP, READY, SETTINGS, AI_FILE, STALE_MS, PREVIEW_EDITOR, WARM,
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,

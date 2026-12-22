@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import re
@@ -26,6 +27,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
                        "extension/extension.js", "extension/jobs.js",
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
+                       "extension/program-digest.json",
                        "extension/say.json", "extension/setup-form.json", "extension/setup.js",
                        "extension/start.js", "extension/today.js"]
         identity = ElementTree.fromstring(z.read("extension.vsixmanifest")).find("v:Metadata/v:Identity", NS)
@@ -72,7 +74,8 @@ def test_extension_never_reads_files_from_the_program_folder():
             continue
         source = (vscode_ext.SOURCE / name).read_text(encoding="utf-8")
         local = re.findall(r"require\(\s*['\"](\.[^'\"]*)", source)
-        assert all(Path(r).name in vscode_ext.SHIPPED or f"{Path(r).name}.js" in vscode_ext.SHIPPED for r in local), (
+        known = (*vscode_ext.SHIPPED, Path(vscode_ext.DIGEST_FILE).name)
+        assert all(Path(r).name in known or f"{Path(r).name}.js" in known for r in local), (
             f"{name}: local require not shipped")
         assert "__dirname" not in source and "extensionPath" not in source
         # extension's own folder (installed copy, never app/) only as the Today page's font folder
@@ -83,8 +86,8 @@ def test_extension_never_reads_files_from_the_program_folder():
         # the welcome page's saved answers (setup.ANSWERS); a scratch probe driver's request (reqFile,
         # JOBS_VSCODE_PROBE_HOLD's folder)
         # + resume import's own record of the file it just read (setup.SOURCE)
-        reads = ["at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root", "path.join(root",
-                 "path.join(root", "taken", "reqFile"] if name == "extension.js" else []
+        reads = ["path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
+                 "path.join(root", "path.join(root", "taken", "reqFile"] if name == "extension.js" else []
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
     assert 'MARKER = path.join(".data", ' in starts and 'AI_FILE = path.join(".data", ' in starts
@@ -128,6 +131,56 @@ def test_update_records_and_restart_line_alike_on_both_sides():
     assert body.index("noteRunning(context);") < body.index("if (!out) return;")
     # never reloads the window itself: a chat mid-answer would be cut off
     assert "workbench.action.reloadWindow" not in source
+
+
+def test_program_behind_names_and_gate_alike_on_both_sides():
+    # names out of step => the window never updates, or updates on every start
+    import update
+    starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
+    assert f'PROGRAM_DIGEST = path.join(".data", "{update.DIGEST.name}")' in starts
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    assert f'require("./{Path(vscode_ext.DIGEST_FILE).name}").digest' in source
+    body = source.split("function updateProgramWhenBehind(root) {", 1)[1].split("\n}\n", 1)[0]
+    # one try, through the gate, never in a developer folder, no error page
+    assert "programUv(root)" in body and "start.programBehind" in body
+    assert 'hasGit: fs.existsSync(path.join(root, ".git"))' in body
+    assert source.count("updateProgramWhenBehind(") == 2
+
+
+def test_program_behind_digest_of_the_build_is_what_the_swap_records(tmp_path):
+    # build and swap out of step => every window start runs the update again
+    import update
+    program = tmp_path / "program"
+    (program / "app").mkdir(parents=True)
+    (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
+    (program / "My Jobs").mkdir()
+    (program / "My Jobs" / "a.txt").write_text("y", encoding="utf-8")
+    root = tmp_path / "root"
+    root.mkdir()
+    assert update.swap_in(program, root)
+    built = vscode_ext.program_digest({"app/jobs.py": hashlib.sha256(b"x").hexdigest()})
+    assert (root / update.DIGEST).read_text(encoding="utf-8") == built
+    (root / update.DIGEST).unlink()
+    assert not update.swap_in(program, root)  # same files: digest written again, nothing swapped
+    assert (root / update.DIGEST).read_text(encoding="utf-8") == built
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_program_behind_digest_read_by_node_equals_the_one_python_wrote(tmp_path):
+    import update
+    program = tmp_path / "program"
+    (program / "app").mkdir(parents=True)
+    (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
+    root = tmp_path / "root"
+    root.mkdir()
+    update.swap_in(program, root)
+    recorded = (root / update.DIGEST).read_text(encoding="utf-8")
+    code = ("const s = require(process.argv[1]); const [c, r] = process.argv.slice(2);"
+            "process.stdout.write(JSON.stringify([s.programBehind({hasGit: false, carried: c, recorded: r}),"
+            "s.programBehind({hasGit: false, carried: c, recorded: ''})]));")
+    run = subprocess.run(["node", "-e", code, str(vscode_ext.SOURCE / "start.js"), recorded, recorded],
+                         capture_output=True, text=True, timeout=60)
+    assert json.loads(run.stdout) == [False, True], run.stdout + run.stderr
 
 
 def test_open_link_folder_and_names_alike_on_both_sides():

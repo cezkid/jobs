@@ -229,3 +229,12 @@ test("mayRunProgram: needs a trusted folder and Job Finder's own folder", () => 
   assert.equal(start.mayRunProgram({ trusted: true, jobFinder: false }), false);
   assert.equal(start.mayRunProgram({ trusted: undefined, jobFinder: true }), false);
 });
+
+// VS Code updated the extension w/o the Desktop icon: the folder's program is behind when its digest differs
+test("programBehind: a differing digest updates; .git or no carried digest never does", () => {
+  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "abc\n" }), false);
+  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "abd" }), true);
+  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "" }), true);
+  assert.equal(start.programBehind({ hasGit: true, carried: "abc", recorded: "abd" }), false);
+  assert.equal(start.programBehind({ hasGit: false, carried: "", recorded: "abd" }), false);
+});

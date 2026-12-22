@@ -284,6 +284,13 @@ shipped, the window kept running 0.19 since the day before, links quietly opened
   extension's program still counts. A start with nothing to swap (measured 2026-12-22, 777 files
   from `git archive HEAD`, Windows): hash + compare 0.11 s, loading `launch` + `vscode_ext` 0.11 s,
   `launch.installed()` 0.001 s => 0.23 s after the install call. A `.git` folder pulls with git.
+- A window opened w/o the Desktop icon (Dock, recent folders) runs no start script, and VS Code
+  updates extensions by itself. `update.swap_in` writes `.data/program-digest` (sha256 of the swapped
+  file set); the vsix carries the same digest of its `program/` as `program-digest.json`
+  (`vscode_ext.build`). In a trusted Job Finder folder w/o `.git`, a digest that differs - or no
+  digest file, an install from before it - makes the extension run `uv run app/jobs.py update` once
+  (`start.programBehind`, behind `programUv`), then rebuild Today. One try per activation; a failure
+  shows nothing and the window keeps the program that is there. A `.git` folder never does it.
 - `jobs.py update` runs the NEW program's `window-update` (the old process still holds the old
   modules): extensions into Job Finder's profile now, then one plain line when the open window is
   behind. No profile yet => nothing; the next launch makes it + installs there.

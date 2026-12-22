@@ -7,6 +7,7 @@ Built into `.data/vscode/<publisher>.<name>-<version>.vsix`, installed from ther
 program under `extension/program/` (`git archive HEAD`: the main.zip file set). A release is a
 `version` change in `package.json`: the Marketplace refuses the same version twice.
 """
+import hashlib
 import io
 import json
 import mimetypes
@@ -22,6 +23,7 @@ import cfg
 SOURCE = cfg.APP / "vscode"
 OUT = cfg.DATA / "vscode"
 PROGRAM_DIR = "extension/program"
+DIGEST_FILE = "extension/program-digest.json"
 # Literata + its licence (OFL asks the licence travel w/ the fonts): the Today + welcome pages' typeface
 SHIPPED = ("package.json", "extension.js", "start.js", "today.js", "jobs.js", "setup.js", "say.json", "setup-form.json",
            "media/fonts/literata.woff2", "media/fonts/literata-italic.woff2", "media/fonts/OFL-literata.txt",
@@ -55,6 +57,11 @@ def program_files() -> dict[str, bytes]:
     out = subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=cfg.ROOT, capture_output=True, check=True).stdout
     with tarfile.open(fileobj=io.BytesIO(out)) as tar:
         return {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
+
+
+def program_digest(files: dict[str, str]) -> str:
+    """One short string for a program file set (path -> sha256), as `update.shipped` lists it."""
+    return hashlib.sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def manifest() -> dict:
@@ -96,7 +103,10 @@ def build(out_dir: Path | None = None, package: dict | None = None) -> Path:
     for name in SHIPPED:
         if name != "package.json":
             parts[f"extension/{name}"] = (SOURCE / name).read_bytes()
-    parts.update({f"{PROGRAM_DIR}/{name}": data for name, data in program_files().items()})
+    program = program_files()
+    parts.update({f"{PROGRAM_DIR}/{name}": data for name, data in program.items()})
+    digest = program_digest({name: hashlib.sha256(data).hexdigest() for name, data in program.items()})
+    parts[DIGEST_FILE] = json.dumps({"digest": digest}).encode()
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{pkg['publisher']}.{pkg['name']}-{pkg['version']}.vsix"
     tmp = path.with_suffix(".tmp")

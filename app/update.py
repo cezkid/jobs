@@ -27,6 +27,8 @@ KEPT = ("Update skipped: {n} program {files} changed on this computer would be r
 RECORD = Path(".data") / "program-files.json"
 # skipped => its files, one per line, for `jobs.py doctor` (the start script's own line goes unseen); gone once updated
 SKIPPED = Path(".data") / "update-skipped"
+# digest of the file set as last swapped in: the window extension compares it with the one it carries
+DIGEST = Path(".data") / "program-digest"
 
 
 def digest(path: Path) -> str:
@@ -64,8 +66,10 @@ class Kept(Exception):
 def swap_in(program: Path, root: Path) -> bool:
     """Put `program` (a folder the swap only reads) into root. False when it already is the swapped copy."""
     files = shipped(program)
+    digest_text = vscode_ext.program_digest(files)
     try:
         if json.loads((root / RECORD).read_text(encoding="utf-8")) == files:
+            (root / DIGEST).write_text(digest_text, encoding="utf-8")
             return False
     except (OSError, ValueError):
         pass
@@ -105,6 +109,7 @@ def swap_in(program: Path, root: Path) -> bool:
                 (trash / name).rename(root / name)
             raise
     (root / RECORD).write_text(json.dumps(files, indent=0, sort_keys=True), encoding="utf-8")
+    (root / DIGEST).write_text(digest_text, encoding="utf-8")
     (root / SKIPPED).unlink(missing_ok=True)
     return True
 

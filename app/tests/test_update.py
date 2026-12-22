@@ -37,7 +37,7 @@ def test_installed_extension_program_replaces_program_keeps_private_folders(tmp_
     assert (tmp_path / "My Settings" / "Search settings.yml").read_text(encoding="utf-8") == "mine"
     assert (tmp_path / "My Resume" / "Resume details.yml").read_text(encoding="utf-8") == "mine"
     assert (tmp_path / ".data" / "jobs.db").read_text(encoding="utf-8") == "mine"
-    assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["jobs.db", "program-files.json"]
+    assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["jobs.db", "program-digest", "program-files.json"]
 
 
 def test_offline_without_installed_extension_leaves_old_copy(tmp_path, monkeypatch):
@@ -194,4 +194,4 @@ def test_installed_extension_equal_content_swaps_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(update.Path, "rename", lambda self, target: renamed.append(self) or rename(self, target))
     assert update.update(tmp_path) == update.UP_TO_DATE
     assert renamed == []
-    assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["program-files.json"]
+    assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["program-digest", "program-files.json"]

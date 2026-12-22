@@ -109,7 +109,30 @@ function startProgramWork(context) {
   programStarted = true;
   watchLinks(context);
   watchPane(context);
+  updateProgramWhenBehind(programRoot());
   return true;
+}
+
+// a window opened w/o the Desktop icon runs no start script: the extension VS Code updated carries the
+// newer program. One try each activation; a failure leaves the program there as it is
+function updateProgramWhenBehind(root) {
+  let carried = "";
+  try { carried = require("./program-digest.json").digest; } catch {}
+  let recorded = "";
+  try { recorded = fs.readFileSync(path.join(root, start.PROGRAM_DIGEST), "utf8"); } catch {}
+  const behind = start.programBehind({ hasGit: fs.existsSync(path.join(root, ".git")), carried, recorded });
+  const uv = behind && !refreshing ? programUv(root) : null;
+  if (!uv) return;
+  refreshing = true;  // a Today rebuild asked meanwhile waits: it must not hold app/ files open under the swap
+  childProcess.execFile(uv, ["run", "app/jobs.py", "update"], { cwd: root, windowsHide: true, timeout: 240000 }, () => {
+    refreshing = false;
+    const asked = refreshNext;
+    refreshNext = null;
+    refreshToday(root, (e) => {
+      if (asked) asked.forEach((d) => d(e));
+      todayDraws.forEach((draw) => { try { draw(); } catch {} });
+    });
+  });
 }
 
 // closing the window: VS Code waits for this, so a job just removed is saved
