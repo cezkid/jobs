@@ -1062,12 +1062,14 @@ def test_a_running_brave_on_the_profile_is_found_on_windows(tmp_path, monkeypatc
     asked = []
 
     def run(command, **kwargs):
-        asked.append(" ".join(command))
+        asked.extend([" ".join(command), kwargs.get("encoding")])
         listed = f"812 brave.exe --remote-debugging-port=55211 --user-data-dir={tmp_path}\n"
         return browser.subprocess.CompletedProcess(command, 0, listed, "")
     monkeypatch.setattr(browser.subprocess, "run", run)
     assert browser.running() == (812, 55211)
     assert "Name='brave.exe'" in asked[0]
+    # a folder name past ASCII in the profile path must read back as it is
+    assert asked[1] == "utf-8"
 
 
 def test_a_profile_another_browser_made_is_kept_beside_and_comes_back_with_it(tmp_path, monkeypatch):
