@@ -76,14 +76,38 @@ def extension_id() -> str:
     return f"{pkg['publisher']}.{pkg['name']}"
 
 
+# w/o `Public` the Marketplace lists the extension as Private: no install by id for anybody but the publisher
+GALLERY_FLAGS = "Public"
+
+
+def listing_properties(pkg: dict) -> dict[str, str]:
+    """The Properties that `vsce package` writes for this manifest (read in @vscode/vsce out/package.js)."""
+    repository, homepage = pkg.get("repository", {}).get("url"), pkg.get("homepage")
+    links = {"Source": repository, "Getstarted": repository, "GitHub": repository, "Learn": homepage}
+    return {"Microsoft.VisualStudio.Code.Engine": pkg["engines"]["vscode"],
+            "Microsoft.VisualStudio.Code.ExtensionKind": ",".join(pkg.get("extensionKind", ["workspace"])),
+            "Microsoft.VisualStudio.Code.ExecutesCode": "true",
+            **{f"Microsoft.VisualStudio.Services.Links.{name}": url for name, url in links.items() if url},
+            "Microsoft.VisualStudio.Services.GitHubFlavoredMarkdown": "true",
+            "Microsoft.VisualStudio.Services.Content.Pricing": "Free"}
+
+
 def vsix_manifest(pkg: dict) -> str:
+    properties = "".join(f'\n   <Property Id="{escape(name)}" Value="{escape(value, {chr(34): "&quot;"})}"/>'
+                         for name, value in listing_properties(pkg).items())
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
  <Metadata>
   <Identity Language="en-US" Id="{escape(pkg['name'])}" Version="{escape(pkg['version'])}" Publisher="{escape(pkg['publisher'])}"/>
   <DisplayName>{escape(pkg['displayName'])}</DisplayName>
   <Description xml:space="preserve">{escape(pkg['description'])}</Description>
-  <Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="{escape(pkg['engines']['vscode'])}"/></Properties>
+  <Tags>{escape(",".join(pkg.get("keywords", [])))}</Tags>
+  <Categories>{escape(",".join(pkg.get("categories", [])))}</Categories>
+  <GalleryFlags>{GALLERY_FLAGS}</GalleryFlags>
+  <Properties>{properties}
+  </Properties>
+  <License>extension/LICENSE.txt</License>
+  <Icon>extension/{escape(pkg['icon'])}</Icon>
  </Metadata>
  <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
  <Dependencies/>

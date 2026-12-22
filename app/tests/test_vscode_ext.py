@@ -601,6 +601,10 @@ def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check
     assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage(result.line)" in run
 
 
+# the Marketplace takes at most this number of keywords (VS Code doc "Publishing Extensions")
+MARKETPLACE_MAX_TAGS = 30
+
+
 def test_listing_assets_ship_in_the_vsix(tmp_path):
     pkg = vscode_ext.manifest()
     assert pkg["icon"] == "media/icon.png" and pkg["categories"] == ["Other"]
@@ -618,3 +622,14 @@ def test_listing_assets_ship_in_the_vsix(tmp_path):
         assert f"extension/{name}" in names and f'Path="extension/{name}"' in manifest
     for asset in ("Content.Details", "Content.License", "Icons.Default"):
         assert f"Microsoft.VisualStudio.Services.{asset}" in manifest
+    # a manifest w/o the Public flag passed the Marketplace's check and was listed as Private (first upload, 2026-12-22)
+    meta = ElementTree.fromstring(manifest).find("{http://schemas.microsoft.com/developer/vsx-schema/2011}Metadata")
+    field = {child.tag.split("}")[1]: child.text for child in meta}
+    assert field["GalleryFlags"] == "Public" and field["Categories"] == "Other"
+    assert field["Tags"] == ",".join(pkg["keywords"]) and len(pkg["keywords"]) <= MARKETPLACE_MAX_TAGS
+    assert field["License"] == "extension/LICENSE.txt" and field["Icon"] == "extension/media/icon.png"
+    properties = {p.get("Id"): p.get("Value") for p in meta.iter("{http://schemas.microsoft.com/developer/vsx-schema/2011}Property")}
+    assert properties["Microsoft.VisualStudio.Services.Content.Pricing"] == "Free"
+    assert properties["Microsoft.VisualStudio.Services.Links.Source"] == pkg["repository"]["url"]
+    assert properties["Microsoft.VisualStudio.Services.Links.Learn"] == pkg["homepage"]
+    assert properties["Microsoft.VisualStudio.Code.Engine"] == pkg["engines"]["vscode"]

@@ -3,7 +3,7 @@
   "publisher": "cez",
   "displayName": "CEZ Job Finder: AI Resume Tailor and Job Tracker",
   "description": "Job search with your own AI: tailor your resume to each posting, write a cover letter, track applications and get a daily job summary. Free. Setup downloads uv and Python. Your search goes to freehire.me, your resume to your own AI account and to employers you apply to.",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "icon": "media/icon.png",
   "repository": {
     "type": "git",
