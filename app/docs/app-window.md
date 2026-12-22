@@ -224,7 +224,7 @@ the user's own install + subscriptions.
   went + "Press Enter there to start". `job-setup` #0 reads the file, asks only what's missing, confirms the search in one
   question. Drawn once + `retainContextWhenHidden`: a redraw or a look at another tab wiped typed
   answers. Profile-pending + Restricted Mode lines on the page itself (corner pop-ups contradicted
-  it); Today keeps the pop-ups. Jobs panel before setup: one Start setup row opening this page (was
+  it); Today keeps the pop-up for profile-pending; its Restricted Mode line is a corner line on the page. Jobs panel before setup: one Start setup row opening this page (was
   "made at the next start"). W/o the extension: START HERE.md formatted, same steps in words.
 - AI sign-in sites trusted (`launch.ensure_sign_in_sites_trusted`, cold start): VS Code's "Do you
   want Code to open the external website?" box asks for any link an add-on opens unless the site
