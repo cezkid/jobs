@@ -82,7 +82,7 @@ everything: never ask them to type a command, edit a file, open a terminal or in
   `.data/apply-browser.<name>`): they sign in to employer sites again there. Firefox + Safari can't.
 - "Remove CEZ Job Finder" -> `uv run app/jobs.py autorun off`, then `uv run app/jobs.py clear-signins`
   (window sign-ins live outside the folder; deleting it leaves them), then `uv run app/jobs.py
-  remove-extension` (the add-on out of VS Code, Job Finder's profile + the default one; last, since
+  remove-extension` (the add-on out of each VS Code profile that lists it; last, since
   clear-signins runs through it), then they delete the folder themselves (`docs/privacy.html#delete`).
   Chats stay in their AI account - delete them there; Claude also keeps each chat on this computer
   30 days for its chat history (deleted after). Folder already gone: they remove the add-on in VS Code's

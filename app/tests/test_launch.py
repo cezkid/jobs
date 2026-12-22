@@ -1870,7 +1870,8 @@ def listing(paths, own):
 
 
 def uninstall_setup(tmp_path, monkeypatch, with_profile=True, listed=(True, False)):
-    """`listed`: which extension lists name the window extension (True = Job Finder's profile, False = the default one)."""
+    """`listed`: which of these two extension lists name the window extension (True = Job Finder's profile, False = the
+    default one). A test of another named profile writes that profile's list itself."""
     paths = profile_paths(tmp_path, monkeypatch)
     if with_profile:
         write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
