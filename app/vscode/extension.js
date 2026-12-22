@@ -155,9 +155,7 @@ async function openPage(root, at) {
   if (page === start.TODAY) {
     // launcher found VS Code running => its own profile waits for one cold start; say how, once a window
     if (fs.existsSync(at(start.PROFILE_PENDING))) vscode.window.showInformationMessage(profilePendingLine());
-    // opened w/o the Desktop icon, folder not yet trusted => say how to get the AI panel back
-    if (!vscode.workspace.isTrusted) noteUntrusted();
-  } else if (!vscode.workspace.isTrusted) untrustedShown = start.UNTRUSTED_LINE;
+  }
   if (start.needsRefresh({ marker, settingsExist, todayMtime, stampMtime: mtime(at(start.STAMP)), now: Date.now() })) {
     refreshToday(root);  // not awaited: the page shows now, its preview redraws once rewritten
   }
@@ -167,15 +165,6 @@ async function openPage(root, at) {
 
 function profilePendingLine() {
   return start.PROFILE_PENDING_LINE[process.platform === "darwin" ? "darwin" : "other"];
-}
-
-let untrustedShown = null;
-
-function noteUntrusted() {
-  untrustedShown = start.UNTRUSTED_LINE;
-  vscode.window.showWarningMessage(start.UNTRUSTED_LINE, start.UNTRUSTED_BUTTON).then((pick) => {
-    if (pick === start.UNTRUSTED_BUTTON) vscode.commands.executeCommand(start.UNTRUSTED_COMMAND);
-  }, () => {});
 }
 
 // start the user's chat extension in the background, never a tab, never focus off the page
@@ -299,7 +288,7 @@ function showToday(document, panel, fontDir) {
     let reason;
     ({ m, reason } = readModel(root));
     const ai = currentAi(root);
-    const restart = restartNow(root) || (mayRun(root) ? null : start.NOT_TRUSTED_LINE);
+    const restart = (mayRun(root) ? null : start.UNTRUSTED_LINE) || restartNow(root);
     todayShown = { restart, at: Date.now() };
     panel.webview.html = m ? today.render(m, { mode: sayModeNow(root), ai, nonce, fonts, look: currentLook(root), ready: chatWarm(ai), restart })
       : today.fallback({ nonce, reason, fonts });
@@ -311,7 +300,7 @@ function showToday(document, panel, fontDir) {
   });
   // fallback's Try again: rebuild the list (page redraws when it's rewritten), else just read it again
   const retry = () => {
-    if (!mayRun(root)) return tell(panel, start.NOT_TRUSTED_LINE, { hold: true });
+    if (!mayRun(root)) return tell(panel, start.UNTRUSTED_LINE, { hold: true });
     const started = !refreshing && refreshToday(root, draw);
     draw();
     if (!started && !refreshing && !m) tell(panel, "Still not ready - it's made again at the next start.");
@@ -392,7 +381,7 @@ const RESUME_MAX_BYTES = 30 * 1024 * 1024;
 const RESUME_UNREADABLE = "Couldn't read the words in that file - it may be a scan or a picture of a resume. Choose a PDF saved from Word or Google Docs, or click I don't have one yet - the chat can help.";
 
 async function chooseResume(root, busy = () => {}) {
-  if (!mayRun(root)) return { error: start.NOT_TRUSTED_LINE };
+  if (!mayRun(root)) return { error: start.UNTRUSTED_LINE };
   const picked = await vscode.window.showOpenDialog({
     canSelectMany: false, canSelectFolders: false, openLabel: "Use this resume", title: "Choose your resume",
     filters: { "Resume (PDF or Word)": setup.RESUME_KINDS },
@@ -646,7 +635,7 @@ function switchLook(root, word, panel) {
     tell(panel, text);
   };
   if (looking) { lookNext = word; return; }
-  if (!mayRun(root)) return held(start.NOT_TRUSTED_LINE);
+  if (!mayRun(root)) return held(start.UNTRUSTED_LINE);
   const uv = programUv(root);
   if (!uv) return held(LOOK_FAILED);
   looking = word;
@@ -995,7 +984,7 @@ async function doAction(root, at, action, ui) {
     return vscode.commands.executeCommand("vscode.open", uri, { preview: false });
   }
   if (action.type === "status") {
-    if (!mayRun(root)) return ui.tell(start.NOT_TRUSTED_LINE, { hold: true });
+    if (!mayRun(root)) return ui.tell(start.UNTRUSTED_LINE, { hold: true });
     return ui.keeper.set(action.num, action.id, action.words);
   }
   if (action.type === "say") {
@@ -1158,7 +1147,7 @@ async function probe(context, out, opened, warmed) {
   report.theme = { kind: vscode.window.activeColorTheme.kind, name: vscode.workspace.getConfiguration("workbench").get("colorTheme") };
   report.folders = (vscode.workspace.workspaceFolders || []).map((f) => f.uri.toString());
   report.trusted = vscode.workspace.isTrusted;
-  report.untrustedLine = untrustedShown;
+  report.untrustedLine = vscode.workspace.isTrusted ? null : start.UNTRUSTED_LINE;
   report.claudeActive.atEnd = Boolean(watched && watched.isActive);
   report.active = vscode.extensions.all.filter((e) => e.isActive && !e.packageJSON.isBuiltin && !e.id.startsWith("vscode."))
     .map((e) => e.id).sort();

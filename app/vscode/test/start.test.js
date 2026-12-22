@@ -228,5 +228,4 @@ test("mayRunProgram: needs a trusted folder and Job Finder's own folder", () => 
   assert.equal(start.mayRunProgram({ trusted: false, jobFinder: true }), false);
   assert.equal(start.mayRunProgram({ trusted: true, jobFinder: false }), false);
   assert.equal(start.mayRunProgram({ trusted: undefined, jobFinder: true }), false);
-  assert.match(start.NOT_TRUSTED_LINE, /not trusted/);
 });

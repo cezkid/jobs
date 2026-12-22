@@ -26,14 +26,13 @@ const PROFILE_PENDING_LINE = {
 const RUNNING = path.join(".data", "window-running.json");
 const INSTALLED = path.join(".data", "window-installed");
 const RESTART_LINE = "Restart CEZ Job Finder to finish the update: close its window, then open it again from the Desktop icon.";
-// folder not trusted (opened w/o the Desktop icon before the launcher marked it trusted) =>
-// Restricted Mode: AI panel + PDF viewer don't run. One line + one button, no VS Code words
-const UNTRUSTED_LINE = "The AI panel can't run in this window yet. Close it and open CEZ Job Finder from its Desktop icon - after that it runs however you open it.";
+// folder not trusted (Restricted Mode: opened w/o the Desktop icon before the launcher marked it):
+// no program runs, AI panel + PDF viewer don't run; every click says this line (extension.js
+// programUv). One line + one button, no VS Code words
+const UNTRUSTED_LINE = "This window isn't allowed to run Job Finder yet, so it waits. Close it and open CEZ Job Finder from its Desktop icon - after that it runs however you open it.";
 const UNTRUSTED_BUTTON = "Allow it here";
 // VS Code's own page for it (Trust button); never a setting change
 const UNTRUSTED_COMMAND = "workbench.trust.manage";
-// folder not trusted: no program runs, a click says this (extension.js programUv)
-const NOT_TRUSTED_LINE = "This folder is not trusted yet, so Job Finder waits. Choose Allow it here, or open CEZ Job Finder from its Desktop icon.";
 // Today older than this, window opened w/o the launcher (Dock, recent folders) => rebuilt
 const STALE_MS = 60 * 60 * 1000;
 const PREVIEW_EDITOR = "vscode.markdown.preview.editor";
@@ -211,7 +210,7 @@ function warmUpPlan(ai) {
 
 module.exports = {
   RUNNING, INSTALLED, RESTART_LINE, runningRecord, versionParts, restartLine,
-  PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, NOT_TRUSTED_LINE, mayRunProgram,
+  PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, mayRunProgram,
   TODAY, START_HERE, MARKER, STAMP, READY, SETTINGS, AI_FILE, STALE_MS, PREVIEW_EDITOR, WARM,
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,
