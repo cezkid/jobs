@@ -39,6 +39,56 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     assert not list(tmp_path.glob("*.tmp"))
 
 
+STAMP = "9.8.765"
+
+
+def stamped_parts(tmp_path):
+    path = vscode_ext.build(tmp_path, version=STAMP)
+    with zipfile.ZipFile(path) as z:
+        return path, {n: z.read(n) for n in z.namelist()}
+
+
+def test_stamped_build_carries_the_version_in_both_manifests_and_the_file_name(tmp_path):
+    # the folder's manifest and the installed extension disagree => the window says it is out of date forever
+    path, parts = stamped_parts(tmp_path)
+    assert path.name == f"cez-job-finder.window-{STAMP}.vsix"
+    assert json.loads(parts["extension/package.json"])["version"] == STAMP
+    assert json.loads(parts[vscode_ext.PROGRAM_DIR + "/app/vscode/package.json"])["version"] == STAMP
+    identity = ElementTree.fromstring(parts["extension.vsixmanifest"]).find("v:Metadata/v:Identity", NS)
+    assert identity.get("Version") == STAMP
+    plain = {**json.loads(parts[vscode_ext.PROGRAM_DIR + "/app/vscode/package.json"]), "version": vscode_ext.manifest()["version"]}
+    assert plain == vscode_ext.manifest()
+
+
+def test_stamped_build_digest_matches_the_program_the_swap_records(tmp_path):
+    # a digest of the unstamped program => every window start runs the update again
+    import update
+    _, parts = stamped_parts(tmp_path)
+    prefix = vscode_ext.PROGRAM_DIR + "/"
+    program = tmp_path / "program"
+    for name, data in parts.items():
+        if name.startswith(prefix):
+            target = program / name[len(prefix):]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    carried = json.loads(parts[vscode_ext.DIGEST_FILE])["digest"]
+    assert carried == vscode_ext.program_digest(update.shipped(program))
+    root = tmp_path / "root"
+    root.mkdir()
+    assert update.swap_in(program, root)
+    assert (root / update.DIGEST).read_text(encoding="utf-8") == carried
+    assert json.loads((root / "app" / "vscode" / "package.json").read_text(encoding="utf-8"))["version"] == STAMP
+
+
+def test_stamped_build_changes_nothing_when_no_version_is_given(tmp_path):
+    first = vscode_ext.build(tmp_path / "a")
+    second = vscode_ext.build(tmp_path / "b")
+    with zipfile.ZipFile(first) as one, zipfile.ZipFile(second) as two:
+        assert {n: one.read(n) for n in one.namelist()} == {n: two.read(n) for n in two.namelist()}
+        assert json.loads(one.read("extension/package.json")) == vscode_ext.manifest()
+        assert json.loads(one.read(vscode_ext.PROGRAM_DIR + "/app/vscode/package.json")) == vscode_ext.manifest()
+
+
 def test_program_in_the_vsix_is_the_download_file_set_with_a_content_type_per_entry(tmp_path):
     # a missing content type => the Marketplace or VS Code refuses the package
     path = vscode_ext.build(tmp_path)

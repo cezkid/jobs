@@ -1,3 +1,5 @@
+import fnmatch
+import json
 import re
 from pathlib import Path
 
@@ -17,12 +19,45 @@ def publish_command(doc):
     return [s["run"] for s in steps if "vsce" in s.get("run", "")]
 
 
-def test_triggers_are_main_push_on_package_json_and_manual():
+def test_triggers_are_main_push_except_site_only_changes_and_manual():
+    # a trigger on package.json alone => a program fix with no version change never reaches a user
     _, doc = load()
     triggers = doc[True]  # YAML reads the key `on` as boolean True
     assert triggers["push"]["branches"] == ["main"]
-    assert triggers["push"]["paths"] == ["app/vscode/package.json"]
+    assert "paths" not in triggers["push"]
+    assert triggers["push"]["paths-ignore"] == ["docs/**"]
     assert "workflow_dispatch" in triggers
+
+
+def test_trigger_covers_program_changes_and_leaves_out_site_only_changes():
+    _, doc = load()
+    ignored = doc[True]["push"]["paths-ignore"]
+
+    def publishes(changed):
+        return any(not any(fnmatch.fnmatch(f, pattern.replace("**", "*")) for pattern in ignored) for f in changed)
+
+    assert publishes(["app/update.py"])
+    assert publishes(["app/vscode/extension.js", "docs/index.html"])
+    assert not publishes(["docs/index.html", "docs/research/a.html"])
+
+
+def test_version_step_joins_the_manifest_minor_and_the_run_number_without_injection():
+    text, doc = load()
+    steps = doc["jobs"]["publish"]["steps"]
+    version = [s for s in steps if s.get("id") == "version"][0]
+    assert version["env"]["RUN_NUMBER"] == "${{ github.run_number }}"
+    assert "${{" not in version["run"]
+    assert "app/vscode/package.json" in version["run"] and "$RUN_NUMBER" in version["run"]
+    build = [s for s in steps if s.get("id") == "build"][0]
+    assert build["env"]["VERSION"] == "${{ steps.version.outputs.version }}"
+    assert '--version "$VERSION"' in build["run"] and "${{" not in build["run"]
+
+
+def test_manifest_patch_is_zero_because_ci_owns_the_patch_part():
+    pkg = json.loads((WORKFLOW.parents[2] / "app" / "vscode" / "package.json").read_text(encoding="utf-8"))
+    assert pkg["version"].split(".")[2] == "0", (
+        "package.json holds <major>.<minor>.0: CI builds <major>.<minor>.<run number>, and the first CI "
+        "version must be higher than the manual first upload")
 
 
 def test_permissions_are_only_id_token_write_and_contents_read():

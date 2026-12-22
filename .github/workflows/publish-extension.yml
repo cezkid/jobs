@@ -3,7 +3,7 @@ name: Publish extension
 on:
   push:
     branches: [main]
-    paths: [app/vscode/package.json]
+    paths-ignore: ["docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -24,8 +24,15 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: Compute the version
+        id: version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: echo "version=$(node -p "require('./app/vscode/package.json').version.split('.').slice(0, 2).join('.')").$RUN_NUMBER" >> "$GITHUB_OUTPUT"
       - name: Build the vsix
         id: build
-        run: echo "vsix=$(uv run app/vscode_ext.py)" >> "$GITHUB_OUTPUT"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "vsix=$(uv run app/vscode_ext.py --version "$VERSION")" >> "$GITHUB_OUTPUT"
       - name: Publish with trusted publishing
         run: npx --yes @vscode/vsce@4.1.1 publish --oidc --skip-duplicate --packagePath "${{ steps.build.outputs.vsix }}"

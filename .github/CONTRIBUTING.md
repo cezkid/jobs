@@ -46,7 +46,10 @@ New measured API behavior -> `app/docs/jobs/freehire.md`, dated, w/ counts that 
 
 ## Release
 
-A release is a `version` change in `app/vscode/package.json`, merged to `main`. The workflow
-`.github/workflows/publish-extension.yml` then builds the vsix and publishes it to the Visual Studio
-Marketplace with trusted publishing (OIDC, no stored token). It ends green when the version is
-already published. Run it by hand from the Actions tab (`workflow_dispatch`) to retry.
+Each push to `main` that changes more than `docs/**` is a release. The workflow
+`.github/workflows/publish-extension.yml` builds the vsix and publishes it to the Visual Studio
+Marketplace with trusted publishing (OIDC, no stored token). CI gives the version:
+`<major>.<minor>` from `app/vscode/package.json`, then `.` and the run number. That file holds
+`<major>.<minor>.0`. Raise the minor there only to start a new line of versions. A publish of an
+already published version ends green. Run the workflow by hand from the Actions tab
+(`workflow_dispatch`) to retry.

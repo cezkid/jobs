@@ -1,16 +1,17 @@
 """Job Finder's own VS Code extension (`app/vscode/`) packed as a .vsix, in Python - no npm, no vsce.
 
-    uv run app/vscode_ext.py        # prints the built path
+    uv run app/vscode_ext.py [--version X.Y.Z]   # prints the built path
 
 Built into `.data/vscode/<publisher>.<name>-<version>.vsix`, installed from there (never from
 `app/`: an update replaces `app/` whole, Windows locks open files). The vsix also carries the
-program under `extension/program/` (`git archive HEAD`: the main.zip file set). A release is a
-`version` change in `package.json`: the Marketplace refuses the same version twice.
+program under `extension/program/` (`git archive HEAD`: the main.zip file set). CI passes `--version`:
+each publish gets its own version, because the Marketplace refuses the same version twice.
 """
 import hashlib
 import io
 import json
 import mimetypes
+import re
 import subprocess
 import sys
 import tarfile
@@ -24,6 +25,8 @@ SOURCE = cfg.APP / "vscode"
 OUT = cfg.DATA / "vscode"
 PROGRAM_DIR = "extension/program"
 DIGEST_FILE = "extension/program-digest.json"
+PROGRAM_MANIFEST = "app/vscode/package.json"
+VERSION_LINE = re.compile(r'("version"\s*:\s*")[^"]*(")')
 # Literata + its licence (OFL asks the licence travel w/ the fonts): the Today + welcome pages' typeface
 SHIPPED = ("package.json", "extension.js", "start.js", "today.js", "jobs.js", "setup.js", "install.js", "say.json", "setup-form.json",
            "media/fonts/literata.woff2", "media/fonts/literata-italic.woff2", "media/fonts/OFL-literata.txt",
@@ -94,9 +97,22 @@ def vsix_manifest(pkg: dict) -> str:
 """
 
 
-def build(out_dir: Path | None = None, package: dict | None = None) -> Path:
-    """Write the vsix; `package` overrides package.json (scratch probe builds only)."""
-    pkg = package or manifest()
+def stamp_program_manifest(data: bytes, version: str) -> bytes:
+    """The program's own app/vscode/package.json with `version`: the folder's copy must equal the extension's."""
+    text, count = VERSION_LINE.subn(lambda m: m.group(1) + version + m.group(2), data.decode("utf-8"), count=1)
+    if count != 1:
+        raise RuntimeError("app/vscode/package.json holds no version line to stamp")
+    return text.encode("utf-8")
+
+
+def build(out_dir: Path | None = None, package: dict | None = None, version: str | None = None) -> Path:
+    """Write the vsix; `package` overrides package.json (scratch probe builds only).
+
+    `version` stamps the extension manifest, the program's copy of it and the digest of the program.
+    """
+    pkg = dict(package or manifest())
+    if version:
+        pkg["version"] = version
     out_dir = out_dir or OUT
     parts = {"extension.vsixmanifest": vsix_manifest(pkg).encode(),
              "extension/package.json": (json.dumps(pkg, indent=2) + "\n").encode()}
@@ -104,6 +120,8 @@ def build(out_dir: Path | None = None, package: dict | None = None) -> Path:
         if name != "package.json":
             parts[f"extension/{name}"] = (SOURCE / name).read_bytes()
     program = program_files()
+    if version:
+        program[PROGRAM_MANIFEST] = stamp_program_manifest(program[PROGRAM_MANIFEST], version)
     parts.update({f"{PROGRAM_DIR}/{name}": data for name, data in program.items()})
     digest = program_digest({name: hashlib.sha256(data).hexdigest() for name, data in program.items()})
     parts[DIGEST_FILE] = json.dumps({"digest": digest}).encode()
@@ -119,4 +137,9 @@ def build(out_dir: Path | None = None, package: dict | None = None) -> Path:
 
 
 if __name__ == "__main__":
+    args = sys.argv[1:]
+    if args[:1] == ["--version"] and len(args) == 2:
+        sys.exit(print(build(version=args[1])))
+    if args:
+        sys.exit("usage: vscode_ext.py [--version X.Y.Z]")
     sys.exit(print(build()))
