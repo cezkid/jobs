@@ -204,6 +204,8 @@ the user's own install + subscriptions.
   before the window exists); start script when launch fails. Also closes on a click or after 45 s.
   No pid file / single instance: a reused pid would hide it for good. Extension also starts on
   `workspaceContains:app/jobs.py` (#p): page ~0.3 s sooner where the Jobs panel isn't drawn at start.
+  `activate` registers the two page editors, then returns outside a Job Finder folder: no view
+  (`cezJobFinder.inFolder`), watcher, file write or start page.
 - Buttons put words in the chat, never send: Copilot fills its box; Claude + ChatGPT can't be
   filled w/o a new chat (#d, #e) => copy + open + one paste line. No `vscode://` handler.
 
@@ -454,4 +456,5 @@ week; VS Code 1.140). Not measured in the window yet.
   after uninstall. `workspace` instead.
 - `reuseUrlFilter` on open: re-navigates a matching tab => a half-filled form wiped.
 - `*` activation (start w/ every window): while the profile is pending ours lives in the default
-  profile => would run in every folder they open. `workspaceContains:app/jobs.py` instead (#p).
+  profile => would run in every folder they open. `workspaceContains:app/jobs.py` instead (#p); `onStartupFinished`
+  stays (row 10 activates on it) and `activate` is inert outside the folder.

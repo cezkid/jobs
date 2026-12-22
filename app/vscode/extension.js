@@ -53,6 +53,10 @@ function activate(context) {
     showWelcome(document, panel, vscode.Uri.joinPath(context.extensionUri, ...today.FONT_DIR)) },
     // kept alive while another tab is in front: half-typed answers survive a look at the chat
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }));
+  const first = (vscode.workspace.workspaceFolders || [])[0];
+  const inFolder = !!first && first.uri.scheme === "file" && start.isJobFinder((rel) => fs.existsSync(path.join(first.uri.fsPath, rel)));
+  vscode.commands.executeCommand("setContext", "cezJobFinder.inFolder", inFolder);
+  if (!inFolder) return;
   jobsTree = showJobs(context);
   startProgramWork(context);
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => {

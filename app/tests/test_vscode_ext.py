@@ -380,3 +380,16 @@ def test_untrusted_folder_starts_no_watcher_before_trust():
     body = source[source.index("function startProgramWork"):]
     assert body.index("programRoot()") < body.index("watchLinks(context)") < body.index("watchPane(context)")
     assert "onDidGrantWorkspaceTrust" in source
+
+
+def test_extension_is_inert_outside_a_job_finder_folder():
+    # onStartupFinished starts it in every folder: only the two editors may register before the check
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    body = source[source.index("function activate"):]
+    before = body[:body.index("if (!inFolder) return;")]
+    assert before.count("registerCustomEditorProvider") == 2
+    for call in ("showJobs(", "startProgramWork(", "noteRunning(", "openStartPage(", "watchLinks(", "watchPane("):
+        assert call not in before
+    assert "setContext" in before and "cezJobFinder.inFolder" in before
+    jobs = [v for v in vscode_ext.manifest()["contributes"]["views"]["explorer"] if v["id"] == "cezJobFinder.jobs"][0]
+    assert jobs["when"] == "cezJobFinder.inFolder"
