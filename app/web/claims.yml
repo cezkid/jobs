@@ -155,6 +155,61 @@ privacy-maintainer:
     rows: ^\| .* \| maintainer \|
     are:
     - '| Code fix only, after user says yes | maintainer | Everyone who uses CEZ Job Finder; public on GitHub under the user''s own GitHub account name |'
+home-marketplace:
+  page: index.html
+  text: 'Visual Studio Marketplace (Microsoft) What they get: The name of the CEZ Job Finder add-on, as for any add-on. Nothing about your resume, search or jobs. When: Each time the app starts, to get the newest add-on.'
+  why: same as privacy-marketplace, short
+  rests_on: &marketplace
+  - file: AGENTS.md
+    rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
+    are:
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez-job-finder.window --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+  - file: app/launch.py
+    contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
+home-uv:
+  page: index.html
+  text: 'GitHub (the program uv) What they get: A download of the program uv. Nothing about you. When: One time, at setup, only if your computer has no uv.'
+  why: same as privacy-uv, short
+  rests_on: &uv
+  - file: AGENTS.md
+    rows: ^\| .* \| GitHub \(astral-sh/uv releases\) \|
+    are:
+    - '| Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |'
+  - file: app/vscode/install.js
+    contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
+privacy-marketplace:
+  page: privacy.html
+  text: Visual Studio Marketplace (Microsoft)The name of the CEZ Job Finder add-on and what VS Code sends with every add-on request. Nothing about your resume, search or jobs.Each time the app starts, to get the newest add-on. VS Code also checks add-ons on its own schedule.
+  why: 'privacy table: each start asks the Marketplace for the newest window extension; the program comes inside it'
+  rests_on:
+  - file: AGENTS.md
+    rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
+    are:
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez-job-finder.window --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+  - file: app/launch.py
+    contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
+privacy-uv:
+  page: privacy.html
+  text: GitHub (the program uv)A download of the program uv, nothing about you.One time, when the add-on sets the app up, only if your computer has no uv.
+  why: 'privacy table: setup from the extension downloads uv from GitHub, pinned, only when the computer has none'
+  rests_on:
+  - file: AGENTS.md
+    rows: ^\| .* \| GitHub \(astral-sh/uv releases\) \|
+    are:
+    - '| Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |'
+  - file: app/vscode/install.js
+    contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
+privacy-updates:
+  page: privacy.html
+  text: 'Installing and updating downloads from GitHub, Microsoft, Astral and the Python Package Index. They see your IP address. Each time it starts, the app gets the newest add-on, with the program inside it, from the Visual Studio Marketplace. The installer scripts download the program from GitHub once, at install time.'
+  why: 'a start gets the extension (with the program) from the Marketplace; main.zip stays in the install scripts only'
+  rests_on:
+  - file: AGENTS.md
+    contains: 'the install scripts download the program (`main.zip`) from GitHub at install time too'
+  - file: app/launch.py
+    contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
+  - file: app/vscode_ext.py
+    contains: PROGRAM_DIR
 privacy-hiring-analytics:
   page: privacy.html
   text: 'Employers’ hiring sites run their own analytics. As we read JazzHR’s page script in October 2026 (not measured live), JazzHR sends your name, email, phone and town to its analytics company, Gainsight, when you click Submit – for about 1 in 100 applicants. In our October 2026 check of an employer’s Dover page, the page recorded every visit for its analytics company, PostHog: what you type in its boxes and your resume’s file name go as you type, before you click Apply. On Jobvite forms, our December 2026 check saw the employer’s Google Analytics tag report the visit to Google as the page loads and as you fill boxes, and on some forms LinkedIn’s apply widget and Google’s reCAPTCHA contacted as the page loads; what those requests hold we did not measure.'

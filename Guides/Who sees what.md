@@ -21,16 +21,24 @@ me?" to see it all on one page.
 | What you type on a Dover application (name, email, phone, answers) and your resume's file name | PostHog, Dover's analytics company, as you type - before you click Apply; Dover's page records every visit |
 | Your visit to a Jobvite application (what the requests hold isn't measured; nothing you type is in their address) | Google, through the employer's Analytics tag, as the page loads and as you fill boxes; on some forms also LinkedIn and Google's reCAPTCHA, as the page loads |
 | Which companies are on your job list (just their names on the job search, nothing about you) | freehire.me, at each job check (every 2 hours through the day), to find each company's website and whether it's a staffing firm |
+| Which add-on to fetch: the name of the CEZ Job Finder add-on, plus what VS Code sends with every add-on request (nothing about your resume, search or jobs) | The Visual Studio Marketplace (Microsoft), each time CEZ Job Finder starts, and when VS Code checks add-ons on its own schedule |
+| A download of the program `uv` (nothing about you), only when your computer has none | GitHub, one time, when the add-on sets CEZ Job Finder up |
 | A follow-up email you send | The person you send it to, from your own email |
 
 **Removing CEZ Job Finder:** sign-ins from pages opened in its window stay in VS Code after the
 folder is deleted. Say "Remove CEZ Job Finder" in the chat first: it turns off the daily check
-and clears them. Then delete the folder.
+and clears them. Then delete the folder. The CEZ Job Finder add-on stays in VS Code; outside a
+CEZ Job Finder folder it shows nothing except an offer to set up, one time.
 
 **Kept on this computer, not locked:** your files are plain files - anyone who can sign in to
 your computer as you can open them, including saved form answers and the email app password.
 
-**Updates:** each time it starts, CEZ Job Finder downloads its newest program from GitHub and runs it.
+**Updates:** each time it starts, CEZ Job Finder asks the Visual Studio Marketplace (Microsoft) for the newest
+CEZ Job Finder add-on. The program comes inside the add-on, so a start downloads nothing from GitHub.
+The installer scripts download the program from GitHub once, at install time.
+
+**Settings Sync:** if you turned it on in VS Code, VS Code can install the add-on on your other
+computers. There it does nothing outside a CEZ Job Finder folder, except offer to set up, one time.
 
 **VS Code's own usage reports to Microsoft:** switched off when CEZ Job Finder installed VS Code for you.
 
