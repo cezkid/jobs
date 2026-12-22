@@ -151,6 +151,11 @@ async function runSetupCommand(context) {
     const home = os.homedir();
     const dir = install.jobsFolder({ env, home });
     const platform = process.platform;
+    const characterLine = install.folderCharacterLine(platform, dir);
+    if (characterLine) {
+      vscode.window.showErrorMessage(characterLine);
+      return;
+    }
     const codeBin = codeBinFolder();
     if (action === "open") {
       const pick = await vscode.window.showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON);
@@ -223,9 +228,12 @@ let programStarted = false;
 // terminals and the AI extensions' child processes get it here (not measured in a real window)
 function putUvOnPath(context) {
   const dir = start.uvFolderToAdd({ platform: process.platform, home: os.homedir(), envPath: process.env.PATH, exists: fs.existsSync });
+  const collection = context.environmentVariableCollection;
+  collection.persistent = false;
+  collection.clear();
   if (!dir) return;
-  context.environmentVariableCollection.prepend("PATH", dir + path.delimiter);
-  process.env.PATH = dir + path.delimiter + (process.env.PATH || "");
+  collection.append("PATH", path.delimiter + dir);
+  process.env.PATH = [process.env.PATH, dir].filter(Boolean).join(path.delimiter);
 }
 
 function startProgramWork(context) {
@@ -245,9 +253,11 @@ function updateProgramWhenBehind(root) {
   try { carried = require("./program-digest.json").digest; } catch {}
   let recorded = "";
   try { recorded = fs.readFileSync(path.join(root, start.PROGRAM_DIGEST), "utf8"); } catch {}
+  let skippedText = "";
+  try { skippedText = fs.readFileSync(path.join(root, start.UPDATE_SKIPPED), "utf8"); } catch {}
   const behind = start.programBehind({
     hasGit: fs.existsSync(path.join(root, ".git")), carried, recorded,
-    skipped: fs.existsSync(path.join(root, start.UPDATE_SKIPPED)),
+    skipped: start.skippedDigest(skippedText),
   });
   const uv = behind && !refreshing ? programUv(root) : null;
   if (!uv) return;
@@ -483,7 +493,7 @@ function showToday(document, panel, fontDir) {
 
 // a page of another folder than the window's own: one plain line, no handler, nothing started or written
 function showOtherFolder(root, panel, fonts) {
-  if (ownFolder(root)) return false;
+  if (ownFolder(root) && start.isJobFinder((rel) => fs.existsSync(path.join(root, rel)))) return false;
   panel.webview.html = today.notice({ nonce: crypto.randomBytes(16).toString("base64"), text: start.OTHER_FOLDER_LINE, fonts });
   return true;
 }

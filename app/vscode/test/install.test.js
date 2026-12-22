@@ -262,10 +262,13 @@ test("a failed step gives its plain sentence and the steps after it do not run",
 
 test("window setup that fails falls back to the AI panel; both failing stops the steps after", async () => {
   const s = scratch();
-  const first = opts(s, { fakes: { fail: ["uv run window-setup", "cmd code.cmd"] } });
+  const first = opts(s, { fakes: { fail: ["uv run window-setup", "cmd code.cmd"] }, o: { codeBin: "C:\\VS Code\\bin" } });
   const got = await install.setUp(first.o);
   assert.deepStrictEqual(got, { ok: false, step: "window", line: install.FAIL.window });
-  assert.ok(first.f.calls.some((c) => c.label === "cmd code.cmd" && c.args[3].includes('"anthropic.claude-code"')));
+  assert.ok(first.f.calls.some((c) => c.label === "cmd code.cmd" && c.args[3].includes('"anthropic.claude-code"') && c.args[3].startsWith('""C:\\VS Code\\bin')));
+  const unknown = opts(scratch(), { fakes: { fail: ["uv run window-setup"] } });
+  assert.deepStrictEqual(await install.setUp(unknown.o), { ok: false, step: "window", line: install.FAIL.window });
+  assert.ok(!unknown.f.calls.some((c) => c.label === "cmd code.cmd"), "no bare code.cmd is ever started");
   assert.ok(!first.f.calls.some((c) => c.label === "cmd start-windows.bat"));
   const copilot = opts(scratch(), { o: { ai: "copilot" }, fakes: { fail: ["uv run window-setup"] } });
   assert.strictEqual((await install.setUp(copilot.o)).ok, true);
@@ -378,14 +381,100 @@ test("folder: .venv alone is no Job Finder folder, and OS litter alone is an emp
   assert.throws(() => install.checkFolder(fs, at("litter")), { message: install.FAIL.folderBusy(at("litter")) });
 });
 
-test("program: a folder with no Job Finder program or private folder never loses an entry", () => {
+function stranger(s) {
+  const mine = {
+    [path.join(".data", "cache.bin")]: "x", [path.join("app", "main.py")]: "my app", [path.join("app", "models", "user.py")]: "mine",
+    "README.md": "my readme", [path.join(".github", "workflows", "ci.yml")]: "my ci", "pyproject.toml": "my project",
+    "uv.lock": "my lock", ".gitignore": "mine", LICENSE: "mine", "notes.txt": "kept",
+  };
+  for (const [rel, body] of Object.entries(mine)) {
+    fs.mkdirSync(path.dirname(path.join(s.dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(s.dir, rel), body);
+  }
+  for (const entry of ["README.md", ".github", "uv.lock", ".gitignore", "LICENSE"]) {
+    fs.mkdirSync(path.dirname(path.join(s.programDir, entry)), { recursive: true });
+    fs.writeFileSync(path.join(s.programDir, entry), "program");
+  }
+  fs.rmSync(path.join(s.programDir, ".github"), { force: true });
+  fs.mkdirSync(path.join(s.programDir, ".github"));
+  fs.writeFileSync(path.join(s.programDir, ".github", "x.yml"), "program");
+  return mine;
+}
+
+test("program: a folder with one mark and the user's own same-name files loses nothing", async () => {
   const s = scratch();
-  fs.mkdirSync(path.join(s.dir, ".venv"), { recursive: true });
-  fs.writeFileSync(path.join(s.dir, "pyproject.toml"), "a stranger's file");
+  const mine = stranger(s);
+  const { o, lines } = opts(s);
+  assert.deepStrictEqual(await install.setUp(o), { ok: true, folder: s.dir });
+  const after = walk(s.dir);
+  const kept = Object.keys(after).filter((rel) => rel.startsWith(`.data${path.sep}replaced-`));
+  for (const [rel, body] of Object.entries(mine)) {
+    const here = after[rel] === body;
+    const aside = kept.some((k) => k.endsWith(path.sep + rel) && after[k] === body);
+    assert.ok(here || aside, `${rel} is neither in place nor in .data/replaced-*`);
+  }
+  assert.equal(after["notes.txt"], "kept");
+  assert.equal(after[path.join("app", "jobs.py")], "# program\n");
+  assert.ok(lines.some((l) => l.includes(`${path.sep}.data${path.sep}replaced-`) && l.startsWith("CEZ Job Finder is on this computer.")), lines.join("|"));
+  assert.ok(!fs.existsSync(path.join(s.dir, ".data", "program-new")));
+});
+
+test("program: the user's .claude/settings.local.json survives a replaced .claude entry", () => {
+  const s = scratch();
+  fs.mkdirSync(path.join(s.programDir, ".claude"));
+  fs.writeFileSync(path.join(s.programDir, ".claude", "settings.json"), "program");
+  fs.mkdirSync(path.join(s.dir, ".claude"), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, ".claude", "settings.local.json"), "mine");
+  fs.writeFileSync(path.join(s.dir, ".claude", "edited.md"), "my edit");
+  fs.mkdirSync(path.join(s.dir, "My Resume"));
   const { o } = opts(s);
   install.layProgram({ ...o, dir: s.dir, ai: "claude" });
-  assert.equal(fs.readFileSync(path.join(s.dir, "pyproject.toml"), "utf8"), "a stranger's file");
-  assert.ok(fs.existsSync(path.join(s.dir, "app", "jobs.py")));
+  assert.equal(fs.readFileSync(path.join(s.dir, ".claude", "settings.local.json"), "utf8"), "mine");
+  assert.equal(fs.readFileSync(path.join(s.dir, ".claude", "settings.json"), "utf8"), "program");
+  const aside = fs.readdirSync(path.join(s.dir, ".data")).find((name) => name.startsWith("replaced-"));
+  assert.equal(fs.readFileSync(path.join(s.dir, ".data", aside, ".claude", "edited.md"), "utf8"), "my edit");
+});
+
+test("program: a stopped copy is finished by the next run, and a stale staging folder goes", async () => {
+  const s = scratch();
+  fs.writeFileSync(path.join(s.programDir, "uv.lock"), "lock");
+  const staging = path.join(s.dir, ".data", "program-new");
+  fs.mkdirSync(path.join(staging, "stale"), { recursive: true });
+  const stop = { ...fs, renameSync: (from, to) => { if (to === path.join(s.dir, "app")) throw new Error("stopped"); return fs.renameSync(from, to); } };
+  const first = opts(s, { o: { fs: stop } });
+  const failed = await install.setUp(first.o);
+  assert.deepStrictEqual(failed, { ok: false, step: "program", line: install.FAIL.program });
+  assert.ok(!fs.existsSync(path.join(s.dir, "app")) && !fs.existsSync(path.join(s.dir, "pyproject.toml")), "rolled back");
+  assert.ok(!install.isStartable(fs, s.dir, "win32"));
+  const second = opts(s);
+  assert.deepStrictEqual(await install.setUp(second.o), { ok: true, folder: s.dir });
+  assert.deepStrictEqual(["app/jobs.py", "pyproject.toml", "uv.lock"].filter((rel) => !fs.existsSync(path.join(s.dir, rel))), []);
+  assert.ok(!fs.existsSync(staging));
+});
+
+test("program: a stop between two entries leaves no done mark, and the next run completes it", async () => {
+  const s = scratch();
+  const { o } = opts(s);
+  const dir = s.dir;
+  let renames = 0;
+  const stopAfterFirst = { ...fs, renameSync: (from, to) => { if (renames++ === 1) throw new Error("stopped"); return fs.renameSync(from, to); } };
+  assert.throws(() => install.layProgram({ ...o, fs: stopAfterFirst, dir, ai: "claude" }), { message: install.FAIL.program });
+  assert.ok(!fs.existsSync(path.join(dir, "app", "jobs.py")));
+  assert.equal(install.layProgram({ ...o, dir, ai: "claude" }), install.SAY.programCopied);
+  assert.ok(fs.existsSync(path.join(dir, "app", "jobs.py")) && fs.existsSync(path.join(dir, "pyproject.toml")));
+});
+
+test("a % or another refused character in the folder path stops setup first, with a plain line", async () => {
+  const s = scratch();
+  const dir = path.join(s.home, "100%jobs");
+  const { o, f } = opts(s, { o: { env: { PATH: "/bin", JOBS_DIR: dir } } });
+  const got = await install.setUp(o);
+  assert.deepStrictEqual(got, { ok: false, step: "folder", line: install.FAIL.folderCharacter(dir, "the character %") });
+  assert.match(got.line, /%/);
+  assert.match(got.line, /Pick a folder without it/);
+  assert.strictEqual(f.calls.length, 0);
+  assert.ok(!fs.existsSync(dir));
+  assert.equal(install.folderCharacterLine("darwin", dir), null);
 });
 
 test("open needs the program AND the start script of the platform", () => {
@@ -447,6 +536,9 @@ test("a .cmd or .bat starts through cmd.exe with one quoted line, verbatim", () 
   assert.equal(bat.args[3], '""D:\\jobs (old) & new\\app\\install\\start-windows.bat""');
   assert.throws(() => install.spawnPlan("win32", {}, "C:\\x\\a.bat", ["50%"]));
   assert.throws(() => install.spawnPlan("win32", {}, 'C:\\x\\a"b.bat', []));
+  assert.throws(() => install.spawnPlan("win32", {}, "code.cmd", ["--version"]), /full path/);
+  assert.throws(() => install.spawnPlan("win32", {}, "app\\start.bat", []), /full path/);
+  assert.throws(() => install.spawnPlan("win32", {}, "C:\\x\\a.cmd", ["trail\\", "next"]));
   assert.deepStrictEqual(install.spawnPlan("win32", {}, "C:\\x\\uv.exe", ["sync"]), { command: "C:\\x\\uv.exe", args: ["sync"], options: {} });
   assert.deepStrictEqual(install.spawnPlan("darwin", {}, "/x/a.sh", []), { command: "/x/a.sh", args: [], options: {} });
 });
@@ -468,19 +560,26 @@ test("tar: Windows uses its own tar.exe, a Mac the tar on PATH", () => {
   assert.equal(install.tarCommand("darwin", {}), "tar");
 });
 
-test("Mac: the code link goes into ~/.local/bin once, never over what is there", () => {
+test("Mac: the code link goes into ~/.local/bin once, never over a working one, and a dead one is made again", () => {
   const made = [];
   const have = new Set();
+  const dead = new Set();
   const fake = {
-    lstatSync: (p) => { if (!have.has(p)) throw new Error("ENOENT"); },
+    existsSync: (p) => have.has(p) && !dead.has(p),
+    unlinkSync: (p) => { if (!have.has(p)) throw new Error("ENOENT"); have.delete(p); dead.delete(p); },
     mkdirSync: () => {},
     symlinkSync: (target, link) => { made.push([target, link]); have.add(link); },
   };
+  const link = path.join("/h", ".local", "bin", "code");
   const ctx = { platform: "darwin", home: "/h", codeBin: "/App/bin", fs: fake };
   install.linkCode(ctx);
   install.linkCode(ctx);
-  assert.deepStrictEqual(made, [[path.join("/App/bin", "code"), path.join("/h", ".local", "bin", "code")]]);
+  assert.deepStrictEqual(made, [[path.join("/App/bin", "code"), link]]);
+  dead.add(link);
+  install.linkCode(ctx);
+  assert.equal(made.length, 2);
+  assert.ok(fake.existsSync(link));
   install.linkCode({ ...ctx, platform: "win32" });
   install.linkCode({ ...ctx, codeBin: null });
-  assert.equal(made.length, 1);
+  assert.equal(made.length, 2);
 });

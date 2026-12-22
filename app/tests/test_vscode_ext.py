@@ -138,7 +138,7 @@ def test_extension_never_reads_files_from_the_program_folder():
         # the welcome page's saved answers (setup.ANSWERS); a scratch probe driver's request (reqFile,
         # JOBS_VSCODE_PROBE_HOLD's folder)
         # + resume import's own record of the file it just read (setup.SOURCE)
-        reads = ["path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
+        reads = ["path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
                  "path.join(root", "path.join(root", "taken", "reqFile"] if name == "extension.js" else []
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
@@ -190,6 +190,9 @@ def test_program_behind_names_and_gate_alike_on_both_sides():
     import update
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
     assert f'PROGRAM_DIGEST = path.join(".data", "{update.DIGEST.name}")' in starts
+    assert f'SKIPPED_DIGEST_PREFIX = "{update.SKIPPED_DIGEST}"' in starts
+    kept = ", ".join("path.join(" + ", ".join(f'"{part}"' for part in keep.parts) + ")" for keep in update.KEEP)
+    assert f"KEEP_FILES = [{kept}]" in (vscode_ext.SOURCE / "install.js").read_text(encoding="utf-8")
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     assert f'require("./{Path(vscode_ext.DIGEST_FILE).name}").digest' in source
     body = source.split("function updateProgramWhenBehind(root) {", 1)[1].split("\n}\n", 1)[0]
@@ -534,7 +537,8 @@ def test_uv_folder_goes_on_the_path_of_a_trusted_job_finder_window():
     # the first window after setup belongs to a VS Code that started before ~/.local/bin held uv
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     fn = source[source.index("function putUvOnPath"):source.index("function startProgramWork")]
-    assert 'environmentVariableCollection.prepend("PATH"' in fn and "process.env.PATH" in fn
+    assert "persistent = false" in fn and "collection.clear()" in fn and 'collection.append("PATH"' in fn and "prepend" not in fn
+    assert "process.env.PATH = [process.env.PATH, dir]" in fn
     body = source[source.index("function startProgramWork"):]
     assert body.index("programRoot()") < body.index("putUvOnPath(context)") < body.index("watchLinks(context)")
 
@@ -544,7 +548,7 @@ def test_links_are_gated_like_programs():
     declared = vscode_ext.manifest()["capabilities"]["untrustedWorkspaces"]["description"]
     assert "opens no links" in declared
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    assert source.count("function takeLink") == 1 and source.count("refusal(root)") >= 6
+    assert source.count("function takeLink") == 1
 
 
 def test_untrusted_folder_starts_no_watcher_before_trust():

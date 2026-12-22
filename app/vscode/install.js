@@ -32,6 +32,11 @@ const START_SCRIPT = {
   darwin: path.join("app", "install", "start-mac.sh"),
 };
 const PROGRAM_ENTRY = path.join("app", "jobs.py");
+const PROGRAM_LAST = "app";
+const STAGING_FOLDER = path.join(".data", "program-new");
+const REPLACED_PREFIX = "replaced-";
+// the user's own copies of these survive a replaced entry, as app/update.py KEEP does
+const KEEP_FILES = [path.join(".claude", "settings.local.json"), path.join(".vscode", "settings.json")];
 const DEFAULT_FOLDER_NAME = "jobs";
 
 const SAY = {
@@ -39,6 +44,7 @@ const SAY = {
   uvInstalled: "uv is installed.",
   folderReady: (dir) => `CEZ Job Finder goes to ${dir}.`,
   programCopied: "CEZ Job Finder is on this computer.",
+  programReplaced: (folder) => `CEZ Job Finder is on this computer. Your files with the same names are kept in ${folder}.`,
   programKept: "CEZ Job Finder is already on this computer. Its next start brings it up to date.",
   environmentReady: "CEZ Job Finder is ready to run.",
   windowReady: "VS Code is ready.",
@@ -51,6 +57,7 @@ const FAIL = {
   system: "CEZ Job Finder runs on Windows and on a Mac only.",
   notFolder: (dir) => `${dir} is a file, not a folder. Move it, then try again.`,
   folderBusy: (dir) => `The folder ${dir} already has other files in it. Move them or pick an empty folder, then try again.`,
+  folderCharacter: (dir, character) => `The folder ${dir} has ${character} in its path, and CEZ Job Finder cannot use it. Pick a folder without it, then try again.`,
   folderWrite: (dir) => `Could not make the folder ${dir}. Check that you can write there, then try again.`,
   uvDownload: "Could not download uv. Check your internet, then try again.",
   uvChecked: "The uv download did not match its check code, so it was not used. Try again later.",
@@ -210,14 +217,22 @@ function childEnv({ env, home, platform, codeBin }) {
 }
 
 const CMD_REFUSED = /["%\r\n\0]/;
+const CMD_REFUSED_AT_END = /[\\]$/;
 
-// Windows starts a .cmd or .bat only through cmd.exe. `/s` strips the outer quotes of the line, so the
-// whole line is wrapped once and each part quoted; verbatim arguments keep Node from quoting it again.
-// A part with a quote or a percent sign cannot be quoted safely and is refused.
+// plain line when the folder path holds a character a Windows .cmd start cannot carry; null = fine
+function folderCharacterLine(platform, dir) {
+  const found = platform === "win32" ? CMD_REFUSED.exec(dir) : null;
+  if (!found) return null;
+  return FAIL.folderCharacter(dir, found[0] === "%" || found[0] === '"' ? `the character ${found[0]}` : "a hidden character");
+}
+
+// `/s` strips the outer quotes, so the line is wrapped once and each part quoted; verbatim stops Node's own quoting.
+// Refused: a part that cannot be quoted safely, and a bare name (cmd.exe finds it, but its %~dp0 is the current folder).
 function spawnPlan(platform, env, command, args) {
   if (platform !== "win32" || !/[.](cmd|bat)$/i.test(command)) return { command, args, options: {} };
+  if (!path.win32.isAbsolute(command)) throw new Error("a .cmd start needs a full path");
   const parts = [command, ...args];
-  if (parts.some((part) => CMD_REFUSED.test(part))) throw new Error("not a safe command line");
+  if (parts.some((part) => CMD_REFUSED.test(part) || CMD_REFUSED_AT_END.test(part))) throw new Error("not a safe command line");
   return {
     command: envValue(env, "ComSpec") || "cmd.exe",
     args: ["/d", "/s", "/c", `"${parts.map((part) => `"${part}"`).join(" ")}"`],
@@ -231,8 +246,10 @@ function tarCommand(platform, env) {
   return path.win32.join(envValue(env, "SystemRoot") || "C:\\Windows", "System32", "tar.exe");
 }
 
-function codeCommand(platform) {
-  return platform === "win32" ? "code.cmd" : "code";
+// VS Code's own `code` by full path; a Windows start with no known folder has none
+function codeCommand(platform, codeBin) {
+  if (!codeBin) return platform === "win32" ? null : "code";
+  return path.join(codeBin, platform === "win32" ? "code.cmd" : "code");
 }
 
 async function runOut(ctx, command, args, cwd) {
@@ -321,30 +338,58 @@ async function ensureUv(ctx) {
   return SAY.uvInstalled;
 }
 
-// step 4: the bundled program into the folder, never over a private entry; an existing program stays
-// for its next start's update (its guard keeps local edits). `.data/ai` is the one private file written.
+// step 4: `app/jobs.py` marks a finished copy, so `app` goes in last and a stopped setup resumes.
+// Setup deletes nothing of the user's: a replaced entry moves into .data/replaced-<time>.
 function layProgram(ctx) {
   const { fs, dir, programDir } = ctx;
   let line = SAY.programKept;
   try {
-    if (!fs.existsSync(path.join(dir, PROGRAM_ENTRY))) {
-      const known = isJobFinderFolder(fs, dir);
-      fs.mkdirSync(dir, { recursive: true });
-      for (const entry of fs.readdirSync(programDir)) {
-        if (PRIVATE.includes(entry)) continue;
-        const to = path.join(dir, entry);
-        if (!known && fs.existsSync(to)) continue;
-        fs.rmSync(to, { recursive: true, force: true });
-        fs.cpSync(path.join(programDir, entry), to, { recursive: true });
-      }
-      line = SAY.programCopied;
-    }
     fs.mkdirSync(path.join(dir, ".data"), { recursive: true });
+    const staging = path.join(dir, STAGING_FOLDER);
+    fs.rmSync(staging, { recursive: true, force: true });
+    if (!fs.existsSync(path.join(dir, PROGRAM_ENTRY))) {
+      const replaced = placeProgram(fs, dir, programDir, staging);
+      line = replaced ? SAY.programReplaced(replaced) : SAY.programCopied;
+    }
     fs.writeFileSync(path.join(dir, ".data", "ai"), ctx.ai + "\n");
   } catch (e) {
     throw new SetupError(FAIL.program);
   }
   return line;
+}
+
+// returns the folder that holds what the program replaced, or null when nothing was replaced
+function placeProgram(fs, dir, programDir, staging) {
+  const entries = fs.readdirSync(programDir).filter((entry) => !PRIVATE.includes(entry));
+  for (const entry of entries) fs.cpSync(path.join(programDir, entry), path.join(staging, entry), { recursive: true });
+  const order = [...entries.filter((entry) => entry !== PROGRAM_LAST), ...entries.filter((entry) => entry === PROGRAM_LAST)];
+  const replaced = path.join(dir, ".data", `${REPLACED_PREFIX}${new Date().toISOString().replace(/[-:.]/g, "")}`);
+  const movedOut = [];
+  const movedIn = [];
+  try {
+    for (const entry of order) {
+      const to = path.join(dir, entry);
+      if (fs.existsSync(to)) {
+        fs.mkdirSync(replaced, { recursive: true });
+        fs.renameSync(to, path.join(replaced, entry));
+        movedOut.push(entry);
+        for (const keep of KEEP_FILES.filter((file) => file.split(path.sep)[0] === entry)) {
+          const mine = path.join(replaced, keep);
+          const target = path.join(staging, keep);
+          if (fs.existsSync(mine) && fs.existsSync(path.dirname(target))) fs.copyFileSync(mine, target);
+        }
+      }
+      fs.renameSync(path.join(staging, entry), to);
+      movedIn.push(entry);
+    }
+  } catch (e) {
+    for (const entry of movedIn.reverse()) fs.renameSync(path.join(dir, entry), path.join(staging, entry));
+    for (const entry of movedOut.reverse()) fs.renameSync(path.join(replaced, entry), path.join(dir, entry));
+    try { fs.rmdirSync(replaced); } catch (ignored) {}
+    throw e;
+  }
+  fs.rmSync(staging, { recursive: true, force: true });
+  return movedOut.length ? replaced : null;
 }
 
 // step 5: Windows puts .venv on a signed Python before and after uv sync, as the installer does
@@ -361,7 +406,8 @@ async function prepareEnvironment(ctx) {
 async function windowSetup(ctx) {
   if ((await run(ctx, ctx.uv, ["run", "app/jobs.py", "window-setup"], ctx.dir)) !== 0) {
     const extension = AI_EXTENSIONS[ctx.ai];
-    if (extension && (await run(ctx, codeCommand(ctx.platform), ["--install-extension", extension, "--force"], ctx.dir)) !== 0) {
+    const code = codeCommand(ctx.platform, ctx.codeBin);
+    if (extension && (!code || (await run(ctx, code, ["--install-extension", extension, "--force"], ctx.dir)) !== 0)) {
       throw new SetupError(FAIL.window);
     }
   }
@@ -380,9 +426,9 @@ async function desktopIcon(ctx) {
 function linkCode(ctx) {
   if (ctx.platform !== "darwin" || !ctx.codeBin) return;
   const link = path.join(binDir(ctx.home), "code");
+  if (ctx.fs.existsSync(link)) return;
   try {
-    ctx.fs.lstatSync(link);
-    return;
+    ctx.fs.unlinkSync(link);
   } catch (e) {}
   try {
     ctx.fs.mkdirSync(binDir(ctx.home), { recursive: true });
@@ -420,6 +466,8 @@ async function setUp(opts) {
     if (!["win32", "darwin"].includes(ctx.platform)) throw new SetupError(FAIL.system);
     ctx.dir = jobsFolder(ctx);
     ctx.childEnv = childEnv(ctx);
+    const characterLine = folderCharacterLine(ctx.platform, ctx.dir);
+    if (characterLine) throw new SetupError(characterLine);
     checkFolder(ctx.fs, ctx.dir);
     say(SAY.folderReady(ctx.dir));
   } catch (e) {
@@ -437,5 +485,5 @@ async function setUp(opts) {
 
 module.exports = {
   UV_VERSION, MAX_DOWNLOAD_BYTES, OS_LITTER, START_SCRIPT, UV_ASSETS, UV_URL, STEP_NAMES: STEPS.map(([name]) => name), PRIVATE, FAIL, SAY,
-  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, isStartable, checkFolder, codeBinDir, spawnPlan, tarCommand, linkCode, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
+  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, isStartable, checkFolder, folderCharacterLine, codeBinDir, spawnPlan, tarCommand, linkCode, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
 };

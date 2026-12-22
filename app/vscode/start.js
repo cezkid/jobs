@@ -92,19 +92,27 @@ function mayRunProgram({ trusted, jobFinder, own }) {
 // plain line for a click the gate refuses; null = allowed
 function refusalLine({ trusted, jobFinder, own }) {
   if (mayRunProgram({ trusted, jobFinder, own })) return null;
-  return own === true ? UNTRUSTED_LINE : OTHER_FOLDER_LINE;
+  return own === true && jobFinder === true ? UNTRUSTED_LINE : OTHER_FOLDER_LINE;
 }
 
 // the folder's program is behind this extension's when the digest `update.swap_in` left in .data is not
 // the one the vsix carries. No digest at all counts as behind; a .git folder (developer) never is
 const PROGRAM_DIGEST = path.join(".data", "program-digest");
 
-// The update writes this file when it keeps an edit made on this computer (update.SKIPPED).
+// The update writes this file when it keeps an edit made on this computer (update.SKIPPED): a first
+// line `digest: <hex>` of the program it did not swap in, then the file names. An older file has no digest.
 const UPDATE_SKIPPED = path.join(".data", "update-skipped");
+const SKIPPED_DIGEST_PREFIX = "digest: ";
 
+function skippedDigest(text) {
+  const first = String(text || "").split(/\r?\n/, 1)[0];
+  return first.startsWith(SKIPPED_DIGEST_PREFIX) ? first.slice(SKIPPED_DIGEST_PREFIX.length).trim() : "";
+}
+
+// skipped = the digest that file names, "" when there is none: only the program this extension carries stops it
 function programBehind({ hasGit, carried, recorded, skipped }) {
   const mine = (carried || "").trim();
-  return !hasGit && !skipped && mine !== "" && mine !== (recorded || "").trim();
+  return !hasGit && mine !== "" && mine !== (skipped || "").trim() && mine !== (recorded || "").trim();
 }
 
 // marker = launcher's pick, already rebuilt; only our two pages, whatever else the file says
@@ -215,7 +223,7 @@ function openNotice(dir) {
 
 // the question before setup into a folder that holds a Job Finder program or files already
 function repairNotice(dir) {
-  return `This folder already holds CEZ Job Finder files:\n${dir}\nSet up CEZ Job Finder there? Your own files stay as they are.`;
+  return `This folder already holds CEZ Job Finder files:\n${dir}\nSet up CEZ Job Finder there? Your private folders stay as they are. A file of yours with the same name as a program file moves to a safe folder, and setup tells you where.`;
 }
 const SETUP_TITLE = "Setting up CEZ Job Finder";
 const OPEN_TITLE = "Opening CEZ Job Finder";
@@ -325,7 +333,7 @@ module.exports = {
   RUNNING, INSTALLED, RESTART_LINE, runningRecord, versionParts, restartLine,
   PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, OTHER_FOLDER_LINE, mayRunProgram,
   isOwnFolder, refusalLine, setupSupported, uvFolderToAdd, openNotice, repairNotice, SETUP_UNSUPPORTED_LINE,
-  PROGRAM_DIGEST, UPDATE_SKIPPED, programBehind,
+  PROGRAM_DIGEST, UPDATE_SKIPPED, SKIPPED_DIGEST_PREFIX, skippedDigest, programBehind,
   TODAY, START_HERE, MARKER, STAMP, READY, SETTINGS, AI_FILE, STALE_MS, PREVIEW_EDITOR, WARM,
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,

@@ -268,12 +268,33 @@ test("programBehind: a differing digest updates; .git or no carried digest never
   assert.equal(start.programBehind({ hasGit: false, carried: "", recorded: "abd" }), false);
 });
 
-// The update keeps an edit made on this computer and writes no digest. With no check of its
-// skipped file, each window start runs the update again.
-test("programBehind: an update that kept a local edit is not run again by the window", () => {
-  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "abd", skipped: true }), false);
-  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "abd", skipped: false }), true);
+// The update keeps an edit made on this computer and writes no digest, only `.data/update-skipped` with the
+// digest of the program it did not swap in. Only that program stops the window; a newer one runs the update.
+test("programBehind: a skipped update stops only the program it skipped", () => {
+  const mine = "abc";
+  assert.equal(start.programBehind({ hasGit: false, carried: mine, recorded: "abd", skipped: mine }), false);
+  assert.equal(start.programBehind({ hasGit: false, carried: mine, recorded: "abd", skipped: "old" }), true);
+  assert.equal(start.programBehind({ hasGit: false, carried: mine, recorded: "abd", skipped: "" }), true);
+  assert.equal(start.programBehind({ hasGit: false, carried: mine, recorded: "abd" }), true);
   assert.equal(start.UPDATE_SKIPPED, require("path").join(".data", "update-skipped"));
+});
+
+test("skippedDigest: the first line `digest: <hex>`; an older file or nothing has none", () => {
+  assert.equal(start.skippedDigest(`${start.SKIPPED_DIGEST_PREFIX}abc123\napp/a.py\n`), "abc123");
+  assert.equal(start.skippedDigest(`${start.SKIPPED_DIGEST_PREFIX}abc123\r\napp/a.py\r\n`), "abc123");
+  assert.equal(start.skippedDigest("app/a.py\napp/b.py\n"), "");
+  assert.equal(start.skippedDigest(`app/a.py\n${start.SKIPPED_DIGEST_PREFIX}abc123\n`), "");
+  assert.equal(start.skippedDigest(""), "");
+  assert.equal(start.skippedDigest(undefined), "");
+  const text = `${start.SKIPPED_DIGEST_PREFIX}abc\nx.py\n`;
+  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "z", skipped: start.skippedDigest(text) }), false);
+  assert.equal(start.programBehind({ hasGit: false, carried: "abd", recorded: "z", skipped: start.skippedDigest(text) }), true);
+});
+
+test("a folder that is no Job Finder folder gets the other-folder line, never the untrusted line", () => {
+  assert.equal(start.refusalLine({ trusted: false, jobFinder: false, own: true }), start.OTHER_FOLDER_LINE);
+  assert.equal(start.refusalLine({ trusted: true, jobFinder: false, own: true }), start.OTHER_FOLDER_LINE);
+  assert.equal(start.refusalLine({ trusted: false, jobFinder: true, own: true }), start.UNTRUSTED_LINE);
 });
 
 // the notice is a question, so it never comes in a folder VS Code does not trust, in a Job Finder

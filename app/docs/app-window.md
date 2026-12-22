@@ -198,7 +198,7 @@ the user's own install + subscriptions.
   start script, after a modal question that names the folder; a folder with other Job Finder files gets the repair
   question, then setup (it keeps the program there). `.venv` alone marks no Job Finder folder; OS litter alone is an
   empty folder. VS Code's own `code` is found from `vscode.env.appRoot` (`install.codeBinDir`), put on the child PATH,
-  and linked into `~/.local/bin` on a Mac; `.cmd` / `.bat` files start through `cmd.exe /d /s /c` with one quoted
+  and linked into `~/.local/bin` on a Mac; a `.cmd` / `.bat` start needs a full path, because cmd.exe finds a bare name on the PATH but the script's own `%~dp0` is then the current folder, so it runs through `cmd.exe /d /s /c` with one quoted
   line (`install.spawnPlan`); Windows extracts with `System32/tar.exe`; a uv that answers `--version` is used as it is, as
   the install scripts do (no minimum version is measured; uv reads a lock file of a newer revision). Not measured in a real window: the uv folder put on the PATH of terminals and of the AI
   extensions' child processes in the first window after setup (`extension.putUvOnPath`), the `code.cmd` start on a
