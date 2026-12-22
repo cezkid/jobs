@@ -163,7 +163,7 @@ home-marketplace:
   - file: AGENTS.md
     rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
     are:
-    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez-job-finder.window --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
   - file: app/launch.py
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
 home-uv:
@@ -185,7 +185,7 @@ privacy-marketplace:
   - file: AGENTS.md
     rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
     are:
-    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez-job-finder.window --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
   - file: app/launch.py
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
 privacy-uv:

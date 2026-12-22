@@ -4,7 +4,7 @@ const { spawnSync } = require("child_process");
 
 const REAL_CODE = process.env.REHEARSAL_REAL_CODE;
 const VSIX = process.env.REHEARSAL_VSIX;
-const EXTENSION_ID = "cez-job-finder.window";
+const EXTENSION_ID = "cez.job-finder";
 
 const args = process.argv.slice(2).map((arg, i, all) =>
   arg.toLowerCase() === EXTENSION_ID && all[i - 1] === "--install-extension" && VSIX && process.env.REHEARSAL_OFFLINE !== "1"

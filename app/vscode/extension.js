@@ -48,6 +48,7 @@ const PROBE_SETTINGS = [
 ];
 
 function activate(context) {
+  if (vscode.extensions.getExtension(start.RETIRED_EXTENSION_ID)) return;
   context.subscriptions.push(vscode.window.registerCustomEditorProvider(today.VIEW_TYPE, { resolveCustomTextEditor: (document, panel) =>
     showToday(document, panel, vscode.Uri.joinPath(context.extensionUri, ...today.FONT_DIR)) },
     { webviewOptions: { enableFindWidget: true }, supportsMultipleEditorsPerDocument: false }));

@@ -20,7 +20,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     # malformed vsix => install fails at launch and the window opens without its start page
     path = vscode_ext.build(tmp_path)
     pkg = vscode_ext.manifest()
-    assert path.name == f"cez-job-finder.window-{pkg['version']}.vsix"
+    assert path.name == f"cez.job-finder-{pkg['version']}.vsix"
     with zipfile.ZipFile(path) as z:
         own = sorted(n for n in z.namelist() if not n.startswith(vscode_ext.PROGRAM_DIR + "/"))
         assert own == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
@@ -51,7 +51,7 @@ def stamped_parts(tmp_path):
 def test_stamped_build_carries_the_version_in_both_manifests_and_the_file_name(tmp_path):
     # the folder's manifest and the installed extension disagree => the window says it is out of date forever
     path, parts = stamped_parts(tmp_path)
-    assert path.name == f"cez-job-finder.window-{STAMP}.vsix"
+    assert path.name == f"cez.job-finder-{STAMP}.vsix"
     assert json.loads(parts["extension/package.json"])["version"] == STAMP
     assert json.loads(parts[vscode_ext.PROGRAM_DIR + "/app/vscode/package.json"])["version"] == STAMP
     identity = ElementTree.fromstring(parts["extension.vsixmanifest"]).find("v:Metadata/v:Identity", NS)
@@ -154,8 +154,9 @@ def test_extension_probe_runs_only_when_a_measurement_asks():
     # probe quits the window => on a user's computer it would close Job Finder at every start
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source.split("function activate(context) {", 1)[1].split("\n}\n", 1)[0]
-    # only the dashboard's registration runs before it: every probe step after the return
-    assert body.lstrip().startswith("context.subscriptions.push(vscode.window.registerCustomEditorProvider(today.VIEW_TYPE")
+    # only the stand-down beside the retired add-on and the dashboard's registration run before it
+    assert body.lstrip().startswith("if (vscode.extensions.getExtension(start.RETIRED_EXTENSION_ID)) return;\n"
+                                    "  context.subscriptions.push(vscode.window.registerCustomEditorProvider(today.VIEW_TYPE")
     assert "const out = process.env[PROBE_ENV];" in body
     assert body.index("if (!out) return;") < body.index("PROBE_EDITOR_ENV") < body.index("probe(context, out, opened, warmed)")
     assert body.count("probe(") == 1
@@ -187,10 +188,12 @@ def test_update_records_and_restart_line_alike_on_both_sides():
 
 def test_program_behind_names_and_gate_alike_on_both_sides():
     # names out of step => the window never updates, or updates on every start
+    import launch
     import update
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
     assert f'PROGRAM_DIGEST = path.join(".data", "{update.DIGEST.name}")' in starts
     assert f'SKIPPED_DIGEST_PREFIX = "{update.SKIPPED_DIGEST}"' in starts
+    assert f'RETIRED_EXTENSION_ID = "{launch.RETIRED_EXTENSION_ID}"' in starts
     kept = ", ".join("path.join(" + ", ".join(f'"{part}"' for part in keep.parts) + ")" for keep in update.KEEP)
     installs = (vscode_ext.SOURCE / "install.js").read_text(encoding="utf-8")
     assert f"KEEP_FILES = [{kept}]" in installs

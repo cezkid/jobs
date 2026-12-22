@@ -1357,7 +1357,7 @@ def test_code_calls_built_in_one_place():
                 if callee == "shutil.which" and ast.unparse(call.args[0]) in ("'code'", '"code"'):
                     sites.setdefault(name, set()).add(f"which:{func.name}")
     assert sites == {"jobs.py": {"open_for_user"},
-                     "launch.py": {"which:code_command", "which:uninstall_window_extension", "code",
+                     "launch.py": {"which:code_command", "which:uninstall_from", "code",
                                    "ensure_extensions", "install_newest_window_extension", "open_window",
                                    "window_update"}}
 
@@ -1975,3 +1975,51 @@ def test_uninstall_remove_extension_command_prints_the_line_and_exits_by_it(tmp_
         with pytest.raises(SystemExit) as stop:
             jobs.main()
         assert stop.value.code == code_ and capsys.readouterr().out == "plain line\n"
+
+
+def retired_setup(tmp_path, monkeypatch, own, default):
+    """Job Finder's profile list and the default list, each w/ the ids given."""
+    paths = profile_paths(tmp_path, monkeypatch)
+    write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
+    for is_own, ids in ((True, own), (False, default)):
+        listing(paths, is_own).parent.mkdir(parents=True, exist_ok=True)
+        listing(paths, is_own).write_text(json.dumps([{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}
+                                                       for name in ids]), encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
+    monkeypatch.setattr(launch.subprocess, "run", lambda command, **kw: calls.append(command) or type("R", (), {"returncode": 0}))
+    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [])
+    monkeypatch.setattr(launch, "record_window_installed", lambda: None)
+    return calls
+
+
+def test_the_window_extension_has_the_marketplace_id():
+    # the publisher `cez` and the name `job-finder` cannot change after the first publish
+    assert vscode_ext.extension_id() == "cez.job-finder" != launch.RETIRED_EXTENSION_ID
+
+
+def test_retired_add_on_leaves_a_profile_that_lists_the_current_one(tmp_path, monkeypatch):
+    # both in one window: the second fails to start, "command already registered" (app-window.md #aa)
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    assert launch.ensure_extensions(None) is True
+    assert [c[-4:] for c in calls] == [["--profile", cfg.NAME, "--uninstall-extension", retired]]
+
+
+def test_retired_add_on_stays_where_the_current_one_is_absent(tmp_path, monkeypatch):
+    # an install by id that did not land (offline, no listing) leaves the window its only add-on
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired], default=[retired])
+    assert launch.ensure_extensions(None) is True
+    assert calls == []
+    calls = retired_setup(tmp_path, monkeypatch, own=[current], default=[retired])
+    launch.ensure_extensions(None)
+    assert calls == []
+
+
+def test_uninstall_window_extension_takes_out_the_retired_id_too(tmp_path, monkeypatch):
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[current], default=[retired])
+    launch.uninstall_window_extension()
+    assert calls[0][-4:] == ["--profile", cfg.NAME, "--uninstall-extension", current]
+    assert calls[1][-2:] == ["--uninstall-extension", retired] and "--profile" not in calls[1]

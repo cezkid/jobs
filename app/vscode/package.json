@@ -1,6 +1,6 @@
 {
-  "name": "window",
-  "publisher": "cez-job-finder",
+  "name": "job-finder",
+  "publisher": "cez",
   "displayName": "CEZ Job Finder: AI Resume Tailor and Job Tracker",
   "description": "Job search with your own AI: tailor your resume to each posting, write a cover letter, track applications and get a daily job summary. Free. Setup gets what it needs for you.",
   "version": "0.50.0",

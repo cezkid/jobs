@@ -986,34 +986,57 @@ def install_newest_window_extension() -> bool:
 UNINSTALL_TIMEOUT = 30
 
 
-def window_extension_holders() -> list[list[str]]:
-    """The `code` profile flags of each profile whose extension list names the window extension: every
-    named profile (Job Finder's, one the user made), the default one. An uninstall call takes the name out of its list (#y)."""
-    import vscode_ext
-    paths, name = vscode_paths(), vscode_ext.extension_id().lower()
+# the window extension's id in an install made before the Marketplace listing (same id: app/vscode/start.js)
+RETIRED_EXTENSION_ID = "cez-job-finder.window"
+
+
+def profile_extension_lists() -> list[tuple[list[str], dict[str, Path]]]:
+    """(the `code` profile flags, the extensions its list names) of every named profile (Job Finder's,
+    one the user made) and of the default one."""
+    paths = vscode_paths()
     named = [p for p in (read_storage(paths) or {}).get("userDataProfiles") or []
              if isinstance(p, dict) and p.get("name") and p.get("location")]
     lists = [(["--profile", str(p["name"])], paths.data / "User" / "profiles" / str(p["location"]) / "extensions.json") for p in named]
     lists.append(([], paths.extensions / "extensions.json"))
-    return [flags for flags, listing in lists if listing.exists() and name in installed(paths.extensions, listing)]
+    return [(flags, installed(paths.extensions, listing)) for flags, listing in lists if listing.exists()]
 
 
-def uninstall_window_extension() -> tuple[bool, str]:
-    """The window extension out of each profile that lists it, one call each: a call removes it from
-    one profile only. (ok, plain line) from the lists after the calls; never raises. Scratch run: scratch dirs only."""
+def window_extension_holders() -> list[tuple[list[str], str]]:
+    """(profile flags, id) of each profile list that names the window extension, by its id or the retired
+    one. An uninstall call takes one id out of one list (#y)."""
     import vscode_ext
-    holders = window_extension_holders()
-    if not holders:
-        return True, f"nothing to remove: the {cfg.NAME} add-on is not in VS Code"
+    ids = (vscode_ext.extension_id().lower(), RETIRED_EXTENSION_ID)
+    return [(flags, name) for flags, names in profile_extension_lists() for name in ids if name in names]
+
+
+def retired_extension_holders() -> list[tuple[list[str], str]]:
+    """Lists that name the retired id beside the current one. Both register the same commands and pages,
+    so the one that starts second fails (#aa). A list with the retired id alone keeps it: its window needs it."""
+    import vscode_ext
+    current = vscode_ext.extension_id().lower()
+    return [(flags, RETIRED_EXTENSION_ID) for flags, names in profile_extension_lists()
+            if RETIRED_EXTENSION_ID in names and current in names]
+
+
+def uninstall_from(holders: list[tuple[list[str], str]]) -> None:
     exe = shutil.which("code")
-    for profile in holders if exe else []:
-        command = [exe, *scratch_args(), *profile, "--uninstall-extension", vscode_ext.extension_id()]
+    for profile, name in holders if exe else []:
+        command = [exe, *scratch_args(), *profile, "--uninstall-extension", name]
         try:
             # no pipes: one stays open in the process that code.cmd starts, and the time limit waits for it
             subprocess.run(command, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=UNINSTALL_TIMEOUT,
                            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
         except (OSError, subprocess.SubprocessError):
             continue
+
+
+def uninstall_window_extension() -> tuple[bool, str]:
+    """The window extension out of each profile that lists it, one call each: a call removes it from
+    one profile only. (ok, plain line) from the lists after the calls; never raises. Scratch run: scratch dirs only."""
+    holders = window_extension_holders()
+    if not holders:
+        return True, f"nothing to remove: the {cfg.NAME} add-on is not in VS Code"
+    uninstall_from(holders)
     if window_extension_holders():
         return False, (f"not sure the {cfg.NAME} add-on is removed from VS Code - close VS Code, then run this again, "
                        "or remove it in VS Code's Extensions list")
@@ -1054,6 +1077,7 @@ def ensure_extensions(choice: str | None, quiet: bool = True) -> bool:
             print("Adding " + ", ".join(name for _, name in missing) + "...")
         args = [a for ext, _ in missing for a in ("--install-extension", ext)]
         ok = code([*args, "--force"], quiet=True) == 0
+    uninstall_from(retired_extension_holders())
     record_window_installed()
     return ok
 

@@ -17,7 +17,8 @@ import update
 import vscode_ext
 
 OLD_COMMIT = "8b353ed7fdbe15d62f621128d3296afecc51dac6"
-WINDOW_ID = "cez-job-finder.window"
+WINDOW_ID = "cez.job-finder"
+RETIRED_ID = "cez-job-finder.window"
 PROFILE = "cez-job-finder"
 CODE_LOG_ENV = "BRIDGE_CODE_LOG"
 CHILD_TIMEOUT_S = 120
@@ -97,8 +98,12 @@ def installs_by_id(log: Path) -> list[list[str]]:
             and "--force" in c] if any("--install-extension" in c for c in code_calls(log)) else []
 
 
-def listing_entry(folder: Path, version: str) -> dict:
-    return {"identifier": {"id": WINDOW_ID}, "version": version, "relativeLocation": folder.name,
+def uninstalls(log: Path) -> list[list[str]]:
+    return [c for c in code_calls(log) if "--uninstall-extension" in c]
+
+
+def listing_entry(folder: Path, version: str, extension: str = WINDOW_ID) -> dict:
+    return {"identifier": {"id": extension}, "version": version, "relativeLocation": folder.name,
             "metadata": {"pinned": True, "isMachineScoped": True}}
 
 
@@ -118,14 +123,14 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
     (root / old.RECORD).write_text(json.dumps(old.shipped(root), sort_keys=True), encoding="utf-8")
 
     # VS Code state of an old install: the local vsix pinned in the profile, the old sync-ignore entry
-    old_folder = scratch / "ext" / f"{WINDOW_ID}-0.1.0"
+    old_folder = scratch / "ext" / f"{RETIRED_ID}-0.1.0"
     write(old_folder / "package.json", json.dumps({"version": "0.1.0"}))
     profile_list = scratch / "data" / "User" / "profiles" / PROFILE / "extensions.json"
-    write(profile_list, json.dumps([listing_entry(old_folder, "0.1.0")]))
+    write(profile_list, json.dumps([listing_entry(old_folder, "0.1.0", RETIRED_ID)]))
     write(scratch / "data" / "User" / "globalStorage" / "storage.json",
           json.dumps({"userDataProfiles": [{"name": cfg.NAME, "location": PROFILE}]}))
     settings = scratch / "data" / "User" / "settings.json"
-    write(settings, json.dumps({"settingsSync.ignoredExtensions": [WINDOW_ID]}))
+    write(settings, json.dumps({"settingsSync.ignoredExtensions": [RETIRED_ID]}))
     settings_before = settings.read_bytes()
 
     # step 1: the old updater swaps in the new program from a main.zip-shaped download
@@ -144,15 +149,21 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
     run_jobs(root, env, "window-update")
     assert installs_by_id(log), code_calls(log)
     assert all("--user-data-dir" in c and "--extensions-dir" in c for c in code_calls(log))
+    # no list names the new id yet: the old add-on stays, the window has no other
+    assert not uninstalls(log), code_calls(log)
 
     # step 3: the install is the extension at this version; its program is the one in the folder, plus one new file
     new_folder = scratch / "ext" / f"{WINDOW_ID}-{version}"
     lay_out(new_folder / "program", {**head_files, "app/bridge-next.txt": b"new in this release"})
-    write(profile_list, json.dumps([listing_entry(new_folder, version)]))
+    write(profile_list, json.dumps([listing_entry(old_folder, "0.1.0", RETIRED_ID), listing_entry(new_folder, version)]))
     log.unlink()
     out = run_jobs(root, env, "update")
     assert out.splitlines()[0] == update.UP_TO_DATE, out
     assert installs_by_id(log), code_calls(log)
+    # the new id is in the profile's list: the old one leaves that profile, after the install call
+    calls = code_calls(log)
+    assert [c[-4:] for c in uninstalls(log)] == [["--profile", cfg.NAME, "--uninstall-extension", RETIRED_ID]], calls
+    assert calls.index(installs_by_id(log)[0]) < calls.index(uninstalls(log)[0])
     assert (root / "app" / "bridge-next.txt").read_bytes() == b"new in this release"
     for rel, text in PRIVATE_MARKERS.items():
         assert (root / rel).read_text(encoding="utf-8") == text
