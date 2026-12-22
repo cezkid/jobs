@@ -43,3 +43,10 @@ command, expected vs actual output, date.
 ## freehire findings
 
 New measured API behavior -> `app/docs/jobs/freehire.md`, dated, w/ counts that settled it.
+
+## Release
+
+A release is a `version` change in `app/vscode/package.json`, merged to `main`. The workflow
+`.github/workflows/publish-extension.yml` then builds the vsix and publishes it to the Visual Studio
+Marketplace with trusted publishing (OIDC, no stored token). It ends green when the version is
+already published. Run it by hand from the Actions tab (`workflow_dispatch`) to retry.
