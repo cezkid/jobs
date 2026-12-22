@@ -157,8 +157,10 @@ the user's own install + subscriptions.
   when sync is on - another computer would fetch "cez-job-finder.window" from the Marketplace
   (not there; could be squatted).
 - Local extension `app/vscode/` (plain JS, no npm), vsix built by `app/vscode_ext.py` into
-  `.data/vscode/`, pinned (never auto-updated), new version per content change. Runs before the
-  folder is trusted (`untrustedWorkspaces`, #a).
+  `.data/vscode/`, pinned (never auto-updated), new version per content change. Declares
+  `untrustedWorkspaces: limited` (#a): before trust it shows the pages as on disk + one plain line,
+  and starts no child process, link watcher, pane watcher or tab attach (`start.mayRunProgram`,
+  `extension.programUv`); trust granted => they start (`onDidGrantWorkspaceTrust`).
 - Start page (`start.js`, #h): launcher writes `.data/start-page`, extension opens that page as
   the window starts and deletes the marker - no 6 s wait, one `code` call. Opened from the Dock
   (no marker): extension runs `today --refresh` itself, same as the launcher.
@@ -177,7 +179,7 @@ the user's own install + subscriptions.
   kept; running VS Code => next cold start) => Dock, recent folders, File > Open come up with the AI
   panel + PDF viewer. Still untrusted (VS Code never cold-started by the launcher since): ours shows
   one plain line - open it from the Desktop icon - + "Allow it here" (VS Code's own trust page).
-  Today rebuilt when stale either way (#h3). Update + extension installs stay launcher-only.
+  Today rebuilt when stale once the folder is trusted (#h3). Update + extension installs stay launcher-only.
 - No Outline + Timeline under the file list (#m): code-editor tells, hidden once in the profile's
   state at a cold start; the file list never hidden.
 - Jobs panel above the file list (#o, owner 2026-10-04): same model + actions as Today (`jobs.js`

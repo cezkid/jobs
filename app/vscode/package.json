@@ -3,7 +3,7 @@
   "publisher": "cez-job-finder",
   "displayName": "CEZ Job Finder window",
   "description": "Job Finder's own window: welcome page, Today dashboard, Jobs panel and app look. Local only, never on the Marketplace.",
-  "version": "0.42.0",
+  "version": "0.43.0",
   "license": "MIT",
   "engines": {
     "vscode": "^1.100.0"
@@ -18,7 +18,8 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": true
+      "supported": "limited",
+      "description": "In a folder that is not trusted, the window shows its pages but starts no program, opens no links and attaches to no browser tab."
     },
     "virtualWorkspaces": false
   },

@@ -221,3 +221,12 @@ test("running record names this window's version + extension host", () => {
   assert.deepEqual(JSON.parse(text), { version: "0.25.0", pid: 4242, at: "2026-10-03T12:00:00.000Z" });
   assert.equal(start.INSTALLED, path.join(".data", "window-installed"));
 });
+
+// stranger's folder may carry its own app/jobs.py: program runs only when trusted AND Job Finder's own
+test("mayRunProgram: needs a trusted folder and Job Finder's own folder", () => {
+  assert.equal(start.mayRunProgram({ trusted: true, jobFinder: true }), true);
+  assert.equal(start.mayRunProgram({ trusted: false, jobFinder: true }), false);
+  assert.equal(start.mayRunProgram({ trusted: true, jobFinder: false }), false);
+  assert.equal(start.mayRunProgram({ trusted: undefined, jobFinder: true }), false);
+  assert.match(start.NOT_TRUSTED_LINE, /not trusted/);
+});

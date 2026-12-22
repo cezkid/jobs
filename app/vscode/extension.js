@@ -54,8 +54,16 @@ function activate(context) {
     // kept alive while another tab is in front: half-typed answers survive a look at the chat
     { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: false }));
   jobsTree = showJobs(context);
-  watchLinks(context);
-  watchPane(context);
+  startProgramWork(context);
+  context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => {
+    if (!startProgramWork(context)) return;
+    const root = programRoot();
+    const redraw = () => todayDraws.forEach((draw) => { try { draw(); } catch {} });
+    redraw();
+    const at = (rel) => path.join(root, rel);
+    if (start.needsRefresh({ marker: null, settingsExist: fs.existsSync(at(start.SETTINGS)), todayMtime: mtime(at(start.TODAY)),
+      stampMtime: mtime(at(start.STAMP)), now: Date.now() })) refreshToday(root, redraw);
+  }));
   noteRunning(context);
   const out = process.env[PROBE_ENV];
   // probe told which pages to open => measures that alone, not the start page
@@ -72,6 +80,32 @@ function activate(context) {
     }));
   }
   probe(context, out, opened, warmed);
+}
+
+// Job Finder folder's path when its program may run (trusted + Job Finder's own folder), else null
+function programRoot() {
+  const folder = (vscode.workspace.workspaceFolders || [])[0];
+  return folder && folder.uri.scheme === "file" && mayRun(folder.uri.fsPath) ? folder.uri.fsPath : null;
+}
+
+function mayRun(root) {
+  return start.mayRunProgram({ trusted: vscode.workspace.isTrusted, jobFinder: start.isJobFinder((rel) => fs.existsSync(path.join(root, rel))) });
+}
+
+// uv, only where the folder's program may run: every child process starts behind this
+function programUv(root) {
+  return mayRun(root) ? findUv() : null;
+}
+
+// link watcher + pane watcher start once, in a trusted Job Finder folder; true = started now
+let programStarted = false;
+
+function startProgramWork(context) {
+  if (programStarted || !programRoot()) return false;
+  programStarted = true;
+  watchLinks(context);
+  watchPane(context);
+  return true;
 }
 
 // closing the window: VS Code waits for this, so a job just removed is saved
@@ -238,7 +272,7 @@ const keepers = new Set();
 function keeperFor(root, refresh, tellFn) {
   const keeper = today.statusKeeper({
     run: (args) => {
-      const uv = findUv();
+      const uv = programUv(root);
       return uv ? start.runJobs({ execFile: childProcess.execFile, uv, root, args }) : Promise.reject(new Error("no uv"));
     },
     refresh: (done) => refreshToday(root, (err) => { done(err); refresh(); }),
@@ -265,7 +299,7 @@ function showToday(document, panel, fontDir) {
     let reason;
     ({ m, reason } = readModel(root));
     const ai = currentAi(root);
-    const restart = restartNow(root);
+    const restart = restartNow(root) || (mayRun(root) ? null : start.NOT_TRUSTED_LINE);
     todayShown = { restart, at: Date.now() };
     panel.webview.html = m ? today.render(m, { mode: sayModeNow(root), ai, nonce, fonts, look: currentLook(root), ready: chatWarm(ai), restart })
       : today.fallback({ nonce, reason, fonts });
@@ -277,6 +311,7 @@ function showToday(document, panel, fontDir) {
   });
   // fallback's Try again: rebuild the list (page redraws when it's rewritten), else just read it again
   const retry = () => {
+    if (!mayRun(root)) return tell(panel, start.NOT_TRUSTED_LINE, { hold: true });
     const started = !refreshing && refreshToday(root, draw);
     draw();
     if (!started && !refreshing && !m) tell(panel, "Still not ready - it's made again at the next start.");
@@ -357,6 +392,7 @@ const RESUME_MAX_BYTES = 30 * 1024 * 1024;
 const RESUME_UNREADABLE = "Couldn't read the words in that file - it may be a scan or a picture of a resume. Choose a PDF saved from Word or Google Docs, or click I don't have one yet - the chat can help.";
 
 async function chooseResume(root, busy = () => {}) {
+  if (!mayRun(root)) return { error: start.NOT_TRUSTED_LINE };
   const picked = await vscode.window.showOpenDialog({
     canSelectMany: false, canSelectFolders: false, openLabel: "Use this resume", title: "Choose your resume",
     filters: { "Resume (PDF or Word)": setup.RESUME_KINDS },
@@ -365,11 +401,10 @@ async function chooseResume(root, busy = () => {}) {
   if (!from) return { cancelled: true };
   if (!setup.isResumeKind(from)) return { error: "That isn't a PDF or Word file - choose your resume as a PDF or Word file." };
   if (fs.statSync(from).size > RESUME_MAX_BYTES) return { error: "That file is too big for a resume - choose your resume as a PDF or Word file." };
-  const uv = findUv();
-  if (uv && !fs.existsSync(path.join(root, setup.RESUME_DIR, setup.DETAILS))) {
+  if (mayRun(root) && !fs.existsSync(path.join(root, setup.RESUME_DIR, setup.DETAILS)) && programUv(root)) {
     busy(true, "Reading your resume…");
     try {
-      return await readResume(root, uv, from);
+      return await readResume(root, from);
     } finally {
       busy(false);
     }
@@ -385,8 +420,10 @@ async function chooseResume(root, busy = () => {}) {
 
 // resume import's first step on the picked file; {rel} = where it put the copy (its own record), or
 // {error} in plain words: its refusal line for a Pages / older Word file, else RESUME_UNREADABLE
-function readResume(root, uv, from) {
+function readResume(root, from) {
   return new Promise((done) => {
+    const uv = programUv(root);
+    if (!uv) return done({ error: RESUME_UNREADABLE });
     childProcess.execFile(uv, ["run", "app/jobs.py", "resume-import", "prepare", "--file", from],
       { cwd: root, windowsHide: true, timeout: 120000 }, (err, stdout, stderr) => {
         if (err) return done({ error: setup.readError(String(stderr || ""), path.basename(from)) || RESUME_UNREADABLE });
@@ -609,7 +646,8 @@ function switchLook(root, word, panel) {
     tell(panel, text);
   };
   if (looking) { lookNext = word; return; }
-  const uv = findUv();
+  if (!mayRun(root)) return held(start.NOT_TRUSTED_LINE);
+  const uv = programUv(root);
   if (!uv) return held(LOOK_FAILED);
   looking = word;
   childProcess.execFile(uv, ["run", "app/jobs.py", "look", word], { cwd: root, windowsHide: true, timeout: 60000 }, (err) => {
@@ -956,7 +994,10 @@ async function doAction(root, at, action, ui) {
     if (action.how === "page") return vscode.commands.executeCommand("vscode.openWith", uri, start.PREVIEW_EDITOR);
     return vscode.commands.executeCommand("vscode.open", uri, { preview: false });
   }
-  if (action.type === "status") return ui.keeper.set(action.num, action.id, action.words);
+  if (action.type === "status") {
+    if (!mayRun(root)) return ui.tell(start.NOT_TRUSTED_LINE, { hold: true });
+    return ui.keeper.set(action.num, action.id, action.words);
+  }
   if (action.type === "say") {
     if (!today.templateFor(action.words, today.templates(say))) return;
     return sayOnce(root, action.words, ui);
@@ -1026,7 +1067,7 @@ function findUv() {
 }
 
 function refreshToday(root, done = () => {}) {
-  const uv = findUv();
+  const uv = programUv(root);
   if (!uv) {
     done(new Error("no uv"));
     return false;  // last page stays: still better than none

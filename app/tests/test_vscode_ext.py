@@ -106,7 +106,8 @@ def test_open_link_watcher_starts_with_every_window_not_only_a_measured_one():
     # registered after the probe's return => `jobs.py open` links never reach a user's window
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source.split("function activate(context) {", 1)[1].split("\n}\n", 1)[0]
-    assert body.count("watchLinks(context);") == 1 and body.index("watchLinks(context);") < body.index("if (!out) return;")
+    assert body.count("startProgramWork(context);") == 1 and body.index("startProgramWork(context);") < body.index("if (!out) return;")
+    assert "watchLinks(context);" in source.split("function startProgramWork(context) {", 1)[1].split("\n}\n", 1)[0]
     watch = source.split("function watchLinks(context) {", 1)[1].split("\n}\n", 1)[0]
     assert "path.join(root, start.LINK_DIR)" in watch and "start.LINK_GLOB" in watch
 
@@ -353,3 +354,30 @@ def test_setup_form_and_job_setup_agree():
     # privacy: the training question comes first, before anything about them
     assert fields[0]["id"] == "training"
     assert (vscode_ext.cfg.ROOT / fields[0]["guide"]["path"]).exists()
+
+
+def test_untrusted_folder_manifest_says_limited():
+    # "supported: true" would run the extension at full power in Restricted Mode
+    declared = vscode_ext.manifest()["capabilities"]["untrustedWorkspaces"]
+    assert declared["supported"] == "limited" and declared["description"]
+
+
+def test_untrusted_folder_starts_no_child_process():
+    # a bare call = a stranger's app/jobs.py runs; every child process starts behind programUv
+    lines = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8").splitlines()
+    sites = [i for i, l in enumerate(lines) if re.search(r"childProcess[.](execFile|spawn|exec)", l)]
+    assert sites
+    for i in sites:
+        assert any("programUv(" in l for l in lines[max(0, i - 12):i]), f"extension.js:{i + 1} runs a program without programUv"
+    source = "\n".join(lines)
+    assert source.count("findUv()") == 2  # its definition + programUv
+
+
+def test_untrusted_folder_starts_no_watcher_before_trust():
+    # link + pane watchers start only through startProgramWork, which waits for trust
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    assert len(re.findall(r"^ +watchLinks[(]context[)];", source, re.M)) == 1
+    assert len(re.findall(r"^ +watchPane[(]context[)];", source, re.M)) == 1
+    body = source[source.index("function startProgramWork"):]
+    assert body.index("programRoot()") < body.index("watchLinks(context)") < body.index("watchPane(context)")
+    assert "onDidGrantWorkspaceTrust" in source

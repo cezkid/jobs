@@ -32,6 +32,8 @@ const UNTRUSTED_LINE = "The AI panel can't run in this window yet. Close it and 
 const UNTRUSTED_BUTTON = "Allow it here";
 // VS Code's own page for it (Trust button); never a setting change
 const UNTRUSTED_COMMAND = "workbench.trust.manage";
+// folder not trusted: no program runs, a click says this (extension.js programUv)
+const NOT_TRUSTED_LINE = "This folder is not trusted yet, so Job Finder waits. Choose Allow it here, or open CEZ Job Finder from its Desktop icon.";
 // Today older than this, window opened w/o the launcher (Dock, recent folders) => rebuilt
 const STALE_MS = 60 * 60 * 1000;
 const PREVIEW_EDITOR = "vscode.markdown.preview.editor";
@@ -60,6 +62,12 @@ const SESSION_ID = /^[\w-]{1,64}$/;
 // is left alone
 function isJobFinder(exists) {
   return exists(".data") && exists("My Resume");
+}
+
+// the one gate before any child process, link watcher or tab attach: a stranger's folder may carry
+// its own app/jobs.py, so both must hold
+function mayRunProgram({ trusted, jobFinder }) {
+  return trusted === true && jobFinder === true;
 }
 
 // marker = launcher's pick, already rebuilt; only our two pages, whatever else the file says
@@ -203,7 +211,7 @@ function warmUpPlan(ai) {
 
 module.exports = {
   RUNNING, INSTALLED, RESTART_LINE, runningRecord, versionParts, restartLine,
-  PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND,
+  PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, NOT_TRUSTED_LINE, mayRunProgram,
   TODAY, START_HERE, MARKER, STAMP, READY, SETTINGS, AI_FILE, STALE_MS, PREVIEW_EDITOR, WARM,
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,
