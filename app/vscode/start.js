@@ -99,9 +99,12 @@ function refusalLine({ trusted, jobFinder, own }) {
 // the one the vsix carries. No digest at all counts as behind; a .git folder (developer) never is
 const PROGRAM_DIGEST = path.join(".data", "program-digest");
 
-function programBehind({ hasGit, carried, recorded }) {
+// The update writes this file when it keeps an edit made on this computer (update.SKIPPED).
+const UPDATE_SKIPPED = path.join(".data", "update-skipped");
+
+function programBehind({ hasGit, carried, recorded, skipped }) {
   const mine = (carried || "").trim();
-  return !hasGit && mine !== "" && mine !== (recorded || "").trim();
+  return !hasGit && !skipped && mine !== "" && mine !== (recorded || "").trim();
 }
 
 // marker = launcher's pick, already rebuilt; only our two pages, whatever else the file says
@@ -322,7 +325,7 @@ module.exports = {
   RUNNING, INSTALLED, RESTART_LINE, runningRecord, versionParts, restartLine,
   PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, OTHER_FOLDER_LINE, mayRunProgram,
   isOwnFolder, refusalLine, setupSupported, uvFolderToAdd, openNotice, repairNotice, SETUP_UNSUPPORTED_LINE,
-  PROGRAM_DIGEST, programBehind,
+  PROGRAM_DIGEST, UPDATE_SKIPPED, programBehind,
   TODAY, START_HERE, MARKER, STAMP, READY, SETTINGS, AI_FILE, STALE_MS, PREVIEW_EDITOR, WARM,
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,

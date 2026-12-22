@@ -245,7 +245,10 @@ function updateProgramWhenBehind(root) {
   try { carried = require("./program-digest.json").digest; } catch {}
   let recorded = "";
   try { recorded = fs.readFileSync(path.join(root, start.PROGRAM_DIGEST), "utf8"); } catch {}
-  const behind = start.programBehind({ hasGit: fs.existsSync(path.join(root, ".git")), carried, recorded });
+  const behind = start.programBehind({
+    hasGit: fs.existsSync(path.join(root, ".git")), carried, recorded,
+    skipped: fs.existsSync(path.join(root, start.UPDATE_SKIPPED)),
+  });
   const uv = behind && !refreshing ? programUv(root) : null;
   if (!uv) return;
   refreshing = true;  // a Today rebuild asked meanwhile waits: it must not hold app/ files open under the swap

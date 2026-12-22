@@ -31,7 +31,7 @@ function walk(dir, base = dir, out = {}) {
 }
 
 // exec fake: records every call; `tar` writes the files the archive would hold
-function fakes({ uvOnPath = true, fail = [], uvVersion = install.UV_VERSION } = {}) {
+function fakes({ uvOnPath = true, fail = [] } = {}) {
   const calls = [];
   const exec = async (command, args, options) => {
     const base = path.win32.basename(command, ".exe");
@@ -40,7 +40,7 @@ function fakes({ uvOnPath = true, fail = [], uvVersion = install.UV_VERSION } = 
     const label = inner ? `cmd ${path.basename(inner)}` : [base, args[0], ...(args[0] === "run" ? [args[2]] : [])].join(" ");
     calls.push({ command, args, options, label });
     if (fail.some((f) => label.startsWith(f))) return { code: 1 };
-    if (command === "uv" && args[0] === "--version") return { code: uvOnPath ? 0 : 1, stdout: uvOnPath ? `uv ${uvVersion} (test)` : "" };
+    if (command === "uv" && args[0] === "--version") return { code: uvOnPath ? 0 : 1, stdout: uvOnPath ? `uv ${install.UV_VERSION} (test)` : "" };
     if (base === "tar") {
       const into = args[args.indexOf("-C") + 1];
       fs.mkdirSync(path.join(into, "uv-pkg"), { recursive: true });
@@ -363,27 +363,6 @@ test("download: a redirect to a broken address and a body over the limit end at 
   const fits = fakeGet({ "https://a.example/x": { status: 200, chunks: ["aaaaaa", "bbbb"] } });
   assert.equal((await install.fetchBytes(fits.get, "https://a.example/x", { timeout: 1000, maxBytes: 10 })).length, 10);
   assert.ok(install.MAX_DOWNLOAD_BYTES >= 2 * 17705571);
-});
-
-test("uv: a version below the minimum is not used, the pinned download replaces it", async () => {
-  assert.equal(install.uvVersionOk("uv 0.12.17 (abc 2026-09-18 x86_64-pc-windows-msvc)"), true);
-  assert.equal(install.uvVersionOk(`uv ${install.UV_MINIMUM}`), true);
-  assert.equal(install.uvVersionOk("uv 0.8.22"), false);
-  assert.equal(install.uvVersionOk("uv 1.0.0"), true);
-  assert.equal(install.uvVersionOk("no version here"), false);
-  assert.ok(install.uvVersionOk(`uv ${install.UV_VERSION}`));
-  const s = scratch();
-  const asset = install.UV_ASSETS["darwin-x64"];
-  const was = asset.sha256;
-  asset.sha256 = crypto.createHash("sha256").update("pinned").digest("hex");
-  try {
-    const { o, f } = opts(s, { fakes: { uvVersion: "0.8.22" }, o: { platform: "darwin", arch: "x64", download: async () => Buffer.from("pinned") } });
-    const ctx = { ...o, childEnv: {} };
-    assert.strictEqual(await install.ensureUv(ctx), install.SAY.uvInstalled);
-    assert.ok(f.calls.some((c) => c.label === "tar -xf"));
-  } finally {
-    asset.sha256 = was;
-  }
 });
 
 test("folder: .venv alone is no Job Finder folder, and OS litter alone is an empty one", () => {

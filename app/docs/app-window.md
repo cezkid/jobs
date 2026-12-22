@@ -198,8 +198,8 @@ the user's own install + subscriptions.
   question, then setup (it keeps the program there). `.venv` alone marks no Job Finder folder; OS litter alone is an
   empty folder. VS Code's own `code` is found from `vscode.env.appRoot` (`install.codeBinDir`), put on the child PATH,
   and linked into `~/.local/bin` on a Mac; `.cmd` / `.bat` files start through `cmd.exe /d /s /c` with one quoted
-  line (`install.spawnPlan`); Windows extracts with `System32/tar.exe`; a uv older than `install.UV_MINIMUM` gets the
-  pinned download. Not measured in a real window: the uv folder put on the PATH of terminals and of the AI
+  line (`install.spawnPlan`); Windows extracts with `System32/tar.exe`; a uv that answers `--version` is used as it is, as
+  the install scripts do (no minimum version is measured; uv reads a lock file of a newer revision). Not measured in a real window: the uv folder put on the PATH of terminals and of the AI
   extensions' child processes in the first window after setup (`extension.putUvOnPath`), the `code.cmd` start on a
   Windows with a space, `&` or `(x86)` in the VS Code path (measured only with a stand-in `.cmd` in such a folder),
   and the minimum uv version (read from the lock file's format, not run against old uv builds).

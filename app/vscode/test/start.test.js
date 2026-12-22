@@ -268,6 +268,14 @@ test("programBehind: a differing digest updates; .git or no carried digest never
   assert.equal(start.programBehind({ hasGit: false, carried: "", recorded: "abd" }), false);
 });
 
+// The update keeps an edit made on this computer and writes no digest. With no check of its
+// skipped file, each window start runs the update again.
+test("programBehind: an update that kept a local edit is not run again by the window", () => {
+  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "abd", skipped: true }), false);
+  assert.equal(start.programBehind({ hasGit: false, carried: "abc", recorded: "abd", skipped: false }), true);
+  assert.equal(start.UPDATE_SKIPPED, require("path").join(".data", "update-skipped"));
+});
+
 // the notice is a question, so it never comes in a folder VS Code does not trust, in a Job Finder
 // folder, where setup already ran, or twice
 test("setup notice: once, supported, trusted, outside a Job Finder folder, no startable program yet", () => {

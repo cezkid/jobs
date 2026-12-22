@@ -18,8 +18,6 @@ const EXECUTABLE_MODE = 0o755;
 const STEP_TIMEOUT_MS = 5 * 60 * 1000;
 // the uv archives of the pinned release are under 18 MB
 const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
-// oldest uv that reads this project's lock file; an older one gets the pinned download
-const UV_MINIMUM = "0.9.0";
 
 const AI_WORDS = ["claude", "chatgpt", "copilot"];
 const AI_EXTENSIONS = { claude: "anthropic.claude-code", chatgpt: "openai.chatgpt", copilot: "" };
@@ -251,23 +249,8 @@ async function run(ctx, command, args, cwd) {
   return (await runOut(ctx, command, args, cwd)).code;
 }
 
-function versionParts(text) {
-  const found = /\b(\d+)[.](\d+)[.](\d+)\b/.exec(String(text || ""));
-  return found ? found.slice(1).map(Number) : null;
-}
-
-// `uv --version` output at or above the minimum
-function uvVersionOk(stdout, minimum = UV_MINIMUM) {
-  const have = versionParts(stdout);
-  const need = versionParts(minimum);
-  if (!have || !need) return false;
-  for (let i = 0; i < need.length; i++) if (have[i] !== need[i]) return have[i] > need[i];
-  return true;
-}
-
 async function uvWorks(ctx, command) {
-  const got = await runOut(ctx, command, ["--version"], ctx.home);
-  return got.code === 0 && uvVersionOk(got.stdout);
+  return (await run(ctx, command, ["--version"], ctx.home)) === 0;
 }
 
 function findFile(fs, dir, names, depth) {
@@ -286,7 +269,7 @@ function findFile(fs, dir, names, depth) {
   return null;
 }
 
-// step 3: uv (at least UV_MINIMUM) from PATH or ~/.local/bin, else the pinned release, checked before anything is written
+// step 3: uv from PATH or ~/.local/bin, else the pinned release, checked before anything is written
 async function ensureUv(ctx) {
   const { fs, home, platform, arch } = ctx;
   if (await uvWorks(ctx, "uv")) {
@@ -453,6 +436,6 @@ async function setUp(opts) {
 }
 
 module.exports = {
-  UV_VERSION, UV_MINIMUM, MAX_DOWNLOAD_BYTES, OS_LITTER, START_SCRIPT, UV_ASSETS, UV_URL, STEP_NAMES: STEPS.map(([name]) => name), PRIVATE, FAIL, SAY,
-  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, isStartable, checkFolder, codeBinDir, spawnPlan, tarCommand, uvVersionOk, linkCode, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
+  UV_VERSION, MAX_DOWNLOAD_BYTES, OS_LITTER, START_SCRIPT, UV_ASSETS, UV_URL, STEP_NAMES: STEPS.map(([name]) => name), PRIVATE, FAIL, SAY,
+  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, isStartable, checkFolder, codeBinDir, spawnPlan, tarCommand, linkCode, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
 };

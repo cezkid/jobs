@@ -2,7 +2,7 @@
 
 Tailor your resume, track your applications and find new jobs with your own AI: Claude, ChatGPT or GitHub Copilot.
 
-Install this extension and start. There is no other program to download.
+Install this extension and start. Setup gets what it needs for you: you download nothing else yourself.
 
 The extension is free. It needs a paid AI plan: Claude Pro, ChatGPT Plus or GitHub Copilot Pro. It works on Windows 10 or 11 and on Mac.
 
