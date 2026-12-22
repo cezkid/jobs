@@ -270,15 +270,15 @@ terms-jobs-source:
     contains: Polls freehire's keyless job API
 terms-updates:
   page: terms.html
-  text: The app updates itself from GitHub each time it starts. An update replaces the program and its guides, never your resume, jobs, settings or job list.
-  why: start scripts run jobs.py update (GitHub main.zip) before launch; private folders never swapped
+  text: The app updates itself each time it starts. An update replaces the program and its guides, never your resume, jobs, settings or job list.
+  why: start scripts run jobs.py update (installed window extension's program) before launch; private folders never swapped
   rests_on:
   - file: app/install/start-mac.sh
     contains: uv run app/jobs.py update
   - file: app/install/start-windows.bat
     contains: uv run app/jobs.py update
   - file: app/update.py
-    contains: ZIP_URL = "https://github.com/cezkid/jobs/archive/refs/heads/main.zip"
+    contains: fetched = launch.install_newest_window_extension()
   - file: app/update.py
     contains: 'PRIVATE = {*cfg.PRIVATE_DIRS, ".data", ".venv"}'
   - file: app/cfg.py

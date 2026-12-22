@@ -1,20 +1,16 @@
 import hashlib
-import io
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
 
-import httpx
-
 import cfg
+import launch
+import vscode_ext
 
-ZIP_URL = "https://github.com/cezkid/jobs/archive/refs/heads/main.zip"
-DOWNLOAD_TIMEOUT_S = 60
-# gitignored => never in zip; swap must never touch them either
+# gitignored => never in the program folder; swap must never touch them either
 PRIVATE = {*cfg.PRIVATE_DIRS, ".data", ".venv"}
 # user's own files inside program folder => carried into new copy: Claude's "don't ask again"
 # answers; this user's VS Code settings (app/workspace.py) - gone from an open window, VS Code's
@@ -27,7 +23,7 @@ KEPT = ("Update skipped: {n} program {files} changed on this computer would be r
         "Send the change to the maintainer, or ask your AI to undo it, and the next start updates.")
 # each shipped file's hash as last swapped in: a file differing from it AND from the new copy = an edit made
 # here that the swap would wipe (2026-10-29: a Today feature built + tested in an install vanished at the next
-# start; AGENTS.md "leave fix local" lost the same way). Runtime files (not in the zip) never count
+# start; AGENTS.md "leave fix local" lost the same way). Runtime files (not in the program) never count
 RECORD = Path(".data") / "program-files.json"
 # skipped => its files, one per line, for `jobs.py doctor` (the start script's own line goes unseen); gone once updated
 SKIPPED = Path(".data") / "update-skipped"
@@ -65,25 +61,25 @@ class Kept(Exception):
         self.files = files
 
 
-def download(url: str = ZIP_URL) -> bytes:
-    response = httpx.get(url, follow_redirects=True, timeout=DOWNLOAD_TIMEOUT_S)
-    response.raise_for_status()
-    return response.content
-
-
-def swap_in(archive: bytes, root: Path) -> None:
-    # unzip fully before touching root => bad download leaves old copy intact
+def swap_in(program: Path, root: Path) -> bool:
+    """Put `program` (a folder the swap only reads) into root. False when it already is the swapped copy."""
+    files = shipped(program)
+    try:
+        if json.loads((root / RECORD).read_text(encoding="utf-8")) == files:
+            return False
+    except (OSError, ValueError):
+        pass
+    edits = local_edits(root, files)
+    if edits:
+        raise Kept(edits)
+    # staged copy => the swap renames entries of it, the installed extension stays whole
     staging = root / ".data"
     staging.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=staging, ignore_cleanup_errors=True) as tmp:
-        zipfile.ZipFile(io.BytesIO(archive)).extractall(tmp)
-        (src,) = Path(tmp).iterdir()
-        files = shipped(src)
-        edits = local_edits(root, files)
-        if edits:
-            raise Kept(edits)
+        src = Path(tmp) / "new"
+        shutil.copytree(program, src)
         for keep in KEEP:
-            # folder absent from the zip (.vscode is never shipped) => swap leaves it alone, file and all
+            # folder absent from the program (.vscode is never shipped) => swap leaves it alone, file and all
             if (root / keep).is_file() and (src / keep.parent).is_dir():
                 shutil.copy2(root / keep, src / keep)
         trash = Path(tmp) / "old"
@@ -110,25 +106,24 @@ def swap_in(archive: bytes, root: Path) -> None:
             raise
     (root / RECORD).write_text(json.dumps(files, indent=0, sort_keys=True), encoding="utf-8")
     (root / SKIPPED).unlink(missing_ok=True)
+    return True
 
 
 def update(root: Path) -> str:
     if (root / ".git").exists():
         pulled = subprocess.run(["git", "-C", str(root), "pull", "--ff-only", "-q"], check=False)
         return UP_TO_DATE if pulled.returncode == 0 else OFFLINE
+    fetched = launch.install_newest_window_extension()
+    folder = launch.installed().get(vscode_ext.extension_id().lower())
     try:
-        archive = download()
-    except httpx.HTTPError:
-        return OFFLINE
-    try:
-        swap_in(archive, root)
+        swapped = folder is not None and (folder / "program").is_dir() and swap_in(folder / "program", root)
     except Kept as kept:
         (root / SKIPPED).write_text("\n".join(kept.files) + "\n", encoding="utf-8")
         n = len(kept.files)
         return KEPT.format(n=n, files="file" if n == 1 else "files", first=", ".join(kept.files[:3]) + (" ..." if n > 3 else ""))
     except OSError:
         return IN_USE
-    return UP_TO_DATE
+    return UP_TO_DATE if fetched or swapped else OFFLINE
 
 
 def main() -> None:

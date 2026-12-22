@@ -44,7 +44,7 @@ no window, Code never running there (no `code.lock`). Raw outputs + scripts:
 
 Job Finder's own extension: `app/vscode/` (plain JS, no build, no npm), packed by
 `app/vscode_ext.py` into `.data/vscode/cez-job-finder.window-<version>.vsix` (installed from there,
-never from `app/`). A release = a new `version` in `package.json` (the Marketplace refuses the same version twice). The vsix also carries the program under `extension/program/` (`git archive HEAD`, the main.zip file set; needs a git checkout). Measured 2026-12-22: vsix 5,758,998 bytes, build 0.6 s. Probe = same
+never from `app/`). A release = a new `version` in `package.json` (the Marketplace refuses the same version twice). The vsix also carries the program under `extension/program/` (`git archive HEAD`; needs a git checkout). Measured 2026-12-22: vsix 5,758,998 bytes, build 0.6 s. Probe = same
 extension w/ `JOBS_VSCODE_PROBE=<out.json>` set (cold scratch start passes env to the extension
 host): after a settle delay writes tabs, theme, extensions, filtered commands, key settings, then
 quits the window; `JOBS_VSCODE_PROBE_HOLD=<dir>` keeps it up first, serving a driver's requests (#r). VS Code 1.140.0 darwin-x64, Claude Code 2.1.288, ChatGPT 26.930.31730, 2026-10-03.
@@ -277,6 +277,13 @@ Owner checks still open (beyond the button checks above):
 An open window keeps the window extension it started with: a newly installed copy loads only in a
 new window, and the Desktop icon on an open window only brings it forward. Owner 2026-10-05: 0.24
 shipped, the window kept running 0.19 since the day before, links quietly opened in the browser.
+- `jobs.py update` in a folder without `.git` installs the newest window extension by id, then swaps
+  the `program/` folder of the installed extension into the folder (no `main.zip` download). It
+  compares `shipped(program)` with `.data/program-files.json` in place and copies to `.data` staging
+  only for a swap, so the installed extension stays whole. Install call failed => the installed
+  extension's program still counts. A start with nothing to swap (measured 2026-12-22, 777 files
+  from `git archive HEAD`, Windows): hash + compare 0.11 s, loading `launch` + `vscode_ext` 0.11 s,
+  `launch.installed()` 0.001 s => 0.23 s after the install call. A `.git` folder pulls with git.
 - `jobs.py update` runs the NEW program's `window-update` (the old process still holds the old
   modules): extensions into Job Finder's profile now, then one plain line when the open window is
   behind. No profile yet => nothing; the next launch makes it + installs there.
