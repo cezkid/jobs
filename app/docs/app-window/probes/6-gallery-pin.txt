@@ -1,0 +1,42 @@
+# 6: gallery pin + install over vsix, VS Code 1.151.1, MINGW64_NT-10.0-26300 
+Microsoft Windows [Version 10.0.26300.10251], 2026-12-22T01:37:20Z
+## A1: install redhat.vscode-yaml@1.14.0
+Installing extensions...
+Installing extension 'redhat.vscode-yaml' v1.14.0...
+Extension 'redhat.vscode-yaml' v1.14.0 was successfully installed.
+secs=2.8
+{"id": "redhat.vscode-yaml", "version": "1.14.0", "pinned": true, "source": "gallery", "isMachineScoped": null, "hasUuid": true, "metadataKeys": ["hasPreReleaseVersion", "id", "installedTimestamp", "isPreReleaseVersion", "pinned", "private", "publisherDisplayName", "publisherId", "source", "targetPlatform", "updated"]}
+## A1b: list + install newest (no version) over the pinned one, no --force
+redhat.vscode-yaml@1.14.0
+Installing extensions...
+Extension 'redhat.vscode-yaml' v1.14.0 is already installed. Use '--force' option to update to latest version or provide '@<version>' to install a specific version, for example: 'redhat.vscode-yaml@1.2.3'.
+{"id": "redhat.vscode-yaml", "version": "1.14.0", "pinned": true, "source": "gallery", "isMachineScoped": null, "hasUuid": true, "metadataKeys": ["hasPreReleaseVersion", "id", "installedTimestamp", "isPreReleaseVersion", "pinned", "private", "publisherDisplayName", "publisherId", "source", "targetPlatform", "updated"]}
+## A1c: install @1.14.0 again after newest, no --force
+Installing extensions...
+Extension 'redhat.vscode-yaml@1.14.0' is already installed.
+{"id": "redhat.vscode-yaml", "version": "1.14.0", "pinned": true, "source": "gallery", "isMachineScoped": null, "hasUuid": true, "metadataKeys": ["hasPreReleaseVersion", "id", "installedTimestamp", "isPreReleaseVersion", "pinned", "private", "publisherDisplayName", "publisherId", "source", "targetPlatform", "updated"]}
+## A2: vsix tomoki1207.pdf 0.0.1 (stand-in), mark machine scoped, then --install-extension tomoki1207.pdf --force
+Installing extensions...
+Extension 'pdf.vsix' was successfully installed.
+-- after vsix:
+{"id": "tomoki1207.pdf", "version": "0.0.1", "pinned": true, "source": "vsix", "isMachineScoped": null, "hasUuid": false, "metadataKeys": ["installedTimestamp", "pinned", "source"]}
+-- after mark:
+{"id": "tomoki1207.pdf", "version": "0.0.1", "pinned": true, "source": "vsix", "isMachineScoped": true, "hasUuid": false, "metadataKeys": ["installedTimestamp", "isMachineScoped", "pinned", "source"]}
+Installing extensions...
+Updating the extension 'tomoki1207.pdf' to the version 1.2.2
+Installing extension 'tomoki1207.pdf'...
+Extension 'tomoki1207.pdf' v1.2.2 was successfully installed.
+secs=1.8
+-- after --force:
+{"id": "tomoki1207.pdf", "version": "1.2.2", "pinned": true, "source": "gallery", "isMachineScoped": true, "hasUuid": true, "metadataKeys": ["hasPreReleaseVersion", "id", "installedTimestamp", "isApplicationScoped", "isBuiltin", "isMachineScoped", "isPreReleaseVersion", "pinned", "preRelease", "private", "publisherDisplayName", "publisherId", "source", "targetPlatform", "updated"]}
+tomoki1207.pdf@1.2.2
+tomoki1207.pdf-0.0.1
+tomoki1207.pdf-1.2.2
+## A3: wall time, newest already installed
+--force run 1 secs=0.7
+--force run 2 secs=0.7
+--force run 3 secs=0.7
+no-force run 1 secs=0.5
+no-force run 2 secs=0.5
+-- final:
+{"id": "tomoki1207.pdf", "version": "1.2.2", "pinned": true, "source": "gallery", "isMachineScoped": true, "hasUuid": true, "metadataKeys": ["hasPreReleaseVersion", "id", "installedTimestamp", "isApplicationScoped", "isBuiltin", "isMachineScoped", "isPreReleaseVersion", "pinned", "preRelease", "private", "publisherDisplayName", "publisherId", "source", "targetPlatform", "updated"]}

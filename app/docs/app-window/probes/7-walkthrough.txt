@@ -1,0 +1,37 @@
+# 7: install into open window, variant=walkthrough, VS Code 1.151.1, 
+Microsoft Windows [Version 10.0.26300.10251], 2026-12-22T01:39:49Z
+C:\jfb1\cez-job-finder.window-0.99.1.vsix
+## open window on plain folder
+code.lock: 33796
+agentHostTelemetry.log
+agenthost.log
+editSessions.log
+main.log
+network-shared.log
+remoteTunnelService.log
+sharedprocess.log
+telemetry.log
+terminal.log
+userDataSync.log
+window1
+## install while open (t=01:40:06)
+Installing extensions...
+Extension 'cez-job-finder.window-0.99.1.vsix' was successfully installed.
+install secs=0.7
+## exthost.log lines naming the extension
+(none)
+## exthost.log last 5
+2026-12-21 20:39:54.335 [info] [node-compile-cache] extension-host: packaged cache enabled (status: enabled, configured: C:\Program Files\Microsoft VS Code\5333c1dd67\resources\app\node-compile-cache\extension-host, active: C:\Program Files\Microsoft VS Code\5333c1dd67\resources\app\node-compile-cache\extension-host\v24.22.3-x64-c7cbf323)
+2026-12-21 20:39:54.513 [info] ExtensionService#_doActivateExtension TypeScriptTeam.jsts-chat-features, startup: false, activationEvent: 'onStartupFinished'
+2026-12-21 20:39:54.524 [info] ExtensionService#_doActivateExtension vscode.debug-auto-launch, startup: false, activationEvent: 'onStartupFinished'
+2026-12-21 20:39:54.526 [info] ExtensionService#_doActivateExtension vscode.merge-conflict, startup: false, activationEvent: 'onStartupFinished'
+2026-12-21 20:39:55.316 [info] ExtensionService#_doActivateExtension vscode.microsoft-authentication, startup: false, activationEvent: 'onAuthenticationRequest:microsoft'
+## log lines: walkthrough/gettingStarted/welcome
+(none)
+## close window gracefully, read editor state
+15f1c9c0 workbench.editor.centered false
+15f1c9c0 workbench.editor.hidden false
+15f1c9c0 workbench.editor.hiddenByChat false
+## ext dir
+cez-job-finder.window-0.99.1
+extensions.json
