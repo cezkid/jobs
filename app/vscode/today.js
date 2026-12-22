@@ -1174,6 +1174,12 @@ ${BAR}</main>
 <script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
 
+// one plain line, no button, no script: a page whose folder is not the window's own
+function notice({ nonce, text, fonts = null }) {
+  return `${head(nonce, fonts)}
+<body><main><h1>CEZ Job Finder</h1><p class="sub">${escapeHtml(text)}</p></main></body></html>`;
+}
+
 // fallback buttons' own action numbers (data actions are 0 up)
 const SHOW_PAGE = -1;
 const TRY_AGAIN = -2;
@@ -1373,5 +1379,5 @@ module.exports = {
   escapeHtml, templates, templateFor, cleanUrl, cleanSite, openLink, readingPane, cleanPath, model, claudeTested, sayMode, claudeNewChatArgs, sayText, sayTitle,
   howLine, jobOf, readyLine, doneLabel, CLEAR_MS, SLOW_MS, busyLabel, startingLine, say, STILL_OPENING,
   STATUS_SET, UNDO_MS, statusLine, undoneLine, undoLate, statusFailed, UNDO_FAILED, statusKeeper, without,
-  LOOKS, LOOK_FILE, lookOf, lookDone, lookSwitch, csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, fallback,
+  LOOKS, LOOK_FILE, lookOf, lookDone, lookSwitch, csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, fallback, notice,
 };

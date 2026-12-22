@@ -31,6 +31,7 @@ const RESTART_LINE = "Restart CEZ Job Finder to finish the update: close its win
 // programUv). One line + one button, no VS Code words
 const UNTRUSTED_LINE = "This window isn't allowed to run Job Finder yet, so it waits. Close it and open CEZ Job Finder from its Desktop icon - after that it runs however you open it.";
 const UNTRUSTED_BUTTON = "Allow it here";
+const OTHER_FOLDER_LINE = "This page belongs to another folder, so CEZ Job Finder does not run it here. Open CEZ Job Finder from its Desktop icon.";
 // VS Code's own page for it (Trust button); never a setting change
 const UNTRUSTED_COMMAND = "workbench.trust.manage";
 // Today older than this, window opened w/o the launcher (Dock, recent folders) => rebuilt
@@ -63,10 +64,35 @@ function isJobFinder(exists) {
   return exists(".data") && exists("My Resume");
 }
 
-// the one gate before any child process, link watcher or tab attach: a stranger's folder may carry
-// its own app/jobs.py, so both must hold
-function mayRunProgram({ trusted, jobFinder }) {
-  return trusted === true && jobFinder === true;
+// the folder a page belongs to is the window's own first folder: file names alone (Today.md) map to the
+// pages in every folder, so a page from another folder must start nothing. Real paths, compared as the
+// file system does (Windows and Mac ignore case)
+function isOwnFolder({ root, first, platform, realpath }) {
+  if (!root || !first) return false;
+  const norm = (p) => {
+    let real;
+    try {
+      real = realpath(p);
+    } catch {
+      return null;
+    }
+    const clean = path.normalize(real).replace(/[\\/]+$/, "");
+    return platform === "win32" || platform === "darwin" ? clean.toLowerCase() : clean;
+  };
+  const a = norm(root);
+  return a !== null && a === norm(first);
+}
+
+// the one gate before any child process, write, link or tab attach: a stranger's folder may carry
+// its own app/jobs.py, so all three must hold
+function mayRunProgram({ trusted, jobFinder, own }) {
+  return trusted === true && jobFinder === true && own === true;
+}
+
+// plain line for a click the gate refuses; null = allowed
+function refusalLine({ trusted, jobFinder, own }) {
+  if (mayRunProgram({ trusted, jobFinder, own })) return null;
+  return own === true ? UNTRUSTED_LINE : OTHER_FOLDER_LINE;
 }
 
 // the folder's program is behind this extension's when the digest `update.swap_in` left in .data is not
@@ -170,14 +196,24 @@ function answerFor(file, answer) {
 }
 
 // Setup from the extension (app/vscode/install.js runs the steps). A click starts it: nothing here
-// starts a program by itself. The notice shows once per computer (globalState SETUP_ASKED).
+// starts a program by itself. The notice shows once per VS Code profile (globalState SETUP_ASKED).
 const SETUP_COMMAND = "cezJobFinder.setup";
 const SETUP_ASKED = "cez-job-finder.setup-asked";
 const SETUP_NOTICE = "Set up CEZ Job Finder on this computer?";
 const SETUP_BUTTON = "Set up";
 const SETUP_LATER = "Not now";
 const OPEN_BUTTON = "Open CEZ Job Finder";
-const OPEN_NOTICE = "CEZ Job Finder is already set up on this computer.";
+const SETUP_UNSUPPORTED_LINE = "CEZ Job Finder runs on Windows and Mac computers. Open VS Code on your own Windows or Mac computer, not in a remote or Linux window, then run CEZ Job Finder: Set up there.";
+
+// the question before "open": names the folder whose program starts
+function openNotice(dir) {
+  return `CEZ Job Finder is already set up in this folder:\n${dir}\nOpen it from there?`;
+}
+
+// the question before setup into a folder that holds a Job Finder program or files already
+function repairNotice(dir) {
+  return `This folder already holds CEZ Job Finder files:\n${dir}\nSet up CEZ Job Finder there? Your own files stay as they are.`;
+}
 const SETUP_TITLE = "Setting up CEZ Job Finder";
 const OPEN_TITLE = "Opening CEZ Job Finder";
 const SETUP_UNTRUSTED_LINE = "This window is not allowed to run programs, so CEZ Job Finder cannot be set up here. Open a new window (File > New Window), then run CEZ Job Finder: Set up there.";
@@ -190,22 +226,43 @@ const SETUP_AIS = [
   { ai: "copilot", label: "GitHub Copilot Pro ($10 a month)", signIn: "In the chat on the right, click Sign in, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account." },
 ];
 
-// the one-time notice: a window VS Code trusts (an empty one counts), outside a Job Finder folder,
-// on a computer whose default folder is no Job Finder folder, never shown before
-function showSetupNotice({ trusted, inFolder, defaultIsJobFinder, asked }) {
-  return trusted === true && !inFolder && !defaultIsJobFinder && !asked;
+// setup runs on Windows and Mac, in a window on the user's own computer
+function setupSupported({ platform, remoteName }) {
+  return (platform === "win32" || platform === "darwin") && !remoteName;
 }
 
-// what the command does: hold (folder not trusted: one line, nothing runs), open (the default
-// folder is a Job Finder folder already: its start script) or setup
-function setupAction({ trusted, defaultIsJobFinder }) {
+// the notice: a supported window VS Code trusts (an empty one counts), outside a Job Finder folder,
+// on a computer whose default folder holds no startable program, never shown before in this profile
+function showSetupNotice({ supported, trusted, inFolder, defaultStartable, asked }) {
+  return supported === true && trusted === true && !inFolder && !defaultStartable && !asked;
+}
+
+// what the command does: unsupported (one line), hold (folder not trusted: one line, nothing runs),
+// open (the default folder holds a program and its start script: that script) or setup
+function setupAction({ supported, trusted, defaultStartable }) {
+  if (supported !== true) return "unsupported";
   if (trusted !== true) return "hold";
-  return defaultIsJobFinder ? "open" : "setup";
+  return defaultStartable ? "open" : "setup";
 }
 
-// the AI pick list: the terms line as its title, one item per AI
-function setupPicks() {
-  return { title: SETUP_TERMS, placeHolder: SETUP_AI_PROMPT, items: SETUP_AIS.map(({ ai, label }) => ({ label, ai })) };
+// the AI pick list: the terms line as its title, one item per AI, the folder named in full
+function setupPicks(dir) {
+  const where = dir ? ` CEZ Job Finder goes to ${dir}.` : "";
+  return { title: SETUP_TERMS, placeHolder: SETUP_AI_PROMPT + where, items: SETUP_AIS.map(({ ai, label }) => ({ label, ai })) };
+}
+
+// Windows and Mac: uv's own folder is no part of the PATH a VS Code that started earlier has. The folder
+// to put in front when uv is missing from PATH but sits in ~/.local/bin, else null
+function uvFolderToAdd({ platform, home, envPath, exists }) {
+  const win = platform === "win32";
+  const join = win ? path.win32.join : path.posix.join;
+  const exe = win ? "uv.exe" : "uv";
+  const dir = join(home, ".local", "bin");
+  const onPath = (envPath || "").split(win ? ";" : ":").filter(Boolean);
+  const norm = (p) => (win ? p.toLowerCase() : p);
+  if (onPath.some((d) => exists(join(d, exe)))) return null;
+  if (onPath.some((d) => norm(d.replace(/[\\/]+$/, "")) === norm(dir))) return null;
+  return exists(join(dir, exe)) ? dir : null;
 }
 
 function signInLine(ai) {
@@ -263,12 +320,13 @@ function warmUpPlan(ai) {
 
 module.exports = {
   RUNNING, INSTALLED, RESTART_LINE, runningRecord, versionParts, restartLine,
-  PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, mayRunProgram,
+  PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, OTHER_FOLDER_LINE, mayRunProgram,
+  isOwnFolder, refusalLine, setupSupported, uvFolderToAdd, openNotice, repairNotice, SETUP_UNSUPPORTED_LINE,
   PROGRAM_DIGEST, programBehind,
   TODAY, START_HERE, MARKER, STAMP, READY, SETTINGS, AI_FILE, STALE_MS, PREVIEW_EDITOR, WARM,
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,
   warmUpPlan,
-  SETUP_COMMAND, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, OPEN_BUTTON, OPEN_NOTICE, SETUP_TITLE, OPEN_TITLE, SETUP_UNTRUSTED_LINE,
+  SETUP_COMMAND, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, OPEN_BUTTON, SETUP_TITLE, OPEN_TITLE, SETUP_UNTRUSTED_LINE,
   PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks, signInLine,
 };

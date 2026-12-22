@@ -95,15 +95,28 @@ const SETUP_DOWNLOAD_LIMIT_MS = 120 * 1000;
 
 let settingUp = false;
 
-function defaultFolderIsJobFinder() {
-  return install.isJobFinderFolder(fs, install.jobsFolder({ env: process.env, home: os.homedir() }));
+function defaultFolder() {
+  return install.jobsFolder({ env: process.env, home: os.homedir() });
 }
 
-// the command always exists; the notice shows once, outside a Job Finder folder, in a trusted window
+function defaultFolderIsStartable() {
+  return install.isStartable(fs, defaultFolder(), process.platform);
+}
+
+function setupIsSupported() {
+  return start.setupSupported({ platform: process.platform, remoteName: vscode.env.remoteName });
+}
+
+// folder of this VS Code's own `code`: the child programs need it on PATH (a Mac after a drag install)
+function codeBinFolder() {
+  return install.codeBinDir({ appRoot: vscode.env.appRoot, platform: process.platform, exists: fs.existsSync });
+}
+
+// the command always exists; the notice shows once per profile, outside a Job Finder folder, in a trusted window
 function offerSetup(context, inFolder) {
   context.subscriptions.push(vscode.commands.registerCommand(start.SETUP_COMMAND, () => runSetupCommand(context)));
-  const show = start.showSetupNotice({ trusted: vscode.workspace.isTrusted, inFolder,
-    defaultIsJobFinder: defaultFolderIsJobFinder(), asked: context.globalState.get(start.SETUP_ASKED) === true });
+  const show = start.showSetupNotice({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted, inFolder,
+    defaultStartable: defaultFolderIsStartable(), asked: context.globalState.get(start.SETUP_ASKED) === true });
   if (!show) return;
   context.globalState.update(start.SETUP_ASKED, true);
   vscode.window.showInformationMessage(start.SETUP_NOTICE, start.SETUP_BUTTON, start.SETUP_LATER)
@@ -111,18 +124,22 @@ function offerSetup(context, inFolder) {
 }
 
 // runs only from a click (the command or the notice button), never from activation itself
-function setupExec(command, args, { cwd, env, timeout }) {
+function setupExec(command, args, { cwd, env, timeout, windowsVerbatimArguments }) {
   return new Promise((resolve) => {
     const limit = Math.min(timeout || SETUP_EXEC_LIMIT_MS, SETUP_EXEC_LIMIT_MS);
-    childProcess.execFile(command, args, { cwd, env, timeout: limit, windowsHide: true }, (err) => {
-      resolve({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0 });
+    childProcess.execFile(command, args, { cwd, env, timeout: limit, windowsHide: true, windowsVerbatimArguments }, (err, stdout) => {
+      resolve({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, stdout: String(stdout || "") });
     });
   });
 }
 
 async function runSetupCommand(context) {
-  const ready = defaultFolderIsJobFinder();
-  const action = start.setupAction({ trusted: vscode.workspace.isTrusted, defaultIsJobFinder: ready });
+  const action = start.setupAction({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted,
+    defaultStartable: defaultFolderIsStartable() });
+  if (action === "unsupported") {
+    vscode.window.showInformationMessage(start.SETUP_UNSUPPORTED_LINE);
+    return;
+  }
   if (action === "hold") {
     vscode.window.showInformationMessage(start.SETUP_UNTRUSTED_LINE);
     return;
@@ -132,26 +149,31 @@ async function runSetupCommand(context) {
   try {
     const env = process.env;
     const home = os.homedir();
+    const dir = install.jobsFolder({ env, home });
+    const platform = process.platform;
+    const codeBin = codeBinFolder();
     if (action === "open") {
-      const pick = await vscode.window.showInformationMessage(start.OPEN_NOTICE, start.OPEN_BUTTON);
+      const pick = await vscode.window.showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON);
       if (pick !== start.OPEN_BUTTON) return;
-      const dir = install.jobsFolder({ env, home });
-      const platform = process.platform;
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: start.OPEN_TITLE }, async () => {
         try {
-          await install.start({ platform, dir, exec: setupExec, childEnv: install.childEnv({ env, home, platform }) });
+          await install.start({ platform, dir, fs, env, home, codeBin, exec: setupExec, childEnv: install.childEnv({ env, home, platform, codeBin }) });
         } catch {
           vscode.window.showErrorMessage(install.FAIL.start);
         }
       });
       return;
     }
-    const picks = start.setupPicks();
+    if (install.isJobFinderFolder(fs, dir)) {
+      const go = await vscode.window.showInformationMessage(start.repairNotice(dir), { modal: true }, start.SETUP_BUTTON);
+      if (go !== start.SETUP_BUTTON) return;
+    }
+    const picks = start.setupPicks(dir);
     const pick = await vscode.window.showQuickPick(picks.items, { title: picks.title, placeHolder: picks.placeHolder, ignoreFocusOut: true });
     if (!pick) return;
     const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: start.SETUP_TITLE }, (progress) =>
       install.setUp({
-        ai: pick.ai, env, home, fs, exec: setupExec,
+        ai: pick.ai, env, home, fs, codeBin, exec: setupExec,
         programDir: path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER),
         download: (url, { timeout }) => install.fetchBytes(https.get, url, { timeout: Math.min(timeout || SETUP_DOWNLOAD_LIMIT_MS, SETUP_DOWNLOAD_LIMIT_MS) }),
         say: (line) => progress.report({ message: line }),
@@ -169,8 +191,24 @@ function programRoot() {
   return folder && folder.uri.scheme === "file" && mayRun(folder.uri.fsPath) ? folder.uri.fsPath : null;
 }
 
+// the window's own folder: the first one. A page opened from any other folder is never run
+function ownFolder(root) {
+  const first = (vscode.workspace.workspaceFolders || [])[0];
+  return start.isOwnFolder({ root, first: first && first.uri.scheme === "file" ? first.uri.fsPath : null,
+    platform: process.platform, realpath: fs.realpathSync });
+}
+
+function gateState(root) {
+  return { trusted: vscode.workspace.isTrusted, jobFinder: start.isJobFinder((rel) => fs.existsSync(path.join(root, rel))), own: ownFolder(root) };
+}
+
 function mayRun(root) {
-  return start.mayRunProgram({ trusted: vscode.workspace.isTrusted, jobFinder: start.isJobFinder((rel) => fs.existsSync(path.join(root, rel))) });
+  return start.mayRunProgram(gateState(root));
+}
+
+// the plain line a refused click shows, null when the click may go on
+function refusal(root) {
+  return start.refusalLine(gateState(root));
 }
 
 // uv, only where the folder's program may run: every child process starts behind this
@@ -181,9 +219,19 @@ function programUv(root) {
 // link watcher + pane watcher start once, in a trusted Job Finder folder; true = started now
 let programStarted = false;
 
+// uv sits in ~/.local/bin after a setup, and a VS Code that started before it has no such PATH entry:
+// terminals and the AI extensions' child processes get it here (not measured in a real window)
+function putUvOnPath(context) {
+  const dir = start.uvFolderToAdd({ platform: process.platform, home: os.homedir(), envPath: process.env.PATH, exists: fs.existsSync });
+  if (!dir) return;
+  context.environmentVariableCollection.prepend("PATH", dir + path.delimiter);
+  process.env.PATH = dir + path.delimiter + (process.env.PATH || "");
+}
+
 function startProgramWork(context) {
   if (programStarted || !programRoot()) return false;
   programStarted = true;
+  putUvOnPath(context);
   watchLinks(context);
   watchPane(context);
   updateProgramWhenBehind(programRoot());
@@ -240,7 +288,7 @@ async function openStartPage() {
 // loading splash closes on this file (start.readyFile). Job Finder's folder only; never throws
 function markReady(root) {
   try {
-    if (!start.isJobFinder((rel) => fs.existsSync(path.join(root, rel)))) return;
+    if (!start.isJobFinder((rel) => fs.existsSync(path.join(root, rel))) || !ownFolder(root)) return;
     const { file, text } = start.readyFile(root, Date.now());
     fs.writeFileSync(file, text);
   } catch {}
@@ -384,6 +432,7 @@ function showToday(document, panel, fontDir) {
   const root = path.dirname(document.uri.fsPath);
   const at = (rel) => path.join(root, ...rel.split("/"));
   const fonts = pageFonts(panel, fontDir);
+  if (showOtherFolder(root, panel, fonts)) return;
   let m = null;
   let closed = false;
   const draw = () => {
@@ -392,7 +441,7 @@ function showToday(document, panel, fontDir) {
     let reason;
     ({ m, reason } = readModel(root));
     const ai = currentAi(root);
-    const restart = (mayRun(root) ? null : start.UNTRUSTED_LINE) || restartNow(root);
+    const restart = refusal(root) || restartNow(root);
     todayShown = { restart, at: Date.now() };
     panel.webview.html = m ? today.render(m, { mode: sayModeNow(root), ai, nonce, fonts, look: currentLook(root), ready: chatWarm(ai), restart })
       : today.fallback({ nonce, reason, fonts });
@@ -404,7 +453,8 @@ function showToday(document, panel, fontDir) {
   });
   // fallback's Try again: rebuild the list (page redraws when it's rewritten), else just read it again
   const retry = () => {
-    if (!mayRun(root)) return tell(panel, start.UNTRUSTED_LINE, { hold: true });
+    const refused = refusal(root);
+    if (refused) return tell(panel, refused, { hold: true });
     const started = !refreshing && refreshToday(root, draw);
     draw();
     if (!started && !refreshing && !m) tell(panel, "Still not ready - it's made again at the next start.");
@@ -426,6 +476,13 @@ function showToday(document, panel, fontDir) {
     todayDraws.delete(draw);
     subs.forEach((s) => s.dispose());
   });
+}
+
+// a page of another folder than the window's own: one plain line, no handler, nothing started or written
+function showOtherFolder(root, panel, fonts) {
+  if (ownFolder(root)) return false;
+  panel.webview.html = today.notice({ nonce: crypto.randomBytes(16).toString("base64"), text: start.OTHER_FOLDER_LINE, fonts });
+  return true;
 }
 
 // scripts on, fonts from the extension's media/fonts only => today.fontFaces input
@@ -485,7 +542,8 @@ const RESUME_MAX_BYTES = 30 * 1024 * 1024;
 const RESUME_UNREADABLE = "Couldn't read the words in that file - it may be a scan or a picture of a resume. Choose a PDF saved from Word or Google Docs, or click I don't have one yet - the chat can help.";
 
 async function chooseResume(root, busy = () => {}) {
-  if (!mayRun(root)) return { error: start.UNTRUSTED_LINE };
+  const refused = refusal(root);
+  if (refused) return { error: refused };
   const picked = await vscode.window.showOpenDialog({
     canSelectMany: false, canSelectFolders: false, openLabel: "Use this resume", title: "Choose your resume",
     filters: { "Resume (PDF or Word)": setup.RESUME_KINDS },
@@ -541,6 +599,7 @@ function showWelcome(document, panel, fontDir) {
   const root = path.dirname(document.uri.fsPath);
   const at = (rel) => path.join(root, ...rel.split("/"));
   const fonts = pageFonts(panel, fontDir);
+  if (showOtherFolder(root, panel, fonts)) return;
   const saved = savedAnswers(root);
   let resume = typeof saved.resume === "string" && fs.existsSync(at(saved.resume)) ? saved.resume : null;
   // drawn once: a redraw would wipe what they typed (the panel stays alive while hidden)
@@ -739,7 +798,8 @@ function switchLook(root, word, panel) {
     tell(panel, text);
   };
   if (looking) { lookNext = word; return; }
-  if (!mayRun(root)) return held(start.UNTRUSTED_LINE);
+  const refused = refusal(root);
+  if (refused) return held(refused);
   const uv = programUv(root);
   if (!uv) return held(LOOK_FAILED);
   looking = word;
@@ -907,7 +967,7 @@ function watchLinks(context) {
 
 // claim by rename: jobs.py deletes the same name when its wait ends => only one side opens it
 async function takeLink(file) {
-  if (!start.isLinkFile(path.basename(file))) return;
+  if (!start.isLinkFile(path.basename(file)) || !programRoot()) return;
   // no browser in this VS Code (before 1.109) => left alone: jobs.py opens the system browser
   // after its wait and says so
   if (!(await hasBrowser().catch(() => false))) return;
@@ -1065,6 +1125,10 @@ async function detachForm(id) {
 // opens a link or file, records a status or puts words in the chat. ui = { tell(text, how),
 // busy(on, label), keeper (today.statusKeeper) } of the surface clicked
 async function doAction(root, at, action, ui) {
+  if (action.type === "posting" || action.type === "company") {
+    const refused = refusal(root);
+    if (refused) return ui.tell(refused, { hold: true });
+  }
   if (action.type === "posting") {
     const url = today.cleanUrl(action.url);
     if (url) await openLink(url, true);
@@ -1088,7 +1152,8 @@ async function doAction(root, at, action, ui) {
     return vscode.commands.executeCommand("vscode.open", uri, { preview: false });
   }
   if (action.type === "status") {
-    if (!mayRun(root)) return ui.tell(start.UNTRUSTED_LINE, { hold: true });
+    const refused = refusal(root);
+    if (refused) return ui.tell(refused, { hold: true });
     return ui.keeper.set(action.num, action.id, action.words);
   }
   if (action.type === "say") {

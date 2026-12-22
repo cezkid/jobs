@@ -480,10 +480,71 @@ def test_untrusted_folder_starts_no_child_process():
     setup_exec = setup_exec[:setup_exec.index("\n}\n")]
     for i in sites:
         if lines[i] in setup_exec:
-            continue  # the setup click installs a program; it never runs the folder's own
+            continue  # a setup click: the installer runs it, see the next test for what it may start
         assert any("programUv(" in l for l in lines[max(0, i - 12):i]), f"extension.js:{i + 1} runs a program without programUv"
     assert source.count("exec: setupExec") == 2 and source.count("setupExec") == 3
     assert source.count("findUv()") == 2  # its definition + programUv
+
+
+def test_setup_click_starts_a_folders_own_script_only_after_a_modal_question_naming_the_folder():
+    # "open" runs <folder>/app/install/start-*: setupAction chooses it only when the program and that script
+    # exist (node tests), and the user sees the full folder path in a modal question first
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
+    ask = "showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON)"
+    assert run.index(ask) < run.index("install.start(")
+    assert run.count("install.start(") == 1 and run.index("action === \"open\"") < run.index(ask)
+    repair = "showInformationMessage(start.repairNotice(dir), { modal: true }, start.SETUP_BUTTON)"
+    assert run.index("install.isJobFinderFolder(fs, dir)") < run.index(repair) < run.index("install.setUp(")
+    assert "start.setupPicks(dir)" in run
+    assert "install.isStartable(fs, defaultFolder(), process.platform)" in source
+    assert 'action === "unsupported"' in run and run.index('action === "unsupported"') < run.index('action === "hold"')
+    # no notice in a remote or Linux window
+    assert "supported: setupIsSupported()" in source[source.index("function offerSetup"):source.index("// runs only from a click")]
+
+
+def test_a_page_of_another_folder_starts_nothing_and_writes_nothing():
+    # Today.md / START HERE.md map by file name in every folder: the page's folder must be the window's own
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    for name in ("showToday", "showWelcome"):
+        body = source[source.index(f"function {name}("):]
+        body = body[:body.index("\n}\n")]
+        assert "showOtherFolder(root, panel, fonts)" in body
+        assert body.index("showOtherFolder(root, panel, fonts)") < body.index("onDidReceiveMessage")
+    other = source[source.index("function showOtherFolder"):]
+    other = other[:other.index("\n}\n")]
+    assert "today.notice(" in other and "onDidReceiveMessage" not in other
+    gate = source[source.index("function ownFolder"):source.index("// the plain line a refused click shows")]
+    assert "fs.realpathSync" in gate and "workspaceFolders" in gate and "own: ownFolder(root)" in gate
+    ready = source[source.index("function markReady"):source.index("async function openPage")]
+    assert "ownFolder(root)" in ready
+    # every click path that runs a program, writes, or opens a link asks the gate first
+    for name in ("switchLook", "chooseResume"):
+        body = source[source.index(f"function {name}("):]
+        assert "refusal(root)" in body[:body.index("\n}\n")], name
+    action = source[source.index("async function doAction"):]
+    action = action[:action.index("\n}\n")]
+    assert action.index('action.type === "posting" || action.type === "company"') < action.index("openLink(url, true)")
+    assert action.index("refusal(root)") < action.index("openLink(url, true)")
+    take = source[source.index("async function takeLink"):]
+    assert "!programRoot()" in take[:take.index("\n}\n")]
+
+
+def test_uv_folder_goes_on_the_path_of_a_trusted_job_finder_window():
+    # the first window after setup belongs to a VS Code that started before ~/.local/bin held uv
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    fn = source[source.index("function putUvOnPath"):source.index("function startProgramWork")]
+    assert 'environmentVariableCollection.prepend("PATH"' in fn and "process.env.PATH" in fn
+    body = source[source.index("function startProgramWork"):]
+    assert body.index("programRoot()") < body.index("putUvOnPath(context)") < body.index("watchLinks(context)")
+
+
+def test_links_are_gated_like_programs():
+    # the manifest says an untrusted folder opens no links: the code must hold that
+    declared = vscode_ext.manifest()["capabilities"]["untrustedWorkspaces"]["description"]
+    assert "opens no links" in declared
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    assert source.count("function takeLink") == 1 and source.count("refusal(root)") >= 6
 
 
 def test_untrusted_folder_starts_no_watcher_before_trust():

@@ -16,11 +16,23 @@ const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/
 const UV_PROGRAMS = ["uv", "uvx", "uvw"];
 const EXECUTABLE_MODE = 0o755;
 const STEP_TIMEOUT_MS = 5 * 60 * 1000;
+// the uv archives of the pinned release are under 18 MB
+const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+// oldest uv that reads this project's lock file; an older one gets the pinned download
+const UV_MINIMUM = "0.9.0";
 
 const AI_WORDS = ["claude", "chatgpt", "copilot"];
 const AI_EXTENSIONS = { claude: "anthropic.claude-code", chatgpt: "openai.chatgpt", copilot: "" };
 // never copied over, never written: the user's own files + what the program makes itself
 const PRIVATE = ["My Resume", "My Jobs", "My Settings", ".data", ".venv"];
+// what marks a Job Finder folder: .venv alone is made by any Python project
+const FOLDER_MARKS = PRIVATE.filter((entry) => entry !== ".venv");
+// files an operating system puts into a folder by itself
+const OS_LITTER = [".DS_Store", "Thumbs.db", "desktop.ini"];
+const START_SCRIPT = {
+  win32: path.join("app", "install", "start-windows.bat"),
+  darwin: path.join("app", "install", "start-mac.sh"),
+};
 const PROGRAM_ENTRY = path.join("app", "jobs.py");
 const DEFAULT_FOLDER_NAME = "jobs";
 
@@ -57,7 +69,7 @@ const REDIRECT_CODES = [301, 302, 303, 307, 308];
 const MAX_REDIRECTS = 5;
 
 // https only, also across redirects; one time limit for the whole download. `get` = https.get
-function fetchBytes(get, url, { timeout }) {
+function fetchBytes(get, url, { timeout, maxBytes = MAX_DOWNLOAD_BYTES }) {
   return new Promise((resolve, reject) => {
     let current = null;
     let finished = false;
@@ -77,14 +89,32 @@ function fetchBytes(get, url, { timeout }) {
         if (REDIRECT_CODES.includes(res.statusCode) && res.headers.location) {
           res.resume();
           if (!left) return done(reject, new Error("too many redirects"));
-          return visit(new URL(res.headers.location, target).href, left - 1);
+          let next;
+          try {
+            next = new URL(res.headers.location, target).href;
+          } catch (e) {
+            return done(reject, e);
+          }
+          return visit(next, left - 1);
         }
         if (res.statusCode !== 200) {
           res.resume();
           return done(reject, new Error(`download answered ${res.statusCode}`));
         }
+        if (Number(res.headers["content-length"]) > maxBytes) {
+          res.resume();
+          return done(reject, new Error("download is too big"));
+        }
         const chunks = [];
-        res.on("data", (chunk) => chunks.push(chunk));
+        let size = 0;
+        res.on("data", (chunk) => {
+          size += chunk.length;
+          if (size > maxBytes) {
+            res.destroy();
+            return done(reject, new Error("download is too big"));
+          }
+          chunks.push(chunk);
+        });
         res.on("end", () => done(resolve, Buffer.concat(chunks)));
         res.on("error", (e) => done(reject, e));
       });
@@ -105,7 +135,13 @@ function jobsFolder({ env, home }) {
 }
 
 function isJobFinderFolder(fs, dir) {
-  return [PROGRAM_ENTRY, ...PRIVATE].some((entry) => fs.existsSync(path.join(dir, entry)));
+  return [PROGRAM_ENTRY, ...FOLDER_MARKS].some((entry) => fs.existsSync(path.join(dir, entry)));
+}
+
+// the folder holds a program AND the start script of this platform: the only case that "open" runs
+function isStartable(fs, dir, platform) {
+  const script = START_SCRIPT[platform];
+  return !!script && fs.existsSync(path.join(dir, PROGRAM_ENTRY)) && fs.existsSync(path.join(dir, script));
 }
 
 // existing Job Finder folder or empty/missing folder => usable; anything else refused
@@ -113,7 +149,7 @@ function checkFolder(fs, dir) {
   if (!fs.existsSync(dir)) return { fresh: true };
   if (!fs.statSync(dir).isDirectory()) throw new SetupError(FAIL.notFolder(dir));
   if (isJobFinderFolder(fs, dir)) return { fresh: false };
-  if (fs.readdirSync(dir).length) throw new SetupError(FAIL.folderBusy(dir));
+  if (fs.readdirSync(dir).some((name) => !OS_LITTER.includes(name))) throw new SetupError(FAIL.folderBusy(dir));
   return { fresh: true };
 }
 
@@ -137,22 +173,101 @@ function pathKey(env) {
   return Object.keys(env).find((k) => k.toLowerCase() === "path") || "PATH";
 }
 
+function envValue(env, name) {
+  const key = Object.keys(env).find((k) => k.toLowerCase() === name.toLowerCase());
+  return key ? env[key] : undefined;
+}
+
+// folder of the running VS Code's own command line program, from its `appRoot`: a Mac has it in
+// <appRoot>/bin; Windows keeps it in <install>/bin, a parent of appRoot. null when none is found
+const CODE_BIN_LEVELS_UP = 4;
+
+function codeBinDir({ appRoot, platform, exists }) {
+  if (!appRoot) return null;
+  const p = platform === "win32" ? path.win32 : path.posix;
+  const script = platform === "win32" ? "code.cmd" : "code";
+  if (platform !== "win32") {
+    const bin = p.join(appRoot, "bin");
+    return exists(p.join(bin, script)) ? bin : null;
+  }
+  let dir = appRoot;
+  for (let i = 0; i <= CODE_BIN_LEVELS_UP; i++) {
+    const bin = p.join(dir, "bin");
+    if (exists(p.join(bin, script))) return bin;
+    const parent = p.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+  return null;
+}
+
 // PATH the child programs get: uv's folder, VS Code's `code`, the folders the Mac's bare PATH lacks
-function childEnv({ env, home, platform }) {
+function childEnv({ env, home, platform, codeBin }) {
   const extra = [binDir(home)];
-  if (platform === "win32" && env.LOCALAPPDATA) extra.push(path.join(env.LOCALAPPDATA, "Programs", "Microsoft VS Code", "bin"));
+  if (codeBin) extra.push(codeBin);
+  else if (platform === "win32" && env.LOCALAPPDATA) extra.push(path.join(env.LOCALAPPDATA, "Programs", "Microsoft VS Code", "bin"));
   if (platform === "darwin") extra.push("/opt/homebrew/bin", "/usr/local/bin");
   const key = pathKey(env);
   return { ...env, [key]: [...extra, env[key] || ""].filter(Boolean).join(path.delimiter) };
 }
 
-async function run(ctx, command, args, cwd) {
+const CMD_REFUSED = /["%\r\n\0]/;
+
+// Windows starts a .cmd or .bat only through cmd.exe. `/s` strips the outer quotes of the line, so the
+// whole line is wrapped once and each part quoted; verbatim arguments keep Node from quoting it again.
+// A part with a quote or a percent sign cannot be quoted safely and is refused.
+function spawnPlan(platform, env, command, args) {
+  if (platform !== "win32" || !/[.](cmd|bat)$/i.test(command)) return { command, args, options: {} };
+  const parts = [command, ...args];
+  if (parts.some((part) => CMD_REFUSED.test(part))) throw new Error("not a safe command line");
+  return {
+    command: envValue(env, "ComSpec") || "cmd.exe",
+    args: ["/d", "/s", "/c", `"${parts.map((part) => `"${part}"`).join(" ")}"`],
+    options: { windowsVerbatimArguments: true },
+  };
+}
+
+// GNU tar (Git for Windows) cannot read a .zip: Windows uses its own tar.exe
+function tarCommand(platform, env) {
+  if (platform !== "win32") return "tar";
+  return path.win32.join(envValue(env, "SystemRoot") || "C:\\Windows", "System32", "tar.exe");
+}
+
+function codeCommand(platform) {
+  return platform === "win32" ? "code.cmd" : "code";
+}
+
+async function runOut(ctx, command, args, cwd) {
   try {
-    const result = await ctx.exec(command, args, { cwd, env: ctx.childEnv, timeout: STEP_TIMEOUT_MS });
-    return result && typeof result.code === "number" ? result.code : 1;
+    const plan = spawnPlan(ctx.platform, ctx.env, command, args);
+    const result = await ctx.exec(plan.command, plan.args, { cwd, env: ctx.childEnv, timeout: STEP_TIMEOUT_MS, ...plan.options });
+    return { code: result && typeof result.code === "number" ? result.code : 1, stdout: String((result && result.stdout) || "") };
   } catch (e) {
-    return 1;
+    return { code: 1, stdout: "" };
   }
+}
+
+async function run(ctx, command, args, cwd) {
+  return (await runOut(ctx, command, args, cwd)).code;
+}
+
+function versionParts(text) {
+  const found = /\b(\d+)[.](\d+)[.](\d+)\b/.exec(String(text || ""));
+  return found ? found.slice(1).map(Number) : null;
+}
+
+// `uv --version` output at or above the minimum
+function uvVersionOk(stdout, minimum = UV_MINIMUM) {
+  const have = versionParts(stdout);
+  const need = versionParts(minimum);
+  if (!have || !need) return false;
+  for (let i = 0; i < need.length; i++) if (have[i] !== need[i]) return have[i] > need[i];
+  return true;
+}
+
+async function uvWorks(ctx, command) {
+  const got = await runOut(ctx, command, ["--version"], ctx.home);
+  return got.code === 0 && uvVersionOk(got.stdout);
 }
 
 function findFile(fs, dir, names, depth) {
@@ -171,16 +286,16 @@ function findFile(fs, dir, names, depth) {
   return null;
 }
 
-// step 3: uv from PATH or ~/.local/bin, else the pinned release, checked before anything is written
+// step 3: uv (at least UV_MINIMUM) from PATH or ~/.local/bin, else the pinned release, checked before anything is written
 async function ensureUv(ctx) {
   const { fs, home, platform, arch } = ctx;
-  if ((await run(ctx, "uv", ["--version"], home)) === 0) {
+  if (await uvWorks(ctx, "uv")) {
     ctx.uv = "uv";
     return SAY.uvFound;
   }
   const bin = binDir(home);
   const local = path.join(bin, uvFile(platform));
-  if (fs.existsSync(local) && (await run(ctx, local, ["--version"], home)) === 0) {
+  if (fs.existsSync(local) && (await uvWorks(ctx, local))) {
     ctx.uv = local;
     return SAY.uvFound;
   }
@@ -200,7 +315,7 @@ async function ensureUv(ctx) {
     fs.writeFileSync(archive, bytes);
     const unpacked = path.join(work, "unpacked");
     fs.mkdirSync(unpacked);
-    if ((await run(ctx, "tar", ["-xf", archive, "-C", unpacked], work)) !== 0) throw new SetupError(FAIL.uvInstall);
+    if ((await run(ctx, tarCommand(platform, ctx.env), ["-xf", archive, "-C", unpacked], work)) !== 0) throw new SetupError(FAIL.uvInstall);
     fs.mkdirSync(bin, { recursive: true });
     for (const name of UV_PROGRAMS) {
       const file = name + (platform === "win32" ? ".exe" : "");
@@ -218,7 +333,7 @@ async function ensureUv(ctx) {
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
-  if ((await run(ctx, local, ["--version"], home)) !== 0) throw new SetupError(FAIL.uvInstall);
+  if (!(await uvWorks(ctx, local))) throw new SetupError(FAIL.uvInstall);
   ctx.uv = local;
   return SAY.uvInstalled;
 }
@@ -230,10 +345,12 @@ function layProgram(ctx) {
   let line = SAY.programKept;
   try {
     if (!fs.existsSync(path.join(dir, PROGRAM_ENTRY))) {
+      const known = isJobFinderFolder(fs, dir);
       fs.mkdirSync(dir, { recursive: true });
       for (const entry of fs.readdirSync(programDir)) {
         if (PRIVATE.includes(entry)) continue;
         const to = path.join(dir, entry);
+        if (!known && fs.existsSync(to)) continue;
         fs.rmSync(to, { recursive: true, force: true });
         fs.cpSync(path.join(programDir, entry), to, { recursive: true });
       }
@@ -261,7 +378,7 @@ async function prepareEnvironment(ctx) {
 async function windowSetup(ctx) {
   if ((await run(ctx, ctx.uv, ["run", "app/jobs.py", "window-setup"], ctx.dir)) !== 0) {
     const extension = AI_EXTENSIONS[ctx.ai];
-    if (extension && (await run(ctx, "code", ["--install-extension", extension, "--force"], ctx.dir)) !== 0) {
+    if (extension && (await run(ctx, codeCommand(ctx.platform), ["--install-extension", extension, "--force"], ctx.dir)) !== 0) {
       throw new SetupError(FAIL.window);
     }
   }
@@ -276,10 +393,24 @@ async function desktopIcon(ctx) {
 }
 
 // step 8: the start script the Desktop icon runs (update, then the window)
+// a Mac that dragged VS Code in has no `code` on PATH: the start script finds it in ~/.local/bin
+function linkCode(ctx) {
+  if (ctx.platform !== "darwin" || !ctx.codeBin) return;
+  const link = path.join(binDir(ctx.home), "code");
+  try {
+    ctx.fs.lstatSync(link);
+    return;
+  } catch (e) {}
+  try {
+    ctx.fs.mkdirSync(binDir(ctx.home), { recursive: true });
+    ctx.fs.symlinkSync(path.join(ctx.codeBin, "code"), link);
+  } catch (e) {}
+}
+
 async function start(ctx) {
-  const [command, args] = ctx.platform === "win32"
-    ? ["cmd", ["/c", path.join(ctx.dir, "app", "install", "start-windows.bat")]]
-    : ["bash", [path.join(ctx.dir, "app", "install", "start-mac.sh")]];
+  linkCode(ctx);
+  const script = path.join(ctx.dir, START_SCRIPT[ctx.platform]);
+  const [command, args] = ctx.platform === "win32" ? [script, []] : ["bash", [script]];
   if ((await run(ctx, command, args, ctx.dir)) !== 0) throw new SetupError(FAIL.start);
   return SAY.opening;
 }
@@ -293,8 +424,9 @@ const STEPS = [
   ["start", start],
 ];
 
-// opts: ai, programDir (<extension folder>/program), fs, exec(command, args, {cwd, env, timeout}) =>
-// Promise<{code}>, download(url, {timeout}) => Promise<Buffer>, say(line), env, home, platform, arch.
+// opts: ai, programDir (<extension folder>/program), fs, exec(command, args, {cwd, env, timeout,
+// windowsVerbatimArguments}) => Promise<{code, stdout}>, download(url, {timeout}) => Promise<Buffer>,
+// say(line), env, home, platform, arch, codeBin (folder of VS Code's own `code`, or null).
 // Returns {ok: true, folder} or {ok: false, line, step}; a failed step stops the ones after it.
 async function setUp(opts) {
   const say = opts.say || (() => {});
@@ -321,6 +453,6 @@ async function setUp(opts) {
 }
 
 module.exports = {
-  UV_VERSION, UV_ASSETS, UV_URL, STEP_NAMES: STEPS.map(([name]) => name), PRIVATE, FAIL, SAY,
-  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, checkFolder, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
+  UV_VERSION, UV_MINIMUM, MAX_DOWNLOAD_BYTES, OS_LITTER, START_SCRIPT, UV_ASSETS, UV_URL, STEP_NAMES: STEPS.map(([name]) => name), PRIVATE, FAIL, SAY,
+  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, isStartable, checkFolder, codeBinDir, spawnPlan, tarCommand, uvVersionOk, linkCode, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
 };

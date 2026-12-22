@@ -169,10 +169,10 @@ the user's own install + subscriptions.
   on Windows `venv-windows.ps1` must run before any Python, and it lives in the program.
 - Setup starts in the extension, with no terminal step. Command `cezJobFinder.setup` ("CEZ Job Finder: Set up",
   in the palette) exists in every window. In a window VS Code trusts (an empty one counts), outside a Job Finder
-  folder, with no Job Finder folder at the default folder (`install.jobsFolder`), the first activation on the
-  computer shows one notice, "Set up CEZ Job Finder on this computer?" (Set up / Not now; `globalState`
+  folder, with no startable program at the default folder (`install.jobsFolder`), the first activation in a VS Code
+  profile shows one notice, "Set up CEZ Job Finder on this computer?" (Set up / Not now; `globalState`
   `start.SETUP_ASKED` is set before it shows, so never twice). The command: untrusted window => one plain line,
-  nothing runs; default folder already a Job Finder folder => "Open CEZ Job Finder" (the start script); else one
+  nothing runs; default folder with a program and its start script => "Open CEZ Job Finder" (that script); else one
   pick list for the AI, its title the terms line of the install script, then `install.setUp` under
   `withProgress` (the plain line of each step), then the AI's sign-in line (the install script's `SignIn`
   text, `start.SETUP_AIS`); a failure shows the failed step's `line` alone. Decisions are pure (`start.showSetupNotice`,
@@ -186,8 +186,23 @@ the user's own install + subscriptions.
   Marketplace for the newest build (Microsoft sees the extension name + VS Code's usual request headers, nothing of
   the user's); VS Code also checks on its own schedule. Declares
   `untrustedWorkspaces: limited` (#a): before trust it shows the pages as on disk + one plain line,
-  and starts no child process, link watcher, pane watcher or tab attach (`start.mayRunProgram`,
-  `extension.programUv`); trust granted => they start (`onDidGrantWorkspaceTrust`).
+  and starts no child process, link watcher, pane watcher, link or tab attach (`start.mayRunProgram`,
+  `extension.programUv`, `extension.refusal`); trust granted => they start (`onDidGrantWorkspaceTrust`). Before trust it
+  still writes Job Finder's own notes in `.data` (`window-ready`, `window-running.json`, the welcome page's
+  `setup-form.json`) and reads + deletes `.data/start-page`: they serve the start page, which works before trust.
+  A page of another folder than the window's first one (`Today.md` / `START HERE.md` map by file name in every
+  folder) shows one plain line and starts and writes nothing (`start.isOwnFolder`, `extension.showOtherFolder`).
+- Setup limits: the command says one plain line on Linux and in remote windows (`start.setupSupported`). "Open CEZ
+  Job Finder" runs the default folder's start script only when that folder holds `app/jobs.py` and the platform's
+  start script, after a modal question that names the folder; a folder with other Job Finder files gets the repair
+  question, then setup (it keeps the program there). `.venv` alone marks no Job Finder folder; OS litter alone is an
+  empty folder. VS Code's own `code` is found from `vscode.env.appRoot` (`install.codeBinDir`), put on the child PATH,
+  and linked into `~/.local/bin` on a Mac; `.cmd` / `.bat` files start through `cmd.exe /d /s /c` with one quoted
+  line (`install.spawnPlan`); Windows extracts with `System32/tar.exe`; a uv older than `install.UV_MINIMUM` gets the
+  pinned download. Not measured in a real window: the uv folder put on the PATH of terminals and of the AI
+  extensions' child processes in the first window after setup (`extension.putUvOnPath`), the `code.cmd` start on a
+  Windows with a space, `&` or `(x86)` in the VS Code path (measured only with a stand-in `.cmd` in such a folder),
+  and the minimum uv version (read from the lock file's format, not run against old uv builds).
 - Start page (`start.js`, #h): launcher writes `.data/start-page`, extension opens that page as
   the window starts and deletes the marker - no 6 s wait, one `code` call. Opened from the Dock
   (no marker): extension runs `today --refresh` itself in a trusted folder, same as the launcher.
@@ -207,7 +222,7 @@ the user's own install + subscriptions.
   panel + PDF viewer. Still untrusted (VS Code never cold-started by the launcher since): ours shows
   one plain line - open it from the Desktop icon - on Today (corner) + the welcome page (+ "Allow it here",
   VS Code's own trust page); a click runs nothing and says the same line.
-  Today rebuilt when stale once the folder is trusted (#h3). Update + extension installs stay launcher-only.
+  Today rebuilt when stale once the folder is trusted (#h3). A window opened without the launcher also updates the program when the extension carries a newer one (`extension.updateProgramWhenBehind`, trusted Job Finder folder only, one try per activation); the extension itself is updated by VS Code.
 - No Outline + Timeline under the file list (#m): code-editor tells, hidden once in the profile's
   state at a cold start; the file list never hidden.
 - Jobs panel above the file list (#o, owner 2026-10-04): same model + actions as Today (`jobs.js`

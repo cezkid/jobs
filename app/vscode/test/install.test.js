@@ -31,19 +31,22 @@ function walk(dir, base = dir, out = {}) {
 }
 
 // exec fake: records every call; `tar` writes the files the archive would hold
-function fakes({ uvOnPath = true, fail = [] } = {}) {
+function fakes({ uvOnPath = true, fail = [], uvVersion = install.UV_VERSION } = {}) {
   const calls = [];
   const exec = async (command, args, options) => {
-    const label = [path.basename(command, ".exe"), args[0], ...(args[0] === "run" ? [args[2]] : [])].join(" ");
+    const base = path.win32.basename(command, ".exe");
+    // a .cmd or .bat goes through cmd.exe: the label names the script inside the quoted line
+    const inner = base === "cmd" ? /^""([^"]*)"/.exec(args[3])[1] : null;
+    const label = inner ? `cmd ${path.basename(inner)}` : [base, args[0], ...(args[0] === "run" ? [args[2]] : [])].join(" ");
     calls.push({ command, args, options, label });
     if (fail.some((f) => label.startsWith(f))) return { code: 1 };
-    if (command === "uv" && args[0] === "--version") return { code: uvOnPath ? 0 : 1 };
-    if (command === "tar") {
+    if (command === "uv" && args[0] === "--version") return { code: uvOnPath ? 0 : 1, stdout: uvOnPath ? `uv ${uvVersion} (test)` : "" };
+    if (base === "tar") {
       const into = args[args.indexOf("-C") + 1];
       fs.mkdirSync(path.join(into, "uv-pkg"), { recursive: true });
       for (const name of ["uv", "uvx"]) fs.writeFileSync(path.join(into, "uv-pkg", name), "binary");
     }
-    if (args[0] === "--version") return { code: fs.existsSync(command) ? 0 : 1 };
+    if (args[0] === "--version") return { code: fs.existsSync(command) ? 0 : 1, stdout: `uv ${install.UV_VERSION} (test)` };
     return { code: 0 };
   };
   return { calls, exec };
@@ -127,7 +130,7 @@ test("uv: a wrong sha256 stops the step and leaves no file", async () => {
   const got = await install.setUp(o);
   assert.deepStrictEqual(got, { ok: false, step: "uv", line: install.FAIL.uvChecked });
   assert.deepStrictEqual(fs.readdirSync(s.home), []);
-  assert.ok(!f.calls.some((c) => c.command === "tar"));
+  assert.ok(!f.calls.some((c) => c.label === "tar -xf"));
   assert.strictEqual(lines.length, 1);
 });
 
@@ -157,7 +160,7 @@ for (const [platform, arch] of [["win32", "x64"], ["win32", "arm64"], ["darwin",
         const exec = o.exec;
         ctx.exec = async (c, a, opt) => {
           const r = await exec(c, a, opt);
-          if (c === "tar") {
+          if (path.win32.basename(c, ".exe") === "tar") {
             const into = a[a.indexOf("-C") + 1];
             for (const n of ["uv", "uvx"]) fs.renameSync(path.join(into, "uv-pkg", n), path.join(into, `${n}.exe`));
           }
@@ -167,8 +170,9 @@ for (const [platform, arch] of [["win32", "x64"], ["win32", "arm64"], ["darwin",
       assert.strictEqual(await install.ensureUv(ctx), install.SAY.uvInstalled);
       assert.deepStrictEqual(urls, [install.UV_URL + asset.name]);
       assert.ok(install.UV_URL.includes(`/download/${install.UV_VERSION}/`));
-      const tar = f.calls.find((c) => c.command === "tar");
+      const tar = f.calls.find((c) => c.label === "tar -xf");
       assert.strictEqual(tar.args[0], "-xf");
+      assert.strictEqual(tar.command, install.tarCommand(platform, {}));
       assert.strictEqual(ctx.uv, path.join(s.home, ".local", "bin", `uv${dll}`));
       assert.ok(fs.existsSync(ctx.uv) && fs.existsSync(path.join(s.home, ".local", "bin", `uvx${dll}`)));
       assert.deepStrictEqual(fs.readdirSync(path.join(s.home, ".local")), ["bin"]);
@@ -219,11 +223,11 @@ test("steps run in order on Windows, each says one line", async () => {
   const got = await install.setUp(o);
   assert.deepStrictEqual(got, { ok: true, folder: s.dir });
   assert.deepStrictEqual(f.calls.map((c) => c.label), [
-    "uv --version", "powershell -NoProfile", "uv sync", "powershell -NoProfile", "uv run window-setup", "uv run desktop-icon", "cmd /c",
+    "uv --version", "powershell -NoProfile", "uv sync", "powershell -NoProfile", "uv run window-setup", "uv run desktop-icon", "cmd start-windows.bat",
   ]);
   assert.deepStrictEqual(f.calls.filter((c) => c.args[0] === "run").map((c) => c.args[2]), ["window-setup", "desktop-icon"]);
   assert.ok(f.calls[2].options.cwd === s.dir && f.calls[2].command === "uv");
-  assert.ok(f.calls.at(-1).args[1].endsWith("start-windows.bat"));
+  assert.ok(f.calls.at(-1).args[3].includes("start-windows.bat"));
   assert.deepStrictEqual(install.STEP_NAMES, ["uv", "program", "environment", "window", "icon", "start"]);
   assert.strictEqual(lines.length, 1 + install.STEP_NAMES.length);
   assert.ok(fs.existsSync(path.join(s.dir, "app", "jobs.py")));
@@ -245,27 +249,27 @@ test("a failed step gives its plain sentence and the steps after it do not run",
     const { o, f, lines } = opts(s, { fakes: { fail: [fail] } });
     const got = await install.setUp(o);
     assert.deepStrictEqual(got, { ok: false, step, line });
-    assert.ok(!f.calls.some((c) => c.args[0] === "run" || c.command === "cmd"));
+    assert.ok(!f.calls.some((c) => c.args[0] === "run" || c.label.startsWith("cmd ")));
     assert.strictEqual(lines.length, 3);
     assert.ok(!BANNED_WORDS.test(line), line);
   }
   const s = scratch();
-  const { o, f } = opts(s, { fakes: { fail: ["cmd"] } });
+  const { o, f } = opts(s, { fakes: { fail: ["cmd start-windows.bat"] } });
   const got = await install.setUp(o);
   assert.deepStrictEqual(got, { ok: false, step: "start", line: install.FAIL.start });
-  assert.ok(f.calls.at(-1).command === "cmd");
+  assert.ok(f.calls.at(-1).label === "cmd start-windows.bat");
 });
 
 test("window setup that fails falls back to the AI panel; both failing stops the steps after", async () => {
   const s = scratch();
-  const first = opts(s, { fakes: { fail: ["uv run window-setup", "code"] } });
+  const first = opts(s, { fakes: { fail: ["uv run window-setup", "cmd code.cmd"] } });
   const got = await install.setUp(first.o);
   assert.deepStrictEqual(got, { ok: false, step: "window", line: install.FAIL.window });
-  assert.ok(first.f.calls.some((c) => c.command === "code" && c.args[1] === "anthropic.claude-code"));
-  assert.ok(!first.f.calls.some((c) => c.command === "cmd"));
+  assert.ok(first.f.calls.some((c) => c.label === "cmd code.cmd" && c.args[3].includes('"anthropic.claude-code"')));
+  assert.ok(!first.f.calls.some((c) => c.label === "cmd start-windows.bat"));
   const copilot = opts(scratch(), { o: { ai: "copilot" }, fakes: { fail: ["uv run window-setup"] } });
   assert.strictEqual((await install.setUp(copilot.o)).ok, true);
-  assert.ok(!copilot.f.calls.some((c) => c.command === "code"));
+  assert.ok(!copilot.f.calls.some((c) => c.label === "cmd code.cmd"));
 });
 
 test("a refused Desktop icon says so and the start still runs", async () => {
@@ -274,7 +278,7 @@ test("a refused Desktop icon says so and the start still runs", async () => {
   const got = await install.setUp(o);
   assert.strictEqual(got.ok, true);
   assert.ok(lines.includes(install.SAY.iconSkipped));
-  assert.ok(f.calls.some((c) => c.command === "cmd"));
+  assert.ok(f.calls.some((c) => c.label === "cmd start-windows.bat"));
 });
 
 test("no step quits or installs VS Code, runs a remote script or reaches outside the folders", async () => {
@@ -310,6 +314,7 @@ function fakeGet(table) {
         res.statusCode = answer.status;
         res.headers = answer.headers || {};
         res.resume = () => {};
+        res.destroy = () => {};
         onResponse(res);
         for (const chunk of answer.chunks || []) res.emit("data", Buffer.from(chunk));
         if (answer.chunks) res.emit("end");
@@ -344,4 +349,159 @@ test("download refuses http, a bad status, a redirect to http and a redirect loo
 
 test("download ends at its time limit", async () => {
   await assert.rejects(install.fetchBytes(fakeGet({}).get, "https://a.example/slow", { timeout: 20 }), /timed out/);
+});
+
+test("download: a redirect to a broken address and a body over the limit end at once", async () => {
+  const broken = fakeGet({ "https://a.example/x": { status: 302, headers: { location: "https://[bad" } } });
+  const started = Date.now();
+  await assert.rejects(install.fetchBytes(broken.get, "https://a.example/x", { timeout: 5000 }));
+  assert.ok(Date.now() - started < 1000);
+  const declared = fakeGet({ "https://a.example/x": { status: 200, headers: { "content-length": "100" }, chunks: ["a"] } });
+  await assert.rejects(install.fetchBytes(declared.get, "https://a.example/x", { timeout: 1000, maxBytes: 10 }), /too big/);
+  const streamed = fakeGet({ "https://a.example/x": { status: 200, chunks: ["aaaaaa", "bbbbbb"] } });
+  await assert.rejects(install.fetchBytes(streamed.get, "https://a.example/x", { timeout: 1000, maxBytes: 10 }), /too big/);
+  const fits = fakeGet({ "https://a.example/x": { status: 200, chunks: ["aaaaaa", "bbbb"] } });
+  assert.equal((await install.fetchBytes(fits.get, "https://a.example/x", { timeout: 1000, maxBytes: 10 })).length, 10);
+  assert.ok(install.MAX_DOWNLOAD_BYTES >= 2 * 17705571);
+});
+
+test("uv: a version below the minimum is not used, the pinned download replaces it", async () => {
+  assert.equal(install.uvVersionOk("uv 0.12.17 (abc 2026-09-18 x86_64-pc-windows-msvc)"), true);
+  assert.equal(install.uvVersionOk(`uv ${install.UV_MINIMUM}`), true);
+  assert.equal(install.uvVersionOk("uv 0.8.22"), false);
+  assert.equal(install.uvVersionOk("uv 1.0.0"), true);
+  assert.equal(install.uvVersionOk("no version here"), false);
+  assert.ok(install.uvVersionOk(`uv ${install.UV_VERSION}`));
+  const s = scratch();
+  const asset = install.UV_ASSETS["darwin-x64"];
+  const was = asset.sha256;
+  asset.sha256 = crypto.createHash("sha256").update("pinned").digest("hex");
+  try {
+    const { o, f } = opts(s, { fakes: { uvVersion: "0.8.22" }, o: { platform: "darwin", arch: "x64", download: async () => Buffer.from("pinned") } });
+    const ctx = { ...o, childEnv: {} };
+    assert.strictEqual(await install.ensureUv(ctx), install.SAY.uvInstalled);
+    assert.ok(f.calls.some((c) => c.label === "tar -xf"));
+  } finally {
+    asset.sha256 = was;
+  }
+});
+
+test("folder: .venv alone is no Job Finder folder, and OS litter alone is an empty one", () => {
+  const s = scratch();
+  const at = (name) => path.join(s.root, name);
+  fs.mkdirSync(path.join(at("venv"), ".venv"), { recursive: true });
+  assert.equal(install.isJobFinderFolder(fs, at("venv")), false);
+  assert.throws(() => install.checkFolder(fs, at("venv")), { message: install.FAIL.folderBusy(at("venv")) });
+  fs.mkdirSync(at("litter"));
+  for (const name of install.OS_LITTER) fs.writeFileSync(path.join(at("litter"), name), "x");
+  assert.deepStrictEqual(install.checkFolder(fs, at("litter")), { fresh: true });
+  fs.writeFileSync(path.join(at("litter"), "notes.txt"), "mine");
+  assert.throws(() => install.checkFolder(fs, at("litter")), { message: install.FAIL.folderBusy(at("litter")) });
+});
+
+test("program: a folder with no Job Finder program or private folder never loses an entry", () => {
+  const s = scratch();
+  fs.mkdirSync(path.join(s.dir, ".venv"), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, "pyproject.toml"), "a stranger's file");
+  const { o } = opts(s);
+  install.layProgram({ ...o, dir: s.dir, ai: "claude" });
+  assert.equal(fs.readFileSync(path.join(s.dir, "pyproject.toml"), "utf8"), "a stranger's file");
+  assert.ok(fs.existsSync(path.join(s.dir, "app", "jobs.py")));
+});
+
+test("open needs the program AND the start script of the platform", () => {
+  const s = scratch();
+  const put = (rel) => {
+    fs.mkdirSync(path.dirname(path.join(s.dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(s.dir, rel), "x");
+  };
+  for (const name of [".venv", ".data", "My Resume", "My Jobs", "My Settings"]) fs.mkdirSync(path.join(s.dir, name), { recursive: true });
+  assert.equal(install.isStartable(fs, s.dir, "win32"), false);
+  put(path.join("app", "jobs.py"));
+  assert.equal(install.isStartable(fs, s.dir, "win32"), false);
+  put(install.START_SCRIPT.win32);
+  assert.equal(install.isStartable(fs, s.dir, "win32"), true);
+  assert.equal(install.isStartable(fs, s.dir, "darwin"), false);
+  assert.equal(install.isStartable(fs, s.dir, "linux"), false);
+});
+
+test("a stopped setup resumes: private folders and no program set up again, without an error", async () => {
+  const s = scratch();
+  fs.mkdirSync(path.join(s.dir, "My Resume"), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, "My Resume", "cv.pdf"), "resume");
+  const { o } = opts(s);
+  assert.deepStrictEqual(await install.setUp(o), { ok: true, folder: s.dir });
+  assert.ok(fs.existsSync(path.join(s.dir, "app", "jobs.py")));
+  assert.equal(fs.readFileSync(path.join(s.dir, "My Resume", "cv.pdf"), "utf8"), "resume");
+});
+
+test("code folder: a Mac has it in <appRoot>/bin, Windows in a parent of appRoot", () => {
+  const exists = (...files) => (f) => files.includes(f);
+  const mac = "/Applications/Visual Studio Code.app/Contents/Resources/app";
+  assert.equal(install.codeBinDir({ appRoot: mac, platform: "darwin", exists: exists(`${mac}/bin/code`) }), `${mac}/bin`);
+  assert.equal(install.codeBinDir({ appRoot: mac, platform: "darwin", exists: exists() }), null);
+  assert.equal(install.codeBinDir({ appRoot: undefined, platform: "darwin", exists: exists() }), null);
+  const win = "C:\\Program Files (x86)\\Microsoft VS Code\\resources\\app";
+  const bin = "C:\\Program Files (x86)\\Microsoft VS Code\\bin";
+  assert.equal(install.codeBinDir({ appRoot: win, platform: "win32", exists: exists(`${bin}\\code.cmd`) }), bin);
+  assert.equal(install.codeBinDir({ appRoot: win, platform: "win32", exists: exists() }), null);
+  const base = "C:\\Users\\a\\AppData\\Local\\Programs\\Microsoft VS Code";
+  assert.equal(install.codeBinDir({ appRoot: `${base}\\4b2c1f\\resources\\app`, platform: "win32", exists: exists(`${base}\\bin\\code.cmd`) }), `${base}\\bin`);
+});
+
+test("child PATH: uv's folder first, then VS Code's own code folder", () => {
+  const env = install.childEnv({ env: { PATH: "/bin" }, home: "/h", platform: "darwin", codeBin: "/App/bin" });
+  assert.deepStrictEqual(env.PATH.split(path.delimiter).slice(0, 2), [path.join("/h", ".local", "bin"), "/App/bin"]);
+  assert.ok(env.PATH.includes("/opt/homebrew/bin") && env.PATH.endsWith("/bin"));
+});
+
+// cmd.exe reads `/s /c ""a" "b""`: the outer quotes go, every part stays quoted, so & and ( ) stay text
+test("a .cmd or .bat starts through cmd.exe with one quoted line, verbatim", () => {
+  const code = "C:\\Program Files (x86)\\A & B\\bin\\code.cmd";
+  const plan = install.spawnPlan("win32", { ComSpec: "C:\\Windows\\System32\\cmd.exe" }, code, ["--install-extension", "anthropic.claude-code", "--force"]);
+  assert.equal(plan.command, "C:\\Windows\\System32\\cmd.exe");
+  assert.deepStrictEqual(plan.args.slice(0, 3), ["/d", "/s", "/c"]);
+  assert.equal(plan.args[3], `""${code}" "--install-extension" "anthropic.claude-code" "--force""`);
+  assert.deepStrictEqual(plan.options, { windowsVerbatimArguments: true });
+  const bat = install.spawnPlan("win32", {}, "D:\\jobs (old) & new\\app\\install\\start-windows.bat", []);
+  assert.equal(bat.command, "cmd.exe");
+  assert.equal(bat.args[3], '""D:\\jobs (old) & new\\app\\install\\start-windows.bat""');
+  assert.throws(() => install.spawnPlan("win32", {}, "C:\\x\\a.bat", ["50%"]));
+  assert.throws(() => install.spawnPlan("win32", {}, 'C:\\x\\a"b.bat', []));
+  assert.deepStrictEqual(install.spawnPlan("win32", {}, "C:\\x\\uv.exe", ["sync"]), { command: "C:\\x\\uv.exe", args: ["sync"], options: {} });
+  assert.deepStrictEqual(install.spawnPlan("darwin", {}, "/x/a.sh", []), { command: "/x/a.sh", args: [], options: {} });
+});
+
+test("a real cmd.exe starts a script in a folder with a space, &, and (x86)", { skip: process.platform !== "win32" }, async () => {
+  const { execFile } = require("node:child_process");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jobs (x86) & co "));
+  const script = path.join(dir, "say.cmd");
+  fs.writeFileSync(script, "@echo off\r\necho got %~1\r\n");
+  const plan = install.spawnPlan("win32", process.env, script, ["a b"]);
+  const out = await new Promise((resolve, reject) => execFile(plan.command, plan.args, plan.options, (e, stdout) => (e ? reject(e) : resolve(stdout))));
+  assert.match(out, /got a b/);
+});
+
+test("tar: Windows uses its own tar.exe, a Mac the tar on PATH", () => {
+  assert.equal(install.tarCommand("win32", { SystemRoot: "D:\\Win" }), "D:\\Win\\System32\\tar.exe");
+  assert.equal(install.tarCommand("win32", { SYSTEMROOT: "D:\\Win" }), "D:\\Win\\System32\\tar.exe");
+  assert.equal(install.tarCommand("win32", {}), "C:\\Windows\\System32\\tar.exe");
+  assert.equal(install.tarCommand("darwin", {}), "tar");
+});
+
+test("Mac: the code link goes into ~/.local/bin once, never over what is there", () => {
+  const made = [];
+  const have = new Set();
+  const fake = {
+    lstatSync: (p) => { if (!have.has(p)) throw new Error("ENOENT"); },
+    mkdirSync: () => {},
+    symlinkSync: (target, link) => { made.push([target, link]); have.add(link); },
+  };
+  const ctx = { platform: "darwin", home: "/h", codeBin: "/App/bin", fs: fake };
+  install.linkCode(ctx);
+  install.linkCode(ctx);
+  assert.deepStrictEqual(made, [[path.join("/App/bin", "code"), path.join("/h", ".local", "bin", "code")]]);
+  install.linkCode({ ...ctx, platform: "win32" });
+  install.linkCode({ ...ctx, codeBin: null });
+  assert.equal(made.length, 1);
 });

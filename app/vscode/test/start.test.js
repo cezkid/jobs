@@ -223,11 +223,40 @@ test("running record names this window's version + extension host", () => {
 });
 
 // stranger's folder may carry its own app/jobs.py: program runs only when trusted AND Job Finder's own
-test("mayRunProgram: needs a trusted folder and Job Finder's own folder", () => {
-  assert.equal(start.mayRunProgram({ trusted: true, jobFinder: true }), true);
-  assert.equal(start.mayRunProgram({ trusted: false, jobFinder: true }), false);
-  assert.equal(start.mayRunProgram({ trusted: true, jobFinder: false }), false);
-  assert.equal(start.mayRunProgram({ trusted: undefined, jobFinder: true }), false);
+test("mayRunProgram: needs a trusted folder, Job Finder's own folder and the window's own folder", () => {
+  assert.equal(start.mayRunProgram({ trusted: true, jobFinder: true, own: true }), true);
+  assert.equal(start.mayRunProgram({ trusted: false, jobFinder: true, own: true }), false);
+  assert.equal(start.mayRunProgram({ trusted: true, jobFinder: false, own: true }), false);
+  assert.equal(start.mayRunProgram({ trusted: true, jobFinder: true, own: false }), false);
+  assert.equal(start.mayRunProgram({ trusted: true, jobFinder: true }), false);
+  assert.equal(start.mayRunProgram({ trusted: undefined, jobFinder: true, own: true }), false);
+});
+
+test("refusal line: the untrusted line for the window's own folder, the other-folder line otherwise", () => {
+  assert.equal(start.refusalLine({ trusted: true, jobFinder: true, own: true }), null);
+  assert.equal(start.refusalLine({ trusted: false, jobFinder: true, own: true }), start.UNTRUSTED_LINE);
+  assert.equal(start.refusalLine({ trusted: true, jobFinder: true, own: false }), start.OTHER_FOLDER_LINE);
+  assert.equal(start.refusalLine({ trusted: false, jobFinder: true, own: false }), start.OTHER_FOLDER_LINE);
+});
+
+test("own folder: the first folder of the window by real path, case-blind on Windows and Mac only", () => {
+  const table = { "/link/jobs": "/Users/a/Jobs", "/x/missing": null };
+  const real = (p) => (p in table ? table[p] : p);
+  const realpath = (p) => {
+    const r = real(p);
+    if (r === null) throw new Error("ENOENT");
+    return r;
+  };
+  const own = (root, first, platform) => start.isOwnFolder({ root, first, platform, realpath });
+  assert.equal(own("/Users/a/Jobs", "/Users/a/Jobs", "darwin"), true);
+  assert.equal(own("/Users/a/Jobs/", "/Users/a/Jobs", "darwin"), true);
+  assert.equal(own("/link/jobs", "/Users/a/jobs", "darwin"), true);
+  assert.equal(own("/Users/a/jobs", "/Users/a/Jobs", "linux"), false);
+  assert.equal(own("C:\\Users\\a\\JOBS", "C:\\Users\\a\\jobs", "win32"), true);
+  assert.equal(own("/Users/b/Jobs", "/Users/a/Jobs", "darwin"), false);
+  assert.equal(own("/x/missing", "/x/missing", "darwin"), false);
+  assert.equal(own("/Users/a/Jobs", null, "darwin"), false);
+  assert.equal(own(null, "/Users/a/Jobs", "darwin"), false);
 });
 
 // VS Code updated the extension w/o the Desktop icon: the folder's program is behind when its digest differs
@@ -241,21 +270,52 @@ test("programBehind: a differing digest updates; .git or no carried digest never
 
 // the notice is a question, so it never comes in a folder VS Code does not trust, in a Job Finder
 // folder, where setup already ran, or twice
-test("setup notice: once, trusted, outside a Job Finder folder, no Job Finder folder yet", () => {
-  const base = { trusted: true, inFolder: false, defaultIsJobFinder: false, asked: false };
+test("setup notice: once, supported, trusted, outside a Job Finder folder, no startable program yet", () => {
+  const base = { supported: true, trusted: true, inFolder: false, defaultStartable: false, asked: false };
   assert.equal(start.showSetupNotice(base), true);
+  assert.equal(start.showSetupNotice({ ...base, supported: false }), false);
   assert.equal(start.showSetupNotice({ ...base, trusted: false }), false);
   assert.equal(start.showSetupNotice({ ...base, trusted: undefined }), false);
   assert.equal(start.showSetupNotice({ ...base, inFolder: true }), false);
-  assert.equal(start.showSetupNotice({ ...base, defaultIsJobFinder: true }), false);
+  assert.equal(start.showSetupNotice({ ...base, defaultStartable: true }), false);
   assert.equal(start.showSetupNotice({ ...base, asked: true }), false);
 });
 
-test("setup command: an untrusted window holds, a Job Finder folder opens, else setup", () => {
-  assert.equal(start.setupAction({ trusted: false, defaultIsJobFinder: false }), "hold");
-  assert.equal(start.setupAction({ trusted: false, defaultIsJobFinder: true }), "hold");
-  assert.equal(start.setupAction({ trusted: true, defaultIsJobFinder: true }), "open");
-  assert.equal(start.setupAction({ trusted: true, defaultIsJobFinder: false }), "setup");
+test("setup command: unsupported and untrusted windows say a line, a startable folder opens, else setup", () => {
+  const act = (supported, trusted, defaultStartable) => start.setupAction({ supported, trusted, defaultStartable });
+  assert.equal(act(false, true, false), "unsupported");
+  assert.equal(act(false, false, true), "unsupported");
+  assert.equal(act(true, false, false), "hold");
+  assert.equal(act(true, false, true), "hold");
+  assert.equal(act(true, true, true), "open");
+  assert.equal(act(true, true, false), "setup");
+});
+
+test("setup is for Windows and Mac on the user's own computer, never a remote window", () => {
+  assert.equal(start.setupSupported({ platform: "win32", remoteName: undefined }), true);
+  assert.equal(start.setupSupported({ platform: "darwin", remoteName: undefined }), true);
+  assert.equal(start.setupSupported({ platform: "linux", remoteName: undefined }), false);
+  assert.equal(start.setupSupported({ platform: "win32", remoteName: "ssh-remote" }), false);
+});
+
+test("the questions before open and before setup name the folder path in full", () => {
+  const dir = "C:\\Program Files (x86)\\A & B\\jobs";
+  assert.ok(start.openNotice(dir).includes(dir));
+  assert.ok(start.repairNotice(dir).includes(dir));
+  assert.ok(start.setupPicks(dir).placeHolder.includes(dir));
+});
+
+test("uv's own folder is put on PATH only when uv is not on it yet and sits in ~/.local/bin", () => {
+  const home = "/Users/a";
+  const have = (...files) => (f) => files.includes(f);
+  const add = (envPath, exists) => start.uvFolderToAdd({ platform: "darwin", home, envPath, exists });
+  assert.equal(add("/usr/bin:/bin", have("/Users/a/.local/bin/uv")), "/Users/a/.local/bin");
+  assert.equal(add("/usr/bin:/Users/a/.local/bin", have("/Users/a/.local/bin/uv")), null);
+  assert.equal(add("/usr/bin:/opt/homebrew/bin", have("/opt/homebrew/bin/uv", "/Users/a/.local/bin/uv")), null);
+  assert.equal(add("/usr/bin", have()), null);
+  const win = (envPath, exists) => start.uvFolderToAdd({ platform: "win32", home: "C:\\Users\\a", envPath, exists });
+  assert.equal(win("C:\\Windows", have("C:\\Users\\a\\.local\\bin\\uv.exe")), "C:\\Users\\a\\.local\\bin");
+  assert.equal(win("C:\\Windows;C:\\USERS\\A\\.local\\bin\\", have("C:\\Users\\a\\.local\\bin\\uv.exe")), null);
 });
 
 test("setup pick list: three AIs, the terms line on top, a sign-in line for each", () => {
@@ -276,7 +336,7 @@ test("setup pick list: three AIs, the terms line on top, a sign-in line for each
 
 test("setup texts are plain words", () => {
   const jargon = /\b(config|yml|json|slug|params|facet|pytest|repo|commit|branch|PR|API|schema|trust|workspace|extension)\b/i;
-  for (const line of [start.SETUP_NOTICE, start.OPEN_NOTICE, start.SETUP_UNTRUSTED_LINE, start.SETUP_TITLE, start.OPEN_TITLE, ...start.SETUP_AIS.map((a) => a.signIn)]) {
+  for (const line of [start.SETUP_NOTICE, start.openNotice("/x"), start.repairNotice("/x"), start.OTHER_FOLDER_LINE, start.SETUP_UNSUPPORTED_LINE, start.SETUP_UNTRUSTED_LINE, start.SETUP_TITLE, start.OPEN_TITLE, ...start.SETUP_AIS.map((a) => a.signIn)]) {
     assert.ok(!jargon.test(line), line);
   }
 });
