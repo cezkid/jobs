@@ -178,3 +178,5 @@ def test_doctor_updates_held_back(tmp_path):
     (tmp_path / "update-skipped").write_text("app/today.js\n", encoding="utf-8")
     r = doctor.updates(env(tmp_path))
     assert not r.ok and r.detail == "app/today.js" and "app/" not in r.say
+    (tmp_path / "update-skipped").write_text("digest: abc\napp/today.js\n", encoding="utf-8")
+    assert doctor.updates(env(tmp_path)).detail == "app/today.js"

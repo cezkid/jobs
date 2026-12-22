@@ -104,11 +104,12 @@ def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path
     # another one can lose program folders.
     extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
     write(tmp_path / "app" / "jobs.py", "old")
-    write(tmp_path / update.SWAP_LOCK, "")
     monkeypatch.setattr(update, "SWAP_LOCK_WAIT_S", 0)
-    assert update.update(tmp_path) == update.BUSY
-    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
-    (tmp_path / update.SWAP_LOCK).unlink()
+    with update.locks.held(tmp_path / update.SWAP_LOCK, "busy"):
+        assert update.update(tmp_path) == update.BUSY
+        assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    # a lock file that a killed update left holds nothing: the next update goes ahead at once
+    write(tmp_path / update.SWAP_LOCK, "")
     assert update.update(tmp_path) == update.UP_TO_DATE
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
     assert not (tmp_path / update.SWAP_LOCK).exists()
@@ -140,7 +141,9 @@ def test_update_skips_when_it_would_wipe_an_edit_made_here(tmp_path, monkeypatch
     assert said.startswith("Update skipped: 1 program file changed on this computer would be replaced (app/today.js).")
     assert (tmp_path / "app" / "today.js").read_text(encoding="utf-8") == "edited here"
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "v1"
-    assert (tmp_path / update.SKIPPED).read_text(encoding="utf-8") == "app/today.js\n"
+    held_back = update.vscode_ext.program_digest(update.shipped(tmp_path.with_name(tmp_path.name + "-ext") / "program"))
+    assert (tmp_path / update.SKIPPED).read_text(encoding="utf-8").splitlines() == [f"digest: {held_back}", "app/today.js"]
+    assert update.kept_files(tmp_path / update.SKIPPED) == ["app/today.js"]
     # the edit merged upstream => the new copy carries it as it is here: update goes ahead
     extension(tmp_path, monkeypatch, {"app/jobs.py": "v3", "app/today.js": "edited here", "README.md": "v3"})
     assert update.update(tmp_path) == update.UP_TO_DATE

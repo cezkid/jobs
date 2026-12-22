@@ -52,7 +52,8 @@ Marketplace with trusted publishing (OIDC, no stored token). CI gives the versio
 `<major>.<minor>` from `app/vscode/package.json`, then `.` and the run number. That file holds
 `<major>.<minor>.0`. Raise the minor there only to start a new line of versions. A publish of an
 already published version ends green. Run the workflow by hand from the Actions tab
-(`workflow_dispatch`, branch `main`) to retry. Only `main` of `cezkid/jobs` publishes, in the
-environment `marketplace`, after the release-path tests pass. `vsce` comes from the lockfile in
+(`workflow_dispatch`, branch `main`) to retry. Only `main` of `cezkid/jobs` publishes. The job
+`build` runs the release-path tests and builds the vsix with no publish right. The job `publish`
+(environment `marketplace`) runs no repo code: it publishes that vsix. `vsce` comes from the lockfile in
 `.github/publish/` (`npm ci --ignore-scripts`): to change its version, edit `package.json` there and
 run `npm install --package-lock-only --ignore-scripts` in that folder.

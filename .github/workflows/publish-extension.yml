@@ -7,7 +7,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
@@ -15,17 +14,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    # A fork, or a manual run from another branch, publishes nothing.
+  build:
+    # A fork, or a manual run from another branch, builds and publishes nothing.
     if: github.repository == 'cezkid/jobs' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: marketplace
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the bridge test reads an old release commit
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -35,7 +35,9 @@ jobs:
         id: version
         env:
           RUN_NUMBER: ${{ github.run_number }}
-        run: echo "version=$(node -p "require('./app/vscode/package.json').version.split('.').slice(0, 2).join('.')").$RUN_NUMBER" >> "$GITHUB_OUTPUT"
+        run: |
+          base="$(node -p "require('./app/vscode/package.json').version.split('.').slice(0, 2).join('.')")"
+          echo "version=$base.$RUN_NUMBER" >> "$GITHUB_OUTPUT"
       - name: Build the vsix
         id: build
         env:
@@ -43,11 +45,39 @@ jobs:
         run: |
           vsix="$(uv run app/vscode_ext.py --version "$VERSION")"
           test -f "$vsix"
-          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/vsix"
+          cp "$vsix" "$RUNNER_TEMP/vsix/extension.vsix"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: ${{ runner.temp }}/vsix/extension.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    # The publish right is live only here: this job runs no repo code, only vsce from the lockfile.
+    needs: build
+    if: github.repository == 'cezkid/jobs' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: marketplace
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/publish
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
+          path: ${{ runner.temp }}/vsix
       - name: Install vsce from the lockfile
         working-directory: .github/publish
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Publish with trusted publishing
-        env:
-          VSIX: ${{ steps.build.outputs.vsix }}
-        run: .github/publish/node_modules/.bin/vsce publish --oidc --skip-duplicate --packagePath "$VSIX"
+        run: .github/publish/node_modules/.bin/vsce publish --oidc --skip-duplicate --packagePath "$RUNNER_TEMP/vsix/extension.vsix"

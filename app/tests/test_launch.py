@@ -1846,34 +1846,45 @@ def test_window_start_and_job_check_give_a_windowless_chrome_its_watcher(monkeyp
 
 
 class FakeUninstall:
-    """A `code` that records each call and answers per profile: a call removes from one profile only."""
+    """Stands in for `code --uninstall-extension`: a call that works takes the name out of its
+    profile's extension list, as VS Code does; a call given an Exception raises it."""
 
-    def __init__(self, monkeypatch, answers):
-        self.calls, self.answers = [], answers
-        monkeypatch.setattr(launch.shutil, "which", lambda name: "code-exe")
-        monkeypatch.setattr(launch.subprocess, "run", self.run)
+    def __init__(self, monkeypatch, paths, fails=()):
+        self.calls, self.paths, self.fails = [], paths, dict(fails)
+        monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
+        monkeypatch.setattr(launch.subprocess, "run", self)
 
-    def run(self, command, **kw):
+    def __call__(self, command, **kw):
         self.calls.append((command, kw))
-        profile = command[command.index("--profile") + 1] if "--profile" in command else None
-        answer = self.answers[profile]
+        own = "--profile" in command
+        answer = self.fails.get(own)
         if isinstance(answer, Exception):
             raise answer
-        code_, text = answer
-        return type("R", (), {"returncode": code_, "stdout": text, "stderr": ""})
+        if answer is None:
+            listing(self.paths, own).write_text("[]", encoding="utf-8")
+        return type("R", (), {"returncode": answer or 0})
 
 
-def uninstall_setup(tmp_path, monkeypatch, with_profile=True):
+def listing(paths, own):
+    return paths.data / "User" / "profiles" / "cez-job-finder" / "extensions.json" if own else paths.extensions / "extensions.json"
+
+
+def uninstall_setup(tmp_path, monkeypatch, with_profile=True, listed=(True, False)):
+    """`listed`: which extension lists name the window extension (True = Job Finder's profile, False = the default one)."""
     paths = profile_paths(tmp_path, monkeypatch)
     if with_profile:
         write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
+    name = vscode_ext.extension_id()
+    for own in (True, False) if with_profile else (False,):
+        entries = [{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}] if own in listed else []
+        listing(paths, own).parent.mkdir(parents=True, exist_ok=True)
+        listing(paths, own).write_text(json.dumps(entries), encoding="utf-8")
     return paths
 
 
 def test_uninstall_window_extension_calls_both_profiles_and_says_removed(tmp_path, monkeypatch):
     # a call w/o --profile reaches the default profile only, one with it Job Finder's only (app-window.md #y)
-    uninstall_setup(tmp_path, monkeypatch)
-    fake = FakeUninstall(monkeypatch, {cfg.NAME: (0, "removed"), None: (0, "removed")})
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch))
     assert launch.uninstall_window_extension() == (True, f"removed: the {cfg.NAME} add-on from VS Code")
     extension = vscode_ext.extension_id()
     first, second = (c for c, _ in fake.calls)
@@ -1883,39 +1894,51 @@ def test_uninstall_window_extension_calls_both_profiles_and_says_removed(tmp_pat
     assert all(kw["timeout"] == launch.UNINSTALL_TIMEOUT for _, kw in fake.calls)
 
 
-def test_uninstall_window_extension_without_a_made_profile_calls_the_default_only(tmp_path, monkeypatch):
-    uninstall_setup(tmp_path, monkeypatch, with_profile=False)
-    fake = FakeUninstall(monkeypatch, {None: (0, "removed")})
+def test_uninstall_window_extension_holds_no_pipe_so_the_time_limit_holds(tmp_path, monkeypatch):
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch))
+    launch.uninstall_window_extension()
+    for _, kw in fake.calls:
+        assert kw["stdout"] == kw["stderr"] == subprocess.DEVNULL
+        assert not kw.get("capture_output") and not kw.get("text")
+
+
+def test_uninstall_window_extension_calls_only_a_profile_that_lists_it(tmp_path, monkeypatch):
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch, listed=(False,)))
     assert launch.uninstall_window_extension()[0] is True
     assert len(fake.calls) == 1 and "--profile" not in fake.calls[0][0]
 
 
-def test_uninstall_window_extension_absent_is_nothing_to_remove(tmp_path, monkeypatch):
-    uninstall_setup(tmp_path, monkeypatch)
-    gone = (1, f"Extension '{vscode_ext.extension_id()}' is not installed.")
-    FakeUninstall(monkeypatch, {cfg.NAME: gone, None: gone})
+def test_uninstall_window_extension_without_a_made_profile_calls_the_default_only(tmp_path, monkeypatch):
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch, with_profile=False))
+    assert launch.uninstall_window_extension()[0] is True
+    assert len(fake.calls) == 1 and "--profile" not in fake.calls[0][0]
+
+
+def test_uninstall_window_extension_absent_is_nothing_to_remove_and_runs_nothing(tmp_path, monkeypatch):
+    fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch, listed=()))
     assert launch.uninstall_window_extension() == (True, f"nothing to remove: the {cfg.NAME} add-on is not in VS Code")
+    assert fake.calls == []
 
 
-@pytest.mark.parametrize("answer", [(1, "boom"), subprocess.TimeoutExpired("code", 1), OSError("no")])
+@pytest.mark.parametrize("answer", [1, subprocess.TimeoutExpired("code", 1), OSError("no")])
 def test_uninstall_window_extension_never_claims_a_removal_that_failed(tmp_path, monkeypatch, answer):
-    uninstall_setup(tmp_path, monkeypatch)
-    FakeUninstall(monkeypatch, {cfg.NAME: answer, None: (0, "removed")})
+    # the result comes from the lists after the calls, not from an exit code or from words VS Code prints
+    FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch), fails={True: answer})
     ok, line = launch.uninstall_window_extension()
     assert ok is False and line.startswith("not sure the CEZ Job Finder add-on is removed")
 
 
-def test_uninstall_window_extension_without_vscode_says_so_and_runs_nothing(tmp_path, monkeypatch):
+def test_uninstall_window_extension_listed_but_no_code_command_never_says_removed(tmp_path, monkeypatch):
     uninstall_setup(tmp_path, monkeypatch)
     monkeypatch.setattr(launch.shutil, "which", lambda name: None)
     monkeypatch.setattr(launch.subprocess, "run", lambda *a, **k: 1 / 0)
     ok, line = launch.uninstall_window_extension()
-    assert ok is True and line.startswith("nothing to remove: VS Code is not on this computer")
+    assert ok is False and "Extensions list" in line
 
 
 def test_uninstall_window_extension_scratch_run_touches_only_the_scratch_folders(tmp_path, monkeypatch):
     paths = uninstall_setup(tmp_path, monkeypatch)
-    fake = FakeUninstall(monkeypatch, {cfg.NAME: (0, ""), None: (0, "")})
+    fake = FakeUninstall(monkeypatch, paths)
     launch.uninstall_window_extension()
     for command, _ in fake.calls:
         assert command[1:7] == ["--user-data-dir", str(paths.data), "--extensions-dir", str(paths.extensions),

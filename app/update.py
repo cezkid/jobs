@@ -28,6 +28,8 @@ KEPT = ("Update skipped: {n} program {files} changed on this computer would be r
 RECORD = Path(".data") / "program-files.json"
 # skipped => its files, one per line, for `jobs.py doctor` (the start script's own line goes unseen); gone once updated
 SKIPPED = Path(".data") / "update-skipped"
+# first line of SKIPPED: the program the update held back; the window tries that one no more (start.js)
+SKIPPED_DIGEST = "digest: "
 # digest of the file set as last swapped in: the window extension compares it with the one it carries
 DIGEST = Path(".data") / "program-digest"
 # The start script and an open window can both update. One swap runs at a time.
@@ -64,8 +66,14 @@ def local_edits(root: Path, new: dict[str, str]) -> list[str]:
 
 
 class Kept(Exception):
-    def __init__(self, files: list[str]):
-        self.files = files
+    def __init__(self, files: list[str], digest: str):
+        self.files, self.digest = files, digest
+
+
+def kept_files(skipped: Path) -> list[str]:
+    """The files SKIPPED names; OSError when no update is held back."""
+    lines = skipped.read_text(encoding="utf-8").splitlines()
+    return [line for line in lines if line and not line.startswith(SKIPPED_DIGEST)]
 
 
 def swap_in(program: Path, root: Path) -> bool:
@@ -80,7 +88,7 @@ def swap_in(program: Path, root: Path) -> bool:
         pass
     edits = local_edits(root, files)
     if edits:
-        raise Kept(edits)
+        raise Kept(edits, digest_text)
     # staged copy => the swap renames entries of it, the installed extension stays whole
     staging = root / ".data"
     staging.mkdir(exist_ok=True)
@@ -124,14 +132,15 @@ def update(root: Path) -> str:
         pulled = subprocess.run(["git", "-C", str(root), "pull", "--ff-only", "-q"], check=False)
         return UP_TO_DATE if pulled.returncode == 0 else OFFLINE
     fetched = launch.install_newest_window_extension()
-    folder = launch.installed().get(vscode_ext.extension_id().lower())
     try:
         with locks.held(root / SWAP_LOCK, BUSY, SWAP_LOCK_WAIT_S):
+            # read under the lock: another start's install can move the extension to a new folder
+            folder = launch.installed().get(vscode_ext.extension_id().lower())
             swapped = folder is not None and (folder / "program").is_dir() and swap_in(folder / "program", root)
     except SystemExit:
         return BUSY
     except Kept as kept:
-        (root / SKIPPED).write_text("\n".join(kept.files) + "\n", encoding="utf-8")
+        (root / SKIPPED).write_text("\n".join([SKIPPED_DIGEST + kept.digest, *kept.files]) + "\n", encoding="utf-8")
         n = len(kept.files)
         return KEPT.format(n=n, files="file" if n == 1 else "files", first=", ".join(kept.files[:3]) + (" ..." if n > 3 else ""))
     except OSError:

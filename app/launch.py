@@ -984,35 +984,39 @@ def install_newest_window_extension() -> bool:
 
 # one uninstall call took 0.3 s (app/docs/app-window.md #y); past this VS Code never answered
 UNINSTALL_TIMEOUT = 30
-UNINSTALL_ABSENT = "is not installed"
+
+
+def window_extension_holders() -> list[list[str]]:
+    """The `code` profile flags of each profile whose extension list names the window extension:
+    Job Finder's profile, the default one. An uninstall call takes the name out of its list (#y)."""
+    import vscode_ext
+    paths, name = vscode_paths(), vscode_ext.extension_id().lower()
+    location = profile_location(paths)
+    lists = [(["--profile", cfg.NAME], paths.data / "User" / "profiles" / location / "extensions.json")] if location else []
+    lists.append(([], paths.extensions / "extensions.json"))
+    return [flags for flags, listing in lists if listing.exists() and name in installed(paths.extensions, listing)]
 
 
 def uninstall_window_extension() -> tuple[bool, str]:
-    """The window extension out of Job Finder's profile and out of the default profile, one call each:
-    a call removes it from one profile only. (ok, plain line); never raises. Scratch run: scratch dirs only."""
+    """The window extension out of each profile that lists it, one call each: a call removes it from
+    one profile only. (ok, plain line) from the lists after the calls; never raises. Scratch run: scratch dirs only."""
     import vscode_ext
+    holders = window_extension_holders()
+    if not holders:
+        return True, f"nothing to remove: the {cfg.NAME} add-on is not in VS Code"
     exe = shutil.which("code")
-    if not exe:
-        return True, f"nothing to remove: VS Code is not on this computer, so the {cfg.NAME} add-on is not either"
-    profiles = [["--profile", cfg.NAME]] if profile_location() else []
-    removed = failed = False
-    for profile in [*profiles, []]:
+    for profile in holders if exe else []:
         command = [exe, *scratch_args(), *profile, "--uninstall-extension", vscode_ext.extension_id()]
         try:
-            result = subprocess.run(command, check=False, capture_output=True, text=True, timeout=UNINSTALL_TIMEOUT,
-                                    creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+            # no pipes: one stays open in the process that code.cmd starts, and the time limit waits for it
+            subprocess.run(command, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=UNINSTALL_TIMEOUT,
+                           creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
         except (OSError, subprocess.SubprocessError):
-            failed = True
             continue
-        if result.returncode == 0:
-            removed = True
-        elif UNINSTALL_ABSENT not in result.stdout + result.stderr:
-            failed = True
-    if failed:
-        return False, f"not sure the {cfg.NAME} add-on is removed from VS Code - close VS Code, then run this again"
-    if removed:
-        return True, f"removed: the {cfg.NAME} add-on from VS Code"
-    return True, f"nothing to remove: the {cfg.NAME} add-on is not in VS Code"
+    if window_extension_holders():
+        return False, (f"not sure the {cfg.NAME} add-on is removed from VS Code - close VS Code, then run this again, "
+                       "or remove it in VS Code's Extensions list")
+    return True, f"removed: the {cfg.NAME} add-on from VS Code"
 
 
 def missing_extensions(choice: str | None) -> list[tuple[str, str]]:

@@ -152,9 +152,10 @@ def window_extension(env: Env) -> Result:
 
 def updates(env: Env) -> Result:
     """app/update.py skips an update that would wipe program files edited on this computer."""
+    import update
     name = "Program updates"
     try:
-        files = [f for f in (env.data / "update-skipped").read_text(encoding="utf-8").splitlines() if f]
+        files = update.kept_files(env.data / update.SKIPPED.name)
     except OSError:
         return Result(name, True, "Nothing held back.")
     return Result(name, False, "Updates are paused: program files were changed on this computer and an update would replace them.",
