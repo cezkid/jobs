@@ -145,7 +145,6 @@ def test_extension_logic_node_tests_pass():
     run = subprocess.run(["node", "--test", *map(str, sorted((vscode_ext.SOURCE / "test").glob("*.test.js")))],
                          capture_output=True, text=True, timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
-    print(next(line for line in run.stdout.splitlines() if line.startswith("ℹ pass")))
 
 
 def test_extension_has_no_link_handler():
