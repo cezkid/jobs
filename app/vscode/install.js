@@ -53,6 +53,47 @@ const FAIL = {
 
 class SetupError extends Error {}
 
+const REDIRECT_CODES = [301, 302, 303, 307, 308];
+const MAX_REDIRECTS = 5;
+
+// https only, also across redirects; one time limit for the whole download. `get` = https.get
+function fetchBytes(get, url, { timeout }) {
+  return new Promise((resolve, reject) => {
+    let current = null;
+    let finished = false;
+    const done = (fn, value) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    const timer = setTimeout(() => {
+      if (current) current.destroy();
+      done(reject, new Error("download timed out"));
+    }, timeout);
+    const visit = (target, left) => {
+      if (!target.startsWith("https://")) return done(reject, new Error("download is not https"));
+      current = get(target, (res) => {
+        if (REDIRECT_CODES.includes(res.statusCode) && res.headers.location) {
+          res.resume();
+          if (!left) return done(reject, new Error("too many redirects"));
+          return visit(new URL(res.headers.location, target).href, left - 1);
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return done(reject, new Error(`download answered ${res.statusCode}`));
+        }
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => done(resolve, Buffer.concat(chunks)));
+        res.on("error", (e) => done(reject, e));
+      });
+      current.on("error", (e) => done(reject, e));
+    };
+    visit(url, MAX_REDIRECTS);
+  });
+}
+
 function aiWord(text) {
   const word = String(text || "").trim().toLowerCase();
   const byNumber = { 1: "claude", 2: "chatgpt", 3: "copilot" };
@@ -281,5 +322,5 @@ async function setUp(opts) {
 
 module.exports = {
   UV_VERSION, UV_ASSETS, UV_URL, STEP_NAMES: STEPS.map(([name]) => name), PRIVATE, FAIL, SAY,
-  aiWord, jobsFolder, checkFolder, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
+  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, checkFolder, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
 };

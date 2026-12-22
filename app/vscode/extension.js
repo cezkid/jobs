@@ -7,6 +7,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
+const https = require("https");
+const install = require("./install");
 const start = require("./start");
 const today = require("./today");
 const jobs = require("./jobs");
@@ -56,6 +58,7 @@ function activate(context) {
   const first = (vscode.workspace.workspaceFolders || [])[0];
   const inFolder = !!first && first.uri.scheme === "file" && start.isJobFinder((rel) => fs.existsSync(path.join(first.uri.fsPath, rel)));
   vscode.commands.executeCommand("setContext", "cezJobFinder.inFolder", inFolder);
+  offerSetup(context, inFolder);
   if (!inFolder) return;
   jobsTree = showJobs(context);
   startProgramWork(context);
@@ -84,6 +87,80 @@ function activate(context) {
     }));
   }
   probe(context, out, opened, warmed);
+}
+
+// every limit under the 300 s ceiling; install.js asks for more per step, so the lower one wins
+const SETUP_EXEC_LIMIT_MS = 280 * 1000;
+const SETUP_DOWNLOAD_LIMIT_MS = 120 * 1000;
+
+let settingUp = false;
+
+function defaultFolderIsJobFinder() {
+  return install.isJobFinderFolder(fs, install.jobsFolder({ env: process.env, home: os.homedir() }));
+}
+
+// the command always exists; the notice shows once, outside a Job Finder folder, in a trusted window
+function offerSetup(context, inFolder) {
+  context.subscriptions.push(vscode.commands.registerCommand(start.SETUP_COMMAND, () => runSetupCommand(context)));
+  const show = start.showSetupNotice({ trusted: vscode.workspace.isTrusted, inFolder,
+    defaultIsJobFinder: defaultFolderIsJobFinder(), asked: context.globalState.get(start.SETUP_ASKED) === true });
+  if (!show) return;
+  context.globalState.update(start.SETUP_ASKED, true);
+  vscode.window.showInformationMessage(start.SETUP_NOTICE, start.SETUP_BUTTON, start.SETUP_LATER)
+    .then((pick) => { if (pick === start.SETUP_BUTTON) runSetupCommand(context); }, () => {});
+}
+
+// runs only from a click (the command or the notice button), never from activation itself
+function setupExec(command, args, { cwd, env, timeout }) {
+  return new Promise((resolve) => {
+    const limit = Math.min(timeout || SETUP_EXEC_LIMIT_MS, SETUP_EXEC_LIMIT_MS);
+    childProcess.execFile(command, args, { cwd, env, timeout: limit, windowsHide: true }, (err) => {
+      resolve({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0 });
+    });
+  });
+}
+
+async function runSetupCommand(context) {
+  const ready = defaultFolderIsJobFinder();
+  const action = start.setupAction({ trusted: vscode.workspace.isTrusted, defaultIsJobFinder: ready });
+  if (action === "hold") {
+    vscode.window.showInformationMessage(start.SETUP_UNTRUSTED_LINE);
+    return;
+  }
+  if (settingUp) return;
+  settingUp = true;
+  try {
+    const env = process.env;
+    const home = os.homedir();
+    if (action === "open") {
+      const pick = await vscode.window.showInformationMessage(start.OPEN_NOTICE, start.OPEN_BUTTON);
+      if (pick !== start.OPEN_BUTTON) return;
+      const dir = install.jobsFolder({ env, home });
+      const platform = process.platform;
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: start.OPEN_TITLE }, async () => {
+        try {
+          await install.start({ platform, dir, exec: setupExec, childEnv: install.childEnv({ env, home, platform }) });
+        } catch {
+          vscode.window.showErrorMessage(install.FAIL.start);
+        }
+      });
+      return;
+    }
+    const picks = start.setupPicks();
+    const pick = await vscode.window.showQuickPick(picks.items, { title: picks.title, placeHolder: picks.placeHolder, ignoreFocusOut: true });
+    if (!pick) return;
+    const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: start.SETUP_TITLE }, (progress) =>
+      install.setUp({
+        ai: pick.ai, env, home, fs, exec: setupExec,
+        programDir: path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER),
+        download: (url, { timeout }) => install.fetchBytes(https.get, url, { timeout: Math.min(timeout || SETUP_DOWNLOAD_LIMIT_MS, SETUP_DOWNLOAD_LIMIT_MS) }),
+        say: (line) => progress.report({ message: line }),
+      }));
+    if (result.ok) vscode.window.showInformationMessage(start.signInLine(pick.ai));
+    else vscode.window.showErrorMessage(result.line);
+  } finally {
+    settingUp = false;
+  }
 }
 
 // Job Finder folder's path when its program may run (trusted + Job Finder's own folder), else null

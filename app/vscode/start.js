@@ -169,6 +169,50 @@ function answerFor(file, answer) {
   return { temp: `${done}.tmp`, done, text: JSON.stringify(answer) };
 }
 
+// Setup from the extension (app/vscode/install.js runs the steps). A click starts it: nothing here
+// starts a program by itself. The notice shows once per computer (globalState SETUP_ASKED).
+const SETUP_COMMAND = "cezJobFinder.setup";
+const SETUP_ASKED = "cez-job-finder.setup-asked";
+const SETUP_NOTICE = "Set up CEZ Job Finder on this computer?";
+const SETUP_BUTTON = "Set up";
+const SETUP_LATER = "Not now";
+const OPEN_BUTTON = "Open CEZ Job Finder";
+const OPEN_NOTICE = "CEZ Job Finder is already set up on this computer.";
+const SETUP_TITLE = "Setting up CEZ Job Finder";
+const OPEN_TITLE = "Opening CEZ Job Finder";
+const SETUP_UNTRUSTED_LINE = "This window is not allowed to run programs, so CEZ Job Finder cannot be set up here. Open a new window (File > New Window), then run CEZ Job Finder: Set up there.";
+const PROGRAM_FOLDER = "program";
+const SETUP_TERMS = "Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html";
+const SETUP_AI_PROMPT = "Which AI do you use?";
+const SETUP_AIS = [
+  { ai: "claude", label: "Claude (Pro or Max)", signIn: "In the chat on the right, click Sign in and use your Claude Pro or Max account." },
+  { ai: "chatgpt", label: "ChatGPT (Plus or Pro)", signIn: "In the chat on the right, click Sign in and use your ChatGPT Plus or Pro account." },
+  { ai: "copilot", label: "GitHub Copilot Pro ($10 a month)", signIn: "In the chat on the right, click Sign in, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account." },
+];
+
+// the one-time notice: a window VS Code trusts (an empty one counts), outside a Job Finder folder,
+// on a computer whose default folder is no Job Finder folder, never shown before
+function showSetupNotice({ trusted, inFolder, defaultIsJobFinder, asked }) {
+  return trusted === true && !inFolder && !defaultIsJobFinder && !asked;
+}
+
+// what the command does: hold (folder not trusted: one line, nothing runs), open (the default
+// folder is a Job Finder folder already: its start script) or setup
+function setupAction({ trusted, defaultIsJobFinder }) {
+  if (trusted !== true) return "hold";
+  return defaultIsJobFinder ? "open" : "setup";
+}
+
+// the AI pick list: the terms line as its title, one item per AI
+function setupPicks() {
+  return { title: SETUP_TERMS, placeHolder: SETUP_AI_PROMPT, items: SETUP_AIS.map(({ ai, label }) => ({ label, ai })) };
+}
+
+function signInLine(ai) {
+  const found = SETUP_AIS.find((a) => a.ai === ai);
+  return found ? found.signIn : null;
+}
+
 // Desktop icon + Dock carry a short PATH => uv's install spots first, PATH last
 function uvCandidates({ platform, home, userProfile, envPath }) {
   const win = platform === "win32";
@@ -225,4 +269,6 @@ module.exports = {
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,
   warmUpPlan,
+  SETUP_COMMAND, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, OPEN_BUTTON, OPEN_NOTICE, SETUP_TITLE, OPEN_TITLE, SETUP_UNTRUSTED_LINE,
+  PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks, signInLine,
 };

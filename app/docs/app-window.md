@@ -38,7 +38,7 @@ no window, Code never running there (no `code.lock`). Raw outputs + scripts:
 | 7 | Launcher makes it (`launch.ensure_profile`) | scratch `jobs.py launch`, cold, then again w/ that VS Code running | Cold: profile `cez-job-finder` (name `CEZ Job Finder`, icon briefcase) + folder key -> it; kept after VS Code ran + rewrote the file. `<data>/code.lock` = main pid while running => skip. Folder opened in a running VS Code before the profile => VS Code itself adds the key -> `__default__profile__`; next cold start swaps it. Extension checks read the profile's `extensions.json` once it exists (shared dir holds every profile's). |
 | 8 | Migration (`launch.migrate_profile`) | scratch default `state.vscdb` seeded w/ `chat.currentLanguageModel.panel` + `sync.enable: true`, default settings `window.zoomLevel: 1`; cold `jobs.py launch`, VS Code run, then quit | Profile's `state.vscdb` holds the key; profile settings get the zoom; `.data/profile-migrated` = `model: copied` (once; `not copied` => setup skill re-says the pick-Sonnet line, Copilot). |
 | 9 | Version pin + gallery install over a local vsix (Windows) | VS Code 1.151.1 win32-x64, Windows 11 10.0.26300, 2026-12-21, scratch dir `C:/jfv`, profile `CEZ Job Finder`, CLI only. Public extensions `redhat.vscode-yaml`, `tomoki1207.pdf`. Script [measure/6-gallery-pin.sh](app-window/measure/6-gallery-pin.sh), output [probes/6-gallery-pin.txt](app-window/probes/6-gallery-pin.txt) | (1) `--install-extension redhat.vscode-yaml@1.14.0` installs 1.14.0 with `pinned: true`, `source: gallery` (2.8 s). Later `--install-extension redhat.vscode-yaml` w/o `--force` changes nothing: "already installed. Use '--force' to update", exit 0. (2) Local vsix w/ id `tomoki1207.pdf` 0.0.1: `pinned: true`, `source: vsix`, no uuid. After `isMachineScoped: true` set by hand, `--install-extension tomoki1207.pdf --force` updates it to 1.2.2 from the Marketplace (1.8 s): entry holds `version: 1.2.2`, `pinned: true` (kept from the vsix), `source: gallery`, `isMachineScoped: true` (kept), plus uuid and `isApplicationScoped`. Old folder `tomoki1207.pdf-0.0.1` stays in the extensions dir. => the pin does not stop a `--force` install of the newest; a Marketplace build over our vsix keeps the machine scope. (3) `--install-extension <id> --force`, newest already installed: 0.7 s each (3 runs); w/o `--force` 0.5 s (2 runs). |
-| 10 | What runs after an install into an open window (Windows) | VS Code 1.151.1 win32-x64, Windows 11 10.0.26300, 2026-12-21. Fresh scratch dir `C:/jfb1`, `workbench.startupEditor: none`, window on a plain folder, then `code --install-extension <vsix>` while it runs. Two vsix from `vscode_ext.build(out, package=...)`, version 0.99.1: `startup` = `onStartupFinished` only; `walkthrough` = no activation events + `contributes.walkthroughs`. Read `exthost.log`, then closed the window and read its saved editor state. Script [measure/7-install-into-open-window.sh](app-window/measure/7-install-into-open-window.sh), output [probes/7-startup.txt](app-window/probes/7-startup.txt), [probes/7-walkthrough.txt](app-window/probes/7-walkthrough.txt) | `startup`: the install call ends in 0.7 s and the log holds `ExtensionService#_doActivateExtension cez-job-finder.window, startup: false, activationEvent: 'onStartupFinished'` => the event fires in the open window, no reload. `walkthrough`: no activation line for the extension (no event, so it does not run); no walkthrough tab and no tab at all in the saved editor state. Not measured: a click on Install in the Extensions view (owner: pending); a Marketplace install by the CLI (only a local vsix was installed here). |
+| 10 | What runs after an install into an open window (Windows) | VS Code 1.151.1 win32-x64, Windows 11 10.0.26300, 2026-12-21. Fresh scratch dir `C:/jfb1`, `workbench.startupEditor: none`, window on a plain folder, then `code --install-extension <vsix>` while it runs. Two vsix from `vscode_ext.build(out, package=...)`, version 0.99.1: `startup` = `onStartupFinished` only; `walkthrough` = no activation events + `contributes.walkthroughs`. Read `exthost.log`, then closed the window and read its saved editor state. Script [measure/7-install-into-open-window.sh](app-window/measure/7-install-into-open-window.sh), output [probes/7-startup.txt](app-window/probes/7-startup.txt), [probes/7-walkthrough.txt](app-window/probes/7-walkthrough.txt) | `startup`: the install call ends in 0.7 s and the log holds `ExtensionService#_doActivateExtension cez-job-finder.window, startup: false, activationEvent: 'onStartupFinished'` => the event fires in the open window, no reload. `walkthrough`: no activation line for the extension (no event, so it does not run); no walkthrough tab and no tab at all in the saved editor state. Not measured: a click on Install in the Extensions view (no desktop in the run that added the setup command); a Marketplace install by the CLI (only a local vsix was installed here). |
 
 ### Window probes (local extension)
 
@@ -166,6 +166,19 @@ the user's own install + subscriptions.
   swaps it), `uv sync`, `jobs.py window-setup`, `jobs.py desktop-icon` (`launch.create_desktop_icon`,
   also run by `install-windows.ps1`), then the start script. The copy is JS, not `update.swap_in`:
   on Windows `venv-windows.ps1` must run before any Python, and it lives in the program.
+- Setup starts in the extension, with no terminal step. Command `cezJobFinder.setup` ("CEZ Job Finder: Set up",
+  in the palette) exists in every window. In a window VS Code trusts (an empty one counts), outside a Job Finder
+  folder, with no Job Finder folder at the default folder (`install.jobsFolder`), the first activation on the
+  computer shows one notice, "Set up CEZ Job Finder on this computer?" (Set up / Not now; `globalState`
+  `start.SETUP_ASKED` is set before it shows, so never twice). The command: untrusted window => one plain line,
+  nothing runs; default folder already a Job Finder folder => "Open CEZ Job Finder" (the start script); else one
+  pick list for the AI, its title the terms line of the install script, then `install.setUp` under
+  `withProgress` (the plain line of each step), then the AI's sign-in line (the install script's `SignIn`
+  text, `start.SETUP_AIS`); a failure shows the failed step's `line` alone. Decisions are pure (`start.showSetupNotice`,
+  `start.setupAction`, `start.setupPicks`), node-tested. Child processes: `execFile` capped at 280 s each
+  (`SETUP_EXEC_LIMIT_MS`); the download is `https` only, follows redirects, 120 s for the whole file
+  (`install.fetchBytes`, `SETUP_DOWNLOAD_LIMIT_MS`). A click on Install in the Extensions view is not measured
+  (the run that built this had no desktop); a CLI install activates it (#10).
 - Local extension `app/vscode/` (plain JS, no npm), a developer checkout builds its vsix by `app/vscode_ext.py` into
   `.data/vscode/`. Declares
   `untrustedWorkspaces: limited` (#a): before trust it shows the pages as on disk + one plain line,
@@ -212,8 +225,9 @@ the user's own install + subscriptions.
   before the window exists); start script when launch fails. Also closes on a click or after 45 s.
   No pid file / single instance: a reused pid would hide it for good. Extension also starts on
   `workspaceContains:app/jobs.py` (#p): page ~0.3 s sooner where the Jobs panel isn't drawn at start.
-  `activate` registers the two page editors, then returns outside a Job Finder folder: no view
-  (`cezJobFinder.inFolder`), watcher, file write or start page.
+  `activate` registers the two page editors and the setup command, then returns outside a Job Finder
+  folder: no view (`cezJobFinder.inFolder`), watcher, file write or start page, at most the one setup notice,
+  and no program without a click.
 - Buttons put words in the chat, never send: Copilot fills its box; Claude + ChatGPT can't be
   filled w/o a new chat (#d, #e) => copy + open + one paste line. No `vscode://` handler.
 
@@ -476,4 +490,4 @@ week; VS Code 1.140). Not measured in the window yet.
 - `reuseUrlFilter` on open: re-navigates a matching tab => a half-filled form wiped.
 - `*` activation (start w/ every window): while the profile is pending ours lives in the default
   profile => would run in every folder they open. `workspaceContains:app/jobs.py` instead (#p); `onStartupFinished`
-  stays (row 10 activates on it) and `activate` is inert outside the folder.
+  stays (row 10 activates on it) and `activate` outside the folder only offers setup (no page, no list, no program).

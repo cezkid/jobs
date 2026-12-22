@@ -294,3 +294,54 @@ test("every failure sentence is plain words", () => {
     assert.ok(line.endsWith("."), line);
   }
 });
+
+// fake `https.get`: one scripted answer per URL; destroy() is recorded
+function fakeGet(table) {
+  const { EventEmitter } = require("node:events");
+  const seen = [];
+  const get = (url, onResponse) => {
+    seen.push(url);
+    const req = new EventEmitter();
+    req.destroy = () => {};
+    const answer = table[url];
+    if (answer) {
+      setImmediate(() => {
+        const res = new EventEmitter();
+        res.statusCode = answer.status;
+        res.headers = answer.headers || {};
+        res.resume = () => {};
+        onResponse(res);
+        for (const chunk of answer.chunks || []) res.emit("data", Buffer.from(chunk));
+        if (answer.chunks) res.emit("end");
+      });
+    }
+    return req;
+  };
+  return { get, seen };
+}
+
+test("download follows redirects, relative ones too, and joins the chunks", async () => {
+  const f = fakeGet({
+    "https://a.example/x": { status: 302, headers: { location: "https://b.example/y" } },
+    "https://b.example/y": { status: 301, headers: { location: "/z" } },
+    "https://b.example/z": { status: 200, chunks: ["ab", "cd"] },
+  });
+  const bytes = await install.fetchBytes(f.get, "https://a.example/x", { timeout: 1000 });
+  assert.equal(bytes.toString(), "abcd");
+  assert.deepStrictEqual(f.seen, ["https://a.example/x", "https://b.example/y", "https://b.example/z"]);
+});
+
+test("download refuses http, a bad status, a redirect to http and a redirect loop", async () => {
+  await assert.rejects(install.fetchBytes(fakeGet({}).get, "http://a.example/x", { timeout: 1000 }));
+  const bad = fakeGet({ "https://a.example/x": { status: 404 } });
+  await assert.rejects(install.fetchBytes(bad.get, "https://a.example/x", { timeout: 1000 }));
+  const toHttp = fakeGet({ "https://a.example/x": { status: 302, headers: { location: "http://a.example/y" } } });
+  await assert.rejects(install.fetchBytes(toHttp.get, "https://a.example/x", { timeout: 1000 }));
+  const loop = fakeGet({ "https://a.example/x": { status: 302, headers: { location: "https://a.example/x" } } });
+  await assert.rejects(install.fetchBytes(loop.get, "https://a.example/x", { timeout: 1000 }));
+  assert.equal(loop.seen.length, install.MAX_REDIRECTS + 1);
+});
+
+test("download ends at its time limit", async () => {
+  await assert.rejects(install.fetchBytes(fakeGet({}).get, "https://a.example/slow", { timeout: 20 }), /timed out/);
+});

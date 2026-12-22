@@ -238,3 +238,45 @@ test("programBehind: a differing digest updates; .git or no carried digest never
   assert.equal(start.programBehind({ hasGit: true, carried: "abc", recorded: "abd" }), false);
   assert.equal(start.programBehind({ hasGit: false, carried: "", recorded: "abd" }), false);
 });
+
+// the notice is a question, so it never comes in a folder VS Code does not trust, in a Job Finder
+// folder, where setup already ran, or twice
+test("setup notice: once, trusted, outside a Job Finder folder, no Job Finder folder yet", () => {
+  const base = { trusted: true, inFolder: false, defaultIsJobFinder: false, asked: false };
+  assert.equal(start.showSetupNotice(base), true);
+  assert.equal(start.showSetupNotice({ ...base, trusted: false }), false);
+  assert.equal(start.showSetupNotice({ ...base, trusted: undefined }), false);
+  assert.equal(start.showSetupNotice({ ...base, inFolder: true }), false);
+  assert.equal(start.showSetupNotice({ ...base, defaultIsJobFinder: true }), false);
+  assert.equal(start.showSetupNotice({ ...base, asked: true }), false);
+});
+
+test("setup command: an untrusted window holds, a Job Finder folder opens, else setup", () => {
+  assert.equal(start.setupAction({ trusted: false, defaultIsJobFinder: false }), "hold");
+  assert.equal(start.setupAction({ trusted: false, defaultIsJobFinder: true }), "hold");
+  assert.equal(start.setupAction({ trusted: true, defaultIsJobFinder: true }), "open");
+  assert.equal(start.setupAction({ trusted: true, defaultIsJobFinder: false }), "setup");
+});
+
+test("setup pick list: three AIs, the terms line on top, a sign-in line for each", () => {
+  const picks = start.setupPicks();
+  assert.deepStrictEqual(picks.items, [
+    { label: "Claude (Pro or Max)", ai: "claude" },
+    { label: "ChatGPT (Plus or Pro)", ai: "chatgpt" },
+    { label: "GitHub Copilot Pro ($10 a month)", ai: "copilot" },
+  ]);
+  assert.equal(picks.title, "Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html");
+  const install = require("../install");
+  for (const { ai } of picks.items) {
+    assert.equal(install.aiWord(ai), ai);
+    assert.ok(start.signInLine(ai).startsWith("In the chat on the right, click Sign in"));
+  }
+  assert.equal(start.signInLine("other"), null);
+});
+
+test("setup texts are plain words", () => {
+  const jargon = /\b(config|yml|json|slug|params|facet|pytest|repo|commit|branch|PR|API|schema|trust|workspace|extension)\b/i;
+  for (const line of [start.SETUP_NOTICE, start.OPEN_NOTICE, start.SETUP_UNTRUSTED_LINE, start.SETUP_TITLE, start.OPEN_TITLE, ...start.SETUP_AIS.map((a) => a.signIn)]) {
+    assert.ok(!jargon.test(line), line);
+  }
+});

@@ -24,7 +24,7 @@ The extension is free. It needs a paid AI plan: Claude Pro, ChatGPT Plus or GitH
 
 ## Quiet in every other folder
 
-Outside a Job Finder folder, the extension shows no page or list, writes nothing and starts no program. It only adds an optional editor choice for two Job Finder files. In a folder that you do not trust, it starts no program.
+Outside a Job Finder folder, the extension shows no page or list, writes nothing and starts no program until you choose to set up. It adds an optional editor choice for two Job Finder files, the command CEZ Job Finder: Set up, and one question, shown one time, about setting up. In a folder that you do not trust, it starts no program.
 
 ## Your data
 

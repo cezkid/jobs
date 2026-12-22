@@ -78,9 +78,11 @@ def test_extension_never_reads_files_from_the_program_folder():
         assert all(Path(r).name in known or f"{Path(r).name}.js" in known for r in local), (
             f"{name}: local require not shipped")
         assert "__dirname" not in source and "extensionPath" not in source
-        # extension's own folder (installed copy, never app/) only as the Today page's font folder
+        # extension's own folder (installed copy, never app/) only as the Today page's font folder and
+        # the program folder that setup copies from (a click, never activation)
         uses = re.findall(r"[^\n]*extensionUri[^\n]*", source)
-        assert all("joinPath(context.extensionUri, ...today.FONT_DIR)" in u for u in uses), uses
+        assert all("joinPath(context.extensionUri, ...today.FONT_DIR)" in u
+                   or "path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER)" in u for u in uses), uses
         # files read: launcher's start-page marker, the dashboard's data, the look, which AI, a
         # link jobs.py hands over (taken = renamed in start.LINK_DIR) - all under .data/, never app/;
         # the welcome page's saved answers (setup.ANSWERS); a scratch probe driver's request (reqFile,
@@ -423,9 +425,14 @@ def test_untrusted_folder_starts_no_child_process():
     lines = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8").splitlines()
     sites = [i for i, l in enumerate(lines) if re.search(r"childProcess[.](execFile|spawn|exec)", l)]
     assert sites
-    for i in sites:
-        assert any("programUv(" in l for l in lines[max(0, i - 12):i]), f"extension.js:{i + 1} runs a program without programUv"
     source = "\n".join(lines)
+    setup_exec = source[source.index("function setupExec"):]
+    setup_exec = setup_exec[:setup_exec.index("\n}\n")]
+    for i in sites:
+        if lines[i] in setup_exec:
+            continue  # the setup click installs a program; it never runs the folder's own
+        assert any("programUv(" in l for l in lines[max(0, i - 12):i]), f"extension.js:{i + 1} runs a program without programUv"
+    assert source.count("exec: setupExec") == 2 and source.count("setupExec") == 3
     assert source.count("findUv()") == 2  # its definition + programUv
 
 
@@ -440,16 +447,38 @@ def test_untrusted_folder_starts_no_watcher_before_trust():
 
 
 def test_extension_is_inert_outside_a_job_finder_folder():
-    # onStartupFinished starts it in every folder: only the two editors may register before the check
+    # onStartupFinished starts it in every folder: before the check only the two editors and the setup
+    # command register, at most one notice shows, and no program starts without a click
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source[source.index("function activate"):]
     before = body[:body.index("if (!inFolder) return;")]
     assert before.count("registerCustomEditorProvider") == 2
-    for call in ("showJobs(", "startProgramWork(", "noteRunning(", "openStartPage(", "watchLinks(", "watchPane("):
+    for call in ("showJobs(", "startProgramWork(", "noteRunning(", "openStartPage(", "watchLinks(", "watchPane(",
+                 "setupExec", "execFile", "spawn", "showInformationMessage", "install."):
         assert call not in before
+    assert before.count("offerSetup(context, inFolder)") == 1
     assert "setContext" in before and "cezJobFinder.inFolder" in before
     jobs = [v for v in vscode_ext.manifest()["contributes"]["views"]["explorer"] if v["id"] == "cezJobFinder.jobs"][0]
     assert jobs["when"] == "cezJobFinder.inFolder"
+
+
+def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check():
+    pkg = vscode_ext.manifest()
+    command = [c for c in pkg["contributes"]["commands"] if c["command"] == "cezJobFinder.setup"]
+    assert command and command[0]["title"] == "CEZ Job Finder: Set up"
+    hidden = [m["command"] for m in pkg["contributes"]["menus"]["commandPalette"] if m["when"] == "false"]
+    assert "cezJobFinder.setup" not in hidden
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    body = source[source.index("function activate"):]
+    assert body.index("offerSetup(context, inFolder);") < body.index("if (!inFolder) return;")
+    offer = source[source.index("function offerSetup"):source.index("// runs only from a click")]
+    assert offer.index("registerCommand(start.SETUP_COMMAND") < offer.index("start.showSetupNotice(")
+    # the notice shows once, behind the trust check; starting anything is left to the click handler
+    assert "context.globalState.update(start.SETUP_ASKED, true)" in offer and "trusted: vscode.workspace.isTrusted" in offer
+    assert "setupExec" not in offer and "install.setUp" not in offer and "execFile" not in offer
+    run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
+    assert run.index('action === "hold"') < run.index("showQuickPick") < run.index("install.setUp(")
+    assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage(result.line)" in run
 
 
 def test_listing_assets_ship_in_the_vsix(tmp_path):
