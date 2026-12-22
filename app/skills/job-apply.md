@@ -391,6 +391,8 @@ The run needed the Claude Chrome extension because Job Finder has no filler of i
 system (any system `prepare` calls "not supported yet" that you filled by hand in Chrome; a Workday
 step the window route couldn't fill, done through the extension Steps instead - teach that step). The next person on that system shouldn't need the extension (owner 2026-10-22).
 
+- Only for a hiring system many employers use (SuccessFactors, Phenom ...) or a big employer's own
+  site, one many job-list postings lead to (owner 2026-12-22). A small company's one-off form: never asked.
 - When: after "Did you send it?" is answered (never in the same ask - one question per ask), and
   only when a GitHub account is attached: `gh auth status` logged in, or `.data/ai` is copilot
   (signed in to GitHub in VS Code). None attached -> don't ask; no account to send it under.
