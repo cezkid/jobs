@@ -36,7 +36,7 @@ before adding a claim; a figure listed there never reaches a user as fact.
 | Languages: ask every user | Oreopoulos 2011 (Canada): several languages lifted callbacks +5.8 pts for foreign-educated applicants only (French counted); no effect for locally educated ethnic names. | large field experiment, Canada |
 | Hard-to-say names | Ge & Wu 2024: economics PhDs w/ hard-to-say names ~10% less likely to get an academic job. A pronunciation line: no evidence, their call. | field experiment + observational |
 | Full street address -> city + state | Phillips 2020 (Washington DC, 2,260 applications): far addresses 14% fewer callbacks; neighbourhood wealth no effect once distance held equal. Already push-back in AGENTS.md. | field experiment |
-| Disability disclosure: voluntary, never prompted | Ameri 2018 (6,016 accounting jobs): disclosing got 26% fewer expressions of interest, mostly small firms outside the ADA. Glazko 2024: GPT-4 ranked a CV w/ disability awards first 15 of 60 times. | large field experiment; lab/LLM audit |
+| Disability disclosure: voluntary; setup offers the form answer once behind an opt-in gate, nothing else prompts it (owner 2026-12-22) | Ameri 2018 (6,016 accounting jobs): disclosing got 26% fewer expressions of interest, mostly small firms outside the ADA. Glazko 2024: GPT-4 ranked a CV w/ disability awards first 15 of 60 times. | large field experiment; lab/LLM audit |
 | Never comment on how a name, accent or looks read | Offers fire only on facts in the file (dates, page content), identically for everyone; never on inferred race, ethnicity, gender or age. | convention (policy) |
 
 ## What the recruiter sees on forms

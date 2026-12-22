@@ -207,8 +207,8 @@ def address_lines(config: dict) -> list[str]:
 
 
 def saved_answer_lines(config: dict) -> list[str]:
-    from apply import answers
-    selfid = {k: v for k, v in (config.get("self_identification") or {}).items() if k != "fill_on_forms"}
+    from apply import answers, questions
+    selfid = {k: v for k, v in (config.get("self_identification") or {}).items() if k not in questions.SELF_ID_SETTINGS}
     lines = [f"Voluntary answer - {k.replace('_', ' ')}: {yes_no(v) if isinstance(v, bool) else v}"
              for k, v in selfid.items() if v is not None]
     try:

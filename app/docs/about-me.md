@@ -41,7 +41,7 @@ repeats them.
 | Rule | Basis |
 |---|---|
 | Saved only after one clickable "Save this to your notes?" (Save / Don't save), in their exact words; privacy line first for values + personal: "Saved only on this computer. Your AI reads it when you ask if a job fits - like anything you type here." | AGENTS.md: never infer protected traits ("church on Sundays" is no faith note unless they ask to save one) |
-| Never asked for. Values + personal are recorded only when the user brings them up AND says save | same; religion + disability are protected traits under US federal law (EEOC) - the user's own choice to weigh them, never ours to prompt |
+| Never asked for. Values + personal are recorded only when the user brings them up AND says save | same; religion + disability are protected traits under US federal law (EEOC) - the user's own choice to weigh them. Notes are never prompted; setup offers the voluntary form answers once, behind an opt-in gate (owner 2026-12-22, `job-setup` #5a) |
 | AI reads one kind at a time (`about read KIND`), the kind its task uses; never the whole file, never the page | sensitive kinds reach the AI account only when the user asked a question they bear on |
 | Not in `today --brief` | the brief loads into every Claude chat; notes there would steer answers unasked |
 | Notes never auto-insert. A resume item on faith, politics or identity keeps the existing Their-call flow (AGENTS.md #Lead) | a note is a preference, not a fact on the page |

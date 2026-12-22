@@ -220,6 +220,18 @@ def copied_from(config: dict, url: str) -> tuple[str, str] | None:
     return listing_copy.resolve(row["description"], config["api"]["base"], title=title)
 
 
+def fill_on_forms_ask(config: dict, answers: list[dict]) -> str | None:
+    """The once-ask for `self_identification.fill_on_forms`: only with a saved answer and a voluntary question."""
+    selfid = config.get("self_identification") or {}
+    saved = [k for k, v in selfid.items() if k not in questions.SELF_ID_SETTINGS and v is not None]
+    if not (questions.asks_voluntary(answers) and saved and selfid.get("fill_on_forms") is None):
+        return None
+    return ("ask once: fill the user's saved voluntary answers (gender, pronouns, race, veteran, orientation, "
+            "transgender, disability, armed forces) on forms, named before "
+            "Submit? Yes -> self_identification.fill_on_forms: true in search settings, then prepare again; "
+            "No -> false (asked on each form as now)")
+
+
 def prepare(slug: str, url: str, in_window: bool = False) -> None:
     config = cfg.load()
     master = schema.load(cfg.resume_path(config, "master"))
@@ -290,12 +302,8 @@ def prepare(slug: str, url: str, in_window: bool = False) -> None:
         print(note)
     if note := ai_note(answers):
         print(note)
-    selfid = config.get("self_identification") or {}
-    if questions.asks_voluntary(answers) and selfid and selfid.get("fill_on_forms") is None:
-        print("ask once: fill the user's saved voluntary answers (gender, pronouns, race, veteran, orientation, "
-              "transgender, disability, armed forces) on forms, named before "
-              "Submit? Yes -> self_identification.fill_on_forms: true in search settings, then prepare again; "
-              "No -> false (asked on each form as now)")
+    if ask := fill_on_forms_ask(config, answers):
+        print(ask)
     if ask := standing_ask(config, system):
         print(ask)
     print("Write answers into the file (file kind: answer = true only after the user said yes to uploading; a "

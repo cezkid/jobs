@@ -69,14 +69,10 @@ form over, fix the program after.
   same question filled + named before Submit; pay, relocation, start date only offered as the
   first choice, while `saved_answers` is true (standing choices). "Forget my answer to ..." -> `answers list`, `answers forget N`. Ask each with clickable choices; disclosures
   always offer "I don't wish to answer". User asks to reuse a disclosure answer -> save it under
-  `self_identification` in search settings: `gender`, `sexual_orientation` (their word), and
-  true / false for `hispanic_latino`, `protected_veteran`, `armed_forces` (served or serving at
-  all - a separate question from protected veteran), `veteran_spouse` (spouse or partner of a
-  veteran), `transgender`, `disability`, `pronouns` (their words, "He/Him")
-  (`app/docs/apply/answers.md` #Saved voluntary answers). Filled on forms only after ONE clickable yes:
-  `prepare` prints "ask once: fill the user's saved voluntary answers" -> Yes / No, saved as
-  `self_identification.fill_on_forms`, then `prepare` again; named before Submit either way -
-  a filled disability answer as a sensitive question, its wording read back.
+  `self_identification` (keys, values, the fill consent, forgetting: `app/docs/apply/answers.md`
+  #Saved voluntary answers). `prepare` prints "ask once: fill the user's saved voluntary answers"
+  -> Yes / No, then `prepare` again; named before Submit either way - a filled disability answer
+  as a sensitive question, its wording read back.
 - Work authorization, sponsorship, citizenship: `apply` prints their setup answers. Use one only
   when the form asks that same thing about the US (authorized or eligible to work, without restriction
   or not; sponsorship now or in the future; US citizen or permanent resident / green card; "the country
