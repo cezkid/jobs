@@ -1190,6 +1190,41 @@ def test_watch_ends_when_the_user_quits_chrome_and_never_closes_one_with_a_windo
     assert not found
 
 
+def _watch_with_lock_error(monkeypatch, tmp_path, error):
+    """The watcher on a fake fcntl, so it runs on every platform; `error` is what the open lock raises first."""
+    import contextlib
+    import types
+    watch_files(monkeypatch, tmp_path)
+    monkeypatch.setitem(sys.modules, "fcntl", types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4, LOCK_UN=8, flock=lambda fd, mode: None))
+    monkeypatch.setattr(browser, "running", lambda: (100, 55211))
+    monkeypatch.setattr(browser, "windows", lambda port: 0)
+    closed, tries = [], []
+
+    @contextlib.contextmanager
+    def held(path, busy, wait_s=60):
+        tries.append(path)
+        if len(tries) == 1:
+            raise error
+        yield
+
+    monkeypatch.setattr(browser.locks, "held", held)
+    monkeypatch.setattr(browser, "restart", lambda: closed.append(True))
+    return closed, tries
+
+
+def test_watch_looks_again_when_a_tab_kept_the_open_lock_busy(tmp_path, monkeypatch):
+    closed, tries = _watch_with_lock_error(monkeypatch, tmp_path, browser.locks.Busy("tab opening"))
+    browser.watch(idle_polls=1)
+    assert closed == [True] and len(tries) == 2
+
+
+def test_watch_ends_with_the_disk_s_own_message_when_the_lock_cannot_be_made(tmp_path, monkeypatch):
+    closed, tries = _watch_with_lock_error(monkeypatch, tmp_path, SystemExit("The disk of the folder does not let one program hold a file"))
+    with pytest.raises(SystemExit, match="does not let one program hold a file"):
+        browser.watch(idle_polls=1)
+    assert not closed and len(tries) == 1
+
+
 @MAC_WATCHER
 def test_one_watcher_at_a_time(tmp_path, monkeypatch):
     import fcntl

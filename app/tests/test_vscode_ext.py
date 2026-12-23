@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 
 import pytest
 
+import launch
 import vscode_ext
 
 NS = {"v": "http://schemas.microsoft.com/developer/vsx-schema/2011"}
@@ -160,6 +161,41 @@ def test_extension_probe_runs_only_when_a_measurement_asks():
     assert "const out = process.env[PROBE_ENV];" in body
     assert body.index("if (!out) return;") < body.index("PROBE_EDITOR_ENV") < body.index("probe(context, out, opened, warmed)")
     assert body.count("probe(") == 1
+
+
+ACTIVATE_WITH_FAKE_VSCODE = """
+const Module = require('module');
+const [extension, retiredId, retired] = process.argv.slice(1);
+const seen = {registered: [], executed: []};
+const quiet = () => new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => '' : quiet()), apply: () => quiet()});
+const withFallback = (o) => new Proxy(o, {get: (t, k) => (k in t ? t[k] : quiet())});
+const fake = withFallback({
+  extensions: withFallback({getExtension: (id) => (retired === 'yes' && id === retiredId ? {id} : undefined)}),
+  window: withFallback({registerCustomEditorProvider: (type) => { seen.registered.push(type); return {dispose() {}}; }}),
+  workspace: withFallback({workspaceFolders: undefined}),
+  commands: withFallback({executeCommand: (c) => { seen.executed.push(c); return Promise.resolve(); }}),
+});
+const load = Module._load;
+Module._load = function (request, ...rest) { return request === 'vscode' ? fake : load.call(this, request, ...rest); };
+const context = {subscriptions: [], extensionUri: {fsPath: '.'}, globalState: {get: () => undefined, update: () => Promise.resolve()}};
+try { require(extension).activate(context); } catch (error) { seen.error = String(error); }
+console.log(JSON.stringify(seen));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+@pytest.mark.parametrize("retired_listed", [True, False])
+def test_window_stands_down_beside_the_retired_add_on_and_runs_without_it(retired_listed):
+    # both register the same pages and commands => the one that starts second fails
+    run = subprocess.run(["node", "-e", ACTIVATE_WITH_FAKE_VSCODE, str(vscode_ext.SOURCE / "extension.js"),
+                          launch.RETIRED_EXTENSION_ID, "yes" if retired_listed else "no"],
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    seen = json.loads(run.stdout)
+    if retired_listed:
+        assert seen == {"registered": [], "executed": []}
+    else:
+        assert seen["registered"], seen  # the fake sees a real activation, so the empty run above means the guard
 
 
 def test_open_link_watcher_starts_with_every_window_not_only_a_measured_one():

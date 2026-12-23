@@ -21,6 +21,8 @@ WINDOW_ID = "cez.job-finder"
 RETIRED_ID = "cez-job-finder.window"
 PROFILE = "cez-job-finder"
 CODE_LOG_ENV = "BRIDGE_CODE_LOG"
+PROFILE_LIST_ENV = "BRIDGE_PROFILE_LIST"
+NEW_ENTRY_ENV = "BRIDGE_NEW_ENTRY"
 CHILD_TIMEOUT_S = 120
 PRIVATE_MARKERS = {
     "My Resume/Resume details.yml": "my resume",
@@ -58,14 +60,28 @@ def load_old_updater() -> types.ModuleType:
     return module
 
 
+RECORDER = """import json, os, sys
+from pathlib import Path
+args = sys.argv[1:]
+open(os.environ["{log}"], "a", encoding="utf-8").write(json.dumps(args) + "\\n")
+listing = Path(os.environ["{listing}"])
+entries = json.loads(listing.read_text(encoding="utf-8"))
+for flag, name in zip(args, args[1:]):
+    if flag == "--install-extension" and name == "{window}" and not any(e["identifier"]["id"] == name for e in entries):
+        entries.append(json.loads(os.environ["{entry}"]))
+    if flag == "--uninstall-extension" and "--profile" in args:
+        entries = [e for e in entries if e["identifier"]["id"] != name]
+listing.write_text(json.dumps(entries), encoding="utf-8")
+"""
+
+
 def install_fake_code(bin_dir: Path) -> Path:
-    """A `code` on PATH that appends its arguments, as JSON, one call per line."""
+    """A `code` on PATH that appends its arguments, as JSON, one call per line, and keeps the profile's
+    extension list as VS Code does: an install of the window id lists it, an uninstall takes its id out."""
     bin_dir.mkdir()
     recorder = bin_dir / "record.py"
-    recorder.write_text(
-        "import json, os, sys\n"
-        f"open(os.environ['{CODE_LOG_ENV}'], 'a', encoding='utf-8').write(json.dumps(sys.argv[1:]) + '\\n')\n",
-        encoding="utf-8")
+    recorder.write_text(RECORDER.format(log=CODE_LOG_ENV, listing=PROFILE_LIST_ENV, window=WINDOW_ID, entry=NEW_ENTRY_ENV),
+                        encoding="utf-8")
     if sys.platform == "win32":
         (bin_dir / "code.cmd").write_text(f'@"{sys.executable}" "{recorder}" %*\n', encoding="utf-8")
     else:
@@ -75,9 +91,10 @@ def install_fake_code(bin_dir: Path) -> Path:
     return bin_dir
 
 
-def child_env(root: Path, scratch: Path, bin_dir: Path, log: Path) -> dict[str, str]:
+def child_env(root: Path, scratch: Path, bin_dir: Path, log: Path, new_entry: dict) -> dict[str, str]:
     env = {**os.environ, "JOBS_VSCODE_DIR": str(scratch), CODE_LOG_ENV: str(log),
-           "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]}
+           PROFILE_LIST_ENV: str(scratch / "data" / "User" / "profiles" / PROFILE / "extensions.json"),
+           NEW_ENTRY_ENV: json.dumps(new_entry), "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]}
     env.pop("JOBS_PRIVATE_ROOT", None)
     return env
 
@@ -143,27 +160,26 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
     for rel, text in PRIVATE_MARKERS.items():
         assert (root / rel).read_text(encoding="utf-8") == text
 
-    # step 2: the new program, in a child process, installs the window extension by id
-    log = tmp_path / "code-calls.jsonl"
-    env = child_env(root, scratch, install_fake_code(tmp_path / "bin"), log)
-    run_jobs(root, env, "window-update")
-    assert installs_by_id(log), code_calls(log)
-    assert all("--user-data-dir" in c and "--extensions-dir" in c for c in code_calls(log))
-    # no list names the new id yet: the old add-on stays, the window has no other
-    assert not uninstalls(log), code_calls(log)
-
-    # step 3: the install is the extension at this version; its program is the one in the folder, plus one new file
+    # step 2: the new program, in a child process, installs the window extension by id; the install lists
+    # it beside the old add-on, so the old one leaves that profile after the install call
     new_folder = scratch / "ext" / f"{WINDOW_ID}-{version}"
     lay_out(new_folder / "program", {**head_files, "app/bridge-next.txt": b"new in this release"})
-    write(profile_list, json.dumps([listing_entry(old_folder, "0.1.0", RETIRED_ID), listing_entry(new_folder, version)]))
+    log = tmp_path / "code-calls.jsonl"
+    env = child_env(root, scratch, install_fake_code(tmp_path / "bin"), log, listing_entry(new_folder, version))
+    run_jobs(root, env, "window-update")
+    calls = code_calls(log)
+    assert installs_by_id(log), calls
+    assert all("--user-data-dir" in c and "--extensions-dir" in c for c in calls)
+    assert [c[-4:] for c in uninstalls(log)] == [["--profile", cfg.NAME, "--uninstall-extension", RETIRED_ID]], calls
+    assert calls.index(installs_by_id(log)[0]) < calls.index(uninstalls(log)[0])
+
+    # step 3: the install is the extension at this version; its program is the one in the folder, plus one new
+    # file. The old add-on is already gone from the list, so no second uninstall.
     log.unlink()
     out = run_jobs(root, env, "update")
     assert out.splitlines()[0] == update.UP_TO_DATE, out
     assert installs_by_id(log), code_calls(log)
-    # the new id is in the profile's list: the old one leaves that profile, after the install call
-    calls = code_calls(log)
-    assert [c[-4:] for c in uninstalls(log)] == [["--profile", cfg.NAME, "--uninstall-extension", RETIRED_ID]], calls
-    assert calls.index(installs_by_id(log)[0]) < calls.index(uninstalls(log)[0])
+    assert not uninstalls(log), code_calls(log)
     assert (root / "app" / "bridge-next.txt").read_bytes() == b"new in this release"
     for rel, text in PRIVATE_MARKERS.items():
         assert (root / rel).read_text(encoding="utf-8") == text

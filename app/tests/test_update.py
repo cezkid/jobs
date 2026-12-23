@@ -108,9 +108,11 @@ def test_os_litter_in_the_installed_extension_never_changes_the_recorded_digest(
         write(folder / "program" / litter, "litter")
     assert update.update(tmp_path) == update.UP_TO_DATE
     assert (tmp_path / update.DIGEST).read_text(encoding="utf-8") == as_built
-    # a folder that lost a program file is another program: it never counts as the built one
+    # a folder that lost a program file is another program: the update records that program, never the built one
     (folder / "program" / "README.md").unlink()
-    assert update.vscode_ext.program_digest(update.shipped(folder / "program")) != as_built
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    recorded = (tmp_path / update.DIGEST).read_text(encoding="utf-8")
+    assert recorded == update.vscode_ext.program_digest(update.shipped(folder / "program")) != as_built
 
 
 def test_update_passes_on_the_line_of_a_disk_that_refuses_the_lock(tmp_path, monkeypatch):

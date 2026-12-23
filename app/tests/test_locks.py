@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -95,24 +96,90 @@ def test_one_writer_at_a_time_under_many_threads(tmp_path):
     assert max(most) == 1 and len(most) == WRITERS * ROUNDS
 
 
-def test_disk_that_refuses_a_lock_says_so_at_once_and_leaks_no_handle(tmp_path, monkeypatch):
+@pytest.fixture(params=["win32", "linux"])
+def platform(request):
+    return request.param
+
+
+def _platform(monkeypatch, name):
+    """Run locks.py as on `name`; the returned function sets what the platform's lock call does."""
+    monkeypatch.setattr(locks, "sys", types.SimpleNamespace(platform=name))
+
+    def install(locking):
+        if name == "win32":
+            fake = types.SimpleNamespace(LK_NBLCK=2, locking=lambda fd, mode, size: locking())
+            monkeypatch.setitem(sys.modules, "msvcrt", fake)
+        else:
+            fake = types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4, flock=lambda fd, mode: locking())
+            monkeypatch.setitem(sys.modules, "fcntl", fake)
+
+    return install
+
+
+def _raise(error):
+    def raiser(*args, **kwargs):
+        raise error
+    return raiser
+
+
+def test_disk_that_refuses_a_lock_says_so_at_once_and_leaks_no_handle(tmp_path, monkeypatch, platform):
     # "another chat is saving" after a full wait would be false: no other chat exists
     opened = []
     real_open, real_close = os.open, os.close
     monkeypatch.setattr(locks.os, "open", lambda *a, **k: opened.append(real_open(*a, **k)) or opened[-1])
     closed = []
     monkeypatch.setattr(locks.os, "close", lambda fd: closed.append(fd) or real_close(fd))
-
-    def refuse(fd):
-        raise OSError(errno.ENOLCK, "No locks available")
-
-    monkeypatch.setattr(locks, "_try_lock", refuse)
+    _platform(monkeypatch, platform)(_raise(OSError(errno.ENOLCK, "No locks available")))
     started = time.monotonic()
     with pytest.raises(SystemExit, match="No locks available") as stop:
         with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
             pass
-    assert "busy" not in str(stop.value) and time.monotonic() - started < 5
+    assert str(tmp_path) in str(stop.value) and "busy" not in str(stop.value)
+    assert not isinstance(stop.value, locks.Busy) and time.monotonic() - started < 5
     assert opened and closed == opened
+
+
+def test_a_lock_another_run_holds_is_waited_for_not_reported_as_a_disk_fault(tmp_path, monkeypatch, platform):
+    held_error = PermissionError(errno.EACCES, "locked") if platform == "win32" else BlockingIOError(errno.EAGAIN, "again")
+    _platform(monkeypatch, platform)(_raise(held_error))
+    with pytest.raises(locks.Busy, match="another chat"):
+        with locks.held(tmp_path / "x.lock", "another chat", wait_s=0.3):
+            pass
+
+
+def test_folder_with_no_write_right_ends_at_once_naming_the_folder(tmp_path, monkeypatch):
+    _platform(monkeypatch, "linux")
+    monkeypatch.setattr(locks.os, "open", _raise(PermissionError(errno.EACCES, "Permission denied")))
+    started = time.monotonic()
+    with pytest.raises(SystemExit, match="Permission denied") as stop:
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
+            pass
+    assert str(tmp_path) in str(stop.value) and "busy" not in str(stop.value)
+    assert not isinstance(stop.value, locks.Busy) and time.monotonic() - started < 5
+
+
+def test_windows_file_its_last_holder_is_deleting_is_waited_for(tmp_path, monkeypatch):
+    _platform(monkeypatch, "win32")
+    monkeypatch.setattr(locks.os, "open", _raise(PermissionError(errno.EACCES, "Permission denied")))
+    with pytest.raises(locks.Busy, match="another chat"):
+        with locks.held(tmp_path / "x.lock", "another chat", wait_s=0.3):
+            pass
+
+
+def test_directory_at_the_lock_path_ends_at_once_naming_the_folder(tmp_path):
+    (tmp_path / "x.lock").mkdir()
+    with pytest.raises(SystemExit, match="lock file") as stop:
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
+            pass
+    assert str(tmp_path) in str(stop.value) and not isinstance(stop.value, locks.Busy)
+
+
+def test_full_disk_says_so_and_does_not_tell_the_user_to_move_the_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(locks.os, "open", _raise(OSError(errno.ENOSPC, "No space left on device")))
+    with pytest.raises(SystemExit, match="No space left on device") as stop:
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
+            pass
+    assert "Move the folder" not in str(stop.value)
 
 
 def test_atomic_write_replaces_whole_file_and_leaves_no_temp(tmp_path):
