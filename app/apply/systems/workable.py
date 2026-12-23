@@ -85,11 +85,12 @@ SHOWN = """w => [...new Set([...w.querySelectorAll('input, span, div')].filter(c
   && (c.tagName === 'INPUT' || !c.children.length)).map(c => (c.value || c.innerText || '').trim()).filter(Boolean))]"""
 # a person's ways to open a list: a click, Down on it focused, a click where it sits (whatever is on top
 # takes it). Plain clicks timed out on 8 of 8 (2026-10-03) - something sits over the box
-OPEN = (("click", lambda e: e.click(timeout=2000)), ("down", lambda e: (e.focus(), e.press("ArrowDown"))),
-        ("click on top", lambda e: e.click(force=True, timeout=2000)))
+OPEN_CLICK_MS, OPEN_SHOWN_MS, PICK_CLICK_MS = 2000, 3000, 3000
+OPEN = (("click", lambda e: e.click(timeout=OPEN_CLICK_MS)), ("down", lambda e: (e.focus(), e.press("ArrowDown"))),
+        ("click on top", lambda e: e.click(force=True, timeout=OPEN_CLICK_MS)))
 # a person's ways to pick one, in order: a click, a click where it sits (whatever is on top takes it),
 # Space on it focused - the first that ticks wins
-CLICKS = (("click", lambda e: e.click(timeout=3000)), ("click on top", lambda e: e.click(force=True, timeout=3000)),
+CLICKS = (("click", lambda e: e.click(timeout=PICK_CLICK_MS)), ("click on top", lambda e: e.click(force=True, timeout=PICK_CLICK_MS)),
           ("space", lambda e: (e.focus(), e.press("Space"))))
 
 
@@ -296,7 +297,7 @@ def put_dropdown(page, id: str, value) -> str:
     for how, act in OPEN:
         try:
             act(box)
-            options.first.wait_for(timeout=3000)
+            options.first.wait_for(timeout=OPEN_SHOWN_MS)
             break
         except Exception as e:
             tried.append(f"{how}: {str(e).splitlines()[0][:60]}")
@@ -308,7 +309,7 @@ def put_dropdown(page, id: str, value) -> str:
         page.keyboard.press("Escape")
         return f"ASK no option '{want}'; offered: {', '.join(texts)[:200]}"
     try:
-        options.nth(hit).click(timeout=3000)
+        options.nth(hit).click(timeout=PICK_CLICK_MS)
     except Exception:  # a click can be covered like the box's: the option's own handler takes a dispatched one
         options.nth(hit).dispatch_event("click")
     page.wait_for_timeout(200)

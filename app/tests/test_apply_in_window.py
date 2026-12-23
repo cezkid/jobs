@@ -263,6 +263,7 @@ def test_in_window_fills_ashby_as_playwright_does(tab, site, playwright_chrome, 
     # fill changes nothing (a chosen Yes / No or radio clicked again would clear)
     monkeypatch.setattr(form, "SETTLE_MS", 1200)  # past the page's 800 ms drop
     monkeypatch.setattr(ashby, "ERROR_WAIT_MS", 500)
+    monkeypatch.setattr(ashby, "SAVE_START_MS", 0)  # this page fires no save request per box
     resume = tmp_path / "Ada_Lovelace_Resume.pdf"
     resume.write_bytes(b"%PDF-1.4\n%%EOF\n")
     reports, pages = {}, {}
@@ -291,6 +292,7 @@ def test_in_window_fills_ashby_as_playwright_does(tab, site, playwright_chrome, 
 def test_in_window_fills_ashby_education_as_playwright_does(tab, site, playwright_chrome, monkeypatch):
     # two schools' blocks (same ids in each, school 2 through "+ Add Education"): same report + page through each
     monkeypatch.setattr(form, "SETTLE_MS", 300)
+    monkeypatch.setattr(ashby, "SAVE_START_MS", 0)  # this page fires no save request per box
     job = {"applicationForm": {"sections": [{"fieldEntries": [{"isRequired": True, "field": {
         "path": ashby.EDUCATION_PATH, "title": "Education History", "type": "EducationHistory", "schoolName": "required",
         "degree": "optional", "major": "optional", "startDate": "optional", "endDate": "optional"}}]}]}}
@@ -488,6 +490,9 @@ def test_in_window_fills_workable_as_playwright_does(tab, site, playwright_chrom
     # same page after, every answer read back, a second fill changes nothing
     monkeypatch.setattr(form, "SETTLE_MS", 300)
     monkeypatch.setattr(workable, "ERROR_WAIT_MS", 500)
+    monkeypatch.setattr(workable, "OPEN_CLICK_MS", 300)  # the covered first click times out on this page by design
+    monkeypatch.setattr(workable, "OPEN_SHOWN_MS", 500)
+    monkeypatch.setattr(workable, "PICK_CLICK_MS", 300)
     resume = tmp_path / "Ada_Lovelace_Resume.pdf"
     resume.write_bytes(b"%PDF-1.4\n%%EOF\n")
     answered = [q for q in WORKABLE_ANSWERS if q["answer"] != ""]
