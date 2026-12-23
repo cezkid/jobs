@@ -42,15 +42,21 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-# files the operating system drops into a folder: never program files (install.js OS_LITTER). One in
-# the installed extension would change the digest, and the window would update at each start.
-OS_LITTER = (".DS_Store", "Thumbs.db", "desktop.ini")
+PROGRAM_LIST = Path(vscode_ext.LIST_FILE).name
 
 
-def shipped(src: Path) -> dict[str, str]:
-    """Hash of every file the swap would put in place, by its path in root."""
-    return {p.relative_to(src).as_posix(): digest(p) for p in sorted(src.rglob("*"))
-            if p.is_file() and p.name not in OS_LITTER and p.relative_to(src).parts[0] not in PRIVATE}
+def has_list(program: Path) -> bool:
+    return (program.parent / PROGRAM_LIST).is_file()
+
+
+def listed(program: Path) -> list[str]:
+    """The paths the build put in `program`; a stray file beside them is no program file."""
+    return json.loads((program.parent / PROGRAM_LIST).read_text(encoding="utf-8"))
+
+
+def shipped(program: Path) -> dict[str, str]:
+    """Hash of every file the swap puts in place, by its path in root. OSError when a listed file is gone."""
+    return {rel: digest(program / rel) for rel in sorted(listed(program))}
 
 
 def local_edits(root: Path, new: dict[str, str]) -> list[str]:
@@ -99,7 +105,9 @@ def swap_in(program: Path, root: Path) -> bool:
     staging.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=staging, ignore_cleanup_errors=True) as tmp:
         src = Path(tmp) / "new"
-        shutil.copytree(program, src)
+        for rel in files:
+            (src / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(program / rel, src / rel)
         for keep in KEEP:
             # folder absent from the program (.vscode is never shipped) => swap leaves it alone, file and all
             if (root / keep).is_file() and (src / keep.parent).is_dir():
@@ -141,7 +149,7 @@ def update(root: Path) -> str:
         with locks.held(root / SWAP_LOCK, BUSY, SWAP_LOCK_WAIT_S):
             # read under the lock: another start's install can move the extension to a new folder
             folder = launch.installed().get(vscode_ext.extension_id().lower())
-            swapped = folder is not None and (folder / "program").is_dir() and swap_in(folder / "program", root)
+            swapped = folder is not None and (folder / "program").is_dir() and has_list(folder / "program") and swap_in(folder / "program", root)
     except SystemExit as stop:
         return str(stop.code)
     except Kept as kept:

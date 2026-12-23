@@ -318,8 +318,10 @@ An open window keeps the window extension it started with: a newly installed cop
 new window, and the Desktop icon on an open window only brings it forward. Owner 2026-10-05: 0.24
 shipped, the window kept running 0.19 since the day before, links quietly opened in the browser.
 - `jobs.py update` in a folder without `.git` installs the newest window extension by id, then swaps
-  the `program/` folder of the installed extension into the folder (no `main.zip` download). It
-  compares `shipped(program)` with `.data/program-files.json` in place and copies to `.data` staging
+  the `program/` folder of the installed extension into the folder (no `main.zip` download). The
+  build lists the program files in `program-files.json` beside `program/`; `shipped(program)` hashes
+  only those, so a stray file in `program/` neither changes the digest nor reaches the folder, and
+  an extension without the list swaps nothing. It compares `shipped(program)` with `.data/program-files.json` in place and copies to `.data` staging
   only for a swap, so the installed extension stays whole. Install call failed => the installed
   extension's program still counts. A start with nothing to swap (measured 2026-12-22, 777 files
   from `git archive HEAD`, Windows): hash + compare 0.11 s, loading `launch` + `vscode_ext` 0.11 s,

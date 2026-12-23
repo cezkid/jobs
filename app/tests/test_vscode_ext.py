@@ -28,7 +28,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
                        "extension/extension.js", "extension/install.js", "extension/jobs.js",
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
-                       "extension/program-digest.json",
+                       "extension/program-digest.json", "extension/program-files.json",
                        "extension/say.json", "extension/setup-form.json", "extension/setup.js",
                        "extension/start.js", "extension/today.js"]
         identity = ElementTree.fromstring(z.read("extension.vsixmanifest")).find("v:Metadata/v:Identity", NS)
@@ -72,6 +72,8 @@ def test_stamped_build_digest_matches_the_program_the_swap_records(tmp_path):
             target = program / name[len(prefix):]
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+    (tmp_path / update.PROGRAM_LIST).write_bytes(parts[vscode_ext.LIST_FILE])
+    assert json.loads(parts[vscode_ext.LIST_FILE]) == sorted(p.relative_to(program).as_posix() for p in program.rglob("*") if p.is_file())
     carried = json.loads(parts[vscode_ext.DIGEST_FILE])["digest"]
     assert carried == vscode_ext.program_digest(update.shipped(program))
     root = tmp_path / "root"
@@ -79,6 +81,40 @@ def test_stamped_build_digest_matches_the_program_the_swap_records(tmp_path):
     assert update.swap_in(program, root)
     assert (root / update.DIGEST).read_text(encoding="utf-8") == carried
     assert json.loads((root / "app" / "vscode" / "package.json").read_text(encoding="utf-8"))["version"] == STAMP
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_install_from_before_the_list_updates_once_to_the_digest_the_build_carries(tmp_path):
+    # 0.51.x recorded the digest of its own file set: the new build is behind once, then never again
+    import update
+    _, parts = stamped_parts(tmp_path)
+    prefix = vscode_ext.PROGRAM_DIR + "/"
+    program = tmp_path / "ext" / "program"
+    for name, data in parts.items():
+        if name.startswith(prefix):
+            (program / name[len(prefix):]).parent.mkdir(parents=True, exist_ok=True)
+            (program / name[len(prefix):]).write_bytes(data)
+    (program.parent / update.PROGRAM_LIST).write_bytes(parts[vscode_ext.LIST_FILE])
+    (program / "stray.txt").write_text("a stray file", encoding="utf-8")
+    carried = json.loads(parts[vscode_ext.DIGEST_FILE])["digest"]
+    root = tmp_path / "root"
+    (root / ".data").mkdir(parents=True)
+    (root / update.DIGEST).write_text("digest-of-the-0.51-file-set", encoding="utf-8")
+
+    def behind() -> bool:
+        recorded = (root / update.DIGEST).read_text(encoding="utf-8")
+        code = ("const s = require(process.argv[1]); const [c, r] = process.argv.slice(2);"
+                "process.stdout.write(JSON.stringify(s.programBehind({hasGit: false, carried: c, recorded: r})));")
+        run = subprocess.run(["node", "-e", code, str(vscode_ext.SOURCE / "start.js"), carried, recorded],
+                             capture_output=True, text=True, timeout=60)
+        return json.loads(run.stdout)
+
+    assert behind()
+    assert update.swap_in(program, root)
+    assert not behind()
+    assert not update.swap_in(program, root)
+    assert not behind()
+    assert not (root / "stray.txt").exists()
 
 
 def test_stamped_build_changes_nothing_when_no_version_is_given(tmp_path):
@@ -233,7 +269,6 @@ def test_program_behind_names_and_gate_alike_on_both_sides():
     kept = ", ".join("path.join(" + ", ".join(f'"{part}"' for part in keep.parts) + ")" for keep in update.KEEP)
     installs = (vscode_ext.SOURCE / "install.js").read_text(encoding="utf-8")
     assert f"KEEP_FILES = [{kept}]" in installs
-    assert "OS_LITTER = [" + ", ".join(f'"{name}"' for name in update.OS_LITTER) + "];" in installs
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     assert f'require("./{Path(vscode_ext.DIGEST_FILE).name}").digest' in source
     body = source.split("function updateProgramWhenBehind(root) {", 1)[1].split("\n}\n", 1)[0]
@@ -251,6 +286,7 @@ def test_program_behind_digest_of_the_build_is_what_the_swap_records(tmp_path):
     (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
     (program / "My Jobs").mkdir()
     (program / "My Jobs" / "a.txt").write_text("y", encoding="utf-8")
+    (tmp_path / update.PROGRAM_LIST).write_text('["app/jobs.py"]', encoding="utf-8")
     root = tmp_path / "root"
     root.mkdir()
     assert update.swap_in(program, root)
@@ -267,6 +303,7 @@ def test_program_behind_digest_read_by_node_equals_the_one_python_wrote(tmp_path
     program = tmp_path / "program"
     (program / "app").mkdir(parents=True)
     (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
+    (tmp_path / update.PROGRAM_LIST).write_text('["app/jobs.py"]', encoding="utf-8")
     root = tmp_path / "root"
     root.mkdir()
     update.swap_in(program, root)

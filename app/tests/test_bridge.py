@@ -163,7 +163,9 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
     # step 2: the new program, in a child process, installs the window extension by id; the install lists
     # it beside the old add-on, so the old one leaves that profile after the install call
     new_folder = scratch / "ext" / f"{WINDOW_ID}-{version}"
-    lay_out(new_folder / "program", {**head_files, "app/bridge-next.txt": b"new in this release"})
+    new_files = {**head_files, "app/bridge-next.txt": b"new in this release"}
+    lay_out(new_folder / "program", new_files)
+    write(new_folder / update.PROGRAM_LIST, json.dumps(sorted(new_files)))
     log = tmp_path / "code-calls.jsonl"
     env = child_env(root, scratch, install_fake_code(tmp_path / "bin"), log, listing_entry(new_folder, version))
     run_jobs(root, env, "window-update")
