@@ -388,7 +388,9 @@ def test_dashboard_sent_click_moves_the_folder_and_undo_moves_it_back(tmp_path):
               f"require('path').join({json.dumps(str(jobs))}, d)).length);"
               "const k = t.statusKeeper({ run: (args) => s.runJobs({ execFile: require('child_process').execFile,"
               f" uv: 'uv', root: {json.dumps(str(root))}, args, env: process.env }}),"
-              " refresh: () => {}, wait: () => 0, clear: () => {}, tell: (text, how) => told.push([text, !!(how && how.undo)]) });"
+              # a fixed clock: the Undo window counts from the click, and a save under load outlasts it
+              " refresh: () => {}, wait: () => 0, clear: () => {}, now: () => 0,"
+              " tell: (text, how) => told.push([text, !!(how && how.undo)]) });"
               f"(async () => {{ await k.set({num}, 'sent', 'I sent job {num}'); const sent = where();"
               " await k.undo(); console.log(JSON.stringify({ sent, back: where(), told })); })();")
     run = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=120, env=env)
