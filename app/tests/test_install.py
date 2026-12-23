@@ -75,7 +75,7 @@ def test_short_lines_fetch_exact_copies_of_the_install_scripts():
         assert (docs / os / "index.html").read_bytes() == (INSTALL / name).read_bytes(), f"cp app/install/{name} docs/{os}/index.html"
     assert page_line("mac") == readme_line("curl ").replace("https://jobs.enrriquez.com/", "https://x/")
     assert page_line("win") == readme_line("irm ").replace("https://jobs.enrriquez.com/", "https://x/")
-    assert (docs / "CNAME").read_text().strip() + "/" in PAGE.read_text(encoding="utf-8")
+    assert (docs / "CNAME").read_text(encoding="utf-8").strip() + "/" in PAGE.read_text(encoding="utf-8")
 
 
 @needs_site
@@ -110,11 +110,11 @@ def mac_pick(tmp_path, answer=None, env=None, extensions="", saved=None, arg="")
     funcs = body[body.index("ai_word() {"):body.index("printf '\\n\\033[1mInstalling")]
     (tmp_path / "bin").mkdir(exist_ok=True)
     stub = tmp_path / "bin" / "code"
-    stub.write_text(f"#!/bin/bash\nprintf '%s' '{extensions}'\n")
+    stub.write_text(f"#!/bin/bash\nprintf '%s' '{extensions}'\n", encoding="utf-8")
     stub.chmod(0o755)
     if saved is not None:
         (tmp_path / ".data").mkdir(exist_ok=True)
-        (tmp_path / ".data" / "ai").write_text(saved)
+        (tmp_path / ".data" / "ai").write_text(saved, encoding="utf-8")
     run = f'DIR="{tmp_path}"\nhave() {{ command -v "$1" >/dev/null 2>&1; }}\n{funcs}\npick_ai "{arg}"\n'
     full_env = {"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin", **(env or {})}
     # new session => no /dev/tty, as when nothing is there to ask in
@@ -230,7 +230,7 @@ def test_mac_repair_finds_ai_in_job_finders_profile_only(tmp_path):
     funcs = body[body.index("ai_word() {"):body.index("printf '\\n\\033[1mInstalling")]
     (tmp_path / "bin").mkdir()
     stub = tmp_path / "bin" / "code"
-    stub.write_text('#!/bin/bash\n[ "$2" = "--profile" ] && echo openai.chatgpt || true\n')
+    stub.write_text('#!/bin/bash\n[ "$2" = "--profile" ] && echo openai.chatgpt || true\n', encoding="utf-8")
     stub.chmod(0o755)
     run = f'DIR="{tmp_path}"\nhave() {{ command -v "$1" >/dev/null 2>&1; }}\n{funcs}\npick_ai ""\n'
     out = subprocess.run(["bash", "-c", run], capture_output=True, text=True, stdin=subprocess.DEVNULL,

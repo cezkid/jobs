@@ -686,7 +686,7 @@ def test_old_stage_folders_go_once_empty_never_with_a_job_inside(conn, jobs):
     assert not (jobs / "1 To send").exists() and not (jobs / "2 Sent").exists()
     assert [p.parent.name for p in jobs.glob("*/* - Acme - Engineer")] == ["1 To apply"]
     (jobs / "2 Sent").mkdir()
-    (jobs / "2 Sent" / "notes.txt").write_text("mine")
+    (jobs / "2 Sent" / "notes.txt").write_text("mine", encoding="utf-8")
     status.sort_folders(conn, jobs)
     assert (jobs / "2 Sent" / "notes.txt").exists()  # the user's own file: folder kept
 

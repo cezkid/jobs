@@ -82,8 +82,8 @@ def test_blocklist_hides_kind_and_would_hide_counts_it():
 
 def test_unknown_kind_refused(tmp_path):
     path = tmp_path / "settings.yml"
-    path.write_text(yaml.safe_dump({**yaml.safe_load((cfg.PROFILES / "frontend.yml").read_text()),
-                                    "rank": {"software_kinds": ["front-end"]}}))
+    path.write_text(yaml.safe_dump({**yaml.safe_load((cfg.PROFILES / "frontend.yml").read_text(encoding="utf-8")),
+                                    "rank": {"software_kinds": ["front-end"]}}), encoding="utf-8")
     with pytest.raises(ValueError, match="software_kinds"):
         cfg.load(path)
 

@@ -347,8 +347,8 @@ def test_max_level_senior_hides_titles_above_it():
 
 def test_max_level_unknown_refused(tmp_path):
     path = tmp_path / "s.yml"
-    path.write_text(yaml.safe_dump({**yaml.safe_load((cfg.PROFILES / "frontend.yml").read_text()),
-                                    "blocklist": {"max_level": "staff"}}))
+    path.write_text(yaml.safe_dump({**yaml.safe_load((cfg.PROFILES / "frontend.yml").read_text(encoding="utf-8")),
+                                    "blocklist": {"max_level": "staff"}}), encoding="utf-8")
     with pytest.raises(ValueError, match="max_level"):
         cfg.load(path)
 
@@ -357,8 +357,8 @@ def test_max_level_unknown_refused(tmp_path):
 def test_pay_floor_not_a_number_refused(tmp_path, floor):
     # measured 2026-12-10: setup wrote null for "no floor"; check-settings passed it, then rank crashed
     path = tmp_path / "s.yml"
-    path.write_text(yaml.safe_dump({**yaml.safe_load((cfg.PROFILES / "frontend.yml").read_text()),
-                                    "rank": {"salary_floor_usd": floor}}))
+    path.write_text(yaml.safe_dump({**yaml.safe_load((cfg.PROFILES / "frontend.yml").read_text(encoding="utf-8")),
+                                    "rank": {"salary_floor_usd": floor}}), encoding="utf-8")
     with pytest.raises(ValueError, match="salary_floor_usd"):
         cfg.load(path)
 
@@ -665,7 +665,7 @@ def test_graduation_read_only_while_studying_or_just_after(tmp_path, monkeypatch
     today = date(2026, 10, 7)
     for school, want in (({"end": "2027-05"}, "2027-05"), ({"end": "2025-12"}, "2025-12"),
                          ({"end": "2019-05"}, None), ({"end": "2027-05", "hide_year": True}, None)):
-        path.write_text(yaml.safe_dump({**base, "education": [{"institution": "State U", "degree": "BS", **school}]}))
+        path.write_text(yaml.safe_dump({**base, "education": [{"institution": "State U", "degree": "BS", **school}]}), encoding="utf-8")
         assert rank.student_graduation(config, today) == want, school
 
 

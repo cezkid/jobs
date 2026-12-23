@@ -16,7 +16,7 @@ LINK = "https://acme.bamboohr.com/careers/101"
 
 
 def detail(tenant: str) -> dict:
-    return json.loads((FIXTURES / f"tenant-{tenant}.json").read_text())
+    return json.loads((FIXTURES / f"tenant-{tenant}.json").read_text(encoding="utf-8"))
 
 
 def form(tenant: str) -> dict:

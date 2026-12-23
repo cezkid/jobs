@@ -19,7 +19,7 @@ def form(questions=(), basics=("First Name", "Email", "Resume")):
 def rows(tmp_path, jobs):
     raw = tmp_path / "raw.json"
     raw.write_text(json.dumps({"sales": {"jobs": [{"slug": f"s{n}", "company": c, "form": f}
-                                                  for n, (c, f) in enumerate(jobs)]}}))
+                                                  for n, (c, f) in enumerate(jobs)]}}), encoding="utf-8")
     out = io.StringIO()
     count.table(str(raw), out)
     return list(csv.DictReader(io.StringIO(out.getvalue())))

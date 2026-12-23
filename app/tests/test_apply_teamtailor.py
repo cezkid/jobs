@@ -19,7 +19,7 @@ OWN = "https://jobs.acme.com/jobs/8400001-data-analyst"
 
 
 def frame(tenant: str) -> str:
-    return (FIXTURES / f"tenant-{tenant}.html").read_text()
+    return (FIXTURES / f"tenant-{tenant}.html").read_text(encoding="utf-8")
 
 
 def form(tenant: str) -> dict:

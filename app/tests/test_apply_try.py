@@ -60,7 +60,7 @@ def test_consent_and_other_files_left_for_the_applicant(no_settings):
 
 def test_untitled_consent_box_left_for_the_applicant(no_settings):
     """Measured 2026-10-05 (Ashby tenant D): try ticked an untitled "I agree" - words in its description."""
-    job = json.loads((Path(__file__).parent / "fixtures" / "ashby" / "consent-untitled.json").read_text())
+    job = json.loads((Path(__file__).parent / "fixtures" / "ashby" / "consent-untitled.json").read_text(encoding="utf-8"))
     got = {x["id"]: trial.synthetic(x) for x in ashby.from_form(job)}
     assert got["_systemfield_data_consent_ack"] == (None, f"{questions.SIGNING} - {trial.APPLICANT}")
     assert got["untitled"] == (None, f"{questions.UNTITLED} - {trial.APPLICANT}")
@@ -128,7 +128,7 @@ def test_try_end_to_end_offline(tmp_path, monkeypatch, capsys, no_settings):
     assert "upload probe, wrong type (.png): [ok] page says: File type not supported" in out
     assert "upload probe, empty file (0 bytes): [ok] page says: This file is empty" in out
     kept, = (tmp_path / "measure").glob("127.0.0.1-try-*.json")
-    rec = json.loads(kept.read_text())
+    rec = json.loads(kept.read_text(encoding="utf-8"))
     assert rec["canary"]["received"] == [] and rec["form_shown"] and rec["loads"] == 1
     assert [p["said"] for p in rec["probes"]] == [["File type not supported"], ["This file is empty"]]
     assert list(rec["report"].values()).count("ok") >= 4 and {q["title"] for q in rec["questions"]} >= {"First Name", "Resume"}

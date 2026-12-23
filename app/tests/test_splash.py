@@ -24,9 +24,9 @@ def root(tmp_path, look=None):
     (home / ".data").mkdir(parents=True)
     (home / "app" / "install").mkdir(parents=True)
     shutil.copy(INSTALL / "icon.icns", home / "app" / "install")
-    (home / ".data" / "splash-start").write_text("")
+    (home / ".data" / "splash-start").write_text("", encoding="utf-8")
     if look:
-        (home / ".data" / "look").write_text(look + "\n")
+        (home / ".data" / "look").write_text(look + "\n", encoding="utf-8")
     return home
 
 
@@ -118,11 +118,11 @@ def test_splash_render_draws_the_look_into_a_png_without_showing_it(tmp_path, lo
 @pytest.mark.gui
 def test_splash_log_says_when_it_closed_and_why(tmp_path):
     home, log = root(tmp_path), tmp_path / "log.json"
-    (home / ".data" / "window-ready").write_text("")
+    (home / ".data" / "window-ready").write_text("", encoding="utf-8")
     out = subprocess.run(["osascript", "-l", "JavaScript", str(SPLASH), str(home), "--dry", f"--log={log}"],
                          capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
-    said = json.loads(log.read_text())
+    said = json.loads(log.read_text(encoding="utf-8"))
     assert said["why"] == "ready" and said["onScreen"] is False
     assert said["started"] <= said["shown"] <= said["closed"]
 
@@ -131,7 +131,7 @@ def test_splash_log_says_when_it_closed_and_why(tmp_path):
 def test_splash_dry_closes_on_a_ready_file_as_new_as_its_start(tmp_path):
     home = root(tmp_path, "light")
     start = home / ".data" / "splash-start"
-    (home / ".data" / "window-ready").write_text("now\n")
+    (home / ".data" / "window-ready").write_text("now\n", encoding="utf-8")
     made = dry(home)
     assert made["closed"] == "ready" and made["waited"] < 0.9
     # >=: same time counts (whole-second filesystems)
@@ -144,7 +144,7 @@ def test_splash_dry_closes_on_a_ready_file_as_new_as_its_start(tmp_path):
 def test_splash_dry_ignores_last_starts_ready_file_until_the_cap(tmp_path):
     home = root(tmp_path, "dark")
     ready = home / ".data" / "window-ready"
-    ready.write_text("last start\n")
+    ready.write_text("last start\n", encoding="utf-8")
     old = time.time() - 60
     os.utime(ready, (old, old))
     began = time.monotonic()
@@ -166,7 +166,7 @@ def test_splash_start_script_shows_it_before_update():
 
 def stub(folder, name, body):
     path = folder / name
-    path.write_text("#!/bin/bash\n" + body)
+    path.write_text("#!/bin/bash\n" + body, encoding="utf-8")
     path.chmod(0o755)
 
 
@@ -188,7 +188,7 @@ def run_start(tmp_path, launch_exit: int):
     assert out.returncode == 0, out.stderr
 
     def calls():
-        return log.read_text().splitlines() if log.exists() else []
+        return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
 
     # splash runs in the background => its line may land after the script ends
     end = time.monotonic() + 5

@@ -84,9 +84,9 @@ def test_workday_apply_asks_which_jobs_before_writing_a_script(master, tmp_path,
     job = tmp_path / "Acme - Clerk"
     (job / profile.tailor.JOB_DATA).mkdir(parents=True)
     kept = [{"id": r["id"], "bullets": []} for r in master["roles"][:-1]]
-    (job / profile.tailor.JOB_DATA / "tailored.json").write_text(profile.json.dumps({"entries": kept, "skills": []}))
+    (job / profile.tailor.JOB_DATA / "tailored.json").write_text(profile.json.dumps({"entries": kept, "skills": []}), encoding="utf-8")
     stale = job / profile.tailor.JOB_DATA / "apply.js"
-    stale.write_text("old")
+    stale.write_text("old", encoding="utf-8")
     monkeypatch.setattr(profile.cfg, "load", lambda: {})
     monkeypatch.setattr(profile.cfg, "resume_path", lambda config, key: tmp_path)
     monkeypatch.setattr(profile.schema, "load", lambda path: master)

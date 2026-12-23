@@ -288,11 +288,11 @@ def test_fixture_names_become_acme_and_go_to_tenants(tmp_path, monkeypatch):
     # the extension's tool returns snapshot()'s string; saved as is it is JSON inside JSON
     out = write_fixture(tmp_path, monkeypatch, json.dumps(snap))
     assert out == tmp_path / "fixtures" / "application-questions.json"
-    text = out.read_text()
+    text = out.read_text(encoding="utf-8")
     assert "globex" not in text.lower() and "page" not in json.loads(text)
     assert json.loads(text)["fields"][0]["label"] == "Have you worked for Acme before?"
     assert json.loads(text)["headings"] == ["Questions from Acme"]
-    tenants = (tmp_path / "measure" / "tenants.txt").read_text().splitlines()
+    tenants = (tmp_path / "measure" / "tenants.txt").read_text(encoding="utf-8").splitlines()
     assert {"Globex Corporation", "globex"} <= set(tenants) and "Workday" not in tenants
 
 
@@ -306,7 +306,7 @@ def test_fixture_refuses_contact_details(tmp_path, monkeypatch, leak):
 
 def test_snapshot_round_trips_to_a_fixture(snapshot, tmp_path, monkeypatch):
     raw, snap = snapshot
-    fixture = json.loads(write_fixture(tmp_path, monkeypatch, raw).read_text())
+    fixture = json.loads(write_fixture(tmp_path, monkeypatch, raw).read_text(encoding="utf-8"))
     assert "page" not in fixture
     assert fixture == {k: v for k, v in snap.items() if k != "page"}  # the model's host names no label
 

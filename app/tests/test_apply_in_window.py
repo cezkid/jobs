@@ -120,19 +120,19 @@ def site():
                 body, kind = (page.read_bytes() if page else None), "text/html; charset=utf-8"
                 if self.path == JAZZHR_PATH:
                     body = ("<!doctype html><html><head><meta charset=utf-8><title>Test Role - Acme</title></head><body>"
-                            f"{JAZZHR_FORM.read_text()}{JAZZHR_BEHAVES}</body></html>").encode()
+                            f"{JAZZHR_FORM.read_text(encoding="utf-8")}{JAZZHR_BEHAVES}</body></html>").encode()
                 if self.path == WORKABLE_PATH:
-                    body = WORKABLE_FORM.read_text().replace("</body>", f"{WORKABLE_BEHAVES}</body>").encode()
+                    body = WORKABLE_FORM.read_text(encoding="utf-8").replace("</body>", f"{WORKABLE_BEHAVES}</body>").encode()
                 if self.path == "/page.js":
                     body, kind = (TEAMTAILOR / "page.js").read_bytes(), "text/javascript"
                 for tenant, path in TEAMTAILOR_PATHS.items():
                     if self.path == path:
                         body = ('<html><head><style>.hidden{display:none}</style></head><body>'
-                                + (TEAMTAILOR / f"tenant-{tenant}.html").read_text()
+                                + (TEAMTAILOR / f"tenant-{tenant}.html").read_text(encoding="utf-8")
                                 + '<script src="/page.js"></script></body></html>').encode()
                 if self.path == LEVER_PATH:
                     body = ("<!doctype html><html><head><meta charset=utf-8><title>Apply - Acme</title></head><body>"
-                            f"{LEVER_FORM.read_text()}{LEVER_BEHAVES}</body></html>").encode()
+                            f"{LEVER_FORM.read_text(encoding="utf-8")}{LEVER_BEHAVES}</body></html>").encode()
             with contextlib.suppress(OSError):  # the tab moved on while it waited
                 self.send_response(200 if body else 404)
                 self.send_header("Content-Type", kind)
@@ -335,7 +335,7 @@ LEVER_GIVEN = {"resume": True, "name": "Ada Lovelace", "email": "ada@example.com
 
 def lever_answers() -> list[dict]:
     out = []
-    for q in lever.from_page(LEVER_FORM.read_text()):
+    for q in lever.from_page(LEVER_FORM.read_text(encoding="utf-8")):
         given = [v for k, v in LEVER_GIVEN.items() if k == q["id"] or q["title"].startswith(k)]
         out.append(q | {"answer": given[0] if given else ""})
     assert sum(1 for q in out if q["answer"] != "") == len(LEVER_GIVEN)
@@ -402,7 +402,7 @@ JAZZHR_GIVEN = {"resume": True, "first_name": "Ada", "last_name": "Lovelace", "e
 
 def jazzhr_answers() -> list[dict]:
     out = []
-    for q in jazzhr.from_html(JAZZHR_FORM.read_text()):
+    for q in jazzhr.from_html(JAZZHR_FORM.read_text(encoding="utf-8")):
         given = [v for k, v in JAZZHR_GIVEN.items() if k == q.get("key") or q["title"].startswith(k)]
         out.append(q | {"answer": given[0] if given else ""})
     assert sum(1 for q in out if q["answer"] != "") == len(JAZZHR_GIVEN)

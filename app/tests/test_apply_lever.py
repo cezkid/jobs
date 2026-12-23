@@ -13,7 +13,7 @@ APPLY = f"https://jobs.lever.co/acme/{ID}/apply"
 
 
 def read(tenant: str) -> dict:
-    return {q["id"]: q for q in lever.from_page((FIXTURES / f"tenant-{tenant}.html").read_text())}
+    return {q["id"]: q for q in lever.from_page((FIXTURES / f"tenant-{tenant}.html").read_text(encoding="utf-8"))}
 
 
 def card(qs: dict, title: str) -> dict:
@@ -100,7 +100,7 @@ def test_lever_signature_and_consent_are_the_applicants():
 
 def test_lever_file_upload_card_is_a_file_box_never_the_resume():
     """1 of 21 open forms, 2026-10-05: lever.md "Kinds on real forms"."""
-    got = lever.from_page((FIXTURES / "card-file.html").read_text())
+    got = lever.from_page((FIXTURES / "card-file.html").read_text(encoding="utf-8"))
     certs = next(q for q in got if q["native"] == "cards:file-upload")
     assert (certs["kind"], certs["key"], certs["required"]) == ("file", None, False)
     assert certs["id"].endswith("[field1]") and certs["title"].startswith("Please upload a copy of your certification")
@@ -111,7 +111,7 @@ def test_lever_file_upload_card_is_a_file_box_never_the_resume():
 
 
 def test_lever_broken_card_json_falls_back_to_the_page():
-    page = (FIXTURES / "tenant-b.html").read_text().replace("Salary Expectations&quot;", "Salary Expectations")
+    page = (FIXTURES / "tenant-b.html").read_text(encoding="utf-8").replace("Salary Expectations&quot;", "Salary Expectations")
     got = lever.from_page(page)
     salary = next(q for q in got if q["id"].startswith("cards[") and q["native"] == "text")
     # the label div above the box holds the question; its accessible name is only the placeholder
@@ -314,7 +314,7 @@ def saved_page(chrome):
     pg.set_default_timeout(3000)  # a box the filler can't reach fails fast
 
     def at(tenant):
-        pg.set_content((FIXTURES / f"tenant-{tenant}.html").read_text())
+        pg.set_content((FIXTURES / f"tenant-{tenant}.html").read_text(encoding="utf-8"))
         return pg
     yield at
     context.close()

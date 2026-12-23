@@ -17,7 +17,7 @@ POSTING = "https://www.comeet.com/jobs/acme/00.000/software-engineer/A1.234"
 
 
 def data(name: str) -> dict:
-    return json.loads((FIXTURES / f"{name}.json").read_text())
+    return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
 
 
 def read(name: str) -> dict:
@@ -135,7 +135,7 @@ def test_comeet_gone_posting_said_plainly():
 
 
 def test_comeet_page_data_read_from_a_saved_page_excerpt():
-    page = (FIXTURES / "page-excerpt.html").read_text()
+    page = (FIXTURES / "page-excerpt.html").read_text(encoding="utf-8")
     assert comeet.page_data(page, "COMPANY_DATA")["name"] == "Acme"  # not OLD_COMPANY_DATA, not the prose line
     assert comeet.page_data(page, "POSITION_DATA")["uid"] == "A1.234" and comeet.page_data(page, "QUESTIONNAIRES_DATA") == []
     with pytest.raises(ValueError, match="no application data"):
@@ -181,7 +181,7 @@ def open_page(chrome, mode="open", form=None):
     context.route("**/*", lambda route: route.fulfill(status=404, body=""))  # the form loads nothing
     pg = context.new_page()
     pg.set_default_timeout(3000)
-    pg.set_content(posting_page(form or (FIXTURES / "form.html").read_text(), mode))
+    pg.set_content(posting_page(form or (FIXTURES / "form.html").read_text(encoding="utf-8"), mode))
     return context, pg
 
 
@@ -211,7 +211,7 @@ def test_comeet_form_found_by_its_name_and_boxes_in_the_child_frame(page):
 
 
 def test_comeet_a_frame_that_is_not_the_application_form_is_not_taken(playwright_chrome):  # noqa: F811
-    form = (FIXTURES / "form.html").read_text()
+    form = (FIXTURES / "form.html").read_text(encoding="utf-8")
     context, pg = open_page(playwright_chrome, form=form)
     pg.set_content(f'<iframe name="comeet-referfriend-1" srcdoc="{html.escape(form)}"></iframe>')
     assert comeet.form_frame(pg) is None and not comeet.frame_drawn(pg)

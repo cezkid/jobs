@@ -12,7 +12,7 @@ LINK = "https://acme.applytojob.com/apply/AbCdE00001/Test-Role"
 
 
 def form(tenant: str) -> dict:
-    return {q["id"]: q for q in jazzhr.from_html((FIXTURES / f"tenant-{tenant}.html").read_text())}
+    return {q["id"]: q for q in jazzhr.from_html((FIXTURES / f"tenant-{tenant}.html").read_text(encoding="utf-8"))}
 
 
 # --- links ---
@@ -119,7 +119,7 @@ def test_closed_reads_jazzhrs_own_answer_never_guesses(monkeypatch):
     answers = {LINK: Got(410, "<p>Hiring for this position has been put on hold at this time.</p>")}
     monkeypatch.setattr(httpx, "get", lambda url, **k: answers[url])
     assert "put on hold" in jazzhr.closed(LINK + "?utm_source=freehire.me")
-    answers[LINK] = Got(200, (FIXTURES / "tenant-a.html").read_text())
+    answers[LINK] = Got(200, (FIXTURES / "tenant-a.html").read_text(encoding="utf-8"))
     assert jazzhr.closed(LINK) is None
     answers[LINK] = Got(200, "<html><h1>Careers</h1></html>")
     assert jazzhr.closed(LINK).endswith("it may have closed")

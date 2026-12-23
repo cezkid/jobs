@@ -156,7 +156,7 @@ def test_launch_with_window_open_brings_the_page_forward_at_once(tmp_path, monke
     # double-click on the Desktop icon w/ the window open must still show Today, w/o a 6 s wait;
     # a marker left over would open the page again at the next cold start
     (tmp_path / ".data").mkdir()
-    (tmp_path / ".data" / launch.START_MARKER).write_text("START HERE.md\n")
+    (tmp_path / ".data" / launch.START_MARKER).write_text("START HERE.md\n", encoding="utf-8")
     calls = launch_calls(tmp_path, monkeypatch, running=True)
     window = ["--disable-workspace-trust", str(tmp_path)]
     assert calls == [("workspace", "claude"), window, [*window, str(tmp_path / "Today.md")]]
@@ -173,10 +173,10 @@ def test_launcher_has_no_fixed_wait_for_the_page():
 def test_launcher_and_window_rebuild_today_through_one_entry(tmp_path, monkeypatch):
     # two different rebuilds => job folders filed by one, not the other, or both on today.lock
     settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
     monkeypatch.setattr(launch.cfg, "load", lambda path: {})
     import today
-    monkeypatch.setattr(today, "refresh", lambda config, to: (to.write_text("# Today\n"), to)[1])
+    monkeypatch.setattr(today, "refresh", lambda config, to: (to.write_text("# Today\n", encoding="utf-8"), to)[1])
     assert launch.first_page(settings, page) == page
     js = (cfg.APP / "vscode" / "extension.js").read_text(encoding="utf-8")
     assert '["run", "app/jobs.py", "today", "--refresh"]' in js
@@ -189,13 +189,13 @@ def test_first_run_opens_start_here_then_today(tmp_path, monkeypatch):
 
     def write(config, to):
         written.append(to)
-        to.write_text("# Today\n")
+        to.write_text("# Today\n", encoding="utf-8")
         return to
     monkeypatch.setattr(launch.cfg, "load", lambda path: {})
     import today
     monkeypatch.setattr(today, "write", write)
     assert launch.first_page(settings, page) == launch.START_PAGE and written == []
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
     # rebuilt at launch => never last week's page
     assert launch.first_page(settings, page) == page and written == [page]
 
@@ -204,7 +204,7 @@ def test_launch_files_job_folders_before_building_today(tmp_path, monkeypatch):
     # a folder moved by hand, or one a file kept from moving last time, is back in its stage
     # before the page that points at it is written
     settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
     calls = []
     monkeypatch.setattr(launch.cfg, "load", lambda path: {})
     import status
@@ -216,7 +216,7 @@ def test_launch_files_job_folders_before_building_today(tmp_path, monkeypatch):
 
 def test_job_folders_that_fail_to_file_never_stop_the_page(tmp_path, monkeypatch):
     settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
     monkeypatch.setattr(launch.cfg, "load", lambda path: {})
     import status
     import today
@@ -230,7 +230,7 @@ def test_job_folders_that_fail_to_file_never_stop_the_page(tmp_path, monkeypatch
 
 def test_today_page_that_fails_never_stops_the_launch(tmp_path, monkeypatch):
     settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
 
     def broken(config, to):
         raise SystemExit("another chat is updating the Today page - try again in a minute")
@@ -238,7 +238,7 @@ def test_today_page_that_fails_never_stops_the_launch(tmp_path, monkeypatch):
     import today
     monkeypatch.setattr(today, "write", broken)
     assert launch.first_page(settings, page) == launch.START_PAGE  # no page yet => setup steps
-    page.write_text("# Today\n")
+    page.write_text("# Today\n", encoding="utf-8")
     assert launch.first_page(settings, page) == page  # last page beats setup steps
 
 
@@ -305,16 +305,16 @@ def test_claude_trusts_this_folder_only(tmp_path):
     root = tmp_path / "jobs"
     keys = launch.claude_project_keys(root)
     launch.ensure_claude_trust(root, state)
-    assert all(json.loads(state.read_text())["projects"][k] == {"hasTrustDialogAccepted": True} for k in keys)
+    assert all(json.loads(state.read_text(encoding="utf-8"))["projects"][k] == {"hasTrustDialogAccepted": True} for k in keys)
     state.write_text(json.dumps({"theme": "dark", "projects": {
-        "/elsewhere": {"hasTrustDialogAccepted": False}, keys[0]: {"lastCost": 1}}}))
+        "/elsewhere": {"hasTrustDialogAccepted": False}, keys[0]: {"lastCost": 1}}}), encoding="utf-8")
     launch.ensure_claude_trust(root, state)
-    written = json.loads(state.read_text())
+    written = json.loads(state.read_text(encoding="utf-8"))
     assert written["theme"] == "dark" and written["projects"]["/elsewhere"] == {"hasTrustDialogAccepted": False}
     assert written["projects"][keys[0]] == {"lastCost": 1, "hasTrustDialogAccepted": True}
-    state.write_text("{broken")
+    state.write_text("{broken", encoding="utf-8")
     launch.ensure_claude_trust(root, state)  # a file Claude is mid-way writing stays as it is
-    assert state.read_text() == "{broken"
+    assert state.read_text(encoding="utf-8") == "{broken"
 
 
 def test_claude_trust_keys_match_claude_lookup():
@@ -483,7 +483,7 @@ def test_old_mac_icon_swapped_for_app_once(tmp_path, monkeypatch):
     old, app = tmp_path / "CEZ Job Finder.command", tmp_path / "CEZ Job Finder.app"
     launch.ensure_mac_icon(old, app)
     assert runs == []  # no old icon => nothing made, a deleted icon stays deleted
-    old.write_text("")
+    old.write_text("", encoding="utf-8")
     launch.ensure_mac_icon(old, app)
     assert runs == [["bash", str(launch.MAC_ICON_MAKER), str(app)]]
 
@@ -518,7 +518,7 @@ def test_chat_sidebar_shown_again_after_user_closed_it(tmp_path):
     other, mine = tmp_path / "ws" / "a", tmp_path / "ws" / "b"
     for folder, target in ((other, tmp_path / "elsewhere"), (mine, root)):
         folder.mkdir(parents=True)
-        (folder / "workspace.json").write_text(json.dumps({"folder": target.as_uri()}))
+        (folder / "workspace.json").write_text(json.dumps({"folder": target.as_uri()}), encoding="utf-8")
         with sqlite3.connect(folder / "state.vscdb") as db:
             db.execute("CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)")
             db.execute("INSERT INTO ItemTable VALUES ('workbench.auxiliaryBar.hidden', 'true')")
@@ -638,7 +638,7 @@ def test_windows_icon_reruns_when_script_changed(tmp_path):
     # marker from older script (no old-name pass) left "Job Finder" on VS Code's icon
     runs = []
     done = tmp_path / "desktop-icon-refreshed"
-    done.write_text("")
+    done.write_text("", encoding="utf-8")
     launch.ensure_windows_icon(done, lambda s: runs.append(s) or type("R", (), {"returncode": 0}))
     assert len(runs) == 1 and done.read_text(encoding="utf-8") == runs[0]
 

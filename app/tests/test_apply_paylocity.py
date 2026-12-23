@@ -13,11 +13,11 @@ from apply import browser, form, questions, systems
 from apply.systems import paylocity
 
 FIXTURES = Path(__file__).parent / "fixtures" / "paylocity"
-OPTIONS = json.loads((FIXTURES / "options.json").read_text())
+OPTIONS = json.loads((FIXTURES / "options.json").read_text(encoding="utf-8"))
 
 
 def tenant(letter: str) -> dict:
-    return json.loads((FIXTURES / f"tenant-{letter}.json").read_text()) | OPTIONS
+    return json.loads((FIXTURES / f"tenant-{letter}.json").read_text(encoding="utf-8")) | OPTIONS
 
 
 def by_id(letter: str) -> dict:

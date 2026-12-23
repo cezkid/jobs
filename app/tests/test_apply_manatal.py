@@ -19,7 +19,7 @@ APPLY = LINK + "/apply"
 
 
 def form(tenant: str, currencies=()) -> dict:
-    return {q["id"]: q for q in manatal.from_definition(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text()), currencies)}
+    return {q["id"]: q for q in manatal.from_definition(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text(encoding="utf-8")), currencies)}
 
 
 # --- links ---
@@ -124,7 +124,7 @@ def test_questions_read_the_definition_by_the_pages_job_id(monkeypatch):
             return Got(text=PAGE)
         if url == manatal.CURRENCIES:
             return Got(data=[{"id": 840, "name": "United States dollar"}])
-        return Got(data=json.loads((FIXTURES / "tenant-d.json").read_text()))
+        return Got(data=json.loads((FIXTURES / "tenant-d.json").read_text(encoding="utf-8")))
     monkeypatch.setattr(httpx, "get", get)
     qs = manatal.questions(LINK + "?utm_source=freehire.me")
     assert asked == [APPLY, manatal.DEFINITION.format(id="4242"), manatal.CURRENCIES]

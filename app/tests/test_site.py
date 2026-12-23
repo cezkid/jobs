@@ -30,7 +30,7 @@ from site_checks import (HEAD_SCRIPT_MAX, NO_PREFERENCE, REDUCE, Head, media_bod
                          target, token_table, tokens, run_together, wide_table, wide_tokens, stroke_on_paper, typewriter, yellow_fills, claim_problems)
 
 DOCS = cfg.ROOT / "docs"
-SITE = "https://" + (DOCS / "CNAME").read_text().strip() + "/"
+SITE = "https://" + (DOCS / "CNAME").read_text(encoding="utf-8").strip() + "/"
 FILES = files(DOCS)
 # docs/mac/ + docs/win/ hold install scripts named index.html, not pages
 PAGES = sorted(f for f in FILES if f.endswith(".html") and f.split("/")[0] not in ("mac", "win"))
@@ -335,7 +335,7 @@ def test_site_icons_follow_the_app_icon():
 
 # a guard that can't fail guards nothing: one byte of the app icon or the bare bird changed => the test above fails
 def test_stale_icon_check_trips_on_a_changed_app_icon(tmp_path):
-    for f in ["app/web/icon-sync.json", *json.loads((cfg.ROOT / "app/web/icon-sync.json").read_text())["made"]]:
+    for f in ["app/web/icon-sync.json", *json.loads((cfg.ROOT / "app/web/icon-sync.json").read_text(encoding="utf-8"))["made"]]:
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / f).write_bytes((cfg.ROOT / f).read_bytes())
     (tmp_path / "app/install").mkdir(parents=True, exist_ok=True)

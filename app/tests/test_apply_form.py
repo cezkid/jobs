@@ -724,7 +724,7 @@ def test_ashby_retitled_name_box_takes_the_name_its_title_asks():
 
 def test_ashby_types_from_real_forms_url_and_education_history():
     """Url (31 of 111 open forms) + EducationHistory (2), 2026-10-05: ashby.md "Kinds on real forms"."""
-    job = json.loads((Path(__file__).parent / "fixtures" / "ashby" / "survey-kinds.json").read_text())
+    job = json.loads((Path(__file__).parent / "fixtures" / "ashby" / "survey-kinds.json").read_text(encoding="utf-8"))
     got = {q["title"]: q for q in ashby.from_form(job)}
     assert {q["native"] for q in got.values()} <= set(ashby.KIND)
     assert (got["LinkedIn Profile"]["kind"], got["LinkedIn Profile"]["key"]) == ("url", "linkedin")
@@ -745,7 +745,7 @@ def test_ashby_education_filled_per_school_from_resume_details(fixture_page, mon
     search by its exact words, degree spelled out + field as written in the free-text boxes, graduation
     month + year in the end date's selects; school 2 through the page's own "+ Add Education" (same ids
     in each block); holds() reads each back. A school the list doesn't offer -> the user picks theirs."""
-    job = json.loads((Path(__file__).parent / "fixtures" / "ashby" / "survey-kinds.json").read_text())
+    job = json.loads((Path(__file__).parent / "fixtures" / "ashby" / "survey-kinds.json").read_text(encoding="utf-8"))
     asked = [q for q in ashby.from_form(job, 2) if q["native"] == "EducationHistory"]
     schools = [{"institution": "University of California, Berkeley", "degree": "BA", "field": "Economics", "end": "2016-05"},
                {"institution": "Massachusetts Institute of Technology", "degree": "PhD", "field": "Computer Science",
@@ -945,7 +945,7 @@ def test_open_chrome_found_by_its_command_line_when_the_port_file_is_gone(tmp_pa
     monkeypatch.setattr(browser.subprocess, "run", lambda *a, **k: browser.subprocess.CompletedProcess(a, 0, line, ""))
     monkeypatch.setattr(browser, "answers", lambda port: port == 55211)
     assert browser.live_port() == 55211
-    assert (tmp_path / "job-finder-port").read_text() == "55211"
+    assert (tmp_path / "job-finder-port").read_text(encoding="utf-8") == "55211"
 
 
 def test_port_file_naming_a_closed_chrome_falls_back_to_the_open_one(tmp_path, monkeypatch):
@@ -953,12 +953,12 @@ def test_port_file_naming_a_closed_chrome_falls_back_to_the_open_one(tmp_path, m
     from apply import browser
     monkeypatch.setattr(browser, "PROFILE", tmp_path)
     monkeypatch.setattr(browser, "PORT_FILE", tmp_path / "job-finder-port")
-    (tmp_path / "job-finder-port").write_text("40001")
+    (tmp_path / "job-finder-port").write_text("40001", encoding="utf-8")
     line = f"  4331 /Applications/Google Chrome --remote-debugging-port=55211 --user-data-dir={tmp_path}\n"
     monkeypatch.setattr(browser.subprocess, "run", lambda *a, **k: browser.subprocess.CompletedProcess(a, 0, line, ""))
     monkeypatch.setattr(browser, "answers", lambda port: port == 55211)
     assert browser.live_port() == 55211
-    assert (tmp_path / "job-finder-port").read_text() == "55211"
+    assert (tmp_path / "job-finder-port").read_text(encoding="utf-8") == "55211"
 
 
 def test_chrome_refusing_the_attach_is_closed_so_a_fresh_one_starts(tmp_path, monkeypatch):
@@ -968,7 +968,7 @@ def test_chrome_refusing_the_attach_is_closed_so_a_fresh_one_starts(tmp_path, mo
     monkeypatch.setattr(browser.sys, "platform", "darwin")  # the ps + SIGTERM path; Windows lists + closes via subprocess
     monkeypatch.setattr(browser, "PROFILE", tmp_path)
     monkeypatch.setattr(browser, "PORT_FILE", tmp_path / "job-finder-port")
-    (tmp_path / "job-finder-port").write_text("55211")
+    (tmp_path / "job-finder-port").write_text("55211", encoding="utf-8")
     alive = [True]
     line = f"  4331 /Applications/Google Chrome --remote-debugging-port=55211 --user-data-dir={tmp_path}\n"
     monkeypatch.setattr(browser.subprocess, "run",
@@ -1077,22 +1077,22 @@ def test_a_profile_another_browser_made_is_kept_beside_and_comes_back_with_it(tm
     profile = tmp_path / "apply-browser"
     monkeypatch.setattr(browser, "PROFILE", profile)
     (profile / "Default").mkdir(parents=True)
-    (profile / "Default" / "Cookies").write_text("edge sign-ins")
+    (profile / "Default" / "Cookies").write_text("edge sign-ins", encoding="utf-8")
     # a profile from before the marker: Chromium's own record of the browser that last used it
     (profile / "Last Browser").write_bytes(EDGE_EXE.encode("utf-16-le"))
     assert browser.made_by() == "msedge"
 
     browser.own_profile(BRAVE_EXE)
-    assert (tmp_path / "apply-browser.msedge" / "Default" / "Cookies").read_text() == "edge sign-ins"
+    assert (tmp_path / "apply-browser.msedge" / "Default" / "Cookies").read_text(encoding="utf-8") == "edge sign-ins"
     assert browser.made_by() == "brave" and not (profile / "Default").exists()
 
-    (profile / "brave sign-ins").write_text("x")
+    (profile / "brave sign-ins").write_text("x", encoding="utf-8")
     browser.own_profile(BRAVE_EXE)  # same browser: nothing moves
     assert (profile / "brave sign-ins").exists() and not (tmp_path / "apply-browser.brave").exists()
 
     browser.own_profile(EDGE_EXE)
     assert (tmp_path / "apply-browser.brave" / "brave sign-ins").exists()
-    assert (profile / "Default" / "Cookies").read_text() == "edge sign-ins" and not (tmp_path / "apply-browser.msedge").exists()
+    assert (profile / "Default" / "Cookies").read_text(encoding="utf-8") == "edge sign-ins" and not (tmp_path / "apply-browser.msedge").exists()
 
 
 def test_a_profile_with_no_record_is_chromes_and_never_handed_to_another_browser(tmp_path, monkeypatch):
@@ -1101,7 +1101,7 @@ def test_a_profile_with_no_record_is_chromes_and_never_handed_to_another_browser
     monkeypatch.setattr(browser, "PROFILE", profile)
     monkeypatch.setattr(browser, "program", lambda name: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
     (profile / "Default").mkdir(parents=True)
-    (profile / "Default" / "Cookies").write_text("chrome sign-ins")
+    (profile / "Default" / "Cookies").write_text("chrome sign-ins", encoding="utf-8")
     browser.own_profile("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser")
     assert (tmp_path / "apply-browser.google chrome" / "Default" / "Cookies").exists()
     assert browser.made_by() == "brave browser" and not (profile / "Default").exists()
@@ -1113,7 +1113,7 @@ def test_a_switch_that_fails_half_way_puts_the_first_profile_back(tmp_path, monk
     monkeypatch.setattr(browser, "PROFILE", profile)
     for folder, name in ((profile, "msedge"), (kept, "brave")):
         folder.mkdir()
-        (folder / browser.MADE_BY_NAME).write_text(name)
+        (folder / browser.MADE_BY_NAME).write_text(name, encoding="utf-8")
     move = Path.rename
     held = [True]
 
@@ -1132,7 +1132,7 @@ def test_a_switch_that_fails_half_way_puts_the_first_profile_back(tmp_path, monk
 
 def test_a_window_open_in_another_browser_is_reused_and_says_so(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(browser, "PROFILE", tmp_path)
-    (tmp_path / browser.MADE_BY_NAME).write_text("msedge")
+    (tmp_path / browser.MADE_BY_NAME).write_text("msedge", encoding="utf-8")
     monkeypatch.setattr(browser, "live_port", lambda: 55211)
     monkeypatch.setattr(browser, "new_tab", lambda port, url: "t1")
     monkeypatch.setattr(browser, "chosen", lambda: "brave")
@@ -1790,7 +1790,7 @@ def test_ashby_voluntary_survey_listed_beside_the_form():
 def test_ashby_untitled_consent_left_for_the_applicant():
     """Measured 2026-10-05 (tenant D): an "I agree" tick, title "", its consent words in the entry's
     description - the try run ticked it. Read as its title; a box with no words at all is theirs too."""
-    job = json.loads((Path(__file__).parent / "fixtures" / "ashby" / "consent-untitled.json").read_text())
+    job = json.loads((Path(__file__).parent / "fixtures" / "ashby" / "consent-untitled.json").read_text(encoding="utf-8"))
     got = {q["id"]: q for q in ashby.from_form(job)}
     assert got["_systemfield_name"]["title"] == "Name"  # a titled box keeps its title, not its hint
     consent, blank = got["_systemfield_data_consent_ack"], got["untitled"]

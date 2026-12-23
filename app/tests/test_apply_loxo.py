@@ -16,7 +16,7 @@ FORM_URL = f"{LINK}/form?source_type=app"
 
 
 def form(tenant: str) -> dict:
-    return {q["id"]: q for q in loxo.from_html((FIXTURES / "loxo" / f"tenant-{tenant}.html").read_text())}
+    return {q["id"]: q for q in loxo.from_html((FIXTURES / "loxo" / f"tenant-{tenant}.html").read_text(encoding="utf-8"))}
 
 
 def answered(q: dict, answer) -> dict:
@@ -112,7 +112,7 @@ def test_no_form_or_unknown_posting_says_it_may_have_closed(monkeypatch):
     monkeypatch.setattr(httpx, "get", lambda *a, **k: Got(200, "<html><h1>Jobs</h1></html>"))
     with pytest.raises(ValueError, match="may have closed"):
         loxo.questions(LINK)
-    monkeypatch.setattr(httpx, "get", lambda url, **k: Got(200, (FIXTURES / "loxo" / "tenant-d.html").read_text())
+    monkeypatch.setattr(httpx, "get", lambda url, **k: Got(200, (FIXTURES / "loxo" / "tenant-d.html").read_text(encoding="utf-8"))
                         if url == FORM_URL else Got(500))
     assert loxo.closed(LINK + "?utm_source=freehire.me") is None
     monkeypatch.setattr(httpx, "get", lambda *a, **k: Got(503))

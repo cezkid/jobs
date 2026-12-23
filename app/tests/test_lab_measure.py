@@ -44,7 +44,7 @@ def test_measure_end_to_end_offline(tmp_path, monkeypatch):
     finally:
         listener.close()
     assert listener.writes == []
-    data = json.loads(out.read_text())
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert data["canary"]["received"] == [] and set(data["canary"]["blocked"]) == lab.KINDS
     assert {c["label"] for c in data["snapshot"]["controls"]} >= {"First Name *", "Notes"}
     assert [c["label"] for c in data["changed_ids"]] == ["Notes"]
@@ -57,7 +57,7 @@ def test_measure_end_to_end_offline(tmp_path, monkeypatch):
     assert data["outline"]["steps"] == ["Step 1 of 3"] and "Step 1 of 3 - Contact" in data["outline"]["headings"]
     assert "Next" in data["outline"]["buttons"] and data["outline"]["links"] == ["Get help"]
     assert "Step 1 of 3" in data["outline"]["text"]
-    lines = (tmp_path / "measure" / "tenants.txt").read_text().splitlines()
+    lines = (tmp_path / "measure" / "tenants.txt").read_text(encoding="utf-8").splitlines()
     assert {"Acme Test Co", "Prefilled Acme Recruiter"} <= set(lines)
     assert not (tmp_path / "measure-browser").exists() or not any((tmp_path / "measure-browser").iterdir())
 
@@ -81,6 +81,6 @@ def test_measure_waits_for_a_page_that_draws_late(tmp_path, monkeypatch):
         out = lab.measure(listener.home + "/job.html", [], headless=True)
     finally:
         listener.close()
-    data = json.loads(out.read_text())
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert "About the role" in data["snapshot"]["text"] and "Apply" in data["snapshot"]["buttons"]
     assert "Apply" in data["outline"]["buttons"] and data["outline"]["headings"] == ["Tester"]
