@@ -27,7 +27,7 @@ def test_violations_name_path(change, expected):
 def test_write_task_clears_stale_answer(tmp_path, capsys):
     task, answer = tmp_path / "t" / "task.md", tmp_path / "t" / "answer.json"
     task.parent.mkdir()
-    answer.write_text("{}")
+    answer.write_text("{}", encoding="utf-8")
     handoff.write_task(task, answer, "RULES", SCHEMA, "INPUT", "uv run app/jobs.py x")
     assert not answer.exists()
     body = task.read_text(encoding="utf-8")
@@ -39,13 +39,13 @@ def test_read_answer_rejects_missing_bad_json_and_schema_mismatch(tmp_path):
     answer = tmp_path / "answer.json"
     with pytest.raises(SystemExit, match="AI step not done"):
         handoff.read_answer(answer, SCHEMA)
-    answer.write_text("{not json")
+    answer.write_text("{not json", encoding="utf-8")
     with pytest.raises(SystemExit, match="not valid JSON"):
         handoff.read_answer(answer, SCHEMA)
-    answer.write_text(json.dumps({**GOOD, "n": "3"}))
+    answer.write_text(json.dumps({**GOOD, "n": "3"}), encoding="utf-8")
     with pytest.raises(SystemExit, match="answer.n: expected integer"):
         handoff.read_answer(answer, SCHEMA)
-    answer.write_text(json.dumps(GOOD))
+    answer.write_text(json.dumps(GOOD), encoding="utf-8")
     assert handoff.read_answer(answer, SCHEMA) == GOOD
 
 
@@ -94,11 +94,11 @@ def test_bad_answer_counts_and_third_carries_stop(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="AI step not done"):  # not written yet: no failed check
         handoff.read_answer(answer, SCHEMA)
     for _ in range(2):
-        answer.write_text("{not json")
+        answer.write_text("{not json", encoding="utf-8")
         with pytest.raises(SystemExit) as e:
             handoff.read_answer(answer, SCHEMA)
         assert "STOP" not in str(e.value)
-    answer.write_text(json.dumps({**GOOD, "n": "3"}))
+    answer.write_text(json.dumps({**GOOD, "n": "3"}), encoding="utf-8")
     with pytest.raises(SystemExit) as e:
         handoff.read_answer(answer, SCHEMA)
     assert "couldn't meet the rules for reading your resume" in str(e.value) and "FALLBACK" in str(e.value)

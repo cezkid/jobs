@@ -26,7 +26,7 @@ def test_cached_flags_make_the_row_and_ask_nothing(tmp_path):
     jobs = [{"slug": "a", "company": "acme", "letter_required": True,
              "form": {"data": {"provider": "greenhouse", "basics": ["Cover Letter"], "questions": []}}},
             {"slug": "b", "company": "beta", "form": {"data": {"provider": "lever", "basics": ["Resume"], "questions": []}}}]
-    raw.write_text(json.dumps({"sales": {"jobs": jobs}}))
+    raw.write_text(json.dumps({"sales": {"jobs": jobs}}), encoding="utf-8")
     out = io.StringIO()
     count.count(str(raw), out)
     got = list(csv.DictReader(io.StringIO(out.getvalue())))

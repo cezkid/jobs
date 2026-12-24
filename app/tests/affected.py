@@ -57,13 +57,13 @@ def in_part(nodeid: str, part: str) -> bool:
 
 def branch_base(main: str = "main") -> str:
     """Where this branch left main: --touched compares the whole branch, not only uncommitted work."""
-    return subprocess.run(["git", "-C", str(ROOT), "merge-base", main, "HEAD"], capture_output=True, text=True,
+    return subprocess.run(["git", "-C", str(ROOT), "merge-base", main, "HEAD"], capture_output=True, text=True, encoding="utf-8",
                           check=True).stdout.strip()
 
 
 def changed_files(ref: str = "HEAD") -> list[str]:
     """Paths (repo-relative) changed against `ref`, staged or not, plus new untracked files."""
-    git = lambda *a: subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True,
+    git = lambda *a: subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, encoding="utf-8",
                                     check=True).stdout.splitlines()
     return sorted(set(git("diff", "--name-only", ref)) | set(git("ls-files", "--others", "--exclude-standard")))
 

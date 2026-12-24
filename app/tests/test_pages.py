@@ -20,13 +20,13 @@ HOME = '<link rel="canonical" href="https://example.test/">'
 def make_site(root):
     docs = root / "docs"
     docs.mkdir()
-    (docs / "CNAME").write_text("example.test\n")
-    (docs / "index.html").write_text(f"<html><head>{HOME}</head></html>\n")
-    (docs / "b.html").write_text('<link rel="canonical" href="https://example.test/b.html">\n')
-    (docs / "a.html").write_text('<link rel="canonical" href="https://example.test/a.html">\n')
-    (docs / "404.html").write_text('<meta name="robots" content="noindex">\n')
+    (docs / "CNAME").write_text("example.test\n", encoding="utf-8")
+    (docs / "index.html").write_text(f"<html><head>{HOME}</head></html>\n", encoding="utf-8")
+    (docs / "b.html").write_text('<link rel="canonical" href="https://example.test/b.html">\n', encoding="utf-8")
+    (docs / "a.html").write_text('<link rel="canonical" href="https://example.test/a.html">\n', encoding="utf-8")
+    (docs / "404.html").write_text('<meta name="robots" content="noindex">\n', encoding="utf-8")
     (docs / "mac").mkdir()
-    (docs / "mac" / "index.html").write_text("echo install\n")
+    (docs / "mac" / "index.html").write_text("echo install\n", encoding="utf-8")
     return docs
 
 
@@ -55,7 +55,7 @@ def test_orphan_is_reported_then_deleted_and_finder_files_are_ignored(tmp_path):
     docs = make_site(tmp_path)
     pages.write(tmp_path)
     (docs / "research" / "old-article").mkdir(parents=True)
-    (docs / "research" / "old-article" / "index.html").write_text("gone\n")
+    (docs / "research" / "old-article" / "index.html").write_text("gone\n", encoding="utf-8")
     (docs / "research" / ".DS_Store").write_bytes(b"\0")
     (docs / ".DS_Store").write_bytes(b"\0")
     assert pages.problems(tmp_path) == ["orphaned: docs/research/old-article/index.html"]
@@ -69,7 +69,7 @@ def test_orphan_is_reported_then_deleted_and_finder_files_are_ignored(tmp_path):
 def test_orphan_page_stays_out_of_the_sitemap(tmp_path):
     docs = make_site(tmp_path)
     (docs / "about").mkdir()
-    (docs / "about" / "index.html").write_text('<link rel="canonical" href="https://example.test/about/">\n')
+    (docs / "about" / "index.html").write_text('<link rel="canonical" href="https://example.test/about/">\n', encoding="utf-8")
     assert "about/" not in pages.build(tmp_path)["sitemap.xml"]
 
 
@@ -223,7 +223,7 @@ def site_template() -> Path:
                                              (d == str(cfg.ROOT / "docs") and n in ("research", "about", "sitemap.xml"))])
     shutil.copytree(cfg.ROOT / "app" / "web" / "css", root / "app" / "web" / "css")
     (root / "app" / "docs").mkdir()
-    (root / "app" / "docs" / "site.md").write_text("# Site\n\n## Look\n")
+    (root / "app" / "docs" / "site.md").write_text("# Site\n\n## Look\n", encoding="utf-8")
     # repo links must name a file git tracks
     subprocess.run(["git", "init", "-q", str(root)], check=True)
     subprocess.run(["git", "-C", str(root), "add", "app/docs/site.md"], check=True)
@@ -402,7 +402,7 @@ def test_repo_links_name_tracked_files_in_exact_case(tmp_path):
     # GitHub shows tracked files only, case-sensitive; a macOS disk finds SITE.md for site.md, and a
     # link to an ignored private file would put its name on a public page
     (tmp_path / ".data").mkdir()
-    (tmp_path / ".data" / "secret.txt").write_text("private")
+    (tmp_path / ".data" / "secret.txt").write_text("private", encoding="utf-8")
     for link in "../../docs/SITE.md", "../../../.data/secret.txt":
         shutil.rmtree(tmp_path / "docs", ignore_errors=True)
         shutil.rmtree(tmp_path / "app", ignore_errors=True)
@@ -422,7 +422,7 @@ def test_write_clears_a_wrong_case_orphan_before_writing(tmp_path):
     research_site(tmp_path)
     stale = tmp_path / "docs" / "research" / "AI-Bias" / "index.html"
     stale.parent.mkdir(parents=True)
-    stale.write_text("old")
+    stale.write_text("old", encoding="utf-8")
     pages.write(tmp_path)
     found = files(tmp_path / "docs")
     assert "research/ai-bias/index.html" in found and "research/AI-Bias/index.html" not in found
@@ -1513,7 +1513,7 @@ def card_site(root, card, sync=True):
     specs = pages.card_specs(root)
     if sync:
         record = {s["name"]: {"spec": s["hash"], "card": "a" * 64, "small": "b" * 64} for s in specs}
-        (root / pages.CARD_SYNC).write_text(json.dumps(record))
+        (root / pages.CARD_SYNC).write_text(json.dumps(record), encoding="utf-8")
     return specs
 
 
@@ -1545,8 +1545,8 @@ def test_card_number_from_our_own_count_names_our_measurement(tmp_path):
 def test_card_changed_since_it_was_drawn_fails_the_build(tmp_path):
     card_site(tmp_path, "Callbacks fell [@quillian-2017].")
     folder = tmp_path / pages.SOURCES
-    text = (folder / "ai-bias.md").read_text().replace("Callbacks fell", "Callbacks dropped")
-    (folder / "ai-bias.md").write_text(text)
+    text = (folder / "ai-bias.md").read_text(encoding="utf-8").replace("Callbacks fell", "Callbacks dropped")
+    (folder / "ai-bias.md").write_text(text, encoding="utf-8")
     with pytest.raises(pages.SourceError, match="ai-bias.md:6: share card not drawn from this card: line - run"):
         pages.build(tmp_path)
 

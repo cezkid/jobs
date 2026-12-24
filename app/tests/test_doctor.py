@@ -73,7 +73,7 @@ def test_doctor_plain_words_old_failure_not_named(tmp_path):
 
 def test_doctor_plain_words_load_error(tmp_path):
     bad = tmp_path / "bad.yml"
-    bad.write_text("passes: [not, a, pass]\n")
+    bad.write_text("passes: [not, a, pass]\n", encoding="utf-8")
     r = doctor.search_settings(env(tmp_path, settings_path=lambda: bad))
     assert not r.ok and "pass" not in r.say and r.detail
 
@@ -91,7 +91,7 @@ def test_doctor_font_chosen_default_from_defaults():
 def test_doctor_schedule_windows_reads_program(tmp_path):
     from types import SimpleNamespace as NS
     here = tmp_path / "uvw.exe"
-    here.write_text("x")
+    here.write_text("x", encoding="utf-8")
     asked = []
 
     def run(script):
@@ -108,7 +108,7 @@ def test_doctor_schedule_windows_reads_program(tmp_path):
 def test_doctor_schedule_program(tmp_path):
     assert doctor.schedule_program(env(tmp_path)).ok
     here = tmp_path / "uv"
-    here.write_text("x")
+    here.write_text("x", encoding="utf-8")
     assert doctor.schedule_program(env(tmp_path, scheduled_program=lambda: str(here))).ok
     assert not doctor.schedule_program(env(tmp_path, scheduled_program=lambda: str(tmp_path / "gone"))).ok
 
@@ -123,7 +123,7 @@ def test_doctor_window_extension(tmp_path):
 
 def test_doctor_chosen_ai(tmp_path):
     assert not doctor.chosen_ai(env(tmp_path)).ok
-    (tmp_path / "ai").write_text("claude\n")
+    (tmp_path / "ai").write_text("claude\n", encoding="utf-8")
     assert doctor.chosen_ai(env(tmp_path)).ok
     assert not doctor.chosen_ai(env(tmp_path, ai_extension=lambda n: False)).ok
 
@@ -132,7 +132,7 @@ def test_doctor_settings_and_resume(tmp_path):
     for check, key in ((doctor.search_settings, "settings_path"), (doctor.resume_details, "resume_path")):
         assert not check(env(tmp_path)).ok  # missing
     bad = tmp_path / "bad.yml"
-    bad.write_text("passes: [not, a, pass]\n")
+    bad.write_text("passes: [not, a, pass]\n", encoding="utf-8")
     r = doctor.search_settings(env(tmp_path, settings_path=lambda: bad))
     assert not r.ok and "can't be read" in r.say
     assert not doctor.resume_details(env(tmp_path, resume_path=bad)).ok
@@ -140,7 +140,7 @@ def test_doctor_settings_and_resume(tmp_path):
 
 def test_doctor_settings_ok(tmp_path):
     good = tmp_path / "good.yml"
-    good.write_text("passes:\n  - tier: remote\n    label: Remote\n    params:\n      work_mode: [remote]\n")
+    good.write_text("passes:\n  - tier: remote\n    label: Remote\n    params:\n      work_mode: [remote]\n", encoding="utf-8")
     assert doctor.search_settings(env(tmp_path, settings_path=lambda: good)).ok
 
 
@@ -151,10 +151,10 @@ def test_doctor_fonts(tmp_path):
 
 def test_doctor_email_never_shows_password(tmp_path):
     assert doctor.email(env(tmp_path)).ok  # off
-    (tmp_path / "email.env").write_text("SMTP_USER=a@b.c\n")
+    (tmp_path / "email.env").write_text("SMTP_USER=a@b.c\n", encoding="utf-8")
     r = doctor.email(env(tmp_path))
     assert not r.ok and "app password" in r.say
-    (tmp_path / "email.env").write_text("SMTP_USER=a@b.c\nSMTP_PASSWORD=hunter2\n")
+    (tmp_path / "email.env").write_text("SMTP_USER=a@b.c\nSMTP_PASSWORD=hunter2\n", encoding="utf-8")
     r = doctor.email(env(tmp_path))
     assert r.ok and "hunter2" not in json.dumps(r.__dict__)
 

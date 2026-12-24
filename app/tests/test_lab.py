@@ -86,7 +86,7 @@ def test_tenants_append_once(tmp_path):
     path = tmp_path / "measure" / "tenants.txt"
     assert lab.record_tenants(path, ["Acme Test Co", "acme-test", "Acme Test Co"]) == 2
     assert lab.record_tenants(path, ["acme-test", "Prefilled Acme"]) == 1
-    assert path.read_text().splitlines() == ["Acme Test Co", "acme-test", "Prefilled Acme"]
+    assert path.read_text(encoding="utf-8").splitlines() == ["Acme Test Co", "acme-test", "Prefilled Acme"]
 
 
 def test_tenants_keep_tenant_part_of_link_only():
@@ -115,7 +115,7 @@ def test_tenants_smartrecruiters_oneclick_link_and_generic_names():
 
 
 def test_measure_never_uses_the_application_window():
-    src = (Path(lab.__file__)).read_text()
+    src = (Path(lab.__file__)).read_text(encoding="utf-8")
     assert "apply-browser" not in src.replace("never `.data/apply-browser`", "")
     assert "browser.PROFILE" not in src and "page_at" not in src and "open_tab" not in src
 

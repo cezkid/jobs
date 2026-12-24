@@ -13,7 +13,7 @@ PATH_REF = re.compile(r"(?<![\w/])(?:app/)?docs/[\w/-]+\.md")
 
 
 def tracked(*suffixes: str) -> list:
-    out = subprocess.run(["git", "-C", str(cfg.ROOT), "ls-files"], capture_output=True, text=True).stdout.splitlines()
+    out = subprocess.run(["git", "-C", str(cfg.ROOT), "ls-files"], capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
     return [cfg.ROOT / f for f in out if f.endswith(suffixes) and not f.startswith("docs/")]
 
 

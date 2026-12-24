@@ -227,10 +227,10 @@ def test_video_asks_read_by_tool_word_ending_and_portfolio_link():
 
 def test_resume_facts_reads_a_portfolio_link(tmp_path, monkeypatch):
     path = tmp_path / "Resume details.yml"
-    path.write_text(RESUME.replace("location:", "links: [vimeo.com/yourname], location:"))
+    path.write_text(RESUME.replace("location:", "links: [vimeo.com/yourname], location:"), encoding="utf-8")
     monkeypatch.setattr(cfg, "resume_path", lambda config, key: path)
     assert best.resume_facts(CONFIG, NOW.date())["portfolio"] is True
-    path.write_text(RESUME)
+    path.write_text(RESUME, encoding="utf-8")
     assert best.resume_facts(CONFIG, NOW.date())["portfolio"] is False
 
 
@@ -290,7 +290,7 @@ def test_asks_no_resume_answers_never_counted():
 def test_resume_facts_read_their_own_sections_but_not_a_clearance_as_words(tmp_path, monkeypatch):
     path = tmp_path / "Resume details.yml"
     path.write_text(RESUME + "other:\n  - heading: Security Clearance\n    lines: [Active TS/SCI with CI polygraph]\n"
-                             "  - heading: Awards\n    lines: [Splunk Boss of the SOC winner]\n")
+                             "  - heading: Awards\n    lines: [Splunk Boss of the SOC winner]\n", encoding="utf-8")
     monkeypatch.setattr(cfg, "resume_path", lambda config, key: path)
     f = best.resume_facts(CONFIG, NOW.date())
     assert best.backed("Splunk administration", f)

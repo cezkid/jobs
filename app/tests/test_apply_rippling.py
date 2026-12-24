@@ -15,7 +15,7 @@ POSTING = f"https://ats.rippling.com/acme/jobs/{ID}"
 
 
 def read(tenant: str) -> dict:
-    return {q["id"]: q for q in rippling.from_definition(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text()))}
+    return {q["id"]: q for q in rippling.from_definition(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text(encoding="utf-8")))}
 
 
 def titled(qs: dict, start: str) -> dict:
@@ -72,7 +72,7 @@ def test_rippling_one_key_in_two_groups_kept_apart():
     b = read("b")
     keys = [i.rsplit(".", 1)[1] for i in b if i.startswith("customQuestions.")]
     assert len(keys) != len(set(keys))  # the same key in two groups...
-    assert len(b) == len(rippling.from_definition(json.loads((FIXTURES / "tenant-b.json").read_text())))  # ...two ids
+    assert len(b) == len(rippling.from_definition(json.loads((FIXTURES / "tenant-b.json").read_text(encoding="utf-8"))))  # ...two ids
 
 
 def test_rippling_eeo_block_only_when_the_posting_draws_it():
@@ -108,7 +108,7 @@ def answers(monkeypatch, status=200, error=None, **body):
 
 
 def test_rippling_questions_read_from_the_job_api(monkeypatch):
-    post = json.loads((FIXTURES / "tenant-a.json").read_text())
+    post = json.loads((FIXTURES / "tenant-a.json").read_text(encoding="utf-8"))
     asked = answers(monkeypatch, json=post)
     assert rippling.questions(POSTING + "?utm_source=freehire.me") == rippling.from_definition(post)
     assert rippling.closed(POSTING) is None
@@ -172,7 +172,7 @@ def page(chrome):
     context.route("**/*", lambda route: route.fulfill(status=404, body=""))
     pg = context.new_page()
     pg.set_default_timeout(3000)
-    pg.set_content((FIXTURES / "form.html").read_text())
+    pg.set_content((FIXTURES / "form.html").read_text(encoding="utf-8"))
     yield pg
     context.close()
 

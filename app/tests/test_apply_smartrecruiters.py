@@ -19,7 +19,7 @@ SITE = "jobs.smartrecruiters.com"
 
 def snapshot(name: str) -> dict:
     """A saved snapshot, trimmed to what was measured: the rest of dom.snapshot's fields defaulted."""
-    snap = json.loads((FIXTURES / name).read_text())
+    snap = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
     base = {"password": False, "autocomplete": "", "options": [], "tag": "input"}
     return {"captcha": [], "blocked_frames": [], "not_readable": [], **snap,
             "controls": [{**base, **c} for c in snap["controls"]]}

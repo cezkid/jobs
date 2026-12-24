@@ -30,7 +30,7 @@ from site_checks import (HEAD_SCRIPT_MAX, NO_PREFERENCE, REDUCE, Head, media_bod
                          target, token_table, tokens, run_together, wide_table, wide_tokens, stroke_on_paper, typewriter, yellow_fills, claim_problems)
 
 DOCS = cfg.ROOT / "docs"
-SITE = "https://" + (DOCS / "CNAME").read_text().strip() + "/"
+SITE = "https://" + (DOCS / "CNAME").read_text(encoding="utf-8").strip() + "/"
 FILES = files(DOCS)
 # docs/mac/ + docs/win/ hold install scripts named index.html, not pages
 PAGES = sorted(f for f in FILES if f.endswith(".html") and f.split("/")[0] not in ("mac", "win"))
@@ -184,7 +184,7 @@ JEKYLL_DOT_OK = {"docs/_config.yml", "docs/.well-known/security.txt"}
 def test_nothing_in_docs_trips_jekyll():
     # Pages runs Jekyll on docs/: .md becomes HTML, front matter (---) gets templated, and
     # _x / .x / #x / x~ files are dropped from the site
-    tracked = subprocess.run(["git", "-C", str(cfg.ROOT), "ls-files", "docs"], capture_output=True, text=True,
+    tracked = subprocess.run(["git", "-C", str(cfg.ROOT), "ls-files", "docs"], capture_output=True, text=True, encoding="utf-8",
                              check=True).stdout.splitlines()
     assert tracked
     assert {p for p in tracked if any(seg.startswith(("_", ".")) for seg in p.split("/")[1:])} == JEKYLL_DOT_OK
@@ -227,7 +227,7 @@ def test_every_page_carries_the_shared_css_built_in_from_one_source():
     # every source committed: on disk only, every check here passes and a fresh clone can't build the pages
     names = [f"app/web/css/{n}" for n in ("doc.css", "home.css", "legal.css", "lost.css", "site.css")]
     tracked = subprocess.run(["git", "-C", str(cfg.ROOT), "ls-files", *names],
-                             capture_output=True, text=True, check=True).stdout.split()
+                             capture_output=True, text=True, encoding="utf-8", check=True).stdout.split()
     assert tracked == names, tracked
 
 
@@ -335,7 +335,7 @@ def test_site_icons_follow_the_app_icon():
 
 # a guard that can't fail guards nothing: one byte of the app icon or the bare bird changed => the test above fails
 def test_stale_icon_check_trips_on_a_changed_app_icon(tmp_path):
-    for f in ["app/web/icon-sync.json", *json.loads((cfg.ROOT / "app/web/icon-sync.json").read_text())["made"]]:
+    for f in ["app/web/icon-sync.json", *json.loads((cfg.ROOT / "app/web/icon-sync.json").read_text(encoding="utf-8"))["made"]]:
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / f).write_bytes((cfg.ROOT / f).read_bytes())
     (tmp_path / "app/install").mkdir(parents=True, exist_ok=True)

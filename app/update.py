@@ -4,7 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import cfg
 import launch
@@ -20,6 +20,7 @@ KEEP = (Path(".claude") / "settings.local.json", Path(".vscode") / "settings.jso
 OFFLINE = "Could not check for updates; continuing."
 IN_USE = "Could not update now (a program file is open); continuing with this version."
 UP_TO_DATE = "Up to date."
+BROKEN = "Could not update now (the downloaded copy cannot be used); continuing with this version."
 KEPT = ("Update skipped: {n} program {files} changed on this computer would be replaced ({first}). "
         "Send the change to the maintainer, or ask your AI to undo it, and the next start updates.")
 # each shipped file's hash as last swapped in: a file differing from it AND from the new copy = an edit made
@@ -42,15 +43,46 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-# files the operating system drops into a folder: never program files (install.js OS_LITTER). One in
-# the installed extension would change the digest, and the window would update at each start.
-OS_LITTER = (".DS_Store", "Thumbs.db", "desktop.ini")
+PROGRAM_LIST = Path(vscode_ext.LIST_FILE).name
 
 
-def shipped(src: Path) -> dict[str, str]:
-    """Hash of every file the swap would put in place, by its path in root."""
-    return {p.relative_to(src).as_posix(): digest(p) for p in sorted(src.rglob("*"))
-            if p.is_file() and p.name not in OS_LITTER and p.relative_to(src).parts[0] not in PRIVATE}
+def has_list(program: Path) -> bool:
+    return (program.parent / PROGRAM_LIST).is_file()
+
+
+class Broken(Exception):
+    """The extension's copy of the program can't be swapped in: its file list or a listed file."""
+
+
+def stays_inside(name: object) -> bool:
+    """A relative path that stays in its folder, by Windows rules (both separators, drive letters)."""
+    if not isinstance(name, str):
+        return False
+    path = PureWindowsPath(name)
+    return bool(path.parts) and not path.anchor and ".." not in path.parts
+
+
+def listed(program: Path) -> list[str]:
+    """The paths the build put in `program`, private ones left out; a stray file beside them is no program file."""
+    try:
+        names = json.loads((program.parent / PROGRAM_LIST).read_text(encoding="utf-8"))
+    except ValueError as damaged:
+        raise Broken from damaged
+    if not (isinstance(names, list) and all(map(stays_inside, names))):
+        raise Broken
+    private = {folder.casefold() for folder in PRIVATE}
+    program_files = [name for name in names if PureWindowsPath(name).parts[0].casefold() not in private]
+    if not program_files:
+        raise Broken
+    return program_files
+
+
+def shipped(program: Path) -> dict[str, str]:
+    """Hash of every file the swap puts in place, by its path in root. Broken when a listed file is gone."""
+    files = sorted(listed(program))
+    if not all((program / rel).is_file() for rel in files):
+        raise Broken
+    return {rel: digest(program / rel) for rel in files}
 
 
 def local_edits(root: Path, new: dict[str, str]) -> list[str]:
@@ -99,7 +131,9 @@ def swap_in(program: Path, root: Path) -> bool:
     staging.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=staging, ignore_cleanup_errors=True) as tmp:
         src = Path(tmp) / "new"
-        shutil.copytree(program, src)
+        for rel in files:
+            (src / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(program / rel, src / rel)
         for keep in KEEP:
             # folder absent from the program (.vscode is never shipped) => swap leaves it alone, file and all
             if (root / keep).is_file() and (src / keep.parent).is_dir():
@@ -110,8 +144,6 @@ def swap_in(program: Path, root: Path) -> bool:
         try:
             # whole top-level entries replaced => files deleted upstream vanish here too
             for new in sorted(src.iterdir()):
-                if new.name in PRIVATE:
-                    continue
                 old = root / new.name
                 if old.exists():
                     old.rename(trash / new.name)
@@ -141,13 +173,20 @@ def update(root: Path) -> str:
         with locks.held(root / SWAP_LOCK, BUSY, SWAP_LOCK_WAIT_S):
             # read under the lock: another start's install can move the extension to a new folder
             folder = launch.installed().get(vscode_ext.extension_id().lower())
-            swapped = folder is not None and (folder / "program").is_dir() and swap_in(folder / "program", root)
+            swapped = False
+            if folder is not None and (folder / "program").is_dir():
+                if has_list(folder / "program"):
+                    swapped = swap_in(folder / "program", root)
+                elif fetched:
+                    raise Broken
     except SystemExit as stop:
         return str(stop.code)
     except Kept as kept:
         (root / SKIPPED).write_text("\n".join([SKIPPED_DIGEST + kept.digest, *kept.files]) + "\n", encoding="utf-8")
         n = len(kept.files)
         return KEPT.format(n=n, files="file" if n == 1 else "files", first=", ".join(kept.files[:3]) + (" ..." if n > 3 else ""))
+    except Broken:
+        return BROKEN
     except OSError:
         return IN_USE
     return UP_TO_DATE if fetched or swapped else OFFLINE

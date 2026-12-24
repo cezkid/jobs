@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def pytest_run(*args: str) -> str:
-    out = subprocess.run([sys.executable, "-m", "pytest", "-n", "0", "-p", "no:cacheprovider", *args],
-                         cwd=ROOT, capture_output=True, text=True, timeout=300)
+    out = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-n", "0", "-p", "no:cacheprovider", *args],
+                         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=300)
     return out.stdout + out.stderr
 
 

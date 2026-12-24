@@ -13,7 +13,7 @@ POSTING = f"https://jobs.gem.com/acme/{ID}"
 
 
 def read(tenant: str) -> dict:
-    return {q["id"]: q for q in gem.from_read(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text()))}
+    return {q["id"]: q for q in gem.from_read(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text(encoding="utf-8")))}
 
 
 def titled(qs: dict, start: str) -> dict:
@@ -125,7 +125,7 @@ def page(chrome):
     context.route("**/*", lambda route: route.fulfill(status=404, body=""))
     pg = context.new_page()
     pg.set_default_timeout(3000)
-    pg.set_content((FIXTURES / "form.html").read_text())
+    pg.set_content((FIXTURES / "form.html").read_text(encoding="utf-8"))
     yield pg
     context.close()
 

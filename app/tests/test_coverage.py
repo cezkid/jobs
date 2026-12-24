@@ -100,5 +100,5 @@ def test_pages_through_company_rows():
 
 def test_read_lines(tmp_path):
     f = tmp_path / "links.txt"
-    f.write_text("# header\n\nhttps://a.test/1 | Acme Corp\nhttps://b.test/2\n")
+    f.write_text("# header\n\nhttps://a.test/1 | Acme Corp\nhttps://b.test/2\n", encoding="utf-8")
     assert coverage.read_lines(str(f)) == [("https://a.test/1", "Acme Corp"), ("https://b.test/2", None)]

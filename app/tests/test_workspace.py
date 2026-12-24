@@ -132,7 +132,7 @@ def test_settings_file_generated_not_tracked():
     if not (cfg.ROOT / ".git").exists():
         return
     git = ["git", "-C", str(cfg.ROOT)]
-    tracked = subprocess.run([*git, "ls-files", ".vscode"], capture_output=True, text=True).stdout
+    tracked = subprocess.run([*git, "ls-files", ".vscode"], capture_output=True, text=True, encoding="utf-8").stdout
     assert tracked.strip() == ""
     assert subprocess.run([*git, "check-ignore", "-q", ".vscode/settings.json"]).returncode == 0
 

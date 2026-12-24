@@ -25,6 +25,7 @@ SOURCE = cfg.APP / "vscode"
 OUT = cfg.DATA / "vscode"
 PROGRAM_DIR = "extension/program"
 DIGEST_FILE = "extension/program-digest.json"
+LIST_FILE = "extension/program-files.json"
 PROGRAM_MANIFEST = "app/vscode/package.json"
 VERSION_LINE = re.compile(r'("version"\s*:\s*")[^"]*(")')
 # Literata + its licence (OFL asks the licence travel w/ the fonts): the Today + welcome pages' typeface
@@ -149,6 +150,7 @@ def build(out_dir: Path | None = None, package: dict | None = None, version: str
     parts.update({f"{PROGRAM_DIR}/{name}": data for name, data in program.items()})
     digest = program_digest({name: hashlib.sha256(data).hexdigest() for name, data in program.items()})
     parts[DIGEST_FILE] = json.dumps({"digest": digest}).encode()
+    parts[LIST_FILE] = json.dumps(sorted(program)).encode()
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{pkg['publisher']}.{pkg['name']}-{pkg['version']}.vsix"
     tmp = path.with_suffix(".tmp")

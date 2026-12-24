@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 
 import pytest
 
+import launch
 import vscode_ext
 
 NS = {"v": "http://schemas.microsoft.com/developer/vsx-schema/2011"}
@@ -27,7 +28,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
                        "extension/extension.js", "extension/install.js", "extension/jobs.js",
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
-                       "extension/program-digest.json",
+                       "extension/program-digest.json", "extension/program-files.json",
                        "extension/say.json", "extension/setup-form.json", "extension/setup.js",
                        "extension/start.js", "extension/today.js"]
         identity = ElementTree.fromstring(z.read("extension.vsixmanifest")).find("v:Metadata/v:Identity", NS)
@@ -71,6 +72,8 @@ def test_stamped_build_digest_matches_the_program_the_swap_records(tmp_path):
             target = program / name[len(prefix):]
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+    (tmp_path / update.PROGRAM_LIST).write_bytes(parts[vscode_ext.LIST_FILE])
+    assert json.loads(parts[vscode_ext.LIST_FILE]) == sorted(p.relative_to(program).as_posix() for p in program.rglob("*") if p.is_file())
     carried = json.loads(parts[vscode_ext.DIGEST_FILE])["digest"]
     assert carried == vscode_ext.program_digest(update.shipped(program))
     root = tmp_path / "root"
@@ -78,6 +81,40 @@ def test_stamped_build_digest_matches_the_program_the_swap_records(tmp_path):
     assert update.swap_in(program, root)
     assert (root / update.DIGEST).read_text(encoding="utf-8") == carried
     assert json.loads((root / "app" / "vscode" / "package.json").read_text(encoding="utf-8"))["version"] == STAMP
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_install_from_before_the_list_updates_once_to_the_digest_the_build_carries(tmp_path):
+    # 0.51.x recorded the digest of its own file set: the new build is behind once, then never again
+    import update
+    _, parts = stamped_parts(tmp_path)
+    prefix = vscode_ext.PROGRAM_DIR + "/"
+    program = tmp_path / "ext" / "program"
+    for name, data in parts.items():
+        if name.startswith(prefix):
+            (program / name[len(prefix):]).parent.mkdir(parents=True, exist_ok=True)
+            (program / name[len(prefix):]).write_bytes(data)
+    (program.parent / update.PROGRAM_LIST).write_bytes(parts[vscode_ext.LIST_FILE])
+    (program / "stray.txt").write_text("a stray file", encoding="utf-8")
+    carried = json.loads(parts[vscode_ext.DIGEST_FILE])["digest"]
+    root = tmp_path / "root"
+    (root / ".data").mkdir(parents=True)
+    (root / update.DIGEST).write_text("digest-of-the-0.51-file-set", encoding="utf-8")
+
+    def behind() -> bool:
+        recorded = (root / update.DIGEST).read_text(encoding="utf-8")
+        code = ("const s = require(process.argv[1]); const [c, r] = process.argv.slice(2);"
+                "process.stdout.write(JSON.stringify(s.programBehind({hasGit: false, carried: c, recorded: r})));")
+        run = subprocess.run(["node", "-e", code, str(vscode_ext.SOURCE / "start.js"), carried, recorded],
+                             capture_output=True, text=True, encoding="utf-8", timeout=60)
+        return json.loads(run.stdout)
+
+    assert behind()
+    assert update.swap_in(program, root)
+    assert not behind()
+    assert not update.swap_in(program, root)
+    assert not behind()
+    assert not (root / "stray.txt").exists()
 
 
 def test_stamped_build_changes_nothing_when_no_version_is_given(tmp_path):
@@ -138,8 +175,10 @@ def test_extension_never_reads_files_from_the_program_folder():
         # the welcome page's saved answers (setup.ANSWERS); a scratch probe driver's request (reqFile,
         # JOBS_VSCODE_PROBE_HOLD's folder)
         # + resume import's own record of the file it just read (setup.SOURCE)
+        # + the build's file list beside the program folder (setup's copy, a click)
         reads = ["path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
-                 "path.join(root", "path.join(root", "taken", "reqFile"] if name == "extension.js" else []
+                 "path.join(root", "path.join(root", "taken", "reqFile"] if name == "extension.js" else (
+                     ["path.join(path.dirname(programDir"] if name == "install.js" else [])
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
     assert 'MARKER = path.join(".data", ' in starts and 'AI_FILE = path.join(".data", ' in starts
@@ -160,6 +199,42 @@ def test_extension_probe_runs_only_when_a_measurement_asks():
     assert "const out = process.env[PROBE_ENV];" in body
     assert body.index("if (!out) return;") < body.index("PROBE_EDITOR_ENV") < body.index("probe(context, out, opened, warmed)")
     assert body.count("probe(") == 1
+
+
+ACTIVATE_WITH_FAKE_VSCODE = """
+const Module = require('module');
+const [extension, retiredId, retired] = process.argv.slice(1);
+const seen = {registered: [], executed: []};
+const quiet = () => new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPrimitive ? () => '' : quiet()), apply: () => quiet()});
+const withFallback = (o) => new Proxy(o, {get: (t, k) => (k in t ? t[k] : quiet())});
+const fake = withFallback({
+  extensions: withFallback({getExtension: (id) => (retired === 'yes' && id === retiredId ? {id} : undefined)}),
+  window: withFallback({registerCustomEditorProvider: (type) => { seen.registered.push(type); return {dispose() {}}; }}),
+  workspace: withFallback({workspaceFolders: undefined}),
+  commands: withFallback({executeCommand: (c) => { seen.executed.push(c); return Promise.resolve(); }}),
+});
+const load = Module._load;
+Module._load = function (request, ...rest) { return request === 'vscode' ? fake : load.call(this, request, ...rest); };
+const context = {subscriptions: [], extensionUri: {fsPath: '.'}, globalState: {get: () => undefined, update: () => Promise.resolve()}};
+try { require(extension).activate(context); } catch (error) { seen.error = String(error); }
+console.log(JSON.stringify(seen));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+@pytest.mark.parametrize("retired_listed", [True, False])
+def test_window_stands_down_beside_the_retired_add_on_and_runs_without_it(retired_listed):
+    # both register the same pages and commands => the one that starts second fails
+    run = subprocess.run(["node", "-e", ACTIVATE_WITH_FAKE_VSCODE, str(vscode_ext.SOURCE / "extension.js"),
+                          launch.RETIRED_EXTENSION_ID, "yes" if retired_listed else "no"],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert run.returncode == 0, run.stderr
+    seen = json.loads(run.stdout)
+    if retired_listed:
+        assert seen == {"registered": [], "executed": []}
+    else:
+        # a real, whole activation, so the empty run above means the guard
+        assert seen["registered"] and "error" not in seen, seen
 
 
 def test_open_link_watcher_starts_with_every_window_not_only_a_measured_one():
@@ -197,7 +272,6 @@ def test_program_behind_names_and_gate_alike_on_both_sides():
     kept = ", ".join("path.join(" + ", ".join(f'"{part}"' for part in keep.parts) + ")" for keep in update.KEEP)
     installs = (vscode_ext.SOURCE / "install.js").read_text(encoding="utf-8")
     assert f"KEEP_FILES = [{kept}]" in installs
-    assert "OS_LITTER = [" + ", ".join(f'"{name}"' for name in update.OS_LITTER) + "];" in installs
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     assert f'require("./{Path(vscode_ext.DIGEST_FILE).name}").digest' in source
     body = source.split("function updateProgramWhenBehind(root) {", 1)[1].split("\n}\n", 1)[0]
@@ -215,6 +289,7 @@ def test_program_behind_digest_of_the_build_is_what_the_swap_records(tmp_path):
     (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
     (program / "My Jobs").mkdir()
     (program / "My Jobs" / "a.txt").write_text("y", encoding="utf-8")
+    (tmp_path / update.PROGRAM_LIST).write_text('["app/jobs.py"]', encoding="utf-8")
     root = tmp_path / "root"
     root.mkdir()
     assert update.swap_in(program, root)
@@ -231,6 +306,7 @@ def test_program_behind_digest_read_by_node_equals_the_one_python_wrote(tmp_path
     program = tmp_path / "program"
     (program / "app").mkdir(parents=True)
     (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
+    (tmp_path / update.PROGRAM_LIST).write_text('["app/jobs.py"]', encoding="utf-8")
     root = tmp_path / "root"
     root.mkdir()
     update.swap_in(program, root)
@@ -239,7 +315,7 @@ def test_program_behind_digest_read_by_node_equals_the_one_python_wrote(tmp_path
             "process.stdout.write(JSON.stringify([s.programBehind({hasGit: false, carried: c, recorded: r}),"
             "s.programBehind({hasGit: false, carried: c, recorded: ''})]));")
     run = subprocess.run(["node", "-e", code, str(vscode_ext.SOURCE / "start.js"), recorded, recorded],
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert json.loads(run.stdout) == [False, True], run.stdout + run.stderr
 
 
@@ -260,7 +336,7 @@ def test_open_link_folder_and_names_alike_on_both_sides():
 def test_extension_logic_node_tests_pass():
     # start page logic broken => window opens on the wrong page, or Today rebuilt twice at once
     run = subprocess.run(["node", "--test", *map(str, sorted((vscode_ext.SOURCE / "test").glob("*.test.js")))],
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
 
 
@@ -355,7 +431,7 @@ def test_dashboard_keeps_every_button_the_page_offers(tmp_path):
               "const cards = m.sections.flatMap((s) => s.cards);"
               "console.log(JSON.stringify(cards.map((c) => [c.num, c.say.map((b) => b.words),"
               " !!c.posting, c.resume && c.resume.path, c.folder && c.folder.path]).sort((a, b) => a[0] - b[0])))")
-    run = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=60)
+    run = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert run.returncode == 0, run.stderr
     want = sorted(([c["num"], c["say"], bool(c["url"]), c["resume"], c["folder"]] for s in m["sections"] for c in s["cards"]),
                   key=lambda c: c[0])
@@ -388,10 +464,12 @@ def test_dashboard_sent_click_moves_the_folder_and_undo_moves_it_back(tmp_path):
               f"require('path').join({json.dumps(str(jobs))}, d)).length);"
               "const k = t.statusKeeper({ run: (args) => s.runJobs({ execFile: require('child_process').execFile,"
               f" uv: 'uv', root: {json.dumps(str(root))}, args, env: process.env }}),"
-              " refresh: () => {}, wait: () => 0, clear: () => {}, tell: (text, how) => told.push([text, !!(how && how.undo)]) });"
+              # a fixed clock: the Undo window counts from the click, and a save under load outlasts it
+              " refresh: () => {}, wait: () => 0, clear: () => {}, now: () => 0,"
+              " tell: (text, how) => told.push([text, !!(how && how.undo)]) });"
               f"(async () => {{ await k.set({num}, 'sent', 'I sent job {num}'); const sent = where();"
               " await k.undo(); console.log(JSON.stringify({ sent, back: where(), told })); })();")
-    run = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=120, env=env)
+    run = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=120, env=env)
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     assert out["sent"] == ["2 Applied"] and out["back"] == ["1 To apply"], out

@@ -321,7 +321,7 @@ def test_prepare_follows_a_careers_page_apply_to_its_system(tmp_path, monkeypatc
     form.prepare("7", post)
     assert f"the posting's Apply leads to {LINK}" in capsys.readouterr().out
     assert opened == [(LINK, True)]  # the user's own tab on the steps after the first
-    saved = json.loads((folder / ".data" / questions.FILE).read_text())
+    saved = json.loads((folder / ".data" / questions.FILE).read_text(encoding="utf-8"))
     assert (saved["system"], saved["url"]) == ("Taleo", LINK)
 
     def gone(url):

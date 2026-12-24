@@ -22,7 +22,7 @@ APPLY = LINK + "/apply"
 def page_of(tenant: str) -> str:
     """The apply page as Breezy serves it, from a saved definition: React keeps it in a script, Angular in
     an attribute + a hidden box (left out when the posting asks no questions of its own)."""
-    d = json.loads((FIXTURES / f"tenant-{tenant}.json").read_text())
+    d = json.loads((FIXTURES / f"tenant-{tenant}.json").read_text(encoding="utf-8"))
     if d["build"] == "react":
         data = {"position": d["position"], "questions": d["questions"]} | d.get("flags", {})
         return f'<html><script id="portal-data" type="application/json">{json.dumps({"data": data})}</script></html>'
@@ -130,7 +130,7 @@ def test_eeo_voluntary_and_ccpa_left_to_the_applicant():
 
 
 def test_angular_page_without_questions_has_none():
-    d = json.loads((FIXTURES / "tenant-c.json").read_text())
+    d = json.loads((FIXTURES / "tenant-c.json").read_text(encoding="utf-8"))
     page = f'<div data-position="{html.escape(json.dumps(d["position"]))}"></div>'
     position, sections = breezy.definition(page)
     assert sections == [] and position["application_form"]["name"] == "required"

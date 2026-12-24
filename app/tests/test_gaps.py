@@ -48,7 +48,7 @@ def test_only_answered_questions_change_the_file_and_a_backup_is_kept(tmp_path):
                {"id": "q4", "said": None, "claim": None}]
     assert gaps.problems(asked, answers, schema.load(path, notes)) == []
     changed, added, backup = gaps.merge(path, asked, answers, notes)
-    assert (changed, added) == (1, 1) and yaml.safe_load(backup.read_text()) == yaml.safe_load(DETAILS)
+    assert (changed, added) == (1, 1) and yaml.safe_load(backup.read_text(encoding="utf-8")) == yaml.safe_load(DETAILS)
     after = schema.load(path, notes)
     assert [b["claim"] for b in after["roles"][0]["bullets"]] == [
         "Cut checkout time 40% by moving work off the main thread.",

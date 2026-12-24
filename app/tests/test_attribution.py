@@ -46,19 +46,19 @@ def test_state_follows_claude_code_settings(settings, commit, pr):
 def test_choose_off_keeps_other_settings_and_on_undoes_it(home):
     path = attribution.user_settings()
     path.parent.mkdir(parents=True)
-    path.write_text(json.dumps({"theme": "dark", "includeCoAuthoredBy": True}))
+    path.write_text(json.dumps({"theme": "dark", "includeCoAuthoredBy": True}), encoding="utf-8")
     attribution.choose(on=False)
-    saved = json.loads(path.read_text())
+    saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved == {"theme": "dark", "attribution": attribution.OFF}
     attribution.choose(on=True)
-    assert json.loads(path.read_text()) == {"theme": "dark"}
+    assert json.loads(path.read_text(encoding="utf-8")) == {"theme": "dark"}
 
 
 def test_project_local_settings_override_user(home, tmp_path):
     attribution.choose(on=False)
     local = tmp_path / "proj" / ".claude" / "settings.local.json"
     local.parent.mkdir(parents=True)
-    local.write_text(json.dumps({"attribution": {"commit": "x", "pr": "y"}}))
+    local.write_text(json.dumps({"attribution": {"commit": "x", "pr": "y"}}), encoding="utf-8")
     assert attribution.state("commit", attribution.merged(tmp_path / "proj")) == "on"
 
 
@@ -69,11 +69,11 @@ def test_hook_strips_commits_only_when_setting_is_off(home, tmp_path):
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com"]
 
     def commit_body(name):
-        (repo / name).write_text(name)
+        (repo / name).write_text(name, encoding="utf-8")
         subprocess.run(git + ["add", name], check=True)
         subprocess.run(git + ["commit", "-q", "-m", MESSAGE], check=True,
                        env={**os.environ, "CLAUDE_CONFIG_DIR": str(home / "claude")})
-        return subprocess.run(git + ["log", "-1", "--format=%B"], capture_output=True, text=True).stdout
+        return subprocess.run(git + ["log", "-1", "--format=%B"], capture_output=True, text=True, encoding="utf-8").stdout
 
     attribution.choose(on=True)  # repo's own .claude/settings.json turns credit off; it wins over the user's
     assert "Claude <noreply" not in commit_body("a") and "Generated with" not in commit_body("b")
@@ -83,14 +83,14 @@ def test_hook_stops_a_commit_authored_by_claude_while_credit_is_off(home, tmp_pa
     repo = tmp_path / "repo"
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     attribution.install_hook(repo)
-    (repo / "a").write_text("a")
+    (repo / "a").write_text("a", encoding="utf-8")
     env = {**os.environ, "CLAUDE_CONFIG_DIR": str(home / "claude")}
     attribution.choose(on=False)
 
     def commit(name, email):
         git = ["git", "-C", str(repo), "-c", f"user.name={name}", "-c", f"user.email={email}"]
         subprocess.run(git + ["add", "a"], check=True)
-        return subprocess.run(git + ["commit", "-q", "-m", "x"], capture_output=True, text=True, env=env)
+        return subprocess.run(git + ["commit", "-q", "-m", "x"], capture_output=True, text=True, encoding="utf-8", env=env)
 
     stopped = commit("Claude", "noreply@anthropic.com")
     assert stopped.returncode != 0 and "commit author is Claude" in stopped.stderr
@@ -108,6 +108,6 @@ def test_hook_never_overwrites_someone_elses(tmp_path):
     repo = tmp_path / "repo"
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     hook = repo / ".git" / "hooks" / "commit-msg"
-    hook.write_text("#!/bin/sh\necho mine\n")
+    hook.write_text("#!/bin/sh\necho mine\n", encoding="utf-8")
     assert attribution.install_hook(repo).startswith("kept")
-    assert hook.read_text() == "#!/bin/sh\necho mine\n"
+    assert hook.read_text(encoding="utf-8") == "#!/bin/sh\necho mine\n"

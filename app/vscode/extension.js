@@ -113,9 +113,11 @@ function codeBinFolder() {
   return install.codeBinDir({ appRoot: vscode.env.appRoot, platform: process.platform, exists: fs.existsSync });
 }
 
-// the command always exists; the notice shows once per profile, outside a Job Finder folder, in a trusted window
+// the palette shows the command once it is registered here (package.json `when`), so never beside the retired add-on;
+// the notice shows once per profile, outside a Job Finder folder, in a trusted window
 function offerSetup(context, inFolder) {
   context.subscriptions.push(vscode.commands.registerCommand(start.SETUP_COMMAND, () => runSetupCommand(context)));
+  vscode.commands.executeCommand("setContext", "cezJobFinder.setupReady", true);
   const show = start.showSetupNotice({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted, inFolder,
     defaultStartable: defaultFolderIsStartable(), asked: context.globalState.get(start.SETUP_ASKED) === true });
   if (!show) return;
@@ -184,7 +186,8 @@ async function runSetupCommand(context) {
         download: (url, { timeout }) => install.fetchBytes(https.get, url, { timeout: Math.min(timeout || SETUP_DOWNLOAD_LIMIT_MS, SETUP_DOWNLOAD_LIMIT_MS) }),
         say: (line) => progress.report({ message: line }),
       }));
-    if (result.replaced) await vscode.window.showInformationMessage(install.SAY.filesKept(result.replaced), { modal: true });
+    // not modal, not awaited: setUp opened the Job Finder window, which covers a modal that then holds the sign-in line
+    if (result.replaced) vscode.window.showInformationMessage(install.SAY.filesKept(result.replaced));
     if (result.ok) vscode.window.showInformationMessage(start.signInLine(pick.ai));
     else vscode.window.showErrorMessage(result.line);
   } finally {

@@ -14,8 +14,14 @@ import time
 from pathlib import Path
 
 POLL_S = 0.2
-NO_LOCK = ("This folder's disk does not let one program hold a file while it writes ({reason}). "
+NO_LOCK = ("The disk of {folder} does not let one program hold a file while it writes ({reason}). "
            "Move the folder to this computer's own disk, then try again.")
+NO_OPEN = ("Job Finder cannot make its lock file in {folder} ({reason}). "
+           "Check that your account may write there and that the disk has free space, then try again.")
+
+
+class Busy(SystemExit):
+    """Another run held the lock for the whole wait. Not the disk's fault: a watcher may look again."""
 
 
 def _try_lock(fd: int) -> bool:
@@ -32,14 +38,25 @@ def _try_lock(fd: int) -> bool:
     return True
 
 
+def _reason(refused: OSError) -> str:
+    return refused.strerror or type(refused).__name__
+
+
+def _no_open(path: Path, refused: OSError) -> SystemExit:
+    return SystemExit(NO_OPEN.format(folder=path.parent, reason=_reason(refused)))
+
+
 def _acquire(path: Path) -> int | None:
-    """An open, locked handle on the file `path` names now, or None when another run holds it."""
+    """An open, locked handle on the file `path` names now, or None when another run holds it.
+    A refusal that no other run causes ends the command here, naming the folder."""
     try:
         fd = os.open(path, os.O_CREAT | os.O_RDWR)
-    except PermissionError:
-        if path.is_dir():
-            raise
-        return None  # Windows: the last holder is deleting it
+    except PermissionError as refused:
+        if sys.platform == "win32" and not path.is_dir():
+            return None  # Windows: the last holder is deleting it
+        raise _no_open(path, refused) from None
+    except OSError as refused:
+        raise _no_open(path, refused) from None
     try:
         # a holder that ended deleted the file after this run opened it => this lock guards nothing
         if _try_lock(fd) and os.fstat(fd).st_ino == os.stat(path).st_ino:
@@ -47,6 +64,8 @@ def _acquire(path: Path) -> int | None:
             return locked
     except FileNotFoundError:
         pass
+    except OSError as refused:
+        raise SystemExit(NO_LOCK.format(folder=path.parent, reason=_reason(refused))) from None
     finally:
         if fd is not None:
             os.close(fd)
@@ -66,17 +85,17 @@ def _release(path: Path, fd: int) -> None:
 
 @contextlib.contextmanager
 def held(path: Path, busy: str, wait_s: float = 60):
-    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as refused:
+        raise _no_open(path, refused) from None
     deadline = time.monotonic() + wait_s
     while True:
-        try:
-            fd = _acquire(path)
-        except OSError as refused:
-            raise SystemExit(NO_LOCK.format(reason=refused.strerror or type(refused).__name__)) from None
+        fd = _acquire(path)
         if fd is not None:
             break
         if time.monotonic() > deadline:
-            raise SystemExit(busy) from None
+            raise Busy(busy) from None
         time.sleep(POLL_S)
     try:
         yield

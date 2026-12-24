@@ -119,20 +119,22 @@ def site():
                         **ORACLE_PAGES}.get(self.path)
                 body, kind = (page.read_bytes() if page else None), "text/html; charset=utf-8"
                 if self.path == JAZZHR_PATH:
+                    form = JAZZHR_FORM.read_text(encoding="utf-8")
                     body = ("<!doctype html><html><head><meta charset=utf-8><title>Test Role - Acme</title></head><body>"
-                            f"{JAZZHR_FORM.read_text()}{JAZZHR_BEHAVES}</body></html>").encode()
+                            f"{form}{JAZZHR_BEHAVES}</body></html>").encode()
                 if self.path == WORKABLE_PATH:
-                    body = WORKABLE_FORM.read_text().replace("</body>", f"{WORKABLE_BEHAVES}</body>").encode()
+                    body = WORKABLE_FORM.read_text(encoding="utf-8").replace("</body>", f"{WORKABLE_BEHAVES}</body>").encode()
                 if self.path == "/page.js":
                     body, kind = (TEAMTAILOR / "page.js").read_bytes(), "text/javascript"
                 for tenant, path in TEAMTAILOR_PATHS.items():
                     if self.path == path:
                         body = ('<html><head><style>.hidden{display:none}</style></head><body>'
-                                + (TEAMTAILOR / f"tenant-{tenant}.html").read_text()
+                                + (TEAMTAILOR / f"tenant-{tenant}.html").read_text(encoding="utf-8")
                                 + '<script src="/page.js"></script></body></html>').encode()
                 if self.path == LEVER_PATH:
+                    form = LEVER_FORM.read_text(encoding="utf-8")
                     body = ("<!doctype html><html><head><meta charset=utf-8><title>Apply - Acme</title></head><body>"
-                            f"{LEVER_FORM.read_text()}{LEVER_BEHAVES}</body></html>").encode()
+                            f"{form}{LEVER_BEHAVES}</body></html>").encode()
             with contextlib.suppress(OSError):  # the tab moved on while it waited
                 self.send_response(200 if body else 404)
                 self.send_header("Content-Type", kind)
@@ -158,6 +160,10 @@ def site():
     yield f"http://127.0.0.1:{server.server_address[1]}/acme/jobs/1"
     server.shutdown()
     server.server_close()
+
+
+# waits that a page served from this computer needs
+LOCAL_PAGE_CLICK_MS, LOCAL_PAGE_SHOWN_MS = 300, 500
 
 
 def asked(id, title, kind, answer, key=None, options=(), native=None):
@@ -263,6 +269,7 @@ def test_in_window_fills_ashby_as_playwright_does(tab, site, playwright_chrome, 
     # fill changes nothing (a chosen Yes / No or radio clicked again would clear)
     monkeypatch.setattr(form, "SETTLE_MS", 1200)  # past the page's 800 ms drop
     monkeypatch.setattr(ashby, "ERROR_WAIT_MS", 500)
+    monkeypatch.setattr(ashby, "SAVE_START_MS", 0)  # this page fires no save request per box
     resume = tmp_path / "Ada_Lovelace_Resume.pdf"
     resume.write_bytes(b"%PDF-1.4\n%%EOF\n")
     reports, pages = {}, {}
@@ -291,6 +298,7 @@ def test_in_window_fills_ashby_as_playwright_does(tab, site, playwright_chrome, 
 def test_in_window_fills_ashby_education_as_playwright_does(tab, site, playwright_chrome, monkeypatch):
     # two schools' blocks (same ids in each, school 2 through "+ Add Education"): same report + page through each
     monkeypatch.setattr(form, "SETTLE_MS", 300)
+    monkeypatch.setattr(ashby, "SAVE_START_MS", 0)  # this page fires no save request per box
     job = {"applicationForm": {"sections": [{"fieldEntries": [{"isRequired": True, "field": {
         "path": ashby.EDUCATION_PATH, "title": "Education History", "type": "EducationHistory", "schoolName": "required",
         "degree": "optional", "major": "optional", "startDate": "optional", "endDate": "optional"}}]}]}}
@@ -335,7 +343,7 @@ LEVER_GIVEN = {"resume": True, "name": "Ada Lovelace", "email": "ada@example.com
 
 def lever_answers() -> list[dict]:
     out = []
-    for q in lever.from_page(LEVER_FORM.read_text()):
+    for q in lever.from_page(LEVER_FORM.read_text(encoding="utf-8")):
         given = [v for k, v in LEVER_GIVEN.items() if k == q["id"] or q["title"].startswith(k)]
         out.append(q | {"answer": given[0] if given else ""})
     assert sum(1 for q in out if q["answer"] != "") == len(LEVER_GIVEN)
@@ -402,7 +410,7 @@ JAZZHR_GIVEN = {"resume": True, "first_name": "Ada", "last_name": "Lovelace", "e
 
 def jazzhr_answers() -> list[dict]:
     out = []
-    for q in jazzhr.from_html(JAZZHR_FORM.read_text()):
+    for q in jazzhr.from_html(JAZZHR_FORM.read_text(encoding="utf-8")):
         given = [v for k, v in JAZZHR_GIVEN.items() if k == q.get("key") or q["title"].startswith(k)]
         out.append(q | {"answer": given[0] if given else ""})
     assert sum(1 for q in out if q["answer"] != "") == len(JAZZHR_GIVEN)
@@ -488,6 +496,9 @@ def test_in_window_fills_workable_as_playwright_does(tab, site, playwright_chrom
     # same page after, every answer read back, a second fill changes nothing
     monkeypatch.setattr(form, "SETTLE_MS", 300)
     monkeypatch.setattr(workable, "ERROR_WAIT_MS", 500)
+    monkeypatch.setattr(workable, "OPEN_CLICK_MS", LOCAL_PAGE_CLICK_MS)  # the covered first click times out on this page by design
+    monkeypatch.setattr(workable, "OPEN_SHOWN_MS", LOCAL_PAGE_SHOWN_MS)
+    monkeypatch.setattr(workable, "PICK_CLICK_MS", LOCAL_PAGE_CLICK_MS)
     resume = tmp_path / "Ada_Lovelace_Resume.pdf"
     resume.write_bytes(b"%PDF-1.4\n%%EOF\n")
     answered = [q for q in WORKABLE_ANSWERS if q["answer"] != ""]

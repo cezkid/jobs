@@ -253,7 +253,7 @@ def watch(poll_s: float = WATCH_POLL_S, idle_polls: int = IDLE_POLLS) -> None:
                         if (found := running()) and windows(found[1]) == 0:
                             restart()
                             return
-                except SystemExit:  # a tab kept opening past the lock's wait: look again
+                except locks.Busy:  # a tab kept opening past the lock's wait: look again
                     pass
                 idle = 0
             time.sleep(poll_s)

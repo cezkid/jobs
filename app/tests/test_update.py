@@ -1,4 +1,5 @@
 import errno
+import json
 import shutil
 from pathlib import Path
 
@@ -13,6 +14,7 @@ def extension(root, monkeypatch, files: dict[str, str], fetched=True):
     (folder / "program").mkdir(parents=True)
     for name, text in files.items():
         write(folder / "program" / name, text)
+    write(folder / update.PROGRAM_LIST, json.dumps(sorted(files)))
     monkeypatch.setattr(update.launch, "installed", lambda: {update.vscode_ext.extension_id().lower(): folder})
     monkeypatch.setattr(update.launch, "install_newest_window_extension", lambda: fetched)
     return folder
@@ -29,7 +31,9 @@ def test_installed_extension_program_replaces_program_keeps_private_folders(tmp_
     write(tmp_path / "My Settings" / "Search settings.yml", "mine")
     write(tmp_path / "My Resume" / "Resume details.yml", "mine")
     write(tmp_path / ".data" / "jobs.db", "mine")
-    extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new", "My Settings/Search settings.yml": "theirs"})
+    # a lower-case name reaches the same folder on Windows
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new", "My Settings/Search settings.yml": "theirs",
+                                      "my resume/Resume details.yml": "theirs"})
 
     assert update.update(tmp_path) == "Up to date."
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
@@ -39,6 +43,7 @@ def test_installed_extension_program_replaces_program_keeps_private_folders(tmp_
     assert (tmp_path / "My Resume" / "Resume details.yml").read_text(encoding="utf-8") == "mine"
     assert (tmp_path / ".data" / "jobs.db").read_text(encoding="utf-8") == "mine"
     assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["jobs.db", "program-digest", "program-files.json"]
+    assert sorted(json.loads((tmp_path / update.RECORD).read_text(encoding="utf-8"))) == ["README.md", "app/jobs.py"]
 
 
 def test_offline_without_installed_extension_leaves_old_copy(tmp_path, monkeypatch):
@@ -100,17 +105,82 @@ def test_vscode_settings_survive_update(tmp_path, monkeypatch):
     assert Path(".vscode") / "settings.json" in update.KEEP
 
 
-def test_os_litter_in_the_installed_extension_never_changes_the_recorded_digest(tmp_path, monkeypatch):
+def test_stray_files_in_the_installed_extension_never_change_the_recorded_digest(tmp_path, monkeypatch):
     # recorded != the digest the build wrote => the window runs the update at each start, for good
     folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new"})
     as_built = update.vscode_ext.program_digest(update.shipped(folder / "program"))
-    for litter in (".DS_Store", "app/Thumbs.db", "app/desktop.ini"):
-        write(folder / "program" / litter, "litter")
+    for stray in (".DS_Store", "app/._jobs.py", "app/__pycache__/jobs.pyc", "app/.indexer", "stray/deep/file.txt"):
+        write(folder / "program" / stray, "stray")
     assert update.update(tmp_path) == update.UP_TO_DATE
     assert (tmp_path / update.DIGEST).read_text(encoding="utf-8") == as_built
-    # a folder that lost a program file is another program: it never counts as the built one
+    assert sorted(json.loads((tmp_path / update.RECORD).read_text(encoding="utf-8"))) == ["README.md", "app/jobs.py"]
+    assert not (tmp_path / "stray").exists() and not (tmp_path / "app" / ".indexer").exists()
+
+
+def test_a_listed_file_that_is_gone_stops_the_update_with_the_old_program_kept(tmp_path, monkeypatch):
+    write(tmp_path / "app" / "jobs.py", "old")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new"})
     (folder / "program" / "README.md").unlink()
-    assert update.vscode_ext.program_digest(update.shipped(folder / "program")) != as_built
+    assert update.update(tmp_path) == update.BROKEN
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    assert not (tmp_path / update.DIGEST).exists()
+
+
+def listing(*names):
+    return json.dumps(["app/jobs.py", *names]).encode()
+
+
+@pytest.mark.parametrize("damaged", [
+    b"", b'["app/jobs', b"\xff\xfe", b"[]", b'{"app/jobs.py": 1}', b'"app/jobs.py"', listing(1), listing(""), listing("."),
+    listing("../outside.txt"), listing("app/../../outside.txt"), listing("..\\outside.txt"), listing("ABSOLUTE"),
+    b'["My Settings/x"]',
+])
+def test_a_damaged_file_list_leaves_the_program_and_says_the_copy_cannot_be_used(tmp_path, monkeypatch, damaged):
+    root = tmp_path / "root"
+    write(root / "app" / "jobs.py", "old")
+    folder = extension(root, monkeypatch, {"app/jobs.py": "new"})
+    write(folder / "outside.txt", "outside the program")
+    absolute = json.dumps(str(folder / "outside.txt")).encode()
+    (folder / update.PROGRAM_LIST).write_bytes(damaged.replace(b'"ABSOLUTE"', absolute))
+    assert update.update(root) == update.BROKEN
+    assert (root / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    assert not (root / update.DIGEST).exists()
+
+
+def test_a_good_install_of_an_extension_without_the_file_list_never_says_up_to_date(tmp_path, monkeypatch):
+    write(tmp_path / "app" / "jobs.py", "old")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    (folder / update.PROGRAM_LIST).unlink()
+    assert update.update(tmp_path) == update.BROKEN
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    assert not (tmp_path / update.DIGEST).exists()
+
+
+def test_an_extension_without_the_file_list_leaves_the_program_as_it_is(tmp_path, monkeypatch):
+    # a build from before the list: the install of the newer extension failed, so no program is swapped in
+    write(tmp_path / "app" / "jobs.py", "old")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"}, fetched=False)
+    (folder / update.PROGRAM_LIST).unlink()
+    assert update.update(tmp_path) == update.OFFLINE
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+
+
+def test_install_from_before_the_list_moves_to_the_listed_build_once(tmp_path, monkeypatch):
+    # 0.51.x recorded the digest of its own file set; the new build carries another one. One update
+    # records the carried digest, and the window finds nothing to update at the next start
+    write(tmp_path / "app" / "jobs.py", "old")
+    write(tmp_path / update.DIGEST, "digest-of-the-0.51-file-set")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new"})
+    carried = update.vscode_ext.program_digest({rel: update.digest(folder / "program" / rel)
+                                                for rel in ("README.md", "app/jobs.py")})
+    assert (tmp_path / update.DIGEST).read_text(encoding="utf-8") != carried
+    assert update.update(tmp_path) == update.UP_TO_DATE
+    assert (tmp_path / update.DIGEST).read_text(encoding="utf-8") == carried
+    renamed = []
+    rename = update.Path.rename
+    monkeypatch.setattr(update.Path, "rename", lambda self, target: renamed.append(self) or rename(self, target))
+    assert update.swap_in(folder / "program", tmp_path) is False
+    assert renamed == []
 
 
 def test_update_passes_on_the_line_of_a_disk_that_refuses_the_lock(tmp_path, monkeypatch):
@@ -140,7 +210,7 @@ def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path
 
 
 @pytest.mark.parametrize("said, runs_new", [(update.UP_TO_DATE, True), (update.OFFLINE, False), (update.IN_USE, False),
-                                            (update.BUSY, False)])
+                                            (update.BUSY, False), (update.BROKEN, False)])
 def test_update_hands_the_window_extension_to_the_new_program(monkeypatch, capsys, said, runs_new):
     # owner 2026-10-05: update shipped a new window extension, the window never got it until the
     # next cold launch. The NEW program installs it (this process still holds the old modules)

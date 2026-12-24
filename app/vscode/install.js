@@ -34,7 +34,16 @@ const START_SCRIPT = {
 const PROGRAM_ENTRY = path.join("app", "jobs.py");
 const PROGRAM_LAST = "app";
 const STAGING_FOLDER = path.join(".data", "program-new");
+const STAGING_LOCK = path.join(".data", "program-new.lock");
+const STAGING_MARK = ".complete-";
 const REPLACED_PREFIX = "replaced-";
+// app/vscode_ext.py writes it beside the program folder: the relative path of each program file
+const PROGRAM_LIST = "program-files.json";
+const LOCK_TRIES = 3;
+const PID_NAME = /^\d+$/;
+const PATH_SEPARATOR = /[\\/]/;
+// a root or a drive, by Windows rules
+const PATH_ANCHOR = /^([\\/]|.:)/;
 // the user's own copies of these survive a replaced entry, as app/update.py KEEP does
 const KEEP_FILES = [path.join(".claude", "settings.local.json"), path.join(".vscode", "settings.json")];
 const DEFAULT_FOLDER_NAME = "jobs";
@@ -64,6 +73,7 @@ const FAIL = {
   uvChecked: "The uv download did not match its check code, so it was not used. Try again later.",
   uvInstall: "Could not install uv. Try again.",
   program: "Could not copy CEZ Job Finder to its folder. Try again.",
+  otherWindow: "Another CEZ Job Finder window is setting it up now. Wait for it to finish, then try again.",
   ready: "Could not get CEZ Job Finder ready. Try again.",
   window: "Could not add the AI panel to VS Code.",
   start: "Could not open CEZ Job Finder. Try again.",
@@ -141,7 +151,8 @@ function jobsFolder({ env, home }) {
 }
 
 function isJobFinderFolder(fs, dir) {
-  return [PROGRAM_ENTRY, ...FOLDER_MARKS].some((entry) => fs.existsSync(path.join(dir, entry)));
+  const isFolder = (entry) => { try { return fs.statSync(path.join(dir, entry)).isDirectory(); } catch (e) { return false; } };
+  return fs.existsSync(path.join(dir, PROGRAM_ENTRY)) || FOLDER_MARKS.some(isFolder);
 }
 
 // the folder holds a program AND the start script of this platform: the only case that "open" runs
@@ -154,7 +165,11 @@ function isStartable(fs, dir, platform) {
 function checkFolder(fs, dir) {
   if (!fs.existsSync(dir)) return { fresh: true };
   if (!fs.statSync(dir).isDirectory()) throw new SetupError(FAIL.notFolder(dir));
-  if (isJobFinderFolder(fs, dir)) return { fresh: false };
+  if (isJobFinderFolder(fs, dir)) {
+    const data = path.join(dir, ".data");
+    if (existsOrLink(fs, data) && !fs.statSync(data, { throwIfNoEntry: false })?.isDirectory()) throw new SetupError(FAIL.notFolder(data));
+    return { fresh: false };
+  }
   if (fs.readdirSync(dir).some((name) => !OS_LITTER.includes(name))) throw new SetupError(FAIL.folderBusy(dir));
   return { fresh: true };
 }
@@ -342,41 +357,194 @@ async function ensureUv(ctx) {
 // step 4: `app/jobs.py` marks a finished copy, so `app` goes in last and a stopped setup resumes.
 // Setup deletes nothing of the user's: a replaced entry moves into .data/replaced-<time>.
 function layProgram(ctx) {
-  const { fs, dir, programDir } = ctx;
-  let line = SAY.programKept;
+  const { fs, dir } = ctx;
+  let placed = false;
   try {
     fs.mkdirSync(path.join(dir, ".data"), { recursive: true });
     const staging = path.join(dir, STAGING_FOLDER);
-    fs.rmSync(staging, { recursive: true, force: true });
-    if (!fs.existsSync(path.join(dir, PROGRAM_ENTRY))) {
-      const replaced = placeProgram(fs, dir, programDir, staging);
-      ctx.replaced = replaced;
-      line = replaced ? SAY.programReplaced(replaced) : SAY.programCopied;
+    const lock = path.join(dir, STAGING_LOCK);
+    const isHere = () => fs.existsSync(path.join(dir, PROGRAM_ENTRY));
+    removeDeadAsides(fs, lock);
+    if (!isHere()) {
+      takeLock(fs, lock);
+      try {
+        // another window can finish between the first test and the lock
+        if (!isHere()) {
+          placeProgram(ctx, staging);
+          placed = true;
+        }
+      } finally {
+        dropLock(fs, lock);
+      }
     }
+    if (!placed) clearStopped(ctx, staging, lock);
     fs.writeFileSync(path.join(dir, ".data", "ai"), ctx.ai + "\n");
   } catch (e) {
-    throw new SetupError(FAIL.program);
+    throw e instanceof SetupError ? e : new SetupError(FAIL.program);
   }
-  return line;
+  if (ctx.replaced) return SAY.programReplaced(ctx.replaced);
+  return placed ? SAY.programCopied : SAY.programKept;
 }
 
-// returns the folder that holds what the program replaced, or null when nothing was replaced
-function placeProgram(fs, dir, programDir, staging) {
-  const entries = fs.readdirSync(programDir).filter((entry) => !PRIVATE.includes(entry));
-  for (const entry of entries) fs.cpSync(path.join(programDir, entry), path.join(staging, entry), { recursive: true });
+// the program is on the computer: what a stopped run left goes, and its kept folder is named
+function clearStopped(ctx, staging, lock) {
+  const { fs } = ctx;
+  const left = readStagingMark(fs, staging);
+  if (left && fs.existsSync(left)) ctx.replaced = left;
+  tryRemove(fs, staging);
+  // a live owner is in its last steps: its lock stays, and this run needs none
+  try { clearDeadLock(fs, lock); } catch (ignored) {}
+}
+
+// a stop before the rename leaves a lock folder aside, with the pid of its maker in its name
+function removeDeadAsides(fs, lock) {
+  const prefix = `${path.basename(lock)}-`;
+  for (const name of fs.readdirSync(path.dirname(lock)).filter((name) => name.startsWith(prefix))) {
+    const pid = name.slice(prefix.length);
+    if (PID_NAME.test(pid) && !isAlive(Number(pid))) tryRemove(fs, path.join(path.dirname(lock), name));
+  }
+}
+
+// one window at a time places the program: the lock folder holds a file named by the pid of its owner.
+// The folder is made aside and renamed in, so a lock is never seen without that file
+function takeLock(fs, lock) {
+  const mine = `${lock}-${process.pid}`;
+  fs.rmSync(mine, { recursive: true, force: true });
+  fs.mkdirSync(mine);
+  fs.writeFileSync(path.join(mine, String(process.pid)), "");
+  try {
+    for (let attempt = 0; attempt < LOCK_TRIES; attempt++) {
+      try {
+        fs.renameSync(mine, lock);
+        return;
+      } catch (e) {
+        clearDeadLock(fs, lock);
+      }
+    }
+    throw new Error("lock");
+  } finally {
+    tryRemove(fs, mine);
+  }
+}
+
+// rmdir takes an empty folder only, so a lock that another window puts there in between stays
+function clearDeadLock(fs, lock) {
+  let names;
+  try {
+    names = fs.readdirSync(lock);
+  } catch (e) {
+    return;
+  }
+  const owner = names.find((name) => PID_NAME.test(name));
+  if (owner && holdsLock(fs, lock, owner)) throw new SetupError(FAIL.otherWindow);
+  for (const name of names.filter((name) => name === owner || !PID_NAME.test(name))) tryRemove(fs, path.join(lock, name));
+  try { fs.rmdirSync(lock); } catch (ignored) {}
+}
+
+// this process holds no lock while it takes one; an old lock's pid can name another program by now
+function holdsLock(fs, lock, owner) {
+  const pid = Number(owner);
+  if (pid === process.pid || !isAlive(pid)) return false;
+  try {
+    return Date.now() - fs.statSync(path.join(lock, owner)).mtimeMs < STEP_TIMEOUT_MS;
+  } catch (e) {
+    return false;
+  }
+}
+
+// a release that fails changes no result: the next setup takes the lock over
+function dropLock(fs, lock) {
+  tryRemove(fs, path.join(lock, String(process.pid)));
+  try { fs.rmdirSync(lock); } catch (ignored) {}
+}
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+
+function existsOrLink(fs, target) {
+  try {
+    fs.lstatSync(target);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// a staging folder with a file `.complete-<name>` holds a whole copy; <name> is the folder of the user's files
+function readStagingMark(fs, staging) {
+  try {
+    const mark = fs.readdirSync(staging).find((name) => name.startsWith(STAGING_MARK));
+    return mark ? path.join(path.dirname(staging), mark.slice(STAGING_MARK.length)) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// the kept copies of one entry, oldest first (<entry>, <entry>.2 ...), and the next free path
+function keptCopies(fs, replaced, entry) {
+  const copies = [];
+  let next = path.join(replaced, entry);
+  while (existsOrLink(fs, next)) {
+    copies.push(next);
+    next = path.join(replaced, `${entry}.${copies.length + 1}`);
+  }
+  return { copies, next };
+}
+
+function partsOf(name) {
+  return name.split(PATH_SEPARATOR).filter((part) => part && part !== ".");
+}
+
+// the rule of app/update.py stays_inside: a relative path with no `..`, root or drive
+function staysInside(name) {
+  const parts = partsOf(name);
+  return parts.length > 0 && !PATH_ANCHOR.test(name) && !parts.includes("..");
+}
+
+// the program files of a build. A list with a path out of the program folder is a broken copy
+function programFiles(fs, programDir) {
+  const list = JSON.parse(fs.readFileSync(path.join(path.dirname(programDir), PROGRAM_LIST), "utf8"));
+  if (!list.every(staysInside)) throw new Error("the program list leaves its folder");
+  const isPrivate = (file) => PRIVATE.some((name) => name.toLowerCase() === partsOf(file)[0].toLowerCase());
+  return list.filter((file) => !isPrivate(file));
+}
+
+// a stopped run leaves a marked staging folder: the next run places what it still holds.
+// ctx.replaced is the folder of the user's files, set also when the placement fails
+function placeProgram(ctx, staging) {
+  const { fs, dir, programDir } = ctx;
+  let replaced = readStagingMark(fs, staging);
+  if (!replaced) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    for (const file of programFiles(fs, programDir)) {
+      fs.cpSync(path.join(programDir, file), path.join(staging, file), { recursive: true });
+    }
+    replaced = path.join(dir, ".data", `${REPLACED_PREFIX}${new Date().toISOString().replace(/[-:.]/g, "")}`);
+    fs.writeFileSync(path.join(staging, STAGING_MARK + path.basename(replaced)), "");
+  }
+  const entries = fs.readdirSync(staging).filter((entry) => !entry.startsWith(STAGING_MARK));
   const order = [...entries.filter((entry) => entry !== PROGRAM_LAST), ...entries.filter((entry) => entry === PROGRAM_LAST)];
-  const replaced = path.join(dir, ".data", `${REPLACED_PREFIX}${new Date().toISOString().replace(/[-:.]/g, "")}`);
   const movedOut = [];
   const movedIn = [];
   try {
     for (const entry of order) {
       const to = path.join(dir, entry);
-      if (fs.existsSync(to)) {
+      if (existsOrLink(fs, to)) {
         fs.mkdirSync(replaced, { recursive: true });
-        fs.renameSync(to, path.join(replaced, entry));
-        movedOut.push(entry);
+        const kept = keptCopies(fs, replaced, entry).next;
+        fs.renameSync(to, kept);
+        movedOut.push({ entry, kept });
+      }
+      // oldest first, so the user's newest copy wins
+      for (const copy of keptCopies(fs, replaced, entry).copies) {
         for (const keep of KEEP_FILES.filter((file) => file.split(path.sep)[0] === entry)) {
-          const mine = path.join(replaced, keep);
+          const mine = path.join(copy, path.relative(entry, keep));
           const target = path.join(staging, keep);
           if (fs.existsSync(mine) && fs.existsSync(path.dirname(target))) fs.copyFileSync(mine, target);
         }
@@ -385,13 +553,35 @@ function placeProgram(fs, dir, programDir, staging) {
       movedIn.push(entry);
     }
   } catch (e) {
-    for (const entry of movedIn.reverse()) fs.renameSync(path.join(dir, entry), path.join(staging, entry));
-    for (const entry of movedOut.reverse()) fs.renameSync(path.join(replaced, entry), path.join(dir, entry));
+    const stayed = movedIn.reverse().filter((entry) => !tryRename(fs, path.join(dir, entry), path.join(staging, entry)));
+    for (const { entry, kept } of movedOut.reverse()) {
+      if (!stayed.includes(entry)) tryRename(fs, kept, path.join(dir, entry));
+    }
+    // a program entry that stayed leaves the staged copy short: with no mark, the next run copies again
+    if (stayed.length) tryRemove(fs, path.join(staging, STAGING_MARK + path.basename(replaced)));
     try { fs.rmdirSync(replaced); } catch (ignored) {}
     throw e;
+  } finally {
+    if (fs.existsSync(replaced)) ctx.replaced = replaced;
   }
-  fs.rmSync(staging, { recursive: true, force: true });
-  return movedOut.length ? replaced : null;
+  tryRemove(fs, staging);
+  if (!fs.existsSync(path.join(dir, PROGRAM_ENTRY))) throw new Error("no program in the staged copy");
+}
+
+// one failed rollback rename never stops the others: each entry stays in a folder the user can find
+function tryRename(fs, from, to) {
+  try {
+    fs.renameSync(from, to);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function tryRemove(fs, target) {
+  try {
+    fs.rmSync(target, { recursive: true, force: true });
+  } catch (ignored) {}
 }
 
 // step 5: Windows puts .venv on a signed Python before and after uv sync, as the installer does

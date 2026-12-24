@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import re
@@ -118,6 +119,8 @@ def has_extension(name: str, extensions: Path | None = None) -> bool:
 
 
 EXTENSION_FOLDER = re.compile(r"^(.+?)-\d")
+# a list entry's absolute path is a file URI path: on Windows a "/" stands before the drive letter
+DRIVE_URI_SLASH = re.compile(r"^/(?=[A-Za-z]:)")
 
 
 def installed(extensions: Path | None = None, listing: Path | None = None) -> dict[str, Path]:
@@ -150,7 +153,7 @@ def installed(extensions: Path | None = None, listing: Path | None = None) -> di
     for entry in entries if isinstance(entries, list) else []:
         try:
             relative = entry.get("relativeLocation")  # older lists: absolute path only
-            folder = extensions / relative if relative else Path(entry["location"]["path"])
+            folder = extensions / relative if relative else Path(DRIVE_URI_SLASH.sub("", entry["location"]["path"]))
             found[entry["identifier"]["id"].lower()] = folder
         except (KeyError, TypeError, AttributeError):
             continue
@@ -1011,6 +1014,10 @@ def install_newest_window_extension() -> bool:
 
 # one uninstall call took 0.3 s (app/docs/app-window.md #y); past this VS Code never answered
 UNINSTALL_TIMEOUT = 30
+# the same call for the retired add-on: a start waits for it (update, then launch)
+RETIRED_REMOVAL_TIMEOUT = 10
+# holds the launch stamp of the start that last tried to take the retired add-on out
+RETIRED_REMOVAL_TRIED = "retired-removal-tried"
 # the downloads of a first start (AI panel, PDF viewer, YAML checker, the window) on a slow line; past this the start goes on
 EXTENSIONS_INSTALL_TIMEOUT = 300
 
@@ -1039,18 +1046,58 @@ def window_extension_holders() -> list[tuple[list[str], str]]:
 
 
 def retired_extension_holders() -> list[tuple[list[str], str]]:
-    """Lists that name the retired id beside the current one. Both register the same commands and pages,
-    so the one that starts second fails (#aa). A list with the retired id alone keeps it: its window needs it."""
+    """Lists that name the retired id beside a current one that can start (readable `package.json`): both
+    register the same commands, so the second fails (#aa). Any other list keeps it: its window needs it."""
     import vscode_ext
     try:
         current = vscode_ext.extension_id().lower()
     except (OSError, ValueError, KeyError):
         return []  # manifest unreadable: the window still opens
     return [(flags, RETIRED_EXTENSION_ID) for flags, names in profile_extension_lists()
-            if RETIRED_EXTENSION_ID in names and current in names]
+            if RETIRED_EXTENSION_ID in names and current in names and has_readable_manifest(names[current])]
 
 
-def uninstall_from(holders: list[tuple[list[str], str]]) -> None:
+def has_readable_manifest(extension_folder: Path) -> bool:
+    try:
+        return isinstance(json.loads((extension_folder / "package.json").read_text(encoding="utf-8")), dict)
+    except (OSError, ValueError):
+        return False
+
+
+def remove_retired_extension(data: Path | None = None) -> None:
+    """The retired add-on out of each list that has no window open on it: the call restarts the extension
+    host of such a window (#aa). One try for each start; update, then launch, share it through a file."""
+    data = data or cfg.DATA
+    tried = data / RETIRED_REMOVAL_TRIED
+    holders = retired_extension_holders()
+    if not holders:
+        with contextlib.suppress(OSError):
+            tried.unlink(missing_ok=True)
+        return
+    if vscode_running():
+        # only Job Finder's window is open on its own list; a window of any other list cannot be seen from here
+        own_closed = window_running_version(data) is None
+        holders = [holder for holder in holders if own_closed and holder[0] == ["--profile", cfg.NAME]]
+        if not holders:
+            return
+    try:
+        this_start = (tried.parent / LAUNCH_STAMP).read_text(encoding="utf-8")
+    except OSError:
+        this_start = ""
+    try:
+        if tried.read_text(encoding="utf-8") == this_start:
+            return
+    except OSError:
+        pass
+    try:
+        tried.parent.mkdir(parents=True, exist_ok=True)
+        tried.write_text(this_start, encoding="utf-8")
+    except OSError:
+        pass  # no record: the next call of this start tries again
+    uninstall_from(holders, RETIRED_REMOVAL_TIMEOUT)
+
+
+def uninstall_from(holders: list[tuple[list[str], str]], time_limit: int = UNINSTALL_TIMEOUT) -> None:
     """One call for each holder; a call that fails, or a profile name cmd.exe cannot carry, leaves its list
     as it is - `doctor` names a retired id that stays."""
     for profile, name in holders:
@@ -1059,7 +1106,7 @@ def uninstall_from(holders: list[tuple[list[str], str]]) -> None:
             if not command:
                 return
             # no pipes: one stays open in the process that code.cmd starts, and the time limit waits for it
-            subprocess.run(command, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=UNINSTALL_TIMEOUT,
+            subprocess.run(command, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=time_limit,
                            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
         except (OSError, ValueError, subprocess.SubprocessError):
             continue
@@ -1115,7 +1162,7 @@ def ensure_extensions(choice: str | None, quiet: bool = True) -> bool:
             ok = code([*args, "--force"], quiet=True, timeout=EXTENSIONS_INSTALL_TIMEOUT) == 0
         except subprocess.TimeoutExpired:
             ok = False  # the next start tries again
-    uninstall_from(retired_extension_holders())
+    remove_retired_extension()
     record_window_installed()
     return ok
 

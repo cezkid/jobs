@@ -12,7 +12,7 @@ APPLY = "https://apply.workable.com/j/1A2B3C4D5E/apply/"
 
 
 def read(tenant: str) -> dict:
-    return {q["id"]: q for q in workable.from_definition(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text()))}
+    return {q["id"]: q for q in workable.from_definition(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text(encoding="utf-8")))}
 
 
 # --- links ---

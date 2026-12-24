@@ -135,10 +135,10 @@ def test_raw_appends_tenant_lines_once(tmp_path):
     assert "careers-acme" in slugged and "careers-acme.icims.com" in slugged and "test-job" not in slugged
     tenants = tmp_path / ".data" / "measure" / "tenants.txt"
     tenants.parent.mkdir(parents=True)
-    tenants.write_text("acme\n")
+    tenants.write_text("acme\n", encoding="utf-8")
     assert lab.record_tenants(tenants, lines) == len(lines) - 1
     assert lab.record_tenants(tenants, lines) == 0
-    assert tenants.read_text().splitlines().count("acme") == 1
+    assert tenants.read_text(encoding="utf-8").splitlines().count("acme") == 1
     for system in MODULES:  # every system yields a line to grep for
         url = system.EXAMPLES[0]
         assert any("acme" in s.casefold() for s in rawkit.tenant_lines(system, [url, system.application_url(url)])) \
@@ -147,7 +147,7 @@ def test_raw_appends_tenant_lines_once(tmp_path):
 
 def test_measure_raw_uses_rawkit():
     """measure.py raw reads READY, scrubs and records tenants only through rawkit (it can't be imported: argv)."""
-    src = (cfg.APP / "docs" / "apply" / "vscode-browser" / "measure.py").read_text()
+    src = (cfg.APP / "docs" / "apply" / "vscode-browser" / "measure.py").read_text(encoding="utf-8")
     raw = src[src.index("def raw(result):"):src.index("def restricted(result):")]
     assert "rawkit.ready_js(system.READY)" in raw and "rawkit.count_js(system.READY)" in raw
     assert "rawkit.scrub_pairs(system, GH_URL, app_url)" in raw and raw.count("lab.record_tenants(TENANTS") == 3

@@ -156,7 +156,7 @@ def test_launch_with_window_open_brings_the_page_forward_at_once(tmp_path, monke
     # double-click on the Desktop icon w/ the window open must still show Today, w/o a 6 s wait;
     # a marker left over would open the page again at the next cold start
     (tmp_path / ".data").mkdir()
-    (tmp_path / ".data" / launch.START_MARKER).write_text("START HERE.md\n")
+    (tmp_path / ".data" / launch.START_MARKER).write_text("START HERE.md\n", encoding="utf-8")
     calls = launch_calls(tmp_path, monkeypatch, running=True)
     window = ["--disable-workspace-trust", str(tmp_path)]
     assert calls == [("workspace", "claude"), window, [*window, str(tmp_path / "Today.md")]]
@@ -173,10 +173,10 @@ def test_launcher_has_no_fixed_wait_for_the_page():
 def test_launcher_and_window_rebuild_today_through_one_entry(tmp_path, monkeypatch):
     # two different rebuilds => job folders filed by one, not the other, or both on today.lock
     settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
     monkeypatch.setattr(launch.cfg, "load", lambda path: {})
     import today
-    monkeypatch.setattr(today, "refresh", lambda config, to: (to.write_text("# Today\n"), to)[1])
+    monkeypatch.setattr(today, "refresh", lambda config, to: (to.write_text("# Today\n", encoding="utf-8"), to)[1])
     assert launch.first_page(settings, page) == page
     js = (cfg.APP / "vscode" / "extension.js").read_text(encoding="utf-8")
     assert '["run", "app/jobs.py", "today", "--refresh"]' in js
@@ -189,13 +189,13 @@ def test_first_run_opens_start_here_then_today(tmp_path, monkeypatch):
 
     def write(config, to):
         written.append(to)
-        to.write_text("# Today\n")
+        to.write_text("# Today\n", encoding="utf-8")
         return to
     monkeypatch.setattr(launch.cfg, "load", lambda path: {})
     import today
     monkeypatch.setattr(today, "write", write)
     assert launch.first_page(settings, page) == launch.START_PAGE and written == []
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
     # rebuilt at launch => never last week's page
     assert launch.first_page(settings, page) == page and written == [page]
 
@@ -204,7 +204,7 @@ def test_launch_files_job_folders_before_building_today(tmp_path, monkeypatch):
     # a folder moved by hand, or one a file kept from moving last time, is back in its stage
     # before the page that points at it is written
     settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
     calls = []
     monkeypatch.setattr(launch.cfg, "load", lambda path: {})
     import status
@@ -216,7 +216,7 @@ def test_launch_files_job_folders_before_building_today(tmp_path, monkeypatch):
 
 def test_job_folders_that_fail_to_file_never_stop_the_page(tmp_path, monkeypatch):
     settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
     monkeypatch.setattr(launch.cfg, "load", lambda path: {})
     import status
     import today
@@ -230,7 +230,7 @@ def test_job_folders_that_fail_to_file_never_stop_the_page(tmp_path, monkeypatch
 
 def test_today_page_that_fails_never_stops_the_launch(tmp_path, monkeypatch):
     settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("")
+    settings.write_text("", encoding="utf-8")
 
     def broken(config, to):
         raise SystemExit("another chat is updating the Today page - try again in a minute")
@@ -238,7 +238,7 @@ def test_today_page_that_fails_never_stops_the_launch(tmp_path, monkeypatch):
     import today
     monkeypatch.setattr(today, "write", broken)
     assert launch.first_page(settings, page) == launch.START_PAGE  # no page yet => setup steps
-    page.write_text("# Today\n")
+    page.write_text("# Today\n", encoding="utf-8")
     assert launch.first_page(settings, page) == page  # last page beats setup steps
 
 
@@ -305,16 +305,16 @@ def test_claude_trusts_this_folder_only(tmp_path):
     root = tmp_path / "jobs"
     keys = launch.claude_project_keys(root)
     launch.ensure_claude_trust(root, state)
-    assert all(json.loads(state.read_text())["projects"][k] == {"hasTrustDialogAccepted": True} for k in keys)
+    assert all(json.loads(state.read_text(encoding="utf-8"))["projects"][k] == {"hasTrustDialogAccepted": True} for k in keys)
     state.write_text(json.dumps({"theme": "dark", "projects": {
-        "/elsewhere": {"hasTrustDialogAccepted": False}, keys[0]: {"lastCost": 1}}}))
+        "/elsewhere": {"hasTrustDialogAccepted": False}, keys[0]: {"lastCost": 1}}}), encoding="utf-8")
     launch.ensure_claude_trust(root, state)
-    written = json.loads(state.read_text())
+    written = json.loads(state.read_text(encoding="utf-8"))
     assert written["theme"] == "dark" and written["projects"]["/elsewhere"] == {"hasTrustDialogAccepted": False}
     assert written["projects"][keys[0]] == {"lastCost": 1, "hasTrustDialogAccepted": True}
-    state.write_text("{broken")
+    state.write_text("{broken", encoding="utf-8")
     launch.ensure_claude_trust(root, state)  # a file Claude is mid-way writing stays as it is
-    assert state.read_text() == "{broken"
+    assert state.read_text(encoding="utf-8") == "{broken"
 
 
 def test_claude_trust_keys_match_claude_lookup():
@@ -483,7 +483,7 @@ def test_old_mac_icon_swapped_for_app_once(tmp_path, monkeypatch):
     old, app = tmp_path / "CEZ Job Finder.command", tmp_path / "CEZ Job Finder.app"
     launch.ensure_mac_icon(old, app)
     assert runs == []  # no old icon => nothing made, a deleted icon stays deleted
-    old.write_text("")
+    old.write_text("", encoding="utf-8")
     launch.ensure_mac_icon(old, app)
     assert runs == [["bash", str(launch.MAC_ICON_MAKER), str(app)]]
 
@@ -518,7 +518,7 @@ def test_chat_sidebar_shown_again_after_user_closed_it(tmp_path):
     other, mine = tmp_path / "ws" / "a", tmp_path / "ws" / "b"
     for folder, target in ((other, tmp_path / "elsewhere"), (mine, root)):
         folder.mkdir(parents=True)
-        (folder / "workspace.json").write_text(json.dumps({"folder": target.as_uri()}))
+        (folder / "workspace.json").write_text(json.dumps({"folder": target.as_uri()}), encoding="utf-8")
         with sqlite3.connect(folder / "state.vscdb") as db:
             db.execute("CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)")
             db.execute("INSERT INTO ItemTable VALUES ('workbench.auxiliaryBar.hidden', 'true')")
@@ -613,7 +613,7 @@ def test_powershell_text_past_ascii_reads_back_on_any_code_page():
     probe = ("import sys; sys.path.insert(0, sys.argv[1]); import autorun; "
              "r = autorun.powershell(\"'caf' + [char]0xE9 + ' ' + [char]0x2019; [Console]::Error.WriteLine('err' + [char]0xE9)\"); "
              "print(ascii((r.stdout.strip(), r.stderr.strip())))")
-    out = subprocess.run([sys.executable, "-X", "utf8=0", "-c", probe, str(cfg.APP)], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-X", "utf8=0", "-c", probe, str(cfg.APP)], capture_output=True, text=True, encoding="utf-8")
     assert out.stdout.strip() == ascii(("caf" + chr(0xE9) + " " + chr(0x2019), "err" + chr(0xE9))), out.stderr
 
 
@@ -638,7 +638,7 @@ def test_windows_icon_reruns_when_script_changed(tmp_path):
     # marker from older script (no old-name pass) left "Job Finder" on VS Code's icon
     runs = []
     done = tmp_path / "desktop-icon-refreshed"
-    done.write_text("")
+    done.write_text("", encoding="utf-8")
     launch.ensure_windows_icon(done, lambda s: runs.append(s) or type("R", (), {"returncode": 0}))
     assert len(runs) == 1 and done.read_text(encoding="utf-8") == runs[0]
 
@@ -2006,9 +2006,17 @@ def test_uninstall_remove_extension_command_prints_the_line_and_exits_by_it(tmp_
         assert stop.value.code == code_ and capsys.readouterr().out == "plain line\n"
 
 
+def manifest_of(paths, name):
+    return paths.extensions / f"{name}-0.50.0" / "package.json"
+
+
 def retired_setup(tmp_path, monkeypatch, own, default):
-    """Job Finder's profile list and the default list, each w/ the ids given."""
+    """Job Finder's profile list and the default list, each w/ the ids given; both add-ons' folders can start."""
     paths = profile_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(cfg, "DATA", tmp_path / "data")
+    for name in (vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID):
+        manifest_of(paths, name).parent.mkdir(parents=True, exist_ok=True)
+        manifest_of(paths, name).write_text("{}", encoding="utf-8")
     write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
     for is_own, ids in ((True, own), (False, default)):
         listing(paths, is_own).parent.mkdir(parents=True, exist_ok=True)
@@ -2083,6 +2091,92 @@ def test_retired_add_on_stays_where_the_current_one_is_absent(tmp_path, monkeypa
     calls = retired_setup(tmp_path, monkeypatch, own=[current], default=[retired])
     launch.ensure_extensions(None)
     assert calls == []
+
+
+def test_retired_add_on_gets_one_removal_try_for_each_start(tmp_path, monkeypatch):
+    # update, then launch, call this in one start: a call that hangs costs its time limit one time only
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    limits, run = [], launch.subprocess.run
+    monkeypatch.setattr(launch.subprocess, "run", lambda command, **kw: limits.append(kw["timeout"]) or run(command, **kw))
+    launch.ensure_extensions(None)
+    launch.ensure_extensions(None)
+    assert len(calls) == 1
+    (cfg.DATA / launch.LAUNCH_STAMP).write_text("the next start", encoding="utf-8")
+    launch.ensure_extensions(None)
+    launch.ensure_extensions(None)
+    assert len(calls) == 2
+    # the retired id left the list: the record of the try goes too
+    listing(launch.vscode_paths(), True).write_text(json.dumps([{"identifier": {"id": current}, "relativeLocation": f"{current}-0.50.0"}]),
+                                                    encoding="utf-8")
+    launch.ensure_extensions(None)
+    assert len(calls) == 2 and not (cfg.DATA / launch.RETIRED_REMOVAL_TRIED).exists()
+    assert limits == [launch.RETIRED_REMOVAL_TIMEOUT, launch.RETIRED_REMOVAL_TIMEOUT] != [launch.UNINSTALL_TIMEOUT] * 2
+
+
+def test_a_try_record_that_cannot_be_deleted_does_not_stop_the_start(tmp_path, monkeypatch):
+    retired_setup(tmp_path, monkeypatch, own=[vscode_ext.extension_id()], default=[])
+    (cfg.DATA / launch.RETIRED_REMOVAL_TRIED).mkdir(parents=True)  # unlink of a folder raises on every system
+    assert launch.ensure_extensions(None) is True
+
+
+def test_a_list_entry_with_an_absolute_path_names_its_folder(tmp_path):
+    # older lists carry no relativeLocation; the path is a file URI path, "/" before a Windows drive letter
+    folder = tmp_path / "ext" / "some.extension-1.0.0"
+    as_uri_path = folder.as_posix() if folder.as_posix().startswith("/") else "/" + folder.as_posix()
+    listing_file = tmp_path / "ext" / "extensions.json"
+    listing_file.parent.mkdir(parents=True)
+    listing_file.write_text(json.dumps([{"identifier": {"id": "some.extension"}, "location": {"path": as_uri_path}}]), encoding="utf-8")
+    assert launch.installed(tmp_path / "ext", listing_file) == {"some.extension": folder}
+
+
+@pytest.mark.parametrize("folder", ["missing", "unreadable"])
+def test_retired_add_on_stays_beside_a_current_one_that_cannot_start(tmp_path, monkeypatch, folder):
+    # the list names the current id, its folder is gone or broken: the retired add-on is the window's only one
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    manifest = manifest_of(launch.vscode_paths(), current)
+    if folder == "missing":
+        manifest.unlink()
+        manifest.parent.rmdir()
+    else:
+        manifest.write_text("{ not json", encoding="utf-8")
+    assert launch.ensure_extensions(None) is True
+    assert calls == [] and launch.retired_extension_holders() == []
+
+
+def vs_code_runs(paths):
+    lock = paths.data / "code.lock"
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    return lock
+
+
+def test_retired_add_on_stays_while_the_job_finder_window_is_open(tmp_path, monkeypatch):
+    # the uninstall call restarts the extension host of an open window (app-window.md #aa)
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    vs_code_runs(launch.vscode_paths())
+    cfg.DATA.mkdir(parents=True, exist_ok=True)
+    running = cfg.DATA / launch.RUNNING_RECORD
+    running.write_text(json.dumps({"version": "0.50.0", "pid": os.getpid()}), encoding="utf-8")
+    launch.ensure_extensions(None)
+    assert calls == []
+    # the window closed, VS Code runs on (a Mac, or another VS Code window): the open window used no try
+    running.unlink()
+    launch.ensure_extensions(None)
+    assert [c[-4:] for c in calls] == [["--profile", cfg.NAME, "--uninstall-extension", retired]]
+
+
+def test_retired_add_on_stays_in_another_list_while_vs_code_runs(tmp_path, monkeypatch):
+    # a window may be open on the default list, and nothing here can tell
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[], default=[retired, current])
+    lock = vs_code_runs(launch.vscode_paths())
+    launch.ensure_extensions(None)
+    assert calls == []
+    lock.unlink()
+    launch.ensure_extensions(None)
+    assert len(calls) == 1 and "--profile" not in calls[0]
 
 
 def test_uninstall_window_extension_takes_out_the_retired_id_too(tmp_path, monkeypatch):

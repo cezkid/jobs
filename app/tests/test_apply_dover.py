@@ -17,7 +17,7 @@ LINK = f"https://app.dover.com/apply/acme/{JOB}"
 
 
 def form(tenant: str) -> list[dict]:
-    return dover.from_definition(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text()))
+    return dover.from_definition(json.loads((FIXTURES / f"tenant-{tenant}.json").read_text(encoding="utf-8")))
 
 
 # --- links ---
@@ -77,7 +77,7 @@ def test_hidden_question_never_asked_resume_may_be_optional():
 
 
 def test_linkedin_required_by_the_posting_flag_and_empty_lists_skipped():
-    data = json.loads((FIXTURES / "tenant-b.json").read_text())
+    data = json.loads((FIXTURES / "tenant-b.json").read_text(encoding="utf-8"))
     data["require_linkedin_profile_url"] = True
     data["application_questions"].append({"id": "x", "question": "Pick one", "input_type": "MULTIPLE_CHOICE", "required": True,
                                           "question_type": "CUSTOM", "multiple_choice_options": [], "hidden": False,
@@ -100,7 +100,7 @@ class Answer:
 
 def test_questions_read_by_the_job_id_closed_said_plainly(monkeypatch):
     asked = []
-    data = json.loads((FIXTURES / "tenant-a.json").read_text())
+    data = json.loads((FIXTURES / "tenant-a.json").read_text(encoding="utf-8"))
     monkeypatch.setattr(dover.httpx, "get", lambda url, **kw: asked.append(url) or Answer(200, data))
     assert [q["id"] for q in dover.questions(LINK + "?utm_source=freehire.me")][:3] == ["firstName", "lastName", "email"]
     assert asked == [f"https://app.dover.com/api/v1/inbound/application-portal-job/{JOB}"]
