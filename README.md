@@ -3,34 +3,21 @@
 Finds jobs in any field, tells you each morning about new ones, makes your resume for any job
 you pick. You chat in plain English in VS Code's AI panel; it does the rest.
 
-**Easiest: https://jobs.enrriquez.com** - one button, one paste.
+**Start at https://jobs.enrriquez.com** - install it from the Visual Studio Marketplace.
 
 ## Need
 
 - Windows 10/11 or Mac (an installed app - not a website, no phone version)
 - Paid Claude (Pro/Max), ChatGPT (Plus/Pro) - from $20/month - or GitHub Copilot Pro ($10/month; pick a strong model such as Claude Sonnet - the free tier can't make tailored resumes)
 
-## Install (once, ~5 min)
+## Install (once)
 
-Paste the line for your computer, press Enter, type 1 (Claude), 2 (ChatGPT) or 3 (GitHub Copilot)
-when asked. Installs only what's missing, no admin prompt, opens VS Code. Safe to rerun - keeps
-your files.
+1. Install [VS Code](https://code.visualstudio.com/download).
+2. Install [CEZ Job Finder](https://marketplace.visualstudio.com/items?itemName=cez.job-finder) from the Visual Studio Marketplace.
+3. In VS Code, run **CEZ Job Finder: Set up** and pick Claude, ChatGPT or GitHub Copilot.
 
-**Windows** - Start, type `PowerShell`, open it, paste, Enter:
-
-```
-irm https://jobs.enrriquez.com/win | iex
-```
-
-**Mac** - magnifying glass top-right, type `Terminal`, open it, paste, Enter:
-
-```sh
-curl -fsSL https://jobs.enrriquez.com/mac | bash
-```
-
-Read the script first: [Windows](app/install/install-windows.ps1) · [Mac](app/install/install-mac.sh) - the exact file the line runs.
-
-Free and open source ([MIT](LICENSE)), provided as is, with no warranty. Installing means you accept the
+Setup puts the app in the `jobs` folder in your home folder and an icon on your Desktop. Each start
+gets the newest version and keeps your files. Installing means you accept the
 [terms](https://jobs.enrriquez.com/terms.html).
 
 ## Everyday
@@ -83,7 +70,7 @@ All code under `app/`; root = user folders, `Guides/`, `docs/` (install page, Gi
 - `.github/CONTRIBUTING.md` - bug fixes + PRs (AI: `report-defect` skill)
 - `docs/` - install site (GitHub Pages); generated files from `uv run app/web/assets.py` + `pages.py`, rules in
   [`app/docs/site.md`](app/docs/site.md); left out of the app download (`.gitattributes`)
-- Install scripts: `app/install/` - pasted line, not downloaded file -> avoids SmartScreen /
+- Install scripts (older path, the site does not offer them; `/win` + `/mac` still serve them): `app/install/` - pasted line, not downloaded file -> avoids SmartScreen /
   Gatekeeper. Test w/o touching `~/jobs`: `JOBS_DIR=<dir> JOBS_NO_LAUNCH=1 JOBS_AI=claude`
   (`chatgpt` / `copilot`, or 1 / 2 / 3; saved to `.data/ai`, `uv run app/jobs.py ai` shows or changes it)
 - Linux server: 1 vCPU / 1GB / 10GB, uv at `/usr/local/bin/uv`, repo at `/opt/jobs` owned by
@@ -109,7 +96,7 @@ Not covered by the MIT License:
   provided as is.
 - `app/resume/posting_years.py` adapts rules from [career-ops](https://github.com/career-ops-hq/career-ops)
   `jd-years.mjs`: MIT, Copyright (c) 2026 Santiago Fernández de Valderrama.
-- Libraries the installer downloads from PyPI (`pyproject.toml`) keep their own licences. PyMuPDF
+- Libraries setup downloads from PyPI (`pyproject.toml`) keep their own licences. PyMuPDF
   is AGPL-3.0: `uv sync` downloads it onto the user's computer; never shipped in this repository.
 - Other companies' and products' names (Anthropic, Claude, OpenAI, ChatGPT, GitHub, Copilot,
   Microsoft, VS Code, freehire, Workday, Greenhouse and others) belong to their owners. CEZ Job Finder is an

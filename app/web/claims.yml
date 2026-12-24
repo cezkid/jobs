@@ -157,7 +157,7 @@ privacy-maintainer:
     - '| Code fix only, after user says yes | maintainer | Everyone who uses CEZ Job Finder; public on GitHub under the user''s own GitHub account name |'
 home-marketplace:
   page: index.html
-  text: 'Visual Studio Marketplace (Microsoft) What they get: The name of the CEZ Job Finder add-on, as for any add-on. Nothing about your resume, search or jobs. When: Each time the app starts, to get the newest add-on.'
+  text: 'Visual Studio Marketplace (Microsoft) What they get: The name of the CEZ Job Finder add-on, as for any add-on. Nothing about your resume, search or jobs. When: At setup and each time the app starts, to get the newest add-on.'
   why: same as privacy-marketplace, short
   rests_on: &marketplace
   - file: AGENTS.md
@@ -179,7 +179,7 @@ home-uv:
     contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
 privacy-marketplace:
   page: privacy.html
-  text: Visual Studio Marketplace (Microsoft)The name of the CEZ Job Finder add-on and what VS Code sends with every add-on request. Nothing about your resume, search or jobs.Each time the app starts, to get the newest add-on. VS Code also checks add-ons on its own schedule.
+  text: Visual Studio Marketplace (Microsoft)The name of the CEZ Job Finder add-on and what VS Code sends with every add-on request. Nothing about your resume, search or jobs.At setup and each time the app starts, to get the newest add-on. VS Code also checks add-ons on its own schedule.
   why: 'privacy table: each start asks the Marketplace for the newest window extension; the program comes inside it'
   rests_on:
   - file: AGENTS.md
@@ -201,15 +201,17 @@ privacy-uv:
     contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
 privacy-updates:
   page: privacy.html
-  text: 'Installing and updating downloads from GitHub, Microsoft, Astral and the Python Package Index. They see your IP address. Each time it starts, the app gets the newest add-on, with the program inside it, from the Visual Studio Marketplace. The installer scripts download the program from GitHub once, at install time.'
-  why: 'a start gets the extension (with the program) from the Marketplace; main.zip stays in the install scripts only'
+  text: 'Setting up and updating downloads from GitHub, Microsoft, Astral and the Python Package Index. They see your IP address. Each time it starts, the app gets the newest add-on, with the program inside it, from the Visual Studio Marketplace.'
+  why: 'setup + each start get the extension (with the program) from the Marketplace; uv from GitHub'
   rests_on:
-  - file: AGENTS.md
-    contains: 'the install scripts download the program (`main.zip`) from GitHub at install time too'
+  - file: app/vscode/install.js
+    contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
   - file: app/launch.py
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
   - file: app/vscode_ext.py
     contains: PROGRAM_DIR
+  - file: uv.lock
+    contains: https://pypi.org/simple
 privacy-hiring-analytics:
   page: privacy.html
   text: 'Employers’ hiring sites run their own analytics. As we read JazzHR’s page script in October 2026 (not measured live), JazzHR sends your name, email, phone and town to its analytics company, Gainsight, when you click Submit – for about 1 in 100 applicants. In our October 2026 check of an employer’s Dover page, the page recorded every visit for its analytics company, PostHog: what you type in its boxes and your resume’s file name go as you type, before you click Apply. On Jobvite forms, our December 2026 check saw the employer’s Google Analytics tag report the visit to Google as the page loads and as you fill boxes, and on some forms LinkedIn’s apply widget and Google’s reCAPTCHA contacted as the page loads; what those requests hold we did not measure.'
@@ -229,11 +231,13 @@ privacy-hiring-analytics:
     - '| Your visit to a Jobvite form (what the requests hold is unmeasured; their address carries nothing you typed) | Google Analytics, a tag on the employer''s Jobvite page; LinkedIn''s apply widget and Google''s reCAPTCHA, on some | Google, as the page loads and as you fill boxes; LinkedIn and Google''s reCAPTCHA, as the page loads |'
 vscode-usage-data:
   page: privacy.html
-  text: 'VS Code (Microsoft) sends usage data by default. If the installer put VS Code on your computer, the app turns that off. On a VS Code you already had: Settings, search “telemetry”.'
-  why: usage reports off only on a VS Code the installer put there
+  text: 'VS Code (Microsoft) sends usage data by default. The app turns that off on a VS Code it takes to be there for it alone: one whose settings are empty, or one an older install script of ours put there. On any other: Settings, search “telemetry”.'
+  why: 'launch.vscode_is_ours: the install scripts'' mark, or a settings file holding nothing but what Job Finder writes'
   rests_on:
   - file: app/launch.py
     contains: '"telemetry.telemetryLevel": ''"off"'''
+  - file: app/launch.py
+    contains: 'return keys is not None and keys <= own'
   - file: app/install/install-mac.sh
     contains: .data/vscode-ours
   - file: app/install/install-windows.ps1
@@ -298,12 +302,12 @@ privacy-delete-later:
 install-terms:
   page: index.html
   text: Free and open source, provided as is, with no warranty. Installing means you accept the terms.
-  why: the installer shows the same notice before its AI question
+  why: setup's AI pick list carries the same notice as its title
   rests_on:
-  - file: app/install/install-mac.sh
-    contains: 'Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html'
-  - file: app/install/install-windows.ps1
-    contains: 'Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html'
+  - file: app/vscode/start.js
+    contains: 'const SETUP_TERMS = "Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html";'
+  - file: app/vscode/start.js
+    contains: 'return { title: SETUP_TERMS,'
 terms-never-submit:
   page: terms.html
   text: You read and send everything yourself. The app is built to fill forms and stop before Submit.
@@ -376,44 +380,86 @@ terms-ai-writes:
     contains: No other program writes resume content.
 terms-install:
   page: terms.html
-  text: 'The install line adds the programs CEZ Job Finder needs. Read the script first if you like. It installs VS Code (Microsoft) and uv (Astral), each under its maker’s license; on Windows it accepts those licenses for you.'
-  why: the install line runs app/install/install-*.{sh,ps1}, public on GitHub
-  rests_on:
-  - file: app/install/install-mac.sh
-    contains: Installing CEZ Job Finder
-  - file: app/install/install-windows.ps1
-    contains: Installing CEZ Job Finder
-  - file: app/install/install-windows.ps1
-    contains: --accept-package-agreements
+  text: 'You install VS Code (Microsoft) yourself. Setup then adds what CEZ Job Finder needs: uv (Astral), Python and its packages, and add-ons for VS Code (your AI’s chat unless it is Copilot, a PDF viewer, a file checker), each under its maker’s license.'
+  why: setup from the extension - uv, uv sync, window-setup's add-ons; VS Code is there before it
+  rests_on: &setup-adds
+  - file: app/vscode/install.js
+    contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
+  - file: app/vscode/README.md
+    contains: 'It adds extensions to VS Code: the chat panel of your AI (Claude or ChatGPT; GitHub Copilot is part of VS Code), a PDF viewer (tomoki1207.pdf) and a YAML checker (redhat.vscode-yaml).'
+  - file: app/vscode/install.js
+    contains: 'const AI_EXTENSIONS = { claude: "anthropic.claude-code", chatgpt: "openai.chatgpt", copilot: "" };'
+  - file: app/vscode/install.js
+    contains: '["sync", "--quiet"]'
+  - file: app/vscode/install.js
+    contains: 'const DEFAULT_FOLDER_NAME = "jobs";'
+  - file: app/vscode/install.js
+    contains: 'iconDone: "The CEZ Job Finder icon is on your Desktop.",'
+  - file: app/launch.py
+    contains: PDF_EXTENSION =
+  - file: app/launch.py
+    contains: YAML_EXTENSION =
+  - file: app/launch.py
+    contains: def ensure_start_shortcut(
 first-start:
   page: index.html
   text: 'CEZ Job Finder opens: sign in to your AI, then fill in its first page'
-  why: install step 3 - the installer opens the window itself; its first page is the setup form
+  why: hero step 4 - setup runs the start script; the window's first page is the setup form
   rests_on:
-  - file: app/install/install-mac.sh
-    contains: Fill in its first page, then click the yellow button at the bottom to put your answers in the chat.
-  - file: app/install/install-windows.ps1
-    contains: Fill in its first page, then click the yellow button at the bottom to put your answers in the chat.
+  - file: app/vscode/install.js
+    contains: 'opening: "Opening CEZ Job Finder. Keep VS Code open until it appears.",'
   - file: app/vscode/today.js
     contains: <h2>Sign in to your AI</h2>
+  - file: app/vscode/setup-form.json
+    contains: '"id": "work"'
+setup-command:
+  page: index.html
+  text: 'In VS Code, run CEZ Job Finder: Set up and pick your AI'
+  why: the extension's one setup command; its pick list asks the AI
+  rests_on:
+  - file: app/vscode/package.json
+    contains: '"title": "CEZ Job Finder: Set up"'
+  - file: app/vscode/start.js
+    contains: 'const SETUP_AI_PROMPT = "Which AI do you use?";'
+home-phone:
+  page: index.html
+  text: There you install VS Code, add CEZ Job Finder to it and click Set up.
+  why: the three acts of the desktop steps, for a visitor who cannot do them here
+  rests_on:
+  - file: app/vscode/package.json
+    contains: '"title": "CEZ Job Finder: Set up"'
+  - file: app/vscode/start.js
+    contains: 'const SETUP_BUTTON = "Set up";'
+home-setup:
+  page: index.html
+  text: It gets the programs uv and Python if your computer needs them, puts the app in a folder named jobs in your home folder, adds your AI’s chat (Copilot’s is already there), a PDF viewer and a file checker to VS Code, and puts an icon on your Desktop. It also makes a few VS Code settings, and on Windows a Start menu shortcut. All the code is public.
+  why: setup's steps (install.js setUp), as the Marketplace page lists them
+  rests_on: *setup-adds
+close-first:
+  page: index.html
+  text: If it asks you to close VS Code, do that.
+  why: setup runs in an open VS Code, so the first window asks for one full close (profile-pending)
+  rests_on:
+  - file: app/vscode/start.js
+    contains: 'other: "One more step: close every VS Code window (File > Exit), then open CEZ Job Finder again.",'
+  - file: app/launch.py
+    contains: mark_profile_pending()
 desktop-icon:
   page: index.html
-  text: Next time, double-click CEZ Job Finder on your Desktop.
-  why: the installers put the icon on the Desktop and say so
-  rests_on:
-  - file: app/install/install-mac.sh
-    contains: Next time, double-click "CEZ Job Finder" on your Desktop.
-  - file: app/install/install-windows.ps1
-    contains: Next time, double-click "CEZ Job Finder" on your Desktop.
+  text: Open it from then on with CEZ Job Finder on your Desktop.
+  why: setup puts the icon on the Desktop and says so
+  rests_on: &desktop-icon
+  - file: app/vscode/install.js
+    contains: 'iconDone: "The CEZ Job Finder icon is on your Desktop.",'
+  - file: app/launch.py
+    contains: def create_desktop_icon() -> None
 first-window:
   page: index.html
   text: CEZ Job Finder opens by itself, with the chat on the right.
-  why: installer opens the window before it says you can close it; chat in the right-hand sidebar
+  why: setup's last step opens the window; chat in the right-hand sidebar
   rests_on:
-  - file: app/install/install-mac.sh
-    contains: Opening CEZ Job Finder - keep this window open until it appears.
-  - file: app/install/install-windows.ps1
-    contains: Opening CEZ Job Finder - keep this window open until it appears.
+  - file: app/vscode/install.js
+    contains: 'opening: "Opening CEZ Job Finder. Keep VS Code open until it appears.",'
   - file: START HERE.md
     contains: the chat on the right
 set-me-up:
@@ -431,11 +477,7 @@ next-time:
   page: index.html
   text: Next time, double-click CEZ Job Finder on your Desktop.
   why: the Desktop icon opens it from then on
-  rests_on:
-  - file: app/install/install-mac.sh
-    contains: Next time, double-click "CEZ Job Finder" on your Desktop.
-  - file: app/install/install-windows.ps1
-    contains: Next time, double-click "CEZ Job Finder" on your Desktop.
+  rests_on: *desktop-icon
 home-need:
   page: index.html
   text: 'You need a Windows 10 or 11 PC or a Mac – it’s not a website or a phone app – and a paid AI plan: Claude Pro, ChatGPT Plus ($20 a month) or Copilot Pro ($10).'

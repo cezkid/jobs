@@ -384,8 +384,6 @@ def budgets(docs: Path, name: str) -> list[str]:
     for code in head_scripts(raw):
         if len(code.encode()) > HEAD_SCRIPT_MAX:
             problems.append(f"{name}: <head> script {len(code.encode())} B > {HEAD_SCRIPT_MAX} (blocks first paint)")
-        if "LINES" in code:
-            problems.append(f"{name}: <head> script names LINES (install line + Copy live in the body script)")
     for inner in re.findall(r"<figure\b(.*?)</figure>", raw, re.S):
         # a bar or case figure cites its sources (caption, a case row's cells): links there are the citation, not a
         # control (A15)
@@ -404,8 +402,6 @@ def budgets(docs: Path, name: str) -> list[str]:
         problems.append(f"{name}: vector-effect in CSS (unknown to the W3C CSS checker; an SVG attribute instead)")
     if re.search(r"body\.is-", css):
         problems.append(f"{name}: body.is-* selector (head script sets html.is-* before first paint)")
-    if sum("LINES" in s for s in scripts) > 1:
-        problems.append(f"{name}: more than one script names LINES (tests read the install line from the one that does)")
     return problems
 
 
