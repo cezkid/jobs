@@ -1316,8 +1316,8 @@ def minify(text: str) -> str:
 # prune: a rule ships only if one of its selectors can match the page - every class, id + tag it names is in the page
 # (pseudo-classes, attributes, :not() + :has() ignored, so a state never drops a rule; :is() / :where() need one
 # alternative). Script-made states count as present: the source card dialog (CITE_JS), Guess buttons (GUESS_JS),
-# home's html.seen / is-mac / is-phone + Copy's .copied. @font-face, @keyframes + the like always ship
-SCRIPT_MADE = {"class": {"card", "seen", "is-mac", "is-phone", "copied"}, "tag": {"dialog", "button", "html", "body"}}
+# home's html.seen / is-mac / is-phone. @font-face, @keyframes + the like always ship
+SCRIPT_MADE = {"class": {"card", "seen", "is-mac", "is-phone"}, "tag": {"dialog", "button", "html", "body"}}
 
 
 @lru_cache(maxsize=1024)

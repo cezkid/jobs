@@ -40,7 +40,7 @@ ol.steps > li > * { grid-column: 2; }
 ol.steps > li > :first-child { grid-row: 1; }
 .step { margin: 0; font-weight: var(--semibold); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; line-height: 1.5; }
 .app { width: 30px; height: 30px; flex: none; }
-/* step 4: the Desktop icon as the installer draws it (icon-32.svg) as the step's picture,
+/* step 4: the Desktop icon as setup draws it (icon-32.svg) as the step's picture,
    known on sight next time; its ink tile gets an edge (it vanished on the dark desk, leaving a white disc) */
 .app.tile > rect { stroke: var(--text-2); stroke-width: 0.6; }
 .app.tile + span { flex: 1 1 0; min-width: 0; } /* long line: wraps beside its icon, never under it */
@@ -465,7 +465,9 @@ h3 { font-size: 1.25rem; line-height: 1.3; margin: var(--space-s) 0 2px; }
 /* print: the desktop install steps, no buttons */
 @media print {
   html.is-phone .desktop, .desktop { display: block; }
-  .phone, .get { display: none !important; }
+  .phone { display: none !important; }
+  /* paper can't be clicked: the listing's address beside the button's words */
+  #get::after { content: ": " attr(href); overflow-wrap: anywhere; }
   /* the opening as plain blocks: as a grid row it can't split, and at 1016px it left page 1 holding the masthead alone */
   .hero { display: block; }
   .hero figure { margin-top: 20px; }

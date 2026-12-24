@@ -585,7 +585,7 @@ CLAIM_FILES = ("docs/index.html", "docs/privacy.html", "docs/terms.html", "app/w
                "app/vscode/say.json", "app/vscode/today.js", "app/vscode/setup-form.json", "app/install/install-mac.sh", "app/install/install-windows.ps1",
                "app/alert.py", "app/launch.py", "app/workspace.py", "app/docs/app-window.md", "app/jobs.py",
                "app/vscode/extension.js", "app/docs/about-me.md", "app/update.py", "app/vscode/install.js", "app/vscode_ext.py", "app/vscode/start.js", "app/vscode/package.json", "app/vscode/README.md", "app/install/start-mac.sh",
-               "app/install/start-windows.bat", "app/cfg.py", "LICENSE", ".claude/settings.json")
+               "app/install/start-windows.bat", "app/cfg.py", "uv.lock", "LICENSE", ".claude/settings.json")
 
 
 def claim_copy(tmp_path):
@@ -706,7 +706,9 @@ def test_home_installs_from_the_extensions_own_marketplace_listing():
     raw = (DOCS / "index.html").read_text(encoding="utf-8")
     assert not re.search(r"irm https|curl -fsSL|app/install/(?!icon|mark)", raw)
     # clicks only: key combos are where non-technical users get lost
-    assert not re.search(r"(Ctrl|Cmd)\+", raw)
+    assert not re.search(r"(Ctrl|Cmd)[+-]|<kbd", raw)
+    readme = (cfg.ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"https://marketplace.visualstudio.com/items?itemName={vscode_ext.extension_id()}" in readme
 
 
 def test_head_script_sets_html_classes_before_first_paint():
@@ -852,9 +854,7 @@ NOISE = random.Random(0).randbytes(30_000).hex()  # 60 KB of hex = 30 KB of entr
     ({"body": '<svg><use href="#gone"></use></svg>'}, {}, "has no target"),
     ({"header": '<a id="brand" href="/">x</a>'}, {}, "<header> holds ['id']"),
     ({"footer": "<style>p{}</style>"}, {}, "<footer> holds ['style']"),
-    ({"scripts": "<script>const LINES = 1;</script><script>// LINES</script>"}, {}, "names LINES"),
     ({"head": f"<script>{'x' * 601}</script>"}, {}, "<head> script"),
-    ({"head": "<script>const LINES = 1;</script>"}, {}, "<head> script names LINES"),
     ({"css": "body.is-mac .x { display: none; }"}, {}, "body.is-*"),
     ({"body": '<figure><p>Form</p><button>Submit</button></figure>'}, {}, "<figure> holds ['button']"),
     ({"body": '<figure class="bars"><figcaption>x</figcaption><table><tr><td><a href="#">x</a></td></tr></table></figure>'},
@@ -869,8 +869,8 @@ NOISE = random.Random(0).randbytes(30_000).hex()  # 60 KB of hex = 30 KB of entr
              " @keyframes in { from { transform: translateY(8px); } } }"}, {}, "reduced motion moves"),
     ({"css": "@media (prefers-reduced-motion: reduce) { main { view-transition-name: sheet; } }"}, {}, "reduced motion moves"),
 ], ids=["html-gzip", "inline-js", "elements", "first-load", "critical", "script-src", "will-change",
-        "keyframes", "transition", "transition-all", "use-target", "header-id", "footer-style", "lines-twice",
-        "head-script-size", "head-script-lines", "body-class", "figure-control", "bars-control", "figcaption-middle",
+        "keyframes", "transition", "transition-all", "use-target", "header-id", "footer-style",
+        "head-script-size", "body-class", "figure-control", "bars-control", "figcaption-middle",
         "figure-heading", "vector-effect-css", "view-transition",
         "view-transition-name", "reduce-moves", "reduce-names"])
 def test_each_budget_rule_trips_on_its_fixture(tmp_path, parts, files, trips):

@@ -1365,6 +1365,8 @@ def check_layout(browser, base: str, name: str, width: int, height: int, phone: 
         if name == "index.html":
             failed += missing(page, where, "#get", "main section h2", ".picked svg.ring", ".picked .meta")
             failed += [f"{where}: {line}" for line in page.evaluate(COMPOSITION)]
+            if not phone and not page.is_visible("#get"):
+                failed.append(f"{where}: Marketplace button hidden")
             ring = page.evaluate(RING)
             if ring is None:
                 failed.append(f"RING {where}: check found 0 elements (Job 12 ring paths + title)")
@@ -1810,8 +1812,8 @@ def run_self_test(base: str) -> list[str]:
             return check_layout(browser, base, name, *FOLD, False, inject, shots=False, ua=ua)[0]
         if kind == "phone":
             return check_layout(browser, base, name, *SEND_AT, True, inject, shots=False, ua=ua)[0]
-        if kind in ("narrow", "wide", "frames", "mac", "tablet"):
-            size = {"narrow": PHONES[0], "mac": FOLD, "tablet": AFTER_GAP_AT}.get(kind, (1440, 900))
+        if kind in ("narrow", "wide", "frames", "tablet"):
+            size = {"narrow": PHONES[0], "tablet": AFTER_GAP_AT}.get(kind, (1440, 900))
             return check_layout(browser, base, name, *size, False, inject, shots=False, ua=ua)[0]
         if kind == "opening":
             return check_opening(browser, base, inject)[0]

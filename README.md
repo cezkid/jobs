@@ -17,7 +17,8 @@ you pick. You chat in plain English in VS Code's AI panel; it does the rest.
 3. In VS Code, run **CEZ Job Finder: Set up** and pick Claude, ChatGPT or GitHub Copilot.
 
 Setup puts the app in the `jobs` folder in your home folder and an icon on your Desktop. Each start
-gets the newest version and keeps your files.
+gets the newest version and keeps your files. Installing means you accept the
+[terms](https://jobs.enrriquez.com/terms.html).
 
 ## Everyday
 
@@ -95,7 +96,7 @@ Not covered by the MIT License:
   provided as is.
 - `app/resume/posting_years.py` adapts rules from [career-ops](https://github.com/career-ops-hq/career-ops)
   `jd-years.mjs`: MIT, Copyright (c) 2026 Santiago Fernández de Valderrama.
-- Libraries the installer downloads from PyPI (`pyproject.toml`) keep their own licences. PyMuPDF
+- Libraries setup downloads from PyPI (`pyproject.toml`) keep their own licences. PyMuPDF
   is AGPL-3.0: `uv sync` downloads it onto the user's computer; never shipped in this repository.
 - Other companies' and products' names (Anthropic, Claude, OpenAI, ChatGPT, GitHub, Copilot,
   Microsoft, VS Code, freehire, Workday, Greenhouse and others) belong to their owners. CEZ Job Finder is an

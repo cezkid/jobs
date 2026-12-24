@@ -662,7 +662,7 @@ Awwwards jury: Design 40 / Usability 30 / Creativity 20 / Content 10 (checked 20
   tint (`color-mix` of `--text`, 14%) - the browser's grey box vanished on the dark desk. A research pick /
   hub item is one link (title link's `::after` covers the item): its rule + description react to the
   pointer, so a click there lands (it was a dead zone).
-- Words that belong together don't break: `&nbsp;` in 5&nbsp;minutes, 100&nbsp;KB, Windows&nbsp;10,
+- Words that belong together don't break: `&nbsp;` in 10&nbsp;minutes, 100&nbsp;KB, Windows&nbsp;10,
   Copilot&nbsp;Pro (hand-written pages). Dates US order ("October 3, 2026", `pages.long_date`): en_US site.
 - Short pages: body is a flex column, min-height 100svh, main grows => the footer sits at the window's
   bottom (404), never a blank band under it. Screen only (print keeps block flow).
