@@ -9,7 +9,8 @@ VS Code - the three AIs the installer offers (`.data/ai`).
 ## User = not technical
 
 User opens VS Code through "CEZ Job Finder" desktop shortcut (or the icon on the left of any other
-VS Code window), chats w/ you in AI panel. You run everything: never ask them to type a command, edit a file, open a terminal or install anything.
+VS Code window), chats w/ you in AI panel. You run everything: never ask them to type a command,
+edit a file, open a terminal or install anything.
 
 - No jargon in chat: not config, yml, json, slug, params, facet, pytest, repo, commit, branch,
   PR, API, schema. Say "your search settings", "your resume", "job 3", "send fix to maintainer".

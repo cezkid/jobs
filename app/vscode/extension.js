@@ -113,8 +113,11 @@ function codeBinFolder() {
   return install.codeBinDir({ appRoot: vscode.env.appRoot, platform: process.platform, exists: fs.existsSync });
 }
 
-function noteInstalled(installed) {
-  vscode.commands.executeCommand("setContext", start.INSTALLED_KEY, installed);
+// the view's button follows it: "Open" with a startable program at the default folder, else "Set up"
+function noteStartable() {
+  const startable = defaultFolderIsStartable();
+  vscode.commands.executeCommand("setContext", start.STARTABLE_KEY, startable);
+  return startable;
 }
 
 // the palette shows the command once it is registered here (package.json `when`), so never beside the retired add-on;
@@ -123,12 +126,14 @@ function offerSetup(context, inFolder) {
   context.subscriptions.push(vscode.commands.registerCommand(start.SETUP_COMMAND, () => runSetupCommand(context)));
   // a click on "Open CEZ Job Finder" is the user's yes: no question
   context.subscriptions.push(vscode.commands.registerCommand(start.OPEN_COMMAND, () => runSetupCommand(context, { askToOpen: false })));
-  // a view with no provider shows an error line in place of its welcome text
-  context.subscriptions.push(vscode.window.registerTreeDataProvider(start.HOME_VIEW, { getChildren: () => [], getTreeItem: (row) => row }));
+  // a view with no provider shows an error line
+  const home = vscode.window.createTreeView(start.HOME_VIEW, { treeDataProvider: { getChildren: () => [], getTreeItem: (row) => row } });
+  // setup can run from another window while this one is open
+  context.subscriptions.push(home, home.onDidChangeVisibility(() => noteStartable()));
   vscode.commands.executeCommand("setContext", "cezJobFinder.setupReady", true);
-  const defaultStartable = defaultFolderIsStartable();
-  noteInstalled(defaultStartable);
-  vscode.commands.executeCommand("setContext", start.OUTSIDE_FOLDER_KEY, !inFolder);
+  const defaultStartable = noteStartable();
+  // the Job Finder window is one program, and a Linux or remote window cannot run setup: no icon there
+  vscode.commands.executeCommand("setContext", start.SHOW_HOME_KEY, !inFolder && setupIsSupported());
   const show = start.showSetupNotice({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted, inFolder,
     defaultStartable, asked: context.globalState.get(start.SETUP_ASKED) === true });
   if (!show) return;
@@ -205,7 +210,7 @@ async function runSetupCommand(context, { askToOpen = true } = {}) {
     else vscode.window.showErrorMessage([result.line, ...kept].join(" "));
   } finally {
     settingUp = false;
-    noteInstalled(defaultFolderIsStartable());
+    noteStartable();
   }
 }
 

@@ -13,7 +13,7 @@ const manifest = require("../package.json");
 const HELD_AFTER_MS = 2000;
 const quiet = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : quiet()), apply: () => quiet() });
 const withFallback = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : quiet()) });
-const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [] };
+const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [], shown: () => {} };
 let world = {};
 const fake = withFallback({
   extensions: withFallback({ getExtension: (id) => (world.retiredListed && id === start.RETIRED_EXTENSION_ID ? { id } : undefined) }),
@@ -23,7 +23,10 @@ const fake = withFallback({
     executeCommand: (name, ...args) => { if (name === "setContext") seen.contexts.push(args); return Promise.resolve(); },
   }),
   window: withFallback({
-    registerTreeDataProvider: (id) => { seen.views.push(id); return { dispose() {} }; },
+    createTreeView: (id) => {
+      seen.views.push(id);
+      return { dispose() {}, onDidChangeVisibility: (run) => { seen.shown = run; return { dispose() {} }; } };
+    },
     showInformationMessage: (text, ...rest) => { seen.messages.push([text, ...rest]); return world.answer(text); },
     showErrorMessage: (text, ...rest) => { seen.errors.push([text, ...rest]); return Promise.resolve(); },
     showQuickPick: () => Promise.resolve(world.pick),
@@ -109,21 +112,74 @@ test("the open command runs setup when the program is not on the computer", asyn
   onThisComputer(t, installed);
   const setUp = t.mock.method(install, "setUp", async () => { installed.value = true; return { ok: true }; });
   activate(t, { retiredListed: false, pick: { ai: "claude" }, answer: () => Promise.resolve() });
-  assert.strictEqual(context(start.INSTALLED_KEY), false);
+  assert.strictEqual(context(start.STARTABLE_KEY), false);
   await seen.commands[start.OPEN_COMMAND]();
   assert.strictEqual(setUp.mock.callCount(), 1);
-  assert.strictEqual(context(start.INSTALLED_KEY), true, "the view still offers setup after it ran");
+  assert.strictEqual(context(start.STARTABLE_KEY), true, "the view still offers setup after it ran");
 });
 
-test("the activity bar view gets its rows provider and keys outside a Job Finder folder only", (t) => {
+test("the activity bar view shows outside a Job Finder folder, on a computer that can run setup", (t) => {
   onThisComputer(t, { value: true });
   activate(t, { retiredListed: false });
-  assert.deepStrictEqual([seen.views, context(start.OUTSIDE_FOLDER_KEY), context(start.INSTALLED_KEY)],
+  assert.deepStrictEqual([seen.views, context(start.SHOW_HOME_KEY), context(start.STARTABLE_KEY)],
     [[start.HOME_VIEW], true, true]);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "job-finder-"));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   for (const name of [".data", "My Resume"]) fs.mkdirSync(path.join(folder, name));
   // untrusted: activation starts no program
   activate(t, { retiredListed: false, trusted: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
-  assert.notStrictEqual(context(start.OUTSIDE_FOLDER_KEY), true);
+  assert.strictEqual(context(start.SHOW_HOME_KEY), false);
+  t.mock.method(start, "setupSupported", () => false);
+  activate(t, { retiredListed: false });
+  assert.strictEqual(context(start.SHOW_HOME_KEY), false, "a Linux or remote window shows the icon");
+});
+
+test("the manifest names the view, its keys and the open command as the code does", () => {
+  const { views, viewsWelcome, commands, menus } = manifest.contributes;
+  const view = Object.values(views).flat().find((v) => v.id === start.HOME_VIEW) || {};
+  const keys = (when) => String(when).split(" && ");
+  assert.ok(keys(view.when).includes(start.SHOW_HOME_KEY), view.when);
+  const welcome = Object.fromEntries(viewsWelcome.filter((w) => w.view === start.HOME_VIEW).map((w) => [w.when, w.contents]));
+  assert.deepStrictEqual(Object.keys(welcome).sort(), [`!${start.STARTABLE_KEY}`, start.STARTABLE_KEY]);
+  assert.ok(welcome[start.STARTABLE_KEY].includes(`(command:${start.OPEN_COMMAND})`));
+  assert.ok(welcome[`!${start.STARTABLE_KEY}`].includes(`(command:${start.SETUP_COMMAND})`));
+  assert.ok(commands.some((c) => c.command === start.OPEN_COMMAND));
+  const entry = menus.commandPalette.find((m) => m.command === start.OPEN_COMMAND) || {};
+  assert.deepStrictEqual(keys(entry.when).sort(), [start.SHOW_HOME_KEY, start.STARTABLE_KEY].sort());
+});
+
+test("the view offers Open after setup ran from another window", (t) => {
+  const installed = { value: false };
+  onThisComputer(t, installed);
+  activate(t, { retiredListed: false });
+  assert.strictEqual(context(start.STARTABLE_KEY), false);
+  installed.value = true;
+  seen.shown();
+  assert.strictEqual(context(start.STARTABLE_KEY), true);
+});
+
+test("the open command starts nothing in a window that is not trusted", async (t) => {
+  onThisComputer(t, { value: true });
+  const started = t.mock.method(install, "start", async () => {});
+  activate(t, { retiredListed: false, trusted: false, answer: () => Promise.resolve() });
+  await seen.commands[start.OPEN_COMMAND]();
+  assert.deepStrictEqual([started.mock.callCount(), seen.messages], [0, [[start.SETUP_UNTRUSTED_LINE]]]);
+});
+
+test("the open command asks before it sets up in a folder that holds Job Finder files", async (t) => {
+  onThisComputer(t, { value: false });
+  t.mock.method(install, "isJobFinderFolder", () => true);
+  const setUp = t.mock.method(install, "setUp", async () => ({ ok: true }));
+  activate(t, { retiredListed: false, pick: { ai: "claude" }, answer: () => Promise.resolve() });
+  await seen.commands[start.OPEN_COMMAND]();
+  assert.deepStrictEqual([setUp.mock.callCount(), seen.messages.map(([text]) => text)],
+    [0, [start.repairNotice(install.jobsFolder())]]);
+});
+
+test("the view still offers setup after a setup that failed", async (t) => {
+  onThisComputer(t, { value: false });
+  t.mock.method(install, "setUp", async () => ({ ok: false, step: "environment", line: install.FAIL.ready }));
+  activate(t, { retiredListed: false, pick: { ai: "claude" }, answer: () => Promise.resolve() });
+  await seen.commands[start.OPEN_COMMAND]();
+  assert.deepStrictEqual([seen.errors.length, context(start.STARTABLE_KEY)], [1, false]);
 });

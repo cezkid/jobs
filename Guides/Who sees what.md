@@ -38,7 +38,7 @@ CEZ Job Finder add-on. The program comes inside the add-on.
 The installer scripts download the program from GitHub once, at install time.
 
 **Settings Sync:** if you turned it on in VS Code, VS Code can install the add-on on your other
-computers. There it does nothing outside a CEZ Job Finder folder, except offer to set up, one time.
+computers. There, outside a CEZ Job Finder folder, it shows its icon and offers to set up, one time.
 
 **VS Code's own usage reports to Microsoft:** switched off when CEZ Job Finder installed VS Code for you.
 

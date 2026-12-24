@@ -86,7 +86,7 @@
         {
           "id": "cezJobFinder.home",
           "name": "CEZ Job Finder",
-          "when": "cezJobFinder.outsideFolder"
+          "when": "cezJobFinder.showHome && isWorkspaceTrusted"
         }
       ],
       "explorer": [
@@ -102,12 +102,12 @@
       {
         "view": "cezJobFinder.home",
         "contents": "Your jobs, your resume and your AI chat open in their own window.\n[Open CEZ Job Finder](command:cezJobFinder.open)",
-        "when": "cezJobFinder.installed"
+        "when": "cezJobFinder.startable"
       },
       {
         "view": "cezJobFinder.home",
         "contents": "Find jobs, tailor your resume and fill applications with your AI. Setup takes about a minute.\n[Set up CEZ Job Finder](command:cezJobFinder.setup)",
-        "when": "!cezJobFinder.installed"
+        "when": "!cezJobFinder.startable"
       }
     ],
     "commands": [
@@ -128,7 +128,7 @@
       "commandPalette": [
         {
           "command": "cezJobFinder.open",
-          "when": "cezJobFinder.installed && cezJobFinder.outsideFolder"
+          "when": "cezJobFinder.startable && cezJobFinder.showHome"
         },
         {
           "command": "cezJobFinder.setup",
