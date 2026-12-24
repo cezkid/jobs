@@ -178,7 +178,7 @@ the user's own install + subscriptions.
   nothing runs; default folder with a program and its start script => "Open CEZ Job Finder" (that script); else one
   pick list for the AI, its title the terms line of the install script, then `install.setUp` under
   `withProgress` (the plain line of each step), then the AI's sign-in line (the install script's `SignIn`
-  text, `start.SETUP_AIS`); a failure shows the failed step's `line` alone. Decisions are pure (`start.showSetupNotice`,
+  text, `start.SETUP_AIS`); a failure shows the failed step's `line`, and where setup kept their files when it moved some aside. Decisions are pure (`start.showSetupNotice`,
   `start.setupAction`, `start.setupPicks`), node-tested. Child processes: `execFile` capped at 280 s each
   (`SETUP_EXEC_LIMIT_MS`); the download is `https` only, follows redirects, 120 s for the whole file
   (`install.fetchBytes`, `SETUP_DOWNLOAD_LIMIT_MS`). A click on Install in the Extensions view is not measured

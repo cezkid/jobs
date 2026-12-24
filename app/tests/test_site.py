@@ -184,7 +184,7 @@ JEKYLL_DOT_OK = {"docs/_config.yml", "docs/.well-known/security.txt"}
 def test_nothing_in_docs_trips_jekyll():
     # Pages runs Jekyll on docs/: .md becomes HTML, front matter (---) gets templated, and
     # _x / .x / #x / x~ files are dropped from the site
-    tracked = subprocess.run(["git", "-C", str(cfg.ROOT), "ls-files", "docs"], capture_output=True, text=True,
+    tracked = subprocess.run(["git", "-C", str(cfg.ROOT), "ls-files", "docs"], capture_output=True, text=True, encoding="utf-8",
                              check=True).stdout.splitlines()
     assert tracked
     assert {p for p in tracked if any(seg.startswith(("_", ".")) for seg in p.split("/")[1:])} == JEKYLL_DOT_OK
@@ -227,7 +227,7 @@ def test_every_page_carries_the_shared_css_built_in_from_one_source():
     # every source committed: on disk only, every check here passes and a fresh clone can't build the pages
     names = [f"app/web/css/{n}" for n in ("doc.css", "home.css", "legal.css", "lost.css", "site.css")]
     tracked = subprocess.run(["git", "-C", str(cfg.ROOT), "ls-files", *names],
-                             capture_output=True, text=True, check=True).stdout.split()
+                             capture_output=True, text=True, encoding="utf-8", check=True).stdout.split()
     assert tracked == names, tracked
 
 

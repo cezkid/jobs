@@ -118,7 +118,7 @@ def mac_pick(tmp_path, answer=None, env=None, extensions="", saved=None, arg="")
     run = f'DIR="{tmp_path}"\nhave() {{ command -v "$1" >/dev/null 2>&1; }}\n{funcs}\npick_ai "{arg}"\n'
     full_env = {"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin", **(env or {})}
     # new session => no /dev/tty, as when nothing is there to ask in
-    return subprocess.run(["bash", "-c", run], capture_output=True, text=True, env=full_env,
+    return subprocess.run(["bash", "-c", run], capture_output=True, text=True, encoding="utf-8", env=full_env,
                           stdin=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -233,7 +233,7 @@ def test_mac_repair_finds_ai_in_job_finders_profile_only(tmp_path):
     stub.write_text('#!/bin/bash\n[ "$2" = "--profile" ] && echo openai.chatgpt || true\n', encoding="utf-8")
     stub.chmod(0o755)
     run = f'DIR="{tmp_path}"\nhave() {{ command -v "$1" >/dev/null 2>&1; }}\n{funcs}\npick_ai ""\n'
-    out = subprocess.run(["bash", "-c", run], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+    out = subprocess.run(["bash", "-c", run], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL,
                          env={"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin"}, start_new_session=True)
     assert out.stdout.strip() == "chatgpt"
 
@@ -277,7 +277,7 @@ def test_windows_venv_launchers_swapped_for_the_signed_ones(tmp_path):
     uv = shutil.which("uv")
     signed = subprocess.run(["powershell", "-NoProfile", "-Command",
                              f"(Get-AuthenticodeSignature -LiteralPath '{uv}').Status"],
-                            capture_output=True, text=True).stdout.strip() if uv else ""
+                            capture_output=True, text=True, encoding="utf-8").stdout.strip() if uv else ""
     if signed != "Valid":
         pytest.skip("no signed uv.exe to stand in for python.org's Python")
     home = tmp_path / "py"

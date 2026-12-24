@@ -31,7 +31,9 @@ def test_installed_extension_program_replaces_program_keeps_private_folders(tmp_
     write(tmp_path / "My Settings" / "Search settings.yml", "mine")
     write(tmp_path / "My Resume" / "Resume details.yml", "mine")
     write(tmp_path / ".data" / "jobs.db", "mine")
-    extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new", "My Settings/Search settings.yml": "theirs"})
+    # a lower-case name reaches the same folder on Windows
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new", "My Settings/Search settings.yml": "theirs",
+                                      "my resume/Resume details.yml": "theirs"})
 
     assert update.update(tmp_path) == "Up to date."
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
@@ -41,6 +43,7 @@ def test_installed_extension_program_replaces_program_keeps_private_folders(tmp_
     assert (tmp_path / "My Resume" / "Resume details.yml").read_text(encoding="utf-8") == "mine"
     assert (tmp_path / ".data" / "jobs.db").read_text(encoding="utf-8") == "mine"
     assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["jobs.db", "program-digest", "program-files.json"]
+    assert sorted(json.loads((tmp_path / update.RECORD).read_text(encoding="utf-8"))) == ["README.md", "app/jobs.py"]
 
 
 def test_offline_without_installed_extension_leaves_old_copy(tmp_path, monkeypatch):
@@ -118,7 +121,37 @@ def test_a_listed_file_that_is_gone_stops_the_update_with_the_old_program_kept(t
     write(tmp_path / "app" / "jobs.py", "old")
     folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new"})
     (folder / "program" / "README.md").unlink()
-    assert update.update(tmp_path) == update.IN_USE
+    assert update.update(tmp_path) == update.BROKEN
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    assert not (tmp_path / update.DIGEST).exists()
+
+
+def listing(*names):
+    return json.dumps(["app/jobs.py", *names]).encode()
+
+
+@pytest.mark.parametrize("damaged", [
+    b"", b'["app/jobs', b"\xff\xfe", b"[]", b'{"app/jobs.py": 1}', b'"app/jobs.py"', listing(1), listing(""), listing("."),
+    listing("../outside.txt"), listing("app/../../outside.txt"), listing("..\\outside.txt"), listing("ABSOLUTE"),
+    b'["My Settings/x"]',
+])
+def test_a_damaged_file_list_leaves_the_program_and_says_the_copy_cannot_be_used(tmp_path, monkeypatch, damaged):
+    root = tmp_path / "root"
+    write(root / "app" / "jobs.py", "old")
+    folder = extension(root, monkeypatch, {"app/jobs.py": "new"})
+    write(folder / "outside.txt", "outside the program")
+    absolute = json.dumps(str(folder / "outside.txt")).encode()
+    (folder / update.PROGRAM_LIST).write_bytes(damaged.replace(b'"ABSOLUTE"', absolute))
+    assert update.update(root) == update.BROKEN
+    assert (root / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    assert not (root / update.DIGEST).exists()
+
+
+def test_a_good_install_of_an_extension_without_the_file_list_never_says_up_to_date(tmp_path, monkeypatch):
+    write(tmp_path / "app" / "jobs.py", "old")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    (folder / update.PROGRAM_LIST).unlink()
+    assert update.update(tmp_path) == update.BROKEN
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
     assert not (tmp_path / update.DIGEST).exists()
 
@@ -177,7 +210,7 @@ def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path
 
 
 @pytest.mark.parametrize("said, runs_new", [(update.UP_TO_DATE, True), (update.OFFLINE, False), (update.IN_USE, False),
-                                            (update.BUSY, False)])
+                                            (update.BUSY, False), (update.BROKEN, False)])
 def test_update_hands_the_window_extension_to_the_new_program(monkeypatch, capsys, said, runs_new):
     # owner 2026-10-05: update shipped a new window extension, the window never got it until the
     # next cold launch. The NEW program installs it (this process still holds the old modules)

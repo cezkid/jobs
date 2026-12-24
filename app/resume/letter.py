@@ -232,7 +232,8 @@ def work_line(master: dict, job: dict) -> list[str]:
     link = knockout.portfolio_link({"contact": {"links": master["contact"].get("links") or []}})
     if not (asks and link):
         return []
-    return [f"{'Reel' if any(re.search(r'\breel\b', a, re.I) for a in asks) else 'Portfolio'}: {link}"]
+    reel = any(re.search(r"\breel\b", a, re.I) for a in asks)
+    return [f"{'Reel' if reel else 'Portfolio'}: {link}"]
 
 
 def job_folder(config: dict, job: str) -> Path:

@@ -73,7 +73,7 @@ def test_hook_strips_commits_only_when_setting_is_off(home, tmp_path):
         subprocess.run(git + ["add", name], check=True)
         subprocess.run(git + ["commit", "-q", "-m", MESSAGE], check=True,
                        env={**os.environ, "CLAUDE_CONFIG_DIR": str(home / "claude")})
-        return subprocess.run(git + ["log", "-1", "--format=%B"], capture_output=True, text=True).stdout
+        return subprocess.run(git + ["log", "-1", "--format=%B"], capture_output=True, text=True, encoding="utf-8").stdout
 
     attribution.choose(on=True)  # repo's own .claude/settings.json turns credit off; it wins over the user's
     assert "Claude <noreply" not in commit_body("a") and "Generated with" not in commit_body("b")
@@ -90,7 +90,7 @@ def test_hook_stops_a_commit_authored_by_claude_while_credit_is_off(home, tmp_pa
     def commit(name, email):
         git = ["git", "-C", str(repo), "-c", f"user.name={name}", "-c", f"user.email={email}"]
         subprocess.run(git + ["add", "a"], check=True)
-        return subprocess.run(git + ["commit", "-q", "-m", "x"], capture_output=True, text=True, env=env)
+        return subprocess.run(git + ["commit", "-q", "-m", "x"], capture_output=True, text=True, encoding="utf-8", env=env)
 
     stopped = commit("Claude", "noreply@anthropic.com")
     assert stopped.returncode != 0 and "commit author is Claude" in stopped.stderr

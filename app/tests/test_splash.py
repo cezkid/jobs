@@ -32,7 +32,7 @@ def root(tmp_path, look=None):
 
 def dry(home) -> dict:
     out = subprocess.run(["osascript", "-l", "JavaScript", str(SPLASH), str(home), "--dry"],
-                         capture_output=True, text=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -40,7 +40,7 @@ def dry(home) -> dict:
 @mac
 def test_splash_compiles(tmp_path):
     out = subprocess.run(["osacompile", "-l", "JavaScript", "-o", str(tmp_path / "splash.scpt"), str(SPLASH)],
-                         capture_output=True, text=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert out.returncode == 0, out.stderr
     assert (tmp_path / "splash.scpt").stat().st_size
 
@@ -107,7 +107,7 @@ def test_splash_render_draws_the_look_into_a_png_without_showing_it(tmp_path, lo
     home, png = root(tmp_path, look), tmp_path / "splash.png"
     began = time.time()
     out = subprocess.run(["osascript", "-l", "JavaScript", str(SPLASH), str(home), f"--render={png}"],
-                         capture_output=True, text=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout) == {"rendered": True, "look": look, "to": str(png)}
     assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and png.stat().st_size > 5000
@@ -120,7 +120,7 @@ def test_splash_log_says_when_it_closed_and_why(tmp_path):
     home, log = root(tmp_path), tmp_path / "log.json"
     (home / ".data" / "window-ready").write_text("", encoding="utf-8")
     out = subprocess.run(["osascript", "-l", "JavaScript", str(SPLASH), str(home), "--dry", f"--log={log}"],
-                         capture_output=True, text=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert out.returncode == 0, out.stderr
     said = json.loads(log.read_text(encoding="utf-8"))
     assert said["why"] == "ready" and said["onScreen"] is False
@@ -184,7 +184,7 @@ def run_start(tmp_path, launch_exit: int):
     stub(bin_dir, "osascript", f'echo "osascript $* | {seen}" >> "{log}"\n')
     env = {**os.environ, "HOME": str(home)}
     out = subprocess.run(["bash", str(jobs / "app" / "install" / "start-mac.sh")], env=env, cwd=tmp_path,
-                         capture_output=True, text=True, timeout=30)
+                         capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert out.returncode == 0, out.stderr
 
     def calls():

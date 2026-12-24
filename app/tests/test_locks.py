@@ -23,19 +23,24 @@ LONG_AGO_S = 86400
 WRITERS = 6
 ROUNDS = 5
 INSIDE_S = 0.01
+# a wait no test may spend: it ends at once or the lock comes free long before
+LONG_WAIT_S = 30
+PROMPT_S = 5
+SHORT_WAIT_S = 0.3
+HEAD_START_S = 0.5
 
 
 def test_second_holder_waits_for_the_first(tmp_path):
     lock, order = tmp_path / "x.lock", []
 
     def second():
-        with locks.held(lock, "busy", wait_s=5):
+        with locks.held(lock, "busy", wait_s=PROMPT_S):
             order.append("second")
 
     with locks.held(lock, "busy"):
         other = threading.Thread(target=second)
         other.start()
-        time.sleep(0.5)
+        time.sleep(HEAD_START_S)
         order.append("first")
     other.join()
     assert order == ["first", "second"]
@@ -46,14 +51,14 @@ def test_still_busy_after_the_wait_says_so_plainly(tmp_path):
     lock = tmp_path / "x.lock"
     with locks.held(lock, "another chat is saving your resume"):
         with pytest.raises(SystemExit, match="another chat is saving your resume"):
-            with locks.held(lock, "another chat is saving your resume", wait_s=0.3):
+            with locks.held(lock, "another chat is saving your resume", wait_s=SHORT_WAIT_S):
                 pass
 
 
 def test_lock_file_left_by_a_killed_run_is_taken_at_once(tmp_path):
     lock = tmp_path / "x.lock"
     holder = subprocess.Popen([sys.executable, "-c", HOLD_FOREVER, str(Path(locks.__file__).parent), str(lock)],
-                              stdout=subprocess.PIPE, text=True)
+                              stdout=subprocess.PIPE, text=True, encoding="utf-8")
     assert holder.stdout.readline().strip() == "held"
     with pytest.raises(SystemExit):
         with locks.held(lock, "busy", wait_s=0):
@@ -61,7 +66,7 @@ def test_lock_file_left_by_a_killed_run_is_taken_at_once(tmp_path):
     holder.kill()
     holder.wait()
     assert lock.exists()
-    with locks.held(lock, "busy", wait_s=5):
+    with locks.held(lock, "busy", wait_s=PROMPT_S):
         pass
     assert not lock.exists()
 
@@ -72,7 +77,7 @@ def test_old_lock_of_a_run_that_still_works_is_never_taken_over(tmp_path):
         long_ago = time.time() - LONG_AGO_S
         os.utime(lock, (long_ago, long_ago))
         with pytest.raises(SystemExit, match="busy"):
-            with locks.held(lock, "busy", wait_s=0.3):
+            with locks.held(lock, "busy", wait_s=SHORT_WAIT_S):
                 pass
         assert lock.exists()
 
@@ -82,7 +87,7 @@ def test_one_writer_at_a_time_under_many_threads(tmp_path):
 
     def work():
         for _ in range(ROUNDS):
-            with locks.held(lock, "busy", wait_s=30):
+            with locks.held(lock, "busy", wait_s=LONG_WAIT_S):
                 inside.append(1)
                 time.sleep(INSIDE_S)  # with no lock, two writers meet here
                 most.append(len(inside))
@@ -107,10 +112,10 @@ def _platform(monkeypatch, name):
 
     def install(locking):
         if name == "win32":
-            fake = types.SimpleNamespace(LK_NBLCK=2, locking=lambda fd, mode, size: locking())
+            fake = types.SimpleNamespace(LK_NBLCK=1, locking=lambda fd, mode, size: locking())
             monkeypatch.setitem(sys.modules, "msvcrt", fake)
         else:
-            fake = types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4, flock=lambda fd, mode: locking())
+            fake = types.SimpleNamespace(LOCK_EX=1, LOCK_NB=0, flock=lambda fd, mode: locking())
             monkeypatch.setitem(sys.modules, "fcntl", fake)
 
     return install
@@ -132,10 +137,10 @@ def test_disk_that_refuses_a_lock_says_so_at_once_and_leaks_no_handle(tmp_path, 
     _platform(monkeypatch, platform)(_raise(OSError(errno.ENOLCK, "No locks available")))
     started = time.monotonic()
     with pytest.raises(SystemExit, match="No locks available") as stop:
-        with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=LONG_WAIT_S):
             pass
     assert str(tmp_path) in str(stop.value) and "busy" not in str(stop.value)
-    assert not isinstance(stop.value, locks.Busy) and time.monotonic() - started < 5
+    assert not isinstance(stop.value, locks.Busy) and time.monotonic() - started < PROMPT_S
     assert opened and closed == opened
 
 
@@ -143,7 +148,7 @@ def test_a_lock_another_run_holds_is_waited_for_not_reported_as_a_disk_fault(tmp
     held_error = PermissionError(errno.EACCES, "locked") if platform == "win32" else BlockingIOError(errno.EAGAIN, "again")
     _platform(monkeypatch, platform)(_raise(held_error))
     with pytest.raises(locks.Busy, match="another chat"):
-        with locks.held(tmp_path / "x.lock", "another chat", wait_s=0.3):
+        with locks.held(tmp_path / "x.lock", "another chat", wait_s=SHORT_WAIT_S):
             pass
 
 
@@ -152,32 +157,40 @@ def test_folder_with_no_write_right_ends_at_once_naming_the_folder(tmp_path, mon
     monkeypatch.setattr(locks.os, "open", _raise(PermissionError(errno.EACCES, "Permission denied")))
     started = time.monotonic()
     with pytest.raises(SystemExit, match="Permission denied") as stop:
-        with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=LONG_WAIT_S):
             pass
     assert str(tmp_path) in str(stop.value) and "busy" not in str(stop.value)
-    assert not isinstance(stop.value, locks.Busy) and time.monotonic() - started < 5
+    assert not isinstance(stop.value, locks.Busy) and time.monotonic() - started < PROMPT_S
 
 
 def test_windows_file_its_last_holder_is_deleting_is_waited_for(tmp_path, monkeypatch):
     _platform(monkeypatch, "win32")
     monkeypatch.setattr(locks.os, "open", _raise(PermissionError(errno.EACCES, "Permission denied")))
     with pytest.raises(locks.Busy, match="another chat"):
-        with locks.held(tmp_path / "x.lock", "another chat", wait_s=0.3):
+        with locks.held(tmp_path / "x.lock", "another chat", wait_s=SHORT_WAIT_S):
             pass
 
 
 def test_directory_at_the_lock_path_ends_at_once_naming_the_folder(tmp_path):
     (tmp_path / "x.lock").mkdir()
     with pytest.raises(SystemExit, match="lock file") as stop:
-        with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=LONG_WAIT_S):
             pass
     assert str(tmp_path) in str(stop.value) and not isinstance(stop.value, locks.Busy)
+
+
+def test_lock_folder_that_cannot_be_made_ends_at_once_naming_the_folder(tmp_path):
+    (tmp_path / ".data").write_text("a file where the folder goes", encoding="utf-8")
+    with pytest.raises(SystemExit, match="cannot make its lock file") as stop:
+        with locks.held(tmp_path / ".data" / "x.lock", "busy", wait_s=LONG_WAIT_S):
+            pass
+    assert str(tmp_path / ".data") in str(stop.value) and not isinstance(stop.value, locks.Busy)
 
 
 def test_full_disk_says_so_and_does_not_tell_the_user_to_move_the_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(locks.os, "open", _raise(OSError(errno.ENOSPC, "No space left on device")))
     with pytest.raises(SystemExit, match="No space left on device") as stop:
-        with locks.held(tmp_path / "x.lock", "busy", wait_s=30):
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=LONG_WAIT_S):
             pass
     assert "Move the folder" not in str(stop.value)
 

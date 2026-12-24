@@ -42,6 +42,10 @@ def _reason(refused: OSError) -> str:
     return refused.strerror or type(refused).__name__
 
 
+def _no_open(path: Path, refused: OSError) -> SystemExit:
+    return SystemExit(NO_OPEN.format(folder=path.parent, reason=_reason(refused)))
+
+
 def _acquire(path: Path) -> int | None:
     """An open, locked handle on the file `path` names now, or None when another run holds it.
     A refusal that no other run causes ends the command here, naming the folder."""
@@ -50,9 +54,9 @@ def _acquire(path: Path) -> int | None:
     except PermissionError as refused:
         if sys.platform == "win32" and not path.is_dir():
             return None  # Windows: the last holder is deleting it
-        raise SystemExit(NO_OPEN.format(folder=path.parent, reason=_reason(refused))) from None
+        raise _no_open(path, refused) from None
     except OSError as refused:
-        raise SystemExit(NO_OPEN.format(folder=path.parent, reason=_reason(refused))) from None
+        raise _no_open(path, refused) from None
     try:
         # a holder that ended deleted the file after this run opened it => this lock guards nothing
         if _try_lock(fd) and os.fstat(fd).st_ino == os.stat(path).st_ino:
@@ -81,7 +85,10 @@ def _release(path: Path, fd: int) -> None:
 
 @contextlib.contextmanager
 def held(path: Path, busy: str, wait_s: float = 60):
-    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as refused:
+        raise _no_open(path, refused) from None
     deadline = time.monotonic() + wait_s
     while True:
         fd = _acquire(path)

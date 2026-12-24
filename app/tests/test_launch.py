@@ -613,7 +613,7 @@ def test_powershell_text_past_ascii_reads_back_on_any_code_page():
     probe = ("import sys; sys.path.insert(0, sys.argv[1]); import autorun; "
              "r = autorun.powershell(\"'caf' + [char]0xE9 + ' ' + [char]0x2019; [Console]::Error.WriteLine('err' + [char]0xE9)\"); "
              "print(ascii((r.stdout.strip(), r.stderr.strip())))")
-    out = subprocess.run([sys.executable, "-X", "utf8=0", "-c", probe, str(cfg.APP)], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-X", "utf8=0", "-c", probe, str(cfg.APP)], capture_output=True, text=True, encoding="utf-8")
     assert out.stdout.strip() == ascii(("caf" + chr(0xE9) + " " + chr(0x2019), "err" + chr(0xE9))), out.stderr
 
 
