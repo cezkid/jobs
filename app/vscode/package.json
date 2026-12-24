@@ -95,6 +95,10 @@
     "menus": {
       "commandPalette": [
         {
+          "command": "cezJobFinder.setup",
+          "when": "cezJobFinder.setupReady"
+        },
+        {
           "command": "cezJobFinder.jobs.run",
           "when": "false"
         }

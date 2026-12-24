@@ -2006,9 +2006,17 @@ def test_uninstall_remove_extension_command_prints_the_line_and_exits_by_it(tmp_
         assert stop.value.code == code_ and capsys.readouterr().out == "plain line\n"
 
 
+def manifest_of(paths, name):
+    return paths.extensions / f"{name}-0.50.0" / "package.json"
+
+
 def retired_setup(tmp_path, monkeypatch, own, default):
-    """Job Finder's profile list and the default list, each w/ the ids given."""
+    """Job Finder's profile list and the default list, each w/ the ids given; both add-ons' folders can start."""
     paths = profile_paths(tmp_path, monkeypatch)
+    monkeypatch.setattr(cfg, "DATA", tmp_path / "data")
+    for name in (vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID):
+        manifest_of(paths, name).parent.mkdir(parents=True, exist_ok=True)
+        manifest_of(paths, name).write_text("{}", encoding="utf-8")
     write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
     for is_own, ids in ((True, own), (False, default)):
         listing(paths, is_own).parent.mkdir(parents=True, exist_ok=True)
@@ -2083,6 +2091,52 @@ def test_retired_add_on_stays_where_the_current_one_is_absent(tmp_path, monkeypa
     calls = retired_setup(tmp_path, monkeypatch, own=[current], default=[retired])
     launch.ensure_extensions(None)
     assert calls == []
+
+
+def test_retired_add_on_gets_one_removal_try_for_each_start(tmp_path, monkeypatch):
+    # update, then launch, call this in one start: a call that hangs costs its time limit one time only
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    launch.ensure_extensions(None)
+    launch.ensure_extensions(None)
+    assert len(calls) == 1
+    (cfg.DATA / launch.LAUNCH_STAMP).write_text("the next start", encoding="utf-8")
+    launch.ensure_extensions(None)
+    launch.ensure_extensions(None)
+    assert len(calls) == 2
+    # the retired id left the list: the record of the try goes too
+    listing(launch.vscode_paths(), True).write_text(json.dumps([{"identifier": {"id": current}, "relativeLocation": f"{current}-0.50.0"}]),
+                                                    encoding="utf-8")
+    launch.ensure_extensions(None)
+    assert len(calls) == 2 and not (cfg.DATA / launch.RETIRED_REMOVAL_TRIED).exists()
+
+
+@pytest.mark.parametrize("folder", ["missing", "unreadable"])
+def test_retired_add_on_stays_beside_a_current_one_that_cannot_start(tmp_path, monkeypatch, folder):
+    # the list names the current id, its folder is gone or broken: the retired add-on is the window's only one
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    manifest = manifest_of(launch.vscode_paths(), current)
+    if folder == "missing":
+        manifest.unlink()
+        manifest.parent.rmdir()
+    else:
+        manifest.write_text("{ not json", encoding="utf-8")
+    assert launch.ensure_extensions(None) is True
+    assert calls == [] and launch.retired_extension_holders() == []
+
+
+def test_retired_add_on_stays_while_vs_code_runs(tmp_path, monkeypatch):
+    # the uninstall call restarts the extension host of an open window (app-window.md #aa)
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    lock = launch.vscode_paths().data / "code.lock"
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    launch.ensure_extensions(None)
+    assert calls == []
+    lock.unlink()
+    launch.ensure_extensions(None)  # the open window did not use up this start's try
+    assert len(calls) == 1
 
 
 def test_uninstall_window_extension_takes_out_the_retired_id_too(tmp_path, monkeypatch):

@@ -1010,7 +1010,9 @@ def install_newest_window_extension() -> bool:
 
 
 # one uninstall call took 0.3 s (app/docs/app-window.md #y); past this VS Code never answered
-UNINSTALL_TIMEOUT = 30
+UNINSTALL_TIMEOUT = 10
+# holds the launch stamp of the start that last tried to take the retired add-on out
+RETIRED_REMOVAL_TRIED = "retired-removal-tried"
 # the downloads of a first start (AI panel, PDF viewer, YAML checker, the window) on a slow line; past this the start goes on
 EXTENSIONS_INSTALL_TIMEOUT = 300
 
@@ -1039,15 +1041,51 @@ def window_extension_holders() -> list[tuple[list[str], str]]:
 
 
 def retired_extension_holders() -> list[tuple[list[str], str]]:
-    """Lists that name the retired id beside the current one. Both register the same commands and pages,
-    so the one that starts second fails (#aa). A list with the retired id alone keeps it: its window needs it."""
+    """Lists that name the retired id beside a current one that can start (its folder has a readable
+    `package.json`). Both register the same commands and pages, so the one that starts second fails (#aa).
+    Any other list keeps the retired id: its window needs it."""
     import vscode_ext
     try:
         current = vscode_ext.extension_id().lower()
     except (OSError, ValueError, KeyError):
         return []  # manifest unreadable: the window still opens
     return [(flags, RETIRED_EXTENSION_ID) for flags, names in profile_extension_lists()
-            if RETIRED_EXTENSION_ID in names and current in names]
+            if RETIRED_EXTENSION_ID in names and current in names and has_readable_manifest(names[current])]
+
+
+def has_readable_manifest(extension_folder: Path) -> bool:
+    try:
+        return isinstance(json.loads((extension_folder / "package.json").read_text(encoding="utf-8")), dict)
+    except (OSError, ValueError):
+        return False
+
+
+def remove_retired_extension(data: Path | None = None) -> None:
+    """The retired add-on out of each list `retired_extension_holders` names. Cold start only: the call
+    restarts the extension host of an open window (#aa). One try for each start: update, then launch,
+    are separate processes, so the launch stamp of the try is on disk."""
+    tried = (data or cfg.DATA) / RETIRED_REMOVAL_TRIED
+    holders = retired_extension_holders()
+    if not holders:
+        tried.unlink(missing_ok=True)
+        return
+    if vscode_running():
+        return
+    try:
+        this_start = (tried.parent / LAUNCH_STAMP).read_text(encoding="utf-8")
+    except OSError:
+        this_start = ""
+    try:
+        if tried.read_text(encoding="utf-8") == this_start:
+            return
+    except OSError:
+        pass
+    try:
+        tried.parent.mkdir(parents=True, exist_ok=True)
+        tried.write_text(this_start, encoding="utf-8")
+    except OSError:
+        pass  # no record: the next call of this start tries again
+    uninstall_from(holders)
 
 
 def uninstall_from(holders: list[tuple[list[str], str]]) -> None:
@@ -1115,7 +1153,7 @@ def ensure_extensions(choice: str | None, quiet: bool = True) -> bool:
             ok = code([*args, "--force"], quiet=True, timeout=EXTENSIONS_INSTALL_TIMEOUT) == 0
         except subprocess.TimeoutExpired:
             ok = False  # the next start tries again
-    uninstall_from(retired_extension_holders())
+    remove_retired_extension()
     record_window_installed()
     return ok
 
