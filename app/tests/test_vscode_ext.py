@@ -25,7 +25,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     with zipfile.ZipFile(path) as z:
         own = sorted(n for n in z.namelist() if not n.startswith(vscode_ext.PROGRAM_DIR + "/"))
         assert own == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
-                       "extension/extension.js", "extension/install.js", "extension/jobs.js",
+                       "extension/extension.js", "extension/install.js", "extension/jobs.js", "extension/media/activity.svg",
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
                        "extension/program-digest.json", "extension/program-files.json",
@@ -650,8 +650,8 @@ def test_untrusted_folder_starts_no_watcher_before_trust():
 
 
 def test_extension_is_inert_outside_a_job_finder_folder():
-    # onStartupFinished starts it in every folder: before the check only the two editors and the setup
-    # command register, at most one notice shows, and no program starts without a click
+    # onStartupFinished starts it in every folder: before the check only the editors, the commands and the
+    # icon's view register, at most one notice shows, and no program starts without a click
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source[source.index("function activate"):]
     before = body[:body.index("if (!inFolder) return;")]
@@ -682,6 +682,40 @@ def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check
     run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
     assert run.index('action === "hold"') < run.index("showQuickPick") < run.index("install.setUp(")
     assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage([result.line, ...kept]" in run
+
+
+def test_activity_bar_icon_shows_outside_job_finder_with_open_or_set_up():
+    pkg = vscode_ext.manifest()
+    contributes = pkg["contributes"]
+    [container] = contributes["viewsContainers"]["activitybar"]
+    [view] = contributes["views"][container["id"]]
+    # an untrusted window starts no program, so the view and its button stay out of it
+    assert view["when"] == "cezJobFinder.showHome && isWorkspaceTrusted"
+    welcome = {w["when"]: w["contents"] for w in contributes["viewsWelcome"] if w["view"] == view["id"]}
+    assert set(welcome) == {"cezJobFinder.startable", "!cezJobFinder.startable"}
+    assert "(command:cezJobFinder.open)" in welcome["cezJobFinder.startable"]
+    assert "(command:cezJobFinder.setup)" in welcome["!cezJobFinder.startable"]
+    [command] = [c for c in contributes["commands"] if c["command"] == "cezJobFinder.open"]
+    assert command["title"] == "CEZ Job Finder: Open"
+    palette = {m["command"]: m["when"] for m in contributes["menus"]["commandPalette"]}
+    assert palette["cezJobFinder.open"] == "cezJobFinder.startable && cezJobFinder.showHome"
+    # VS Code paints the icon as a mask: a second colour would be lost
+    icon = ElementTree.fromstring((vscode_ext.SOURCE / container["icon"]).read_text(encoding="ascii"))
+    shapes = list(icon)
+    assert {shape.get("fill") for shape in shapes} == {"#000000"}
+    assert not any(shape.get(name) for shape in shapes for name in ("stroke", "style", "opacity", "class", "id"))
+    # the bird is the brand mark's: its body, legs and whole bill, with the eye and the tie as holes
+    mark = ElementTree.fromstring((vscode_ext.SOURCE.parent / "install" / "mark.svg").read_text(encoding="utf-8"))
+    drawn = {shape.get("class"): shape for shape in reversed(list(mark))}
+    [body, legs] = [shape.get("d") for shape in mark if shape.get("class") == "ink"]
+    eye = drawn["eye"]
+    assert icon.get("viewBox") == mark.get("viewBox")
+    [holed, *solid] = [shape.get("d") for shape in shapes]
+    assert solid == [legs, drawn["beak"].get("d")]
+    assert holed.startswith(body + " M") and shapes[0].get("fill-rule") == "evenodd"
+    left = float(eye.get("cx")) - float(eye.get("r"))
+    assert f'M{left:g} {eye.get("cy")} a{eye.get("r")} {eye.get("r")} ' in holed
+    assert container["icon"] in vscode_ext.SHIPPED and vscode_ext.KNOWN_TYPES[".svg"] == "image/svg+xml"
 
 
 # the Marketplace takes at most this number of keywords (VS Code doc "Publishing Extensions")

@@ -113,13 +113,29 @@ function codeBinFolder() {
   return install.codeBinDir({ appRoot: vscode.env.appRoot, platform: process.platform, exists: fs.existsSync });
 }
 
+// the view's button follows it: "Open" with a startable program at the default folder, else "Set up"
+function noteStartable() {
+  const startable = defaultFolderIsStartable();
+  vscode.commands.executeCommand("setContext", start.STARTABLE_KEY, startable);
+  return startable;
+}
+
 // the palette shows the command once it is registered here (package.json `when`), so never beside the retired add-on;
 // the notice shows once per profile, outside a Job Finder folder, in a trusted window
 function offerSetup(context, inFolder) {
   context.subscriptions.push(vscode.commands.registerCommand(start.SETUP_COMMAND, () => runSetupCommand(context)));
+  // a click on "Open CEZ Job Finder" is the user's yes: no question
+  context.subscriptions.push(vscode.commands.registerCommand(start.OPEN_COMMAND, () => runSetupCommand(context, { askToOpen: false })));
+  // a view with no provider shows an error line
+  const home = vscode.window.createTreeView(start.HOME_VIEW, { treeDataProvider: { getChildren: () => [], getTreeItem: (row) => row } });
+  // setup can run from another window while this one is open
+  context.subscriptions.push(home, home.onDidChangeVisibility(() => noteStartable()));
   vscode.commands.executeCommand("setContext", "cezJobFinder.setupReady", true);
+  const defaultStartable = noteStartable();
+  // the Job Finder window is one program, and a Linux or remote window cannot run setup: no icon there
+  vscode.commands.executeCommand("setContext", start.SHOW_HOME_KEY, !inFolder && setupIsSupported());
   const show = start.showSetupNotice({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted, inFolder,
-    defaultStartable: defaultFolderIsStartable(), asked: context.globalState.get(start.SETUP_ASKED) === true });
+    defaultStartable, asked: context.globalState.get(start.SETUP_ASKED) === true });
   if (!show) return;
   context.globalState.update(start.SETUP_ASKED, true);
   vscode.window.showInformationMessage(start.SETUP_NOTICE, start.SETUP_BUTTON, start.SETUP_LATER)
@@ -136,7 +152,7 @@ function setupExec(command, args, { cwd, env, timeout, windowsVerbatimArguments 
   });
 }
 
-async function runSetupCommand(context) {
+async function runSetupCommand(context, { askToOpen = true } = {}) {
   const action = start.setupAction({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted,
     defaultStartable: defaultFolderIsStartable() });
   if (action === "unsupported") {
@@ -161,8 +177,10 @@ async function runSetupCommand(context) {
     }
     const codeBin = codeBinFolder();
     if (action === "open") {
-      const pick = await vscode.window.showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON);
-      if (pick !== start.OPEN_BUTTON) return;
+      if (askToOpen) {
+        const pick = await vscode.window.showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON);
+        if (pick !== start.OPEN_BUTTON) return;
+      }
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: start.OPEN_TITLE }, async () => {
         try {
           await install.start({ platform, dir, fs, env, home, codeBin, exec: setupExec, childEnv: install.childEnv({ env, home, platform, codeBin }) });
@@ -192,6 +210,7 @@ async function runSetupCommand(context) {
     else vscode.window.showErrorMessage([result.line, ...kept].join(" "));
   } finally {
     settingUp = false;
+    noteStartable();
   }
 }
 
