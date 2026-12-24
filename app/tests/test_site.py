@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import pytest
 
 import cfg
+import vscode_ext  # noqa: E402
 
 # installed copies have no .git, and may keep a stale docs/ from an older download => nothing to test
 if not (cfg.ROOT / ".git").exists():
@@ -147,7 +148,8 @@ def test_every_link_lands_on_a_file_and_a_heading_that_exist():
                     assert file in ids and url.fragment in ids[file], (name, href)
             else:
                 # relative links break on 404.html (served at any depth); http: drops to an insecure hop
-                assert url.scheme in ("https", "mailto"), (name, href)
+                # vscode:extension/<id> opens the listing in VS Code
+                assert url.scheme in ("https", "mailto") or href == f"vscode:extension/{vscode_ext.extension_id()}", (name, href)
 
 
 def test_guides_link_only_to_site_pages_that_exist():
@@ -582,7 +584,7 @@ def test_home_ledger_names_the_same_recipients_as_privacy_in_order():
 CLAIM_FILES = ("docs/index.html", "docs/privacy.html", "docs/terms.html", "app/web/claims.yml", "AGENTS.md", "START HERE.md",
                "app/vscode/say.json", "app/vscode/today.js", "app/vscode/setup-form.json", "app/install/install-mac.sh", "app/install/install-windows.ps1",
                "app/alert.py", "app/launch.py", "app/workspace.py", "app/docs/app-window.md", "app/jobs.py",
-               "app/vscode/extension.js", "app/docs/about-me.md", "app/update.py", "app/vscode/install.js", "app/vscode_ext.py", "app/install/start-mac.sh",
+               "app/vscode/extension.js", "app/docs/about-me.md", "app/update.py", "app/vscode/install.js", "app/vscode_ext.py", "app/vscode/start.js", "app/vscode/package.json", "app/vscode/README.md", "app/install/start-mac.sh",
                "app/install/start-windows.bat", "app/cfg.py", "LICENSE", ".claude/settings.json")
 
 
@@ -669,11 +671,11 @@ def test_home_resume_scene_shows_the_correction_as_del_and_ins():
 
 
 
-def test_copy_is_the_only_filled_yellow_control_on_home():
-    # the highlighter marks words; one filled yellow control (Copy) says "press this" - the illustrated
+def test_the_marketplace_link_is_the_only_filled_yellow_control_on_home():
+    # the highlighter marks words; one filled yellow control (the Marketplace link) says "press this" - the illustrated
     # Submit stays an ink sketch, never filled (A21), so a juror never takes it for a working button
     css = HOME_CSS
-    assert yellow_fills(css) == ["#copy"]
+    assert yellow_fills(css) == ["#get"]
     submit = re.search(r"\n\.submit \{([^}]*)\}", css)
     assert submit and "background: none" in submit.group(1) and "border: 2px solid var(--heading)" in submit.group(1)
 
@@ -696,26 +698,25 @@ def test_research_pages_carry_matching_structured_data():
     assert structured_data(DOCS, SITE) == []
 
 
-def test_install_line_shows_without_javascript_and_matches_the_script():
-    # no JS (reader mode, blocked script) => the static line is what gets pasted; must equal JS's
-    head = page("index.html")
-    script = next(s for s in head.text["script"] if "LINES" in s)
-    win = re.search(r"win: `(.+?)`,", script).group(1).replace("${SITE}", SITE)
-    assert head.text["line"] == [win]
-    # pasting a line that runs a script => offer to read that script first
-    reads = [a for t, a in head.tags if t == "a" and a.get("href", "").startswith("https://github.com/cezkid/jobs/blob/main/app/install/")]
-    assert any(a.get("id") == "script" for a in reads)
-    assert "Read the script first" in (DOCS / "index.html").read_text(encoding="utf-8")
+def test_home_installs_from_the_extensions_own_marketplace_listing():
+    # both links name the id the vsix is built with; no script line is offered beside them
+    hrefs = [a.get("href") for a in page("index.html").all("a")]
+    assert f"https://marketplace.visualstudio.com/items?itemName={vscode_ext.extension_id()}" in hrefs
+    assert f"vscode:extension/{vscode_ext.extension_id()}" in hrefs
+    raw = (DOCS / "index.html").read_text(encoding="utf-8")
+    assert not re.search(r"irm https|curl -fsSL|app/install/(?!icon|mark)", raw)
+    # clicks only: key combos are where non-technical users get lost
+    assert not re.search(r"(Ctrl|Cmd)\+", raw)
 
 
 def test_head_script_sets_html_classes_before_first_paint():
     # OS + phone classes on <html> before first paint (no flash of the wrong OS, no layout shift);
     # html.seen = opening moment once per session, skipped after a page-change crossfade
     [code] = [c for c in head_scripts((DOCS / "index.html").read_text(encoding="utf-8")) if "is-phone" in c]
-    assert len(code.encode()) <= HEAD_SCRIPT_MAX and "LINES" not in code
+    assert len(code.encode()) <= HEAD_SCRIPT_MAX
     for part in ('"is-phone"', '"is-mac"', '"seen"', "sessionStorage", "pagereveal", "viewTransition"):
         assert part in code, part
-    body = next(s for s in page("index.html").text["script"] if "LINES" in s)
+    body = next(s for s in page("index.html").text["script"] if "navigator.share" in s)
     assert "body.classList" not in body
 
 

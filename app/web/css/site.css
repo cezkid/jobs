@@ -52,7 +52,7 @@
 /* desktop: the gaps grow with the display type (owner, plan-dxn.37: 107px headings over 32px gutters
    read cramped). 768px up, continuous with the phone values: gap 22 -> 56 -> 72px, side margin
    32 -> 83 -> 103px at 768x1024 / 1440x900 / 1920x1080 (past 1576px the --max centring margin is wider
-   anyway); capped by height like the display type (11vh - 16px: 54px at 1366x641 keeps Copy on screen) */
+   anyway); capped by height like the display type (11vh - 16px: 54px at 1366x641 keeps the Marketplace button on screen) */
 @media (min-width: 768px) {
   :root { --gutter: min(72px, 5vw - 16px); --side: max(var(--gutter), min(9.52vw - 41px, 11vh - 16px, 128px)); }
 }

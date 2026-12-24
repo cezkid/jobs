@@ -25,6 +25,7 @@ code { overflow-wrap: anywhere; }
   .summary h2 { margin-top: 0; }
 }
 @media (max-width: 600px) {
+  .ledger { overflow-wrap: anywhere; }  /* a 320px screen scrolled sideways on the employers row */
   .ledger th, .ledger td { padding-right: var(--space-2xs); }
   .ledger tbody th { width: 28%; font-size: var(--step--1); font-weight: var(--medium); }
 }

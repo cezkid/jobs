@@ -79,7 +79,7 @@ small { font-size: max(0.85em, var(--step--1)); font-weight: var(--medium); colo
 .card .evidence { display: block; font-weight: var(--semibold); color: var(--text-3); padding-bottom: var(--space-2xs); margin-bottom: var(--space-2xs); border-bottom: 2px solid var(--heavy); }
 .card p { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); margin: var(--space-xs) 0 0; }
 .card button { min-height: 44px; padding: 8px 18px; font: inherit; font-weight: var(--semibold); color: var(--heading); background: none; border: 2px solid var(--heading); border-radius: 6px; cursor: pointer; }
-/* hover: the ink edge 3px (padding gives the 1px back: nothing moves); press: 1px into the paper (home's Copy) */
+/* hover: the ink edge 3px (padding gives the 1px back: nothing moves); press: 1px into the paper (home's Marketplace button) */
 @media (hover: hover) { .card button:hover { border-width: 3px; padding: 7px 17px; } }
 .card button:active { transform: translate(1px, 1px); }
 /* tables: lining, tabular figures so columns of numbers line up */

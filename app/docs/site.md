@@ -25,7 +25,7 @@ stays, so an install script clears a stale copy; anchored + `/**` measured, why 
   such large diffs for css" - a CSS edit was ~300 changed lines in each of 21 pages, 94% of a PR's CSS diff) and
   pruned to its page ("what tricks can you use to cut the css more than half"): a rule or a selector in a list ships
   only if every class, id + tag it names is in the page (states, attributes, `:not()` + `:has()` never drop one;
-  `:is()` needs one alternative; script-made classes - the source card dialog, html.seen / is-mac / is-phone, .copied -
+  `:is()` needs one alternative; script-made classes - the source card dialog, html.seen / is-mac / is-phone -
   count as present), then custom properties no kept rule reads go. CSS per page, raw / gzip before -> after: home
   42.7 / 11.6 -> 29.1 / 7.3 KB, an article 24.9 / 5.9 -> 18.2 / 4.8, hub 22.6 / 5.5 -> 11.1 / 3.4, privacy 25.1 / 6.1
   -> 11.0 / 3.5, 404 24.3 / 6.0 -> 9.0 / 3.0 (articles + home use most of their rules). Generated pages are
@@ -134,7 +134,7 @@ stay hand-drawn (owner): sample jobs, no claim. New sentence about the app => ad
 - Keep reading (`keep_reading()`): 3 articles - the ones the page links to, then the ones linking to it,
   then the next in hub order (wrapping) - each w/ its description, and its own share card small (120x63,
   `<li class="thumb">`, `alt=""`: the title says it; lazy; the whole row is the link's hit box) when it has
-  one; then All research, install line, Back to top. Related + end-of-article links got more clicks in a
+  one; then All research, the install link, Back to top. Related + end-of-article links got more clicks in a
   1.8M-visit field test, w/ images 63% more (`~/code/research/topics/web/reader-engagement.md`).
 - Share card per article: header `card:` (the key finding; `pages.card()`: <= 100 chars w/o citation, a
   number needs `[@id]` or an `uncited:` snippet, articles only) -> `assets.py --only cards` draws
@@ -264,7 +264,7 @@ questions, install). Real behaviour only: employers, titles, dates never change;
     ink, a note's label semibold a tone down, small labels (On this page, Keep reading, evidence labels, Guess first)
     semibold in the quietest tone, figures + table labels semibold in the heading's ink, display lines bold.
   - Highlighter yellow (`--mark`): what the app marks - the posting's words in the window + on the resume, the
-    bar figures' bars (the number that matters), Copy (the one filled yellow control) + the bird's upper beak and
+    bar figures' bars (the number that matters), the Marketplace button (the one filled yellow control) + the bird's upper beak and
     eye. Marks keep black text in both schemes.
   - Ink, by hand: the person's own marks - the ring round the job you pick, the proofreader's strike + insert
     mark, "You approved this line" + its tick, the Submit you press, the guess you choose - in the sheet's or
@@ -316,7 +316,7 @@ questions, install). Real behaviour only: employers, titles, dates never change;
 | `--paper` | `#ffffff` | `#ebe8e2` | sheets (the resume, the 404 drawing); softened in dark (HIG) |
 | `--ink` | `#000000` | same | text + rules on paper, text on marks |
 | `--ink-2` | `#3a3a3a` | same | secondary text on paper |
-| `--mark` | `#ffe433` | same | the highlighter: marks, bar figures' bars, Copy, the bird's upper beak + eye |
+| `--mark` | `#ffe433` | same | the highlighter: marks, bar figures' bars, the Marketplace button, the bird's upper beak + eye |
 | `--beak-low` | `#e57a00` | same | the bird's lower beak (two-tone bill: 3.0:1 on white, its edge) - the logo only |
 | `--rule` | `#c8c8c8` | same | hairlines on paper (sheets; Lc 29.5 on white, 16.1 on the dark paper) |
 | `--desk` | `#f6f1e7` | `#1a1712` | page background: the morning desk (ink 18.65:1); lamp low, warm charcoal |
@@ -426,12 +426,12 @@ each display heading (>= 48px) >= 0.5x its size clear of the next column.
   so the token table stays one source), no skip link or nav, marks printed (`print-color-adjust`).
 - Hover + press (audit A5; before it the site had 0 `:hover` rules - jurors hover every control):
   in the link's own colour (ink), never yellow, inside `@media (hover: hover)`
-  so a tap leaves nothing stuck. Links + summaries underline 2px (instant), the current Research link 3 -> 4px; Copy a 3px ink border (padding gives the 1px
+  so a tap leaves nothing stuck. Links + summaries underline 2px (instant), the current Research link 3 -> 4px; the Marketplace button a 3px ink border (padding gives the 1px
   back: nothing moves), `:active` 1px into the paper; picks, hub items + Keep reading: the title's underline 2px.
   Press (Apple design audit 2026-10-08, WWDC 2018 "Designing Fluid Interfaces": feedback on pointer-down): every
   link + summary underlines 3px on `:active` (the current Research link 5px, contents rows 3px), instant, outside
-  `(hover: hover)` so a touch answers too; boxed buttons (Copy, Send this page, the source card's Close, Guess
-  choices) 1px into the paper; the card's Close + Guess choices also hover (3px ink edge). Before it only Copy
+  `(hover: hover)` so a touch answers too; boxed buttons (the Marketplace button, Send this page, the source card's Close, Guess
+  choices) 1px into the paper; the card's Close + Guess choices also hover (3px ink edge). Before it only one button
   answered a press. iOS Safari shows the ink tap tint instead (`:active` there waits for a touch listener). No rotating +/- (details
   motion was cut). qa HOVER: every visible link/button/summary on home, hub + an article changes
   on hover and newly paints no `--mark`.
@@ -457,16 +457,15 @@ each display heading (>= 48px) >= 0.5x its size clear of the next column.
   size-adjust); features kept: kern liga lnum onum tnum case frac; Caladea's `case` only swaps combining accents, so
   U+0300-0328 stay in the subset or it drops. System mono for code only.
 - Home forced colours (B4): the correction's strike becomes a real `line-through` 2px, resume
-  bullet dots a border - gradients + backgrounds vanish there. No JS (B6): `@media (scripting:
-  none)` hides Copy + the OS switch (nothing would run them) and shows a link to the Mac answer
-  (`#mac`); Chrome w/ JS off matches it (measured).
-- Questions: every answer `<div>` has an id (`/#mac`, `/#safe` ...), so an answer can be linked. The id sits on
+  bullet dots a border - gradients + backgrounds vanish there. No JS (B6): the install
+  steps are plain links, so nothing is hidden or swapped.
+- Questions: every answer `<div>` has an id (`/#setup`, `/#remove` ...), so an answer can be linked. The id sits on
   the answer, not the `<details>`: a link to an element inside a closed `<details>` opens it in Chrome, JS
   or not (measured, 152); the body script opens it elsewhere (`hashchange` + load). `scroll-margin-top`
-  keeps the question in view. Mac steps say Return (the Mac key), Windows steps Enter.
+  keeps the question in view.
 - Sizes in rem + vw (text zoom, WCAG 1.4.4); no vh in the home h1 below 1080px wide: browser zoom
   halves the viewport, and the vh cap made the h1 smaller at 200% (x0.95 at 1920x1080); >= 1080
-  it stays, guarding the Copy fold (B8); body measure <= 68ch; `text-wrap: balance` on
+  it stays, guarding the steps' fold (B8); body measure <= 68ch; `text-wrap: balance` on
   headings, `pretty` on body.
 - Kept: literal h1 ("A free job-search app for your Windows or Mac computer." - answers "is this
   a website?"); OS-matched app window; no eyebrows, no middle-dot strings, no highlighted word in a
@@ -519,7 +518,7 @@ Native CSS only - no animation library, no 3D, no WebGL. Text never waits for mo
   an SVG takes its parent `<svg>`'s named `view-timeline` (a subject with a real CSS box). A
   transformed sheet is a stacking context: its paper + border live on `::after`, the second sheet
   on `::before`, so the back sheet never paints over the front one.
-- Copy click: sweep on the command line + "Copied". Page change (PICK P-d2, "page laid down"):
+- Page change (PICK P-d2, "page laid down"):
   cross-document View Transition, header holds (`view-transition-name: masthead`), `main` is the
   `sheet` - old lifts 8px + fades (300ms), new rises from 12px (340ms, 40ms late), `--ease-mark`;
   keyframes move `transform` + `opacity` only, each done by 400ms (test). Back runs it in reverse (Apple:
@@ -536,7 +535,7 @@ Native CSS only - no animation library, no 3D, no WebGL. Text never waits for mo
   citation; 200 ms, `@starting-style` + `overlay` / `display` `allow-discrete` (discrete: allowed in ANIMATABLE).
   Reduced motion: the fades alone. Before it the card + a 45% dim snapped on.
 - Animated properties only `transform`, `opacity`, `clip-path`, `stroke-dashoffset` (SVG circle /
-  check), `background-size` (wrapping marks + Copy line): compositor-cheap or small paints; any
+  check), `background-size` (wrapping marks): compositor-cheap or small paints; any
   other property relayouts or repaints big areas every frame (test fails `@keyframes` +
   `transition` outside the list, `transition: all` too). <= 3 paint animations at once.
 - No `will-change` (test): a layer per element for the page's life costs memory on phones; the
@@ -564,24 +563,22 @@ KB = 1000 bytes.
 - No `<script src>`: an extra request + a parser block; all JS inline.
 - Every `<use href="#x">` target on the page: a missing symbol draws nothing, silently.
 - Header + footer hold no `<title>`, `<style>` or `id`: copied to every page (an id twice, a 2nd title).
-- At most one inline script names `LINES`: tests read the install line from the one that does.
-- `<head>` script <= 600 B, no `LINES`: sets `html.is-mac`, `html.is-phone`, `html.seen` before
+- `<head>` script <= 600 B: sets `html.is-mac`, `html.is-phone`, `html.seen` before
   first paint (no flash of the wrong OS, no layout shift; classes set at the end of `<body>` came
   after it). `html.seen` = opening moment already ran this session (sessionStorage) or the page
   came in through a view transition (`pagereveal`). CSS selects `html.is-*`, never `body.is-*`.
-  Body script keeps Copy, the OS switch and share.
+  Body script keeps share + opening a linked answer.
 - Browser checks (`uv run app/web/qa.py`; parallel since 2026-10-08: one Chrome per worker thread, half the cores up
   to 6, longest checks first, the wall-clock-timed opening + page change alone after - full run 12.5 -> 4 min,
-  self-test 2.75 min; screenshots only of failing views, `--shots` for all): Copy above the fold at 1366x641 (gate) + 1280x593
+  self-test 2.75 min; screenshots only of failing views, `--shots` for all): the Marketplace button above the fold at 1366x641 (gate) + 1280x593
   (report); phone "Send this page to my computer" ends <= 675px at 390x844 (844 minus Safari's
   bars); phone 320-390, 768, 1366, 1440, 1920 widths + jurors' Mac windows 1440x780, 1512x860,
   1728x1000 (home again w/ a Mac browser name at every desktop size); home <= 8 screens at 1366x641 and
   <= 9 at 375x812 (owner, plan-dxn; 7.12 + 7.90 at the polish base e704f97); <= 1 framed object
   (window, resume sheet) >= 40% on screen at every scroll step (1366x641, 1440x900); <= 3 paint
-  animations (background-size, clip-path, stroke-dashoffset) mid-way at once; Mac install line on one
-  line (768-1920 wide, a gate); a check finding 0 elements fails; reduced motion = 0 animations + marks
-  finished; no JS = all text + the Windows line, no visible
-  button, a link to the Mac answer; h1 at 200% zoom >= 100% (1366x641, 1440x900, 1920x1080); text opacity 1 at every scroll step once the
+  animations (background-size, clip-path, stroke-dashoffset) mid-way at once; a check finding 0 elements fails; reduced motion = 0 animations + marks
+  finished; no JS = all text + the Marketplace link, no visible
+  button; h1 at 200% zoom >= 100% (1366x641, 1440x900, 1920x1080); text opacity 1 at every scroll step once the
   timed animations end; layout equal reduced vs full motion; forced colours = marks still paint, every
   `<del>` struck, every bullet dot painted; phone 390x844 + iPad 1366x1024 (touch) every non-inline link + button
   >= 44px tall + wide, and each header / footer / nav one keeps >= 24px of its height uncovered by its neighbours'
@@ -589,20 +586,20 @@ KB = 1000 bytes.
   in ink, the hero window + its marks + bird), Increase Contrast (footer text = body text, hairlines #767676)
   and print from a dark screen (window + desk ink on white) - the static contrast check can't see those;
   Research link thicker on /research/** only (1366x641); footer at the window/page bottom (1440x900);
-  print <= 5 pages w/ the install line; 0 console errors; every dashed SVG stroke at
+  print <= 5 pages w/ the setup command; 0 console errors; every dashed SVG stroke at
   `stroke-dashoffset` 0 in reduced motion, after a full scroll, and above the screen after a
   reload at the bottom; opening moment (1366x641 + 390x844):
   only the hero window animates at load (outside it only scroll-driven scenes), timed ones end <= 2800 ms, hero text opaque + boxes
   within 12px at first paint, LCP element outside every animated element (selector reported),
   a same-tab reload animates nothing; page change via the header links (1366x641):
   `pagereveal.viewTransition` set both ways in full motion, null in reduced, home arriving through
-  one skips its opening; `--engines` webkit + firefox; `--self-test` injects 66 faults (G1) into home, articles, hub,
+  one skips its opening; `--engines` webkit + firefox; `--self-test` injects faults into home, articles, hub,
   privacy + 404 (a new check's fault must be caught by that check), each must fail; `--capture DIR` = shots of
   every page at 5 sizes light + dark + `numbers.md` (lengths, print pages, h1/h2 px) for before/after. Mark = `<mark>` or class `mark` (new kinds
   carry it, or the checks can't see them).
 - Perf (`qa.py --perf`, median of 3 vs a frozen copy of the polish base): phone LCP <= 1.5 s
   + <= baseline + 0.3 s; desktop LCP <= 0.5 s; CLS <= 0.01; long frames during scroll <= baseline
-  max + 50 ms and < 250 ms; click -> next paint <= 100 ms; Copy -> "Copied" <= 150 ms. Idle frame
+  max + 50 ms and < 250 ms; click -> next paint <= 100 ms. Idle frame
   interval > 18 ms = invalid run (busy machine), not a failure. Profiles: phone, desktop (Win +
   Mac UA), no-GPU desktop w/ raster trace (frames > 33.4 ms <= 5%). Baseline = `docs/` at the
   polish base sha (`BASELINE_SHA`, e704f97) in `.data/site-baseline/`, made by `git archive SHA:docs` - plain
@@ -654,8 +651,8 @@ Awwwards jury: Design 40 / Usability 30 / Creativity 20 / Content 10 (checked 20
   (footer Home + About were 42px wide, the crumb Home 36px) - only those: block links (On this page) kept the
   shared margin and shifted out of line. Wide touch screens (iPad landscape): On this page's rows are real 44px rows
   (the shared margin overprinted them 12px apart, measured 2026-10-07), and home's desktop install controls get
-  touch boxes too: Copy 44px tall, the OS switch, "Read the script first" + the closing "Go to the install steps"
-  45px boxes (they were 26-40px; a wrapped switch row sets its rows 45px apart). A Sources entry's links (DOI, Publisher,
+  touch boxes too: the Marketplace button 44px tall + the closing "Go to the install steps"
+  a 45px box. A Sources entry's links (DOI, Publisher,
   Open copy) sit on their own row 28px apart (HIG: spacing matters as much as size; they were two 18px words one
   space apart at the end of the sentence), each a 45px x >= 44px box on touch, in the source card too, and so is
   its "All sources". Links inside running text are exempt. Footer links are grid/flex items
@@ -664,8 +661,7 @@ Awwwards jury: Design 40 / Usability 30 / Creativity 20 / Content 10 (checked 20
 - Taps: links, buttons + summaries `touch-action: manipulation` (no double-tap zoom wait) and an ink tap
   tint (`color-mix` of `--text`, 14%) - the browser's grey box vanished on the dark desk. A research pick /
   hub item is one link (title link's `::after` covers the item): its rule + description react to the
-  pointer, so a click there lands (it was a dead zone). Copy sits 10px inside its box (2px border + 8px
-  padding): radii 6 + 16, so the corners run parallel.
+  pointer, so a click there lands (it was a dead zone).
 - Words that belong together don't break: `&nbsp;` in 5&nbsp;minutes, 100&nbsp;KB, Windows&nbsp;10,
   Copilot&nbsp;Pro (hand-written pages). Dates US order ("October 3, 2026", `pages.long_date`): en_US site.
 - Short pages: body is a flex column, min-height 100svh, main grows => the footer sits at the window's
@@ -675,15 +671,13 @@ Awwwards jury: Design 40 / Usability 30 / Creativity 20 / Content 10 (checked 20
 - Layout checked in a real browser: `uv run app/web/qa.py` (PEP 723, Chrome; playwright pinned
   to the cached WebKit + Firefox builds) serves `docs/` gzipped, opens every page as a phone at
   320/360/375/390px + desktop at 768/1366x641/1440/1920px; fails on sideways scroll, a two-line
-  header from 360px, or Copy below the fold at 1366x641. Screenshots in `.data/screens/`.
+  header from 360px, or the Marketplace button below the fold at 1366x641. Screenshots in `.data/screens/`.
   Width = `clientWidth`: a phone's `innerWidth` grows to fit a too-wide page.
 - No-JS pages still run CSS animations but never fire timers or frames: qa.py sleeps out the
   timed ones from Python (an awaited promise there hangs forever).
-- Install line static in HTML (Windows), JS swaps for Mac; FAQ carries the Mac line as text ->
-  no-JS readers + crawlers see a command.
-- Never look like a fake "paste this to verify" page: clipboard written only on Copy click, full
-  command always visible, no key combos, "Read the script first" link to the GitHub file (never
-  `/win` `/mac`: served as HTML), no command on the share image.
+- Install = the Marketplace listing (link + `vscode:extension/` link, ids pinned by test) + the
+  command "CEZ Job Finder: Set up", reached by clicks. No command to paste, no key combos, no
+  clipboard. `docs/mac/` + `docs/win/` still serve the older install scripts; no page links them.
 - robots.txt Disallow `/mac/` `/win/` - not `/mac` (prefix: would also block a future `/macos.html`).
 - robots.txt allows search, retrieval AND AI training bots on purpose (free public tool, research meant to be quoted; Google-Extended never blocked): a `# Training bots:` comment lists both groups (2026-10-03). `.well-known/security.txt` Contact = GitHub private advisory; `docs/_config.yml` `include` keeps Jekyll from dropping the dot folder; test fails within 30 days of Expires - renew yearly.
 - Home JSON-LD = WebSite only (site name in results); research pages carry their own (above). SoftwareApplication w/o ratings = invalid in

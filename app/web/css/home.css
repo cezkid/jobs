@@ -14,7 +14,7 @@
 .intro { grid-column: 1 / -1; }
 h1 {
   /* no vh term below 1080px: browser zoom shrinks the viewport's height, and a vh cap made the h1
-     smaller at 200% (WCAG 1.4.4, audit B8); the cap stays where it guards the Copy fold */
+     smaller at 200% (WCAG 1.4.4, audit B8); the cap stays where it guards the steps' fold */
   font-size: var(--h1); line-height: 1.06; font-weight: var(--bold); letter-spacing: -0.012em;
   margin: 0 0 0.32em; max-width: 13em;
 }
@@ -40,49 +40,26 @@ ol.steps > li > * { grid-column: 2; }
 ol.steps > li > :first-child { grid-row: 1; }
 .step { margin: 0; font-weight: var(--semibold); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; line-height: 1.5; }
 .app { width: 30px; height: 30px; flex: none; }
-/* step 3: the Desktop icon as the installer draws it (icon-32.svg) as the step's picture, like Terminal's in step 1 -
+/* step 4: the Desktop icon as the installer draws it (icon-32.svg) as the step's picture,
    known on sight next time; its ink tile gets an edge (it vanished on the dark desk, leaving a white disc) */
 .app.tile > rect { stroke: var(--text-2); stroke-width: 0.6; }
 .app.tile + span { flex: 1 1 0; min-width: 0; } /* long line: wraps beside its icon, never under it */
 .sub.desk { margin-top: 2px; line-height: 1.4; }
 .sub.desk b { color: var(--heading); font-weight: var(--semibold); }
 .sub { margin: 0; color: var(--text-2); font-size: var(--step--1); font-weight: var(--medium); }
-.command {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 8px 8px 16px;
-  border: 2px solid var(--heading); border-radius: 16px; max-width: 40rem;
-}
-/* the line keeps its full width: no room beside it -> Copy goes under it, the line never breaks */
-.command code {
-  flex: 1 0 auto; min-width: 0; max-width: 100%; font: var(--medium) 0.9375rem/1.5 var(--mono); color: var(--heading); overflow-wrap: break-word; user-select: all;
-  padding: 2px 4px; background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 0 / 0 100%;
-}
-.command.copied code { background-size: 100% 100%; color: var(--ink); }
-#copy {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+/* the Marketplace link: the one filled control on the page */
+.get { margin: 8px 0 4px; }
+#get {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; text-decoration: none;
   font: var(--semibold) 1.0625rem/1.2 var(--face); color: var(--ink); background: var(--mark);
-  border: 2px solid var(--ink); border-radius: 6px; cursor: pointer;
+  border: 2px solid var(--ink); border-radius: 6px;
 }
 /* hover: a 3px ink border (padding gives back the 1px: nothing moves); press: into the paper by 1px */
-@media (hover: hover) {
-  #copy:hover { border-width: 3px; padding: 7px 13px; }
-  .switch button:hover { text-decoration-thickness: 2px; }
-}
-#copy:active, .send:active { transform: translate(1px, 1px); }
-.switch button:active { text-decoration-thickness: 3px; }
-#copy svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
-.switch { display: flex; flex-wrap: wrap; gap: 2px var(--space-s); margin: 0 0 0 calc(32px + var(--space-xs)); font-size: var(--step--1); font-weight: var(--medium); color: var(--text-2); }
-/* without JS, Copy + the OS switch can't work: hidden, the Mac answer linked instead (audit B6) */
-.nojs-mac { display: none; }
-@media (scripting: none) { #copy, #switch-os { display: none; } .nojs-mac { display: inline; } }
-.switch button { font: inherit; color: var(--heading); background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.15em; cursor: pointer; }
-/* touch on a wide screen (iPad, touch laptop; HIG 44x44pt, qa TOUCH_WIDE): Copy 44px tall, the switch row's words +
-   the closing link a 45px box w/o moving (a wrapped switch row: rows 45px apart, boxes never overlap) */
-@media (pointer: coarse) {
-  #copy { min-height: 44px; }
-  .switch { row-gap: calc(45px - 1lh); }
-  .switch :is(button, a), .closing .go { padding-block: calc((45px - 1lh) / 2); margin-block: calc((1lh - 45px) / 2); }
-}
-/* the terms notice by the install line: shown wherever the line is (Berman v. Freedom Financial: a notice next to the act) */
+@media (hover: hover) { #get:hover { border-width: 3px; padding: 7px 15px; } }
+#get:active, .send:active { transform: translate(1px, 1px); }
+/* touch on a wide screen (iPad, touch laptop; HIG 44x44pt, qa TOUCH_WIDE): the closing link a 45px box w/o moving */
+@media (pointer: coarse) { .closing .go { padding-block: calc((45px - 1lh) / 2); margin-block: calc((1lh - 45px) / 2); } }
+/* the terms notice by the install steps: shown wherever they are (Berman v. Freedom Financial: a notice next to the act) */
 .terms-note { margin: var(--space-xs) 0 0 calc(32px + var(--space-xs)); font-size: var(--step--1); font-weight: var(--medium); line-height: 1.5; color: var(--text-2); }
 /* what you need, before the steps on every screen (owner 2026-10-27: the paid AI plan + "not a website" were easy to
    miss - a grey line under the lede, the full line shown on tall desktops only): reading text, not a caption */
@@ -91,7 +68,6 @@ ol.steps > li > :first-child { grid-row: 1; }
 .mac-only { display: none; }
 html.is-mac .mac-only { display: revert; }
 html.is-mac .win-only { display: none; }
-html.is-mac .step.mac-only { display: flex; }
 
 .nw { white-space: nowrap; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -167,10 +143,6 @@ html.is-mac .title { justify-content: center; padding-left: 0; margin-right: 66p
 @media (max-width: 600px) {
   .today { padding: 12px 16px 16px 20px; }
   .slip .ring { left: -20px; width: calc(100% + 50px); }
-  .switch { margin-left: 0; }
-  /* the web address never breaks: the box takes the whole row, Copy goes under the line */
-  ol.steps > li > .command { grid-column: 1 / -1; flex-wrap: wrap; padding-left: 12px; }
-  .command code { flex-basis: 100%; font-size: 0.875rem; font-weight: var(--semibold); }
   .hero { padding-top: 22px; }
   h1 { line-height: 1.08; }
   .lede { font-size: var(--step-0); }
@@ -193,13 +165,9 @@ html.is-mac .title { justify-content: center; padding-left: 0; margin-right: 66p
   .slip { padding: 11px 0 12px; }
   .today { padding: 16px 26px 20px 30px; }
 }
-/* the half-width column's narrower bands (wider gutters + side margins since 2026-10-04): the Mac line
-   steps down to the phone size so line + Copy stay on one row up to 1535px; 14px mono needs Lc 95 at 600 in APCA's
-   lookup (105 at 500), so semibold in the heading's ink (Lc 96 / 97) */
-@media (min-width: 1080px) and (max-width: 1535px) { .command code { font-size: 0.875rem; font-weight: var(--semibold); } }
 /* wide: the h1 runs across both columns as display type (two or three balanced lines), steps + window side by side
-   under it; the font stays capped by the screen's height so Copy keeps its room. Short screens too since Literata
-   (2026-10-07): in half the width its wider letters set the h1 in 4 lines at 1366x641 and Copy fell 28px under the
+   under it; the font stays capped by the screen's height so the Marketplace button keeps its room. Short screens too since Literata
+   (2026-10-07): in half the width its wider letters set the h1 in 4 lines at 1366x641 and the steps' button fell 28px under the
    fold */
 @media (min-width: 1080px) {
   .hero { row-gap: 0; align-content: start; grid-template-rows: auto auto 1fr; }
@@ -225,7 +193,6 @@ html.is-mac .title { justify-content: center; padding-left: 0; margin-right: 66p
   @keyframes sweep { from { background-size: 0 100%; } }
   @keyframes strike { from { background-size: 0 2px; } }
   @keyframes draw { from { stroke-dashoffset: var(--len); } }
-  .command.copied code { animation: sweep 0.45s var(--ease-mark) both; }
   html:not(.seen):not(.is-phone) .today :is(mark, .ring path) {
     animation: var(--draw) calc((var(--t1) - var(--t0)) * 1s) calc(var(--t0) * 1s) both;
   }
@@ -437,7 +404,7 @@ h3 { font-size: 1.25rem; line-height: 1.3; margin: var(--space-s) 0 2px; }
 .stack details { border-bottom: 1px solid var(--line); }
 .stack details:first-child { border-top: 2px solid var(--heavy); }
 .stack summary { padding: 0.875rem 40px 0.875rem 0; font-weight: var(--semibold); }
-/* a link to an answer (/#mac) lands with its question still in view */
+/* a link to an answer (/#setup) lands with its question still in view */
 .stack details > div { padding: 0 40px var(--space-s) 0; scroll-margin-top: 6.5rem; }
 .stack code { font: 1rem/1.5 var(--mono); color: var(--heading); overflow-wrap: anywhere; }
 /* wide: the heading heads the first stack (3 questions) and is three questions tall (1lh + margin =
@@ -495,10 +462,10 @@ h3 { font-size: 1.25rem; line-height: 1.3; margin: var(--space-s) 0 2px; }
   .colophon p { padding: var(--space-xs) 0 var(--space-s); }
 }
 
-/* print: the desktop install steps (the line itself), no buttons */
+/* print: the desktop install steps, no buttons */
 @media print {
   html.is-phone .desktop, .desktop { display: block; }
-  .phone, #copy, .switch { display: none !important; }
+  .phone, .get { display: none !important; }
   /* the opening as plain blocks: as a grid row it can't split, and at 1016px it left page 1 holding the masthead alone */
   .hero { display: block; }
   .hero figure { margin-top: 20px; }

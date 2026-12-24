@@ -15,13 +15,12 @@ that reacts to a Mac - html.is-mac, home - at every desktop size again with a Ma
 - header on one line from 360px up (brand + links side by side; 320px may wrap); fewer than 2
   header parts found = fail, never a silent pass
 - 0 console errors + 0 uncaught errors, in every browser context opened below
-- home: Copy button ends within 1366x641 (gate; 1366x768 screen minus Chrome's bars), 1280x593
+- home: the Marketplace button ends within 1366x641 (gate; 1366x768 screen minus Chrome's bars), 1280x593
   reported only; page <= 8 screens at 1366x641, <= 9 at 375x812 (owner decision 4, plan-dxn;
   7.12 + 7.90 at the polish base); home also as a narrow desktop window at the 4 phone sizes
-  (install line shown); at every size (COMPOSITION): rules on header, footer + main's rows span the
+  (Marketplace button shown); at every size (COMPOSITION): rules on header, footer + main's rows span the
   window, no section h2 cut by the fold, Job 12's ring box above the salary line and (RING) no point of
-  its strokes inside the title's text box, install line
-  breaks only at spaces, <= 1 framed object in the first screen; FRAMES at 1366x641 + 1440x900: <= 1 framed
+  its strokes inside the title's text box, <= 1 framed object in the first screen; FRAMES at 1366x641 + 1440x900: <= 1 framed
   object (.window, .proof, .sheet-lg) wholly or >= 40% on screen at every half-screen scroll step;
   WINDOW_TEXT at 1440x900: every text in the hero window's body >= 17px (A8);
   SHEET_NOTE at every desktop size >= 760 wide: the resume sheet's approval note top within 4px of the new
@@ -32,8 +31,7 @@ that reacts to a Mac - html.is-mac, home - at every desktop size again with a Ma
   between (PICK P-c2 role tiers);
   SPACE_RATIO, every page at 1440x900 + 1920x1080: grid gap >= 0.4x the largest h2, side margin >= 0.75x
   the h1, each display heading (>= 48px) >= 0.5x its size clear of the next column (plan-dxn.37);
-  MAC_LINE: Mac browser name at 768, 1366x641, 1440x900, 1920x1080 -> the
-  install line is one line box; a check whose selector finds 0 elements fails (missing()), never a
+  a check whose selector finds 0 elements fails (missing()), never a
   silent pass; at 1440x900 + 1920x1080 (EMPTY_RIGHT) no row of
   main leaves a band > 400px wide + > 200px tall empty right of its content (hub, about, methods too: main as
   one row, a sticky column counted to its parent's bottom); TOC_BESIDE: an article's On this page column
@@ -76,17 +74,15 @@ Every page again at 1366x641 (desktop) + 390x844 (phone):
   way at cover 10% of the resume figure, all finished by cover 40% (owner decision 1)
 - layout boxes (offset rects: transforms don't move them) equal between reduced and full motion
 - no JS (CSS still animates: judged once the timed animations end): all text shown
-  (opacity 1, visible) + home's Windows install line; NOJS_SCRIPTING: no visible <button> (nothing
-  would run it; Chrome w/o JS matches @media (scripting: none)) + home links to its Mac answer (#mac, inside its question)
+  (opacity 1, visible) + home's Marketplace link; NOJS_SCRIPTING: no visible <button> (nothing
+  would run it; Chrome w/o JS matches @media (scripting: none))
 - forced colours: every mark still paints something its parent doesn't; FORCED_DEL: every <del> keeps
   a line-through or background image, every .bul dot paints (0 of either on home = fail)
-- home in print: <= 5 pages (PDF) and the install line shows
+- home in print: <= 5 pages (PDF) and the setup command shows
 - ZOOM_H1, home at 1366x641, 1440x900, 1920x1080: the h1 at 200% zoom (half the viewport, device scale
   2) is >= its size at 100%, in device px (WCAG 1.4.4)
 - HOVER, home + hub + one article at 1366x641 (reduced motion): the mouse on each visible a, button +
   summary changes >= 1 visual style of it and newly paints nothing #FFE433
-- STATUS, home at 1366x641: after Copy the role=status text is "Copied to the clipboard" and Copy's
-  accessible name holds its visible label; after the OS switch the status names the OS shown
 - home's opening moment, 1366x641 + 390x844 (full motion): at load only the hero window animates
   (outside it only scroll-driven scene animations may exist),
   every timed animation ends <= 2800 ms; at first paint (each animation at 0) hero text opacity 1
@@ -101,15 +97,14 @@ sideways scroll, no console errors, finished states (reduced: 0 animations + mar
 full: marks + strokes after a full scroll + after a reload at the bottom); TOC_NARROW + TOC_WIDE.
 --self-test: injects each FAULTS entry into its page (+ browser name) and exits 1 unless it adds a
 failure line its clean page lacks (a new check's fault: a line of that check) and each clean page
-passes its gates. Faults: home (Copy below the fold, a hidden mark, a console error, a
-wide element, section rules short of the window edge, the Job 12 ring over the salary line, the
-install line broken inside the web address (320px desktop window), the closing list hidden (an empty
+passes its gates. Faults: home (the Marketplace button below the fold, a hidden mark, a console error, a
+wide element, section rules short of the window edge, the Job 12 ring over the salary line,
+the closing list hidden (an empty
 right half at 1440x900), a second framed object (a boxed note) in the
 first screen (1440x900), a scene circle stuck half drawn / undrawn in reduced motion, an opening that runs
 long / fades text in / moves 40px / animates the LCP element / replays on reload, a page change
 w/o crossfade, an opening played after one, a check finding 0 elements, paint animations piled up,
-the Mac line on more lines, two framed objects at once, Copy + OS switch results unannounced / Copy named
-by a fixed label, the strike / bullet dots gone in forced colours, Copy shown / the Mac answer link hidden w/o JS,
+two framed objects at once, the strike / bullet dots gone in forced colours, a button shown w/o JS,
 the h1's vh cap back below 1080px, footer links back to text height on touch), an article (a wide element, a
 console error, the Research link plain, links unchanged on hover, On this page rows too tall for a short window),
 the hub (the labels stuck + clipped on a short window), the
@@ -123,12 +118,12 @@ BASELINE_SHA, unpacked once into .data/site-baseline/), new + baseline alternati
 valid runs, gzip server, keeps the Mac awake (caffeinate -dimsu), never records video. Profiles:
 phone 412x915 dpr 2.625, CPU 4x, one raster thread, 150 ms RTT, 1.6 Mbps; desktop 1440x900
 (Windows UA, + clicks); the same with a Mac UA; no-GPU desktop (--disable-gpu, CPU 4x) w/ a
-raster trace over the scroll. Each run: load, 4 s wait, wheel to the bottom, then (desktop) Copy,
-OS switch + a summary clicked at CPU 4x. Gates (perf_gates): phone LCP <= 1.5 s
+raster trace over the scroll. Each run: load, 4 s wait, wheel to the bottom, then (desktop) a
+summary clicked at CPU 4x. Gates (perf_gates): phone LCP <= 1.5 s
 + <= baseline + 0.3 s; desktop LCP <= 0.5 s; CLS <= 0.01 every profile; Long Animation Frames
 split load / scroll at the first wheel: scroll max < 250 ms + <= baseline + 50, frames >= 50 ms
 <= baseline + 2; phone first 4 s max < 300 ms, blocking <= baseline + 100; click -> next paint
-(Event Timing) <= 100 ms; Copy -> "Copied" shown <= 150 ms (median of 5); no-GPU frames over
+(Event Timing) <= 100 ms; no-GPU frames over
 33.4 ms <= 5%. Idle frames > 18 ms apart = busy machine: run invalid, re-run (never a failure);
 a run over budget runs once more before failing. --perf --self-test injects a 300 ms busy loop
 on scroll + a late layout shift (desktop, 1 run) and exits 1 unless each fails and clean passes.
@@ -195,7 +190,7 @@ PHONE_CAP = 9.0             # home <= 9 screens at 375x812 (phone UA)
 PRINT_CAP = 5               # home prints in <= 5 pages
 SEND_AT = (390, 844)        # phone: "Send this page to my computer" ends <= SEND_CAP px (no scroll
 SEND_CAP = 675              # for the one thing a phone visitor can do; 675 = 844 minus Safari's bars)
-WIN_LINE = "irm https://jobs.enrriquez.com/win | iex"
+SETUP_COMMAND = "CEZ Job Finder: Set up"  # what a printed page must still say
 ACTION_MS = 20_000
 RUN_LIMIT_S = 900
 SHOTS = False  # --shots: a full-page screenshot of every layout view; without it only views that fail
@@ -328,12 +323,12 @@ BOXES = """() => [...document.body.querySelectorAll("*")].filter(el => el instan
   .map((el, i) => [i + " " + el.tagName.toLowerCase() + (el.id ? "#" + el.id : ""),
                    [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight].join(",")])"""
 
-# no JS: text not shown in full (opacity / visibility), Windows line text + shown
+# no JS: text not shown in full (opacity / visibility), the Marketplace link shown
 NO_JS = "() => {" + HELPERS + """
   const bad = texts().filter(el => opacity(el) < 0.99 || getComputedStyle(el).visibility !== "visible")
     .map(el => label(el) + " opacity " + opacity(el).toFixed(2));
-  const line = document.getElementById("line");
-  return {bad, line: line ? [line.textContent.trim(), shown(line) && opacity(line) > 0.99] : null};
+  const get = document.getElementById("get");
+  return {bad, get: !!get && shown(get) && opacity(get) > 0.99};
 }"""
 
 # forced colours: marks that paint nothing their parent doesn't
@@ -376,21 +371,18 @@ FORCED_DEL = "() => {" + HELPERS + """
   return {dels: dels.length, buls: buls.length, bad};
 }"""
 
-# no JS (B6): visible buttons (none may show: nothing would run them); home's link to the Mac answer
+# no JS (B6): visible buttons (none may show: nothing would run them)
 NOJS_SCRIPTING = """() => {
   const shown = el => el.checkVisibility() && el.getBoundingClientRect().width > 0;
   const buttons = [...document.querySelectorAll("button")].filter(shown)
     .map(b => "button" + (b.id ? "#" + b.id : "") + " " + JSON.stringify(b.textContent.trim().replace(/\\s+/g, " ").slice(0, 30)));
-  const mac = document.getElementById("mac");
-  const answer = !!mac && !!mac.closest("details") && mac.textContent.includes("curl -fsSL");
-  return {buttons, answer, link: [...document.querySelectorAll('a[href="#mac"]')].some(shown)};
+  return {buttons};
 }"""
 
 # home's composition (critique C1, C3, C4, C5, C10, plan-6zp.30), one line per fault:
 # - rules on header, footer + main's rows span the whole window (full-bleed hairlines)
 # - no section h2 cut by the fold (wholly inside the first screen or wholly below it)
 # - the Job 12 ring's box ends above the salary line's letters
-# - the install line breaks only at spaces (never inside the web address)
 # - at most one framed object (bordered box > 250x150, layout box: transforms ignored) in the first screen
 COMPOSITION = """() => {
   const W = document.documentElement.clientWidth, H = innerHeight, bad = [];
@@ -410,17 +402,6 @@ COMPOSITION = """() => {
     const range = document.createRange(); range.selectNodeContents(meta);
     const over = ring.getBoundingClientRect().bottom - range.getClientRects()[0].top;
     if (over > 0.5) bad.push(`Job 12 ring runs ${over.toFixed(1)}px into the salary line`);
-  }
-  const line = document.getElementById("line"), text = line && line.firstChild;
-  if (text && line.getClientRects().length) {
-    let last = null;
-    for (let i = 0; i < text.length; i++) {
-      const range = document.createRange(); range.setStart(text, i); range.setEnd(text, i + 1);
-      const c = range.getClientRects()[0]; if (!c) continue;
-      if (last !== null && c.top > last + 2 && text.data[i - 1] !== " " && text.data[i] !== " ")
-        bad.push(`install line breaks inside a word: "${text.data.slice(Math.max(0, i - 8), i)}|${text.data.slice(i, i + 8)}"`);
-      last = c.top;
-    }
   }
   const layoutTop = el => { let y = 0; for (let e = el; e; e = e.offsetParent) y += e.offsetTop; return y; };
   const framed = [...document.querySelectorAll("main *")].filter(el => {
@@ -671,14 +652,6 @@ TOC_BESIDE = """() => { const t = document.querySelector("main nav.toc"), p = do
   const m = document.querySelector("main"), s = getComputedStyle(m), edge = m.getBoundingClientRect().right - parseFloat(s.paddingRight);
   const r = t.getBoundingClientRect(); return [r.left - p.getBoundingClientRect().right, edge - r.right]; }"""
 
-# MAC_LINE (A6, a gate since plan-dxn.3): home under MAC_UA shows the Mac line
-# as ONE line box at these sizes; null = no #line
-MAC_LINE_AT = [(768, 1024), (1366, 641), (1440, 900), (1920, 1080)]
-LINE_BOXES = """() => { const l = document.getElementById("line"); if (!l) return null;
-  const r = document.createRange(); r.selectNodeContents(l);
-  return [l.textContent.trim(), new Set([...r.getClientRects()].filter(q => q.width > 0)
-    .map(q => Math.round(q.top))).size]; }"""
-
 # PAINT_CONCURRENT (gate, full motion): at every half-screen scroll step, animations mid-way (0 < progress
 # < 1) on a paint property (background-size, clip-path, stroke-dashoffset) - <= PAINT_CAP at once
 # HIT_BOXES (B9): phone at 390x844 (touch => pointer: coarse), every visible link + button but links inside
@@ -914,7 +887,7 @@ ARRIVED = """() => { const win = document.querySelector(".hero .window"), m = do
 HOME = "index.html"
 ARTICLE = "research/what-makes-a-good-resume/index.html"
 FAULTS = [
-    (HOME, "Copy below the fold", "<style>#copy { margin-top: 900px; }</style>", "layout"),
+    (HOME, "Marketplace button below the fold", "<style>#get { margin-top: 900px; }</style>", "layout"),
     (HOME, "phone Send button too low", "<style>.send { margin-top: 400px; }</style>", "phone"),
     (HOME, "hidden mark", "<style>mark { opacity: 0; }</style>", "motion"),
     (HOME, "console error", "<script>console.error('qa self-test fault')</script>", "layout"),
@@ -923,8 +896,6 @@ FAULTS = [
      "layout"),
     (HOME, "Job 12 ring over the salary line", "<style>.slip .ring { bottom: -20px; height: calc(100% + 27px); }"
      "</style>", "layout"),
-    (HOME, "install line broken inside the web address", "<style>.command code { overflow-wrap: anywhere "
-     "!important; font-size: 0.9375rem !important; }</style>", "narrow"),
     (HOME, "closing list gone: right half empty", "<style>.next { display: none !important; }</style>", "wide"),
     (HOME, "second framed object in the first screen", "<style>.need { border: 1px solid; min-height: 160px; }</style>",
      "wide"),
@@ -975,24 +946,13 @@ FAULTS = [
     (HOME, "PAINT_CONCURRENT: every paragraph sweeps its background at load", "<style>@keyframes qa-paint "
      "{ from { background-size: 0 100%; } } @media (prefers-reduced-motion: no-preference) { main p "
      "{ animation: qa-paint 30s linear both; } }</style>", "motion"),
-    (HOME, "MAC_LINE: Mac install line on more lines", "<style>.command { max-width: 16rem !important; }</style>",
-     "mac", MAC_UA),
     (HOME, "FRAMES: the resume sheet pinned over the window", "<style>.proof { position: fixed !important; "
      "top: 0; left: 0; width: 520px; }</style>", "frames"),
-    (HOME, "STATUS: Copy result never announced", "<script>document.getElementById('install-status')"
-     ".removeAttribute('role')</script>", "status"),
-    (HOME, "STATUS: Copy named by a fixed label", "<script>document.getElementById('copy')"
-     ".setAttribute('aria-label', 'Copy the line')</script>", "status"),
-    (HOME, "STATUS: OS switch silent", "<script>document.getElementById('switch-os').addEventListener('click', "
-     "() => setTimeout(() => { document.getElementById('install-status').textContent = 'Copied to the clipboard'; "
-     "}))</script>", "status"),
     (HOME, "FORCED_DEL: strike gone in forced colours", "<style>@media (forced-colors: active) { .old del "
      "{ text-decoration-line: none !important; } }</style>", "motion"),
     (HOME, "FORCED_DEL: bullet dots gone in forced colours", "<style>@media (forced-colors: active) { .bul::before "
      "{ border: 0 !important; } }</style>", "motion"),
-    (HOME, "NOJS_SCRIPTING: Copy shown without JS", "<style>#copy { display: inline-flex !important; }</style>", "motion"),
-    (HOME, "NOJS_SCRIPTING: Mac answer link hidden without JS", "<style>.nojs-mac { display: none !important; }</style>",
-     "motion"),
+    (HOME, "NOJS_SCRIPTING: a button shown without JS", "<button type='button'>Go</button>", "motion"),
     (HOME, "HIT_BOXES: footer links back to their text height on touch", "<style>@media (pointer: coarse) "
      "{ footer a { padding-block: 0 !important; margin-block: 0 !important; } }</style>", "phone"),
     # Literata's "Home" is 44px+ wide on its own: the fault squeezes it too, so a narrow crumb is still what's caught
@@ -1072,7 +1032,7 @@ FAULTS = [
      "white-space: normal !important; }</style>", "toc"),
 ]
 # a fault whose what starts with one of these must be caught by that check's own line
-CAUGHT_BY = {"PAINT_CONCURRENT": "PAINT_CONCURRENT", "MAC_LINE": "MAC_LINE", "FRAMES": "FRAMES", "STATUS": "STATUS",
+CAUGHT_BY = {"PAINT_CONCURRENT": "PAINT_CONCURRENT", "FRAMES": "FRAMES",
              "RING": "RING", "WINDOW_TEXT": "WINDOW_TEXT", "SHEET_NOTE": "SHEET_NOTE", "AFTER_RULES": "AFTER_RULES", "TYPE_TIERS": "TYPE_TIERS", "SHEET_REPLAY": "SHEET_REPLAY",
              "FORCED_DEL": "FORCED_DEL", "NOJS_SCRIPTING": "NOJS_SCRIPTING", "ZOOM_H1": "ZOOM_H1",
              "HIT_BOXES": "HIT_BOXES", "NAV_CURRENT": "NAV_CURRENT", "EMPTY_RIGHT": "left empty right of its content",
@@ -1403,7 +1363,7 @@ def check_layout(browser, base: str, name: str, width: int, height: int, phone: 
                     failed.append(f"TOC_BESIDE {where}: On this page {got[0]:.0f}px right of the text (cap {TOC_GAP}), "
                                   f"{got[1]:.0f}px empty right of it (cap {BAND_W})")
         if name == "index.html":
-            failed += missing(page, where, "#copy", "#line", "main section h2", ".picked svg.ring", ".picked .meta")
+            failed += missing(page, where, "#get", "main section h2", ".picked svg.ring", ".picked .meta")
             failed += [f"{where}: {line}" for line in page.evaluate(COMPOSITION)]
             ring = page.evaluate(RING)
             if ring is None:
@@ -1443,23 +1403,18 @@ def check_layout(browser, base: str, name: str, width: int, height: int, phone: 
                 failed += [f"TYPE_TIERS {where}: h2 \"{text}\" is {ratio:.2f}x the h1, between "
                            f"{TYPE_TIERS_LOW} and {TYPE_TIERS_HIGH}" for text, ratio in got or []
                            if TYPE_TIERS_LOW < ratio < TYPE_TIERS_HIGH]
-            if mac and not phone and (width, height) in MAC_LINE_AT:
-                got = page.evaluate(LINE_BOXES)
-                if not got or not got[0].startswith("curl ") or got[1] != 1:
-                    failed.append(f"MAC_LINE {where}: Mac install line is "
-                                  f"{got[1] if got else 0} line boxes, not 1 ({got[0] if got else 'no #line'!r})")
             if not phone and (width, height) in FRAMES_AT:
                 frames = page.evaluate(FRAMED)
                 if frames is None:
                     failed.append(f"{where}: FRAMES found 0 framed objects (.window, .proof, .sheet-lg)")
                 else:
                     failed += [f"{where}: FRAMES {line}" for line in frames[:3]]
-            if (width, height) in (FOLD, FOLD_REPORT) and page.evaluate("!!document.getElementById('copy')"):
-                bottom = page.evaluate("document.getElementById('copy').getBoundingClientRect().bottom")
+            if (width, height) in (FOLD, FOLD_REPORT) and page.evaluate("!!document.getElementById('get')"):
+                bottom = page.evaluate("document.getElementById('get').getBoundingClientRect().bottom")
                 if bottom > height and (width, height) == FOLD:
-                    failed.append(f"{where}: Copy button ends at {bottom:.0f}px, below the {height}px screen")
+                    failed.append(f"{where}: Marketplace button ends at {bottom:.0f}px, below the {height}px screen")
                 if (width, height) == FOLD_REPORT:
-                    reports.append(f"report: {where}: Copy button ends at {bottom:.0f}px of {height}px")
+                    reports.append(f"report: {where}: Marketplace button ends at {bottom:.0f}px of {height}px")
             screens = tall / height
             if (width, height) == FOLD and not phone and not mac:
                 reports.append(f"report: {where}: page is {screens:.2f} screens (cap {DESKTOP_CAP})")
@@ -1553,14 +1508,8 @@ def check_motion(browser, base: str, name: str, width: int, height: int, phone: 
         failed += [f"{where}: text not fully shown: {t}" for t in result["bad"][:10]]
         nojs = page.evaluate(NOJS_SCRIPTING)
         failed += [f"NOJS_SCRIPTING {where}: {b} shown, but nothing runs it" for b in nojs["buttons"]]
-        if name == "index.html":
-            line = result["line"]
-            if not line or line[0] != WIN_LINE or not line[1]:
-                failed.append(f"{where}: Windows install line missing or hidden ({line})")
-            if not nojs["answer"]:
-                failed.append(f"NOJS_SCRIPTING {where}: no #mac answer inside a details holding the Mac install line")
-            elif not nojs["link"]:
-                failed.append(f"NOJS_SCRIPTING {where}: no visible link to the Mac answer (#mac)")
+        if name == "index.html" and not result["get"]:
+            failed.append(f"{where}: Marketplace link missing or hidden")
 
     if browser.browser_type.name == "chromium":
         where = label_for(browser, name, width, height, phone, "forced colours")
@@ -1657,15 +1606,13 @@ def check_transition(browser, base: str, inject: str | None = None) -> list[str]
 
 
 def check_print(browser, base: str, inject: str | None = None) -> list[str]:
-    """Home as printed: <= PRINT_CAP pages (Chrome PDF), install line shown."""
+    """Home as printed: <= PRINT_CAP pages (Chrome PDF), the setup command shown."""
     failed = []
     where = "index.html in print"
     with opened(browser, base, "index.html", 1366, 641, False, failed, where, inject) as page:
         page.emulate_media(media="print")
-        line = page.evaluate("(() => { const l = document.getElementById('line');"
-                             " return l && l.checkVisibility() ? l.textContent.trim() : null; })()")
-        if line != WIN_LINE:
-            failed.append(f"{where}: install line not printed ({line!r})")
+        if SETUP_COMMAND not in page.inner_text("main"):
+            failed.append(f"{where}: setup command not printed")
         pdf = page.pdf(format="Letter", print_background=True)
         count = len(re.findall(rb"/Type\s*/Page\b", pdf))
         if not count or count > PRINT_CAP:
@@ -1767,38 +1714,6 @@ def check_schemes(browser, base: str, inject: str | None = None) -> list[str]:
     return failed
 
 
-STATUS_TEXT = "() => [...document.querySelectorAll('[role=status]')].map(e => e.textContent.trim()).join(' | ')"
-
-
-def check_status(browser, base: str, inject: str | None = None) -> list[str]:
-    """Copy + OS switch results reach screen readers (B5): one role=status, written on click only."""
-    failed = []
-    where = "index.html at 1366x641"
-    with opened(browser, base, "index.html", 1366, 641, False, failed, where, inject,
-                permissions=["clipboard-read", "clipboard-write"]) as page:
-        gone = missing(page, where, "[role=status]", "#copy", "#copy-label", "#switch-os")
-        if gone:
-            return failed + [f"STATUS {line}" for line in gone]
-        if (got := page.evaluate(STATUS_TEXT)):
-            failed.append(f"STATUS {where}: status says {got!r} at load (announced before any click)")
-        page.click("#copy")
-        page.wait_for_timeout(300)
-        visible = page.inner_text("#copy-label").strip()
-        name = re.match(r'- button "([^"]*)"', page.locator("#copy").aria_snapshot())
-        if not name or visible.lower() not in name[1].lower():
-            failed.append(f"STATUS {where}: Copy's accessible name {name[1] if name else None!r} lacks its "
-                          f"visible label {visible!r}")
-        if (got := page.evaluate(STATUS_TEXT)) != "Copied to the clipboard":
-            failed.append(f"STATUS {where}: after Copy the status says {got!r}, not 'Copied to the clipboard'")
-        for _ in range(2):
-            page.click("#switch-os")
-            page.wait_for_timeout(100)
-            shown = "Mac" if page.evaluate("document.documentElement.classList.contains('is-mac')") else "Windows"
-            if (got := page.evaluate(STATUS_TEXT)) != f"Showing {shown} steps":
-                failed.append(f"STATUS {where}: after the OS switch ({shown} shown) the status says {got!r}")
-    return failed
-
-
 def check_hover(browser, base: str, inject: str | None = None, names: list[str] | None = None) -> list[str]:
     """HOVER (A5): the mouse on each visible link, button + summary changes how it looks, in ink only."""
     failed = []
@@ -1839,7 +1754,7 @@ def run_chrome(base: str) -> tuple[list[str], list[str]]:
         sizes = [(s, True) for s in PHONES] + [(s, False) for s in DESKTOPS]
         if name == "index.html":
             sizes += [(FOLD_REPORT, False)] + [(s, False) for s in PHONES]
-        # jurors browse on Macs: a page that reacts to one (html.is-mac: home's Mac install line) gets
+        # jurors browse on Macs: a page that reacts to one (html.is-mac: home's window dots) gets
         # every desktop size again with a Mac browser name; the others render the same either way
         mac = [(s, False, MAC_UA) for s in DESKTOPS] if "is-mac" in (DOCS / name).read_text() else []
         sizes = [(s, phone, None) for s, phone in sizes] + mac
@@ -1848,7 +1763,7 @@ def run_chrome(base: str) -> tuple[list[str], list[str]]:
         for (w, h), phone in MOTION_SIZES:
             tasks.append((5.6, lambda b, n=name, w=w, h=h, ph=phone: (check_motion(b, base, n, w, h, ph), [])))
     for cost, check in ((43, check_toc), (31, check_sticky), (12, check_hover), (9, check_touch), (9, check_apca),
-                        (2, check_schemes), (1, check_status), (1, check_print)):
+                        (2, check_schemes), (1, check_print)):
         tasks.append((cost, lambda b, c=check: (c(b, base), [])))
     tasks.append((3, lambda b: check_zoom(b, base)))
     failed, reports = [], []
@@ -1877,7 +1792,7 @@ def run_engines(base: str) -> list[str]:
             for name in pages():
                 for (w, h), phone in MOTION_SIZES:
                     f, _ = check_layout(browser, base, name, w, h, phone)
-                    failed += [line for line in f if "header" not in line and "Copy button" not in line
+                    failed += [line for line in f if "header" not in line and "Marketplace button" not in line
                                and not line.startswith(REPORT_ONLY)]
                     failed += check_motion(browser, base, name, w, h, phone, full=False)
             failed += check_toc(browser, base)
@@ -1902,8 +1817,6 @@ def run_self_test(base: str) -> list[str]:
             return check_opening(browser, base, inject)[0]
         if kind == "transition":
             return check_transition(browser, base, inject)
-        if kind == "status":
-            return check_status(browser, base, inject)
         if kind == "schemes":
             return check_schemes(browser, base, inject)
         if kind == "touch":
@@ -1964,7 +1877,7 @@ ANDROID_UA = ("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36")
 NOGPU = ["--disable-gpu", "--disable-software-rasterizer"]
 # size, device pixel ratio, phone, CPU slowdown, Chrome switches, network (RTT ms, bits/s), UA;
-# clicks = Event Timing + Copy -> "Copied"; trace = raster trace over the scroll
+# clicks = Event Timing; trace = raster trace over the scroll
 PERF_PROFILES = {
     "phone": dict(size=(412, 915), dpr=2.625, phone=True, cpu=4, args=["--num-raster-threads=1"],
                   net=(150, 1.6e6), ua=ANDROID_UA),
@@ -2011,16 +1924,6 @@ IDLE = """() => new Promise(done => { const f = []; let last;
 FRAMES = """() => { __p.frames = []; let last = performance.now();
   const t = n => { __p.frames.push(n - last); last = n; requestAnimationFrame(t); };
   requestAnimationFrame(t); return last; }"""
-
-# arms one Copy click: resolves to ms from the click to the first frame painted after "Copied"
-COPIED = """() => { const b = document.getElementById("copy"), l = document.getElementById("copy-label");
-  l.textContent = "Copy";
-  window.__copied = new Promise(done => { let t0 = null;
-    b.addEventListener("click", e => { t0 = e.timeStamp; }, {once: true, capture: true});
-    const mo = new MutationObserver(() => { if (l.textContent !== "Copied") return; mo.disconnect();
-      requestAnimationFrame(() => setTimeout(() => done(performance.now() - t0))); });
-    mo.observe(l, {childList: true, characterData: true, subtree: true});
-    setTimeout(() => done(null), 3000); }); }"""
 
 # self-test faults for --perf: (what, html injected before </body>)
 PERF_FAULTS = [
@@ -2131,15 +2034,6 @@ def perf_run(browser, url: str, prof: dict, inject: str | None = None) -> dict |
                 page.wait_for_timeout(600)
                 return page.evaluate("t => Math.max(0, ...__p.events.filter(e => e[0] >= t).map(e => e[1]))", t)
 
-            result["click Copy"] = click("#copy")
-            copied = []
-            for _ in range(5):
-                page.evaluate(COPIED)
-                page.click("#copy")
-                copied.append(page.evaluate("window.__copied"))
-                page.wait_for_timeout(300)
-            result["copied"] = None if None in copied else median(copied)
-            result["click OS switch"] = click("#switch-os")
             result["click summary"] = click("summary")
         result["errors"] = errors
         return result
@@ -2201,11 +2095,9 @@ def perf_gates(name: str, prof: dict, new: dict | None, base: dict | None) -> li
     if prof.get("trace") and new["over33"] > 5:
         failed.append(f"{where}: {new['over33']:.1f}% of frames over 33.4 ms while scrolling (cap 5%)")
     if prof.get("clicks"):
-        for k in ("click Copy", "click OS switch", "click summary"):
+        for k in ("click summary",):
             if new[k] > 100:
                 failed.append(f"{where}: {k} -> next paint {new[k]:.0f} ms (cap 100)")
-        if new["copied"] is None or new["copied"] > 150:
-            failed.append(f"{where}: Copy click -> \"Copied\" shown {new['copied']} ms (cap 150)")
     return failed
 
 
@@ -2219,11 +2111,9 @@ def perf_report(name: str, result: dict) -> list[str]:
         if "raster_ms" in r:
             parts += [f">33.4ms {r['over33']:.1f}%", f"raster {r['raster_ms']:.0f}", f"paint {r['paint_ms']:.0f}",
                       f"dropped {r['dropped']:.0f}", f"checker {r['checker']:.0f}"]
-        if "copied" in r:
+        if "click summary" in r:
             ms = lambda v: "<16" if v < 16 else f"{v:.0f}"  # Event Timing reports from 16 ms
-            parts += [f"click->paint Copy {ms(r['click Copy'])}", f"OS switch {ms(r['click OS switch'])}",
-                      f"summary {ms(r['click summary'])}",
-                      f"Copied shown {'never' if r['copied'] is None else round(r['copied'])}"]
+            parts += [f"click->paint summary {ms(r['click summary'])}"]
         return ", ".join(parts) + f" ms (median of {r['runs']})"
     return [f"report: perf {name} {site}: {fmt(result.get(site))}" for site in ("new", "baseline") if site in result]
 
