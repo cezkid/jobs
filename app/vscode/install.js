@@ -41,6 +41,9 @@ const REPLACED_PREFIX = "replaced-";
 const PROGRAM_LIST = "program-files.json";
 const LOCK_TRIES = 3;
 const PID_NAME = /^\d+$/;
+const PATH_SEPARATOR = /[\\/]/;
+// a root or a drive, by Windows rules
+const PATH_ANCHOR = /^([\\/]|.:)/;
 // the user's own copies of these survive a replaced entry, as app/update.py KEEP does
 const KEEP_FILES = [path.join(".claude", "settings.local.json"), path.join(".vscode", "settings.json")];
 const DEFAULT_FOLDER_NAME = "jobs";
@@ -361,6 +364,7 @@ function layProgram(ctx) {
     const staging = path.join(dir, STAGING_FOLDER);
     const lock = path.join(dir, STAGING_LOCK);
     const isHere = () => fs.existsSync(path.join(dir, PROGRAM_ENTRY));
+    removeDeadAsides(fs, lock);
     if (!isHere()) {
       takeLock(fs, lock);
       try {
@@ -388,7 +392,17 @@ function clearStopped(ctx, staging, lock) {
   const left = readStagingMark(fs, staging);
   if (left && fs.existsSync(left)) ctx.replaced = left;
   tryRemove(fs, staging);
-  tryRemove(fs, lock);
+  // a live owner is in its last steps: its lock stays, and this run needs none
+  try { clearDeadLock(fs, lock); } catch (ignored) {}
+}
+
+// a stop before the rename leaves a lock folder aside, with the pid of its maker in its name
+function removeDeadAsides(fs, lock) {
+  const prefix = `${path.basename(lock)}-`;
+  for (const name of fs.readdirSync(path.dirname(lock)).filter((name) => name.startsWith(prefix))) {
+    const pid = name.slice(prefix.length);
+    if (PID_NAME.test(pid) && !isAlive(Number(pid))) tryRemove(fs, path.join(path.dirname(lock), name));
+  }
 }
 
 // one window at a time places the program: the lock folder holds a file named by the pid of its owner.
@@ -483,6 +497,24 @@ function keptCopies(fs, replaced, entry) {
   return { copies, next };
 }
 
+function partsOf(name) {
+  return name.split(PATH_SEPARATOR).filter((part) => part && part !== ".");
+}
+
+// the rule of app/update.py stays_inside: a relative path with no `..`, root or drive
+function staysInside(name) {
+  const parts = partsOf(name);
+  return parts.length > 0 && !PATH_ANCHOR.test(name) && !parts.includes("..");
+}
+
+// the program files of a build. A list with a path out of the program folder is a broken copy
+function programFiles(fs, programDir) {
+  const list = JSON.parse(fs.readFileSync(path.join(path.dirname(programDir), PROGRAM_LIST), "utf8"));
+  if (!list.every(staysInside)) throw new Error("the program list leaves its folder");
+  const isPrivate = (file) => PRIVATE.some((name) => name.toLowerCase() === partsOf(file)[0].toLowerCase());
+  return list.filter((file) => !isPrivate(file));
+}
+
 // a stopped run leaves a marked staging folder: the next run places what it still holds.
 // ctx.replaced is the folder of the user's files, set also when the placement fails
 function placeProgram(ctx, staging) {
@@ -490,8 +522,7 @@ function placeProgram(ctx, staging) {
   let replaced = readStagingMark(fs, staging);
   if (!replaced) {
     fs.rmSync(staging, { recursive: true, force: true });
-    const list = JSON.parse(fs.readFileSync(path.join(path.dirname(programDir), PROGRAM_LIST), "utf8"));
-    for (const file of list.filter((file) => !PRIVATE.includes(file.split("/")[0]))) {
+    for (const file of programFiles(fs, programDir)) {
       fs.cpSync(path.join(programDir, file), path.join(staging, file), { recursive: true });
     }
     replaced = path.join(dir, ".data", `${REPLACED_PREFIX}${new Date().toISOString().replace(/[-:.]/g, "")}`);

@@ -148,9 +148,10 @@ def window_extension(env: Env) -> Result:
     if env.retired_add_on_listed():
         # both ids in one list: the new add-on stands down, and window_behind stays true at every restart
         return Result(name, False, "VS Code still holds the older Job Finder add-on beside the new one, so the new one stays off.",
-                      "Tell the user to close the Job Finder window. Run `uv run app/jobs.py remove-extension`; if it says it is "
-                      "not sure, they remove both CEZ Job Finder add-ons in VS Code's Extensions list. Then they open "
-                      "CEZ Job Finder from the Desktop icon: that start adds the new add-on again.")
+                      "Tell the user to close the Job Finder window, then open CEZ Job Finder from the Desktop icon: that start "
+                      "takes the older add-on out. Still here after that: run `uv run app/jobs.py remove-extension`; if it says "
+                      "it is not sure, they remove both CEZ Job Finder add-ons in VS Code's Extensions list. Then the Desktop "
+                      "icon again: that start adds the new add-on.")
     if env.window_behind():
         return Result(name, False, "The open window still runs the version from before the update.",
                       "Tell the user to close the Job Finder window and open it again from the Desktop icon.")

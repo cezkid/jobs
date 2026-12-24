@@ -162,6 +162,10 @@ def site():
     server.server_close()
 
 
+# waits that a page served from this computer needs
+LOCAL_PAGE_CLICK_MS, LOCAL_PAGE_SHOWN_MS = 300, 500
+
+
 def asked(id, title, kind, answer, key=None, options=(), native=None):
     return questions.question(id, title, kind, True, options, key, native) | {"answer": answer}
 
@@ -492,9 +496,9 @@ def test_in_window_fills_workable_as_playwright_does(tab, site, playwright_chrom
     # same page after, every answer read back, a second fill changes nothing
     monkeypatch.setattr(form, "SETTLE_MS", 300)
     monkeypatch.setattr(workable, "ERROR_WAIT_MS", 500)
-    monkeypatch.setattr(workable, "OPEN_CLICK_MS", 300)  # the covered first click times out on this page by design
-    monkeypatch.setattr(workable, "OPEN_SHOWN_MS", 500)
-    monkeypatch.setattr(workable, "PICK_CLICK_MS", 300)
+    monkeypatch.setattr(workable, "OPEN_CLICK_MS", LOCAL_PAGE_CLICK_MS)  # the covered first click times out on this page by design
+    monkeypatch.setattr(workable, "OPEN_SHOWN_MS", LOCAL_PAGE_SHOWN_MS)
+    monkeypatch.setattr(workable, "PICK_CLICK_MS", LOCAL_PAGE_CLICK_MS)
     resume = tmp_path / "Ada_Lovelace_Resume.pdf"
     resume.write_bytes(b"%PDF-1.4\n%%EOF\n")
     answered = [q for q in WORKABLE_ANSWERS if q["answer"] != ""]

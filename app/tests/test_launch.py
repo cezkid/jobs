@@ -2097,6 +2097,8 @@ def test_retired_add_on_gets_one_removal_try_for_each_start(tmp_path, monkeypatc
     # update, then launch, call this in one start: a call that hangs costs its time limit one time only
     current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
     calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
+    limits, run = [], launch.subprocess.run
+    monkeypatch.setattr(launch.subprocess, "run", lambda command, **kw: limits.append(kw["timeout"]) or run(command, **kw))
     launch.ensure_extensions(None)
     launch.ensure_extensions(None)
     assert len(calls) == 1
@@ -2109,6 +2111,23 @@ def test_retired_add_on_gets_one_removal_try_for_each_start(tmp_path, monkeypatc
                                                     encoding="utf-8")
     launch.ensure_extensions(None)
     assert len(calls) == 2 and not (cfg.DATA / launch.RETIRED_REMOVAL_TRIED).exists()
+    assert limits == [launch.RETIRED_REMOVAL_TIMEOUT, launch.RETIRED_REMOVAL_TIMEOUT] != [launch.UNINSTALL_TIMEOUT] * 2
+
+
+def test_a_try_record_that_cannot_be_deleted_does_not_stop_the_start(tmp_path, monkeypatch):
+    retired_setup(tmp_path, monkeypatch, own=[vscode_ext.extension_id()], default=[])
+    (cfg.DATA / launch.RETIRED_REMOVAL_TRIED).mkdir(parents=True)  # unlink of a folder raises on every system
+    assert launch.ensure_extensions(None) is True
+
+
+def test_a_list_entry_with_an_absolute_path_names_its_folder(tmp_path):
+    # older lists carry no relativeLocation; the path is a file URI path, "/" before a Windows drive letter
+    folder = tmp_path / "ext" / "some.extension-1.0.0"
+    as_uri_path = folder.as_posix() if folder.as_posix().startswith("/") else "/" + folder.as_posix()
+    listing_file = tmp_path / "ext" / "extensions.json"
+    listing_file.parent.mkdir(parents=True)
+    listing_file.write_text(json.dumps([{"identifier": {"id": "some.extension"}, "location": {"path": as_uri_path}}]), encoding="utf-8")
+    assert launch.installed(tmp_path / "ext", listing_file) == {"some.extension": folder}
 
 
 @pytest.mark.parametrize("folder", ["missing", "unreadable"])
@@ -2126,17 +2145,38 @@ def test_retired_add_on_stays_beside_a_current_one_that_cannot_start(tmp_path, m
     assert calls == [] and launch.retired_extension_holders() == []
 
 
-def test_retired_add_on_stays_while_vs_code_runs(tmp_path, monkeypatch):
+def vs_code_runs(paths):
+    lock = paths.data / "code.lock"
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    return lock
+
+
+def test_retired_add_on_stays_while_the_job_finder_window_is_open(tmp_path, monkeypatch):
     # the uninstall call restarts the extension host of an open window (app-window.md #aa)
     current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
     calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
-    lock = launch.vscode_paths().data / "code.lock"
-    lock.write_text(str(os.getpid()), encoding="utf-8")
+    vs_code_runs(launch.vscode_paths())
+    cfg.DATA.mkdir(parents=True, exist_ok=True)
+    running = cfg.DATA / launch.RUNNING_RECORD
+    running.write_text(json.dumps({"version": "0.50.0", "pid": os.getpid()}), encoding="utf-8")
+    launch.ensure_extensions(None)
+    assert calls == []
+    # the window closed, VS Code runs on (a Mac, or another VS Code window): the open window used no try
+    running.unlink()
+    launch.ensure_extensions(None)
+    assert [c[-4:] for c in calls] == [["--profile", cfg.NAME, "--uninstall-extension", retired]]
+
+
+def test_retired_add_on_stays_in_another_list_while_vs_code_runs(tmp_path, monkeypatch):
+    # a window may be open on the default list, and nothing here can tell
+    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
+    calls = retired_setup(tmp_path, monkeypatch, own=[], default=[retired, current])
+    lock = vs_code_runs(launch.vscode_paths())
     launch.ensure_extensions(None)
     assert calls == []
     lock.unlink()
-    launch.ensure_extensions(None)  # the open window did not use up this start's try
-    assert len(calls) == 1
+    launch.ensure_extensions(None)
+    assert len(calls) == 1 and "--profile" not in calls[0]
 
 
 def test_uninstall_window_extension_takes_out_the_retired_id_too(tmp_path, monkeypatch):

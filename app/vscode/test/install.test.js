@@ -762,6 +762,69 @@ test("program: only the files that the build lists are copied, and a build with 
   assert.ok(!fs.existsSync(path.join(bare.dir, "app")));
 });
 
+test("program: a lock folder left aside by a dead process goes, one of a live process stays", () => {
+  const s = scratch();
+  assert.equal(stopChild(s), STOPPED_EXIT);
+  const data = path.join(s.dir, ".data");
+  const aside = () => fs.readdirSync(data).filter((name) => name.startsWith("program-new.lock-")).sort();
+  assert.equal(aside().length, 1);
+  const others = [`program-new.lock-${process.ppid}`, "program-new.lock-note"].sort();
+  for (const name of others) fs.mkdirSync(path.join(data, name));
+  assert.equal(lay(s).line, install.SAY.programCopied);
+  assert.deepStrictEqual(aside(), others);
+  fs.mkdirSync(path.join(data, `program-new.lock-${DEAD_PID}`));
+  assert.equal(lay(s).line, install.SAY.programKept);
+  assert.deepStrictEqual(aside(), others);
+});
+
+test("program: a program that is here leaves the lock of a live process, and removes a dead one", () => {
+  const s = scratch();
+  lay(s);
+  holdLock(s, String(process.ppid));
+  assert.equal(lay(s).line, install.SAY.programKept);
+  assert.deepStrictEqual(fs.readdirSync(lockOf(s)), [String(process.ppid)]);
+  fs.rmSync(lockOf(s), { recursive: true });
+  holdLock(s, DEAD_PID);
+  assert.equal(lay(s).line, install.SAY.programKept);
+  assert.ok(!fs.existsSync(lockOf(s)));
+});
+
+function layWithList(s, extra) {
+  const { o } = opts(s);
+  const list = path.join(s.root, "program-files.json");
+  fs.writeFileSync(list, JSON.stringify([...JSON.parse(fs.readFileSync(list, "utf8")), ...extra]));
+  // a source that is not there is passed over, so only the check of the list can stop the copy
+  const lenient = { ...fs, cpSync: (from, to, options) => { if (fs.existsSync(from)) fs.cpSync(from, to, options); } };
+  return install.layProgram({ ...o, fs: lenient, dir: s.dir, ai: "claude" });
+}
+
+for (const bad of ["../outside.txt", "app\\..\\..\\outside.txt", "/outside.txt", "\\outside.txt", "C:/outside.txt", "C:outside.txt", "", ".", 5]) {
+  test(`program: a list with the path ${JSON.stringify(bad)} is a broken copy`, () => {
+    const s = scratch();
+    fs.writeFileSync(path.join(s.root, "outside.txt"), "outside");
+    assert.throws(() => layWithList(s, [bad]), { message: install.FAIL.program });
+    assert.ok(!fs.existsSync(path.join(s.dir, "app")));
+    assert.ok(!fs.existsSync(path.join(s.dir, ".data", "outside.txt")));
+  });
+}
+
+for (const name of ["my resume/x.txt", "MY RESUME\\x.txt", "./my resume/x.txt"]) {
+  test(`program: ${JSON.stringify(name)} in the list is a private file, in any letter case`, () => {
+    const s = scratch();
+    fs.mkdirSync(path.join(s.programDir, "my resume"));
+    fs.writeFileSync(path.join(s.programDir, "my resume", "x.txt"), "from the program");
+    fs.mkdirSync(path.join(s.dir, "My Resume"), { recursive: true });
+    fs.writeFileSync(path.join(s.dir, "My Resume", "cv.pdf"), "resume");
+    const { o } = opts(s);
+    const list = path.join(s.root, "program-files.json");
+    const listed = JSON.parse(fs.readFileSync(list, "utf8")).filter((file) => !file.startsWith("my resume"));
+    fs.writeFileSync(list, JSON.stringify([...listed, name]));
+    assert.equal(install.layProgram({ ...o, dir: s.dir, ai: "claude" }), install.SAY.programCopied);
+    assert.deepStrictEqual(fs.readdirSync(path.join(s.dir, "My Resume")), ["cv.pdf"]);
+    assert.deepStrictEqual(keptFolders(s), []);
+  });
+}
+
 test("program: a dead link with the name of a program entry moves to the kept folder", (t) => {
   const s = scratch();
   fs.mkdirSync(s.dir, { recursive: true });
