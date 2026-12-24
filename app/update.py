@@ -44,6 +44,7 @@ def digest(path: Path) -> str:
 
 
 PROGRAM_LIST = Path(vscode_ext.LIST_FILE).name
+PROGRAM_DIGEST = Path(vscode_ext.DIGEST_FILE).name
 
 
 def has_list(program: Path) -> bool:
@@ -51,7 +52,7 @@ def has_list(program: Path) -> bool:
 
 
 class Broken(Exception):
-    """The extension's copy of the program can't be swapped in: its file list or a listed file."""
+    """The extension's copy of the program can't be swapped in: its file list, digest or a listed file."""
 
 
 def stays_inside(name: object) -> bool:
@@ -66,7 +67,7 @@ def listed(program: Path) -> list[str]:
     """The paths the build put in `program`, private ones left out; a stray file beside them is no program file."""
     try:
         names = json.loads((program.parent / PROGRAM_LIST).read_text(encoding="utf-8"))
-    except ValueError as damaged:
+    except (OSError, ValueError) as damaged:
         raise Broken from damaged
     if not (isinstance(names, list) and all(map(stays_inside, names))):
         raise Broken
@@ -78,11 +79,35 @@ def listed(program: Path) -> list[str]:
 
 
 def shipped(program: Path) -> dict[str, str]:
-    """Hash of every file the swap puts in place, by its path in root. Broken when a listed file is gone."""
+    """Hash of every file the swap puts in place, by its path in root.
+    Broken when a listed file is gone or the files do not give the digest the build wrote."""
     files = sorted(listed(program))
     if not all((program / rel).is_file() for rel in files):
         raise Broken
-    return {rel: digest(program / rel) for rel in files}
+    hashes = {rel: digest(program / rel) for rel in files}
+    try:
+        built = json.loads((program.parent / PROGRAM_DIGEST).read_text(encoding="utf-8"))["digest"]
+    except (OSError, ValueError, KeyError, TypeError) as damaged:
+        raise Broken from damaged
+    if built != vscode_ext.program_digest(hashes):
+        raise Broken
+    return hashes
+
+
+def copy_is_unusable(root: Path) -> bool:
+    """True when the installed extension's copy of the program can't be swapped in. It only reads."""
+    if (root / ".git").exists():
+        return False
+    folder = launch.installed().get(vscode_ext.extension_id().lower())
+    if folder is None or not (folder / "program").is_dir():
+        return False
+    if not has_list(folder / "program"):
+        return False  # an older build carries no list: that copy is old, not damaged
+    try:
+        shipped(folder / "program")
+    except Broken:
+        return True
+    return False
 
 
 def local_edits(root: Path, new: dict[str, str]) -> list[str]:

@@ -11,13 +11,16 @@ import contextlib
 import os
 import sys
 import time
+import uuid
 from pathlib import Path
 
 POLL_S = 0.2
 NO_LOCK = ("The disk of {folder} does not let one program hold a file while it writes ({reason}). "
            "Move the folder to this computer's own disk, then try again.")
-NO_OPEN = ("Job Finder cannot make its lock file in {folder} ({reason}). "
+NO_OPEN = ("Job Finder cannot write in {folder} ({reason}). "
            "Check that your account may write there and that the disk has free space, then try again.")
+FOLDER_IN_THE_WAY = ("{folder} has a folder named {name} where Job Finder keeps a file of that name. "
+                     "Move that folder out, then try again.")
 
 
 class Busy(SystemExit):
@@ -43,7 +46,24 @@ def _reason(refused: OSError) -> str:
 
 
 def _no_open(path: Path, refused: OSError) -> SystemExit:
+    if path.is_dir():
+        return SystemExit(FOLDER_IN_THE_WAY.format(folder=path.parent, name=path.name))
     return SystemExit(NO_OPEN.format(folder=path.parent, reason=_reason(refused)))
+
+
+def _takes_a_new_file(folder: Path) -> bool:
+    """False when the folder refuses a write. Each try makes a file under a new name."""
+    probe = folder / f".{uuid.uuid4().hex}.try"
+    try:
+        # O_TEMPORARY: Windows deletes the file at the close, also when the run is killed
+        os.close(os.open(probe, os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, "O_TEMPORARY", 0)))
+    except PermissionError:
+        return False
+    except OSError:
+        return True
+    with contextlib.suppress(OSError):
+        probe.unlink()
+    return True
 
 
 def _acquire(path: Path) -> int | None:
@@ -52,8 +72,9 @@ def _acquire(path: Path) -> int | None:
     try:
         fd = os.open(path, os.O_CREAT | os.O_RDWR)
     except PermissionError as refused:
-        if sys.platform == "win32" and not path.is_dir():
-            return None  # Windows: the last holder is deleting it
+        # Windows gives this one error for a file its last holder deletes and for a folder that refuses the write
+        if sys.platform == "win32" and not path.is_dir() and _takes_a_new_file(path.parent):
+            return None
         raise _no_open(path, refused) from None
     except OSError as refused:
         raise _no_open(path, refused) from None

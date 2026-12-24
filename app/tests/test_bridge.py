@@ -167,6 +167,8 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
     lay_out(new_folder / "program", new_files)
     write(new_folder / "package.json", json.dumps({"version": version}))
     write(new_folder / update.PROGRAM_LIST, json.dumps(sorted(new_files)))
+    built = vscode_ext.program_digest({rel: update.digest(new_folder / "program" / rel) for rel in new_files})
+    write(new_folder / update.PROGRAM_DIGEST, json.dumps({"digest": built}))
     log = tmp_path / "code-calls.jsonl"
     env = child_env(root, scratch, install_fake_code(tmp_path / "bin"), log, listing_entry(new_folder, version))
     run_jobs(root, env, "window-update")

@@ -68,6 +68,8 @@ const FAIL = {
   notFolder: (dir) => `${dir} is a file, not a folder. Move it, then try again.`,
   folderBusy: (dir) => `The folder ${dir} already has other files in it. Move them or pick an empty folder, then try again.`,
   folderCharacter: (dir, character) => `The folder ${dir} has ${character} in its path, and CEZ Job Finder cannot use it. Pick a folder without it, then try again.`,
+  deadLink: (dir) => `${dir} is a link to something that is gone. Remove the link, then try again.`,
+  otherDisk: (data) => `${data} is a link to a different disk, and CEZ Job Finder cannot use it. Remove the link, then try again.`,
   folderWrite: (dir) => `Could not make the folder ${dir}. Check that you can write there, then try again.`,
   uvDownload: "Could not download uv. Check your internet, then try again.",
   uvChecked: "The uv download did not match its check code, so it was not used. Try again later.",
@@ -167,7 +169,13 @@ function checkFolder(fs, dir) {
   if (!fs.statSync(dir).isDirectory()) throw new SetupError(FAIL.notFolder(dir));
   if (isJobFinderFolder(fs, dir)) {
     const data = path.join(dir, ".data");
-    if (existsOrLink(fs, data) && !fs.statSync(data, { throwIfNoEntry: false })?.isDirectory()) throw new SetupError(FAIL.notFolder(data));
+    if (existsOrLink(fs, data)) {
+      const target = fs.statSync(data, { throwIfNoEntry: false });
+      if (!target) throw new SetupError(FAIL.deadLink(data));
+      if (!target.isDirectory()) throw new SetupError(FAIL.notFolder(data));
+      // a rename cannot go from one disk to another. A plain folder is never refused for its dev
+      if (fs.lstatSync(data).isSymbolicLink() && target.dev !== fs.statSync(dir).dev) throw new SetupError(FAIL.otherDisk(data));
+    }
     return { fresh: false };
   }
   if (fs.readdirSync(dir).some((name) => !OS_LITTER.includes(name))) throw new SetupError(FAIL.folderBusy(dir));
@@ -389,7 +397,9 @@ function layProgram(ctx) {
 // the program is on the computer: what a stopped run left goes, and its kept folder is named
 function clearStopped(ctx, staging, lock) {
   const { fs } = ctx;
-  const left = readStagingMark(fs, staging);
+  let left = readStagingMark(fs, staging);
+  // a stop in the removal of the staging folder can take the mark first
+  if (!left && fs.existsSync(staging)) left = newestKeptFolder(fs, path.dirname(staging), staging);
   if (left && fs.existsSync(left)) ctx.replaced = left;
   tryRemove(fs, staging);
   // a live owner is in its last steps: its lock stays, and this run needs none
@@ -433,6 +443,10 @@ function clearDeadLock(fs, lock) {
   try {
     names = fs.readdirSync(lock);
   } catch (e) {
+    // no rename replaces a file on Linux or a Mac; unlink never removes a lock folder
+    if (e.code === "ENOTDIR") {
+      try { fs.unlinkSync(lock); } catch (ignored) {}
+    }
     return;
   }
   const owner = names.find((name) => PID_NAME.test(name));
@@ -446,7 +460,8 @@ function holdsLock(fs, lock, owner) {
   const pid = Number(owner);
   if (pid === process.pid || !isAlive(pid)) return false;
   try {
-    return Date.now() - fs.statSync(path.join(lock, owner)).mtimeMs < STEP_TIMEOUT_MS;
+    // a small step back of the clock keeps the lock, a time far in the future does not
+    return Math.abs(Date.now() - fs.statSync(path.join(lock, owner)).mtimeMs) < STEP_TIMEOUT_MS;
   } catch (e) {
     return false;
   }
@@ -486,6 +501,17 @@ function readStagingMark(fs, staging) {
   }
 }
 
+// a run makes its kept folder after its staging folder. The names sort by time
+function newestKeptFolder(fs, data, staging) {
+  const since = fs.statSync(staging).birthtimeMs;
+  const madeSince = (name) => {
+    const stats = fs.statSync(path.join(data, name), { throwIfNoEntry: false });
+    return !!stats && stats.isDirectory() && stats.birthtimeMs >= since;
+  };
+  const newest = fs.readdirSync(data).filter((name) => name.startsWith(REPLACED_PREFIX)).sort().reverse().find(madeSince);
+  return newest ? path.join(data, newest) : null;
+}
+
 // the kept copies of one entry, oldest first (<entry>, <entry>.2 ...), and the next free path
 function keptCopies(fs, replaced, entry) {
   const copies = [];
@@ -515,12 +541,27 @@ function programFiles(fs, programDir) {
   return list.filter((file) => !isPrivate(file));
 }
 
+// a staged copy can be damaged or from an older build, so it is made again.
+// An entry that is in the folder and not in staging is placed: it stays
+function restage(fs, dir, programDir, staging) {
+  const files = programFiles(fs, programDir);
+  const staged = fs.readdirSync(staging).filter((entry) => !entry.startsWith(STAGING_MARK));
+  for (const entry of staged) fs.rmSync(path.join(staging, entry), { recursive: true, force: true });
+  for (const file of files) {
+    const top = partsOf(file)[0];
+    if (staged.includes(top) || !existsOrLink(fs, path.join(dir, top))) {
+      fs.cpSync(path.join(programDir, file), path.join(staging, file), { recursive: true });
+    }
+  }
+}
+
 // a stopped run leaves a marked staging folder: the next run places what it still holds.
 // ctx.replaced is the folder of the user's files, set also when the placement fails
 function placeProgram(ctx, staging) {
   const { fs, dir, programDir } = ctx;
   let replaced = readStagingMark(fs, staging);
-  if (!replaced) {
+  if (replaced) restage(fs, dir, programDir, staging);
+  else {
     fs.rmSync(staging, { recursive: true, force: true });
     for (const file of programFiles(fs, programDir)) {
       fs.cpSync(path.join(programDir, file), path.join(staging, file), { recursive: true });

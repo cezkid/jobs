@@ -12,7 +12,7 @@ const manifest = require("../package.json");
 const HELD_AFTER_MS = 2000;
 const quiet = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : quiet()), apply: () => quiet() });
 const withFallback = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : quiet()) });
-const seen = { commands: {}, contexts: [], messages: [] };
+const seen = { commands: {}, contexts: [], messages: [], errors: [] };
 let world = {};
 const fake = withFallback({
   extensions: withFallback({ getExtension: (id) => (world.retiredListed && id === start.RETIRED_EXTENSION_ID ? { id } : undefined) }),
@@ -23,6 +23,7 @@ const fake = withFallback({
   }),
   window: withFallback({
     showInformationMessage: (text, ...rest) => { seen.messages.push([text, ...rest]); return world.answer(text); },
+    showErrorMessage: (text, ...rest) => { seen.errors.push([text, ...rest]); return Promise.resolve(); },
     showQuickPick: () => Promise.resolve(world.pick),
     withProgress: (options, run) => run({ report() {} }),
   }),
@@ -33,7 +34,7 @@ const extension = require("../extension");
 
 function activate(t, state) {
   world = state;
-  Object.assign(seen, { commands: {}, contexts: [], messages: [] });
+  Object.assign(seen, { commands: {}, contexts: [], messages: [], errors: [] });
   t.mock.method(start, "showSetupNotice", () => false);
   extension.activate({ subscriptions: [], extensionUri: { fsPath: "." }, globalState: { get: () => undefined, update: () => Promise.resolve() } });
 }
@@ -48,20 +49,31 @@ test("the palette shows the setup entry only where its command is registered", (
   assert.ok(seen.contexts.some(([key, value]) => key === entry.when && value === true), JSON.stringify(seen.contexts));
 });
 
-test("setup says where it kept the user's files and does not hold the sign-in line for it", async (t) => {
-  const kept = install.SAY.filesKept("the kept folder");
+function setUpGives(t, result) {
   t.mock.method(start, "setupAction", () => "setup");
   t.mock.method(install, "jobsFolder", () => path.join(os.tmpdir(), "no-job-finder-folder-here"));
   t.mock.method(install, "folderCharacterLine", () => null);
   t.mock.method(install, "isJobFinderFolder", () => false);
   t.mock.method(install, "codeBinDir", () => null);
-  t.mock.method(install, "setUp", async () => ({ ok: true, replaced: "the kept folder" }));
-  // the kept-files message is never answered: a person reads it later, or never
-  activate(t, { retiredListed: false, pick: { ai: "claude" }, answer: (text) => (text === kept ? new Promise(() => {}) : Promise.resolve()) });
+  t.mock.method(install, "setUp", async () => result);
+}
+
+test("setup says in one message where it kept the user's files and how to sign in, and does not wait for it", async (t) => {
+  const kept = install.SAY.filesKept("the kept folder");
+  setUpGives(t, { ok: true, replaced: "the kept folder" });
+  // the message is never answered: a person reads it later, or never
+  activate(t, { retiredListed: false, pick: { ai: "claude" }, answer: (text) => (text.startsWith(kept) ? new Promise(() => {}) : Promise.resolve()) });
   let limit;
   const held = new Promise((resolve) => { limit = setTimeout(resolve, HELD_AFTER_MS, "held"); });
   const outcome = await Promise.race([seen.commands[start.SETUP_COMMAND](), held]);
   clearTimeout(limit);
-  assert.notStrictEqual(outcome, "held", "the setup command waits for an answer to the kept-files message");
-  assert.deepStrictEqual(seen.messages, [[kept], [start.signInLine("claude")]]);
+  assert.notStrictEqual(outcome, "held", "the setup command waits for an answer to the message");
+  assert.deepStrictEqual([seen.messages, seen.errors], [[[`${kept} ${start.signInLine("claude")}`]], []]);
+});
+
+test("a setup that fails says in one message what failed and where it kept the user's files", async (t) => {
+  setUpGives(t, { ok: false, step: "environment", line: install.FAIL.ready, replaced: "the kept folder" });
+  activate(t, { retiredListed: false, pick: { ai: "claude" }, answer: () => Promise.resolve() });
+  await seen.commands[start.SETUP_COMMAND]();
+  assert.deepStrictEqual([seen.messages, seen.errors], [[], [[`${install.FAIL.ready} ${install.SAY.filesKept("the kept folder")}`]]]);
 });

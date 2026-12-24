@@ -15,6 +15,9 @@ def extension(root, monkeypatch, files: dict[str, str], fetched=True):
     for name, text in files.items():
         write(folder / "program" / name, text)
     write(folder / update.PROGRAM_LIST, json.dumps(sorted(files)))
+    private = {name.casefold() for name in update.PRIVATE}
+    built = {name: update.digest(folder / "program" / name) for name in files if Path(name).parts[0].casefold() not in private}
+    write(folder / update.PROGRAM_DIGEST, json.dumps({"digest": update.vscode_ext.program_digest(built)}))
     monkeypatch.setattr(update.launch, "installed", lambda: {update.vscode_ext.extension_id().lower(): folder})
     monkeypatch.setattr(update.launch, "install_newest_window_extension", lambda: fetched)
     return folder
@@ -124,6 +127,71 @@ def test_a_listed_file_that_is_gone_stops_the_update_with_the_old_program_kept(t
     assert update.update(tmp_path) == update.BROKEN
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
     assert not (tmp_path / update.DIGEST).exists()
+
+
+def test_a_program_file_changed_after_the_build_stops_the_update_with_the_old_program_kept(tmp_path, monkeypatch):
+    write(tmp_path / "app" / "jobs.py", "old")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new"})
+    write(folder / "program" / "README.md", "cut sho")
+    assert update.update(tmp_path) == update.BROKEN
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    assert not (tmp_path / "README.md").exists() and not (tmp_path / update.DIGEST).exists()
+
+
+@pytest.mark.parametrize("damaged", [None, b"", b"\xff\xfe", b"[]", b"{}", b'"digest"', b'{"digest": "0"}'])
+def test_a_missing_or_damaged_digest_file_leaves_the_program_and_says_the_copy_cannot_be_used(tmp_path, monkeypatch, damaged):
+    write(tmp_path / "app" / "jobs.py", "old")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    if damaged is None:
+        (folder / update.PROGRAM_DIGEST).unlink()
+    else:
+        (folder / update.PROGRAM_DIGEST).write_bytes(damaged)
+    assert update.update(tmp_path) == update.BROKEN
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "old"
+    assert not (tmp_path / update.DIGEST).exists()
+
+
+def test_a_whole_copy_in_the_extension_is_usable(tmp_path, monkeypatch):
+    extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    assert update.copy_is_unusable(tmp_path) is False
+
+
+@pytest.mark.parametrize("damage", [
+    lambda folder: write(folder / "program" / "app" / "jobs.py", "changed"),
+    lambda folder: (folder / "program" / "app" / "jobs.py").unlink(),
+    lambda folder: (folder / update.PROGRAM_DIGEST).unlink(),
+], ids=["changed file", "file gone", "no digest"])
+def test_a_damaged_copy_in_the_extension_is_unusable(tmp_path, monkeypatch, damage):
+    damage(extension(tmp_path, monkeypatch, {"app/jobs.py": "new"}))
+    assert update.copy_is_unusable(tmp_path) is True
+
+
+def test_an_older_copy_without_the_file_list_is_no_damaged_copy(tmp_path, monkeypatch):
+    (extension(tmp_path, monkeypatch, {"app/jobs.py": "new"}) / update.PROGRAM_LIST).unlink()
+    assert update.copy_is_unusable(tmp_path) is False
+
+
+def test_a_file_list_that_is_gone_makes_the_copy_broken(tmp_path, monkeypatch):
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    (folder / update.PROGRAM_LIST).unlink()
+    with pytest.raises(update.Broken):
+        update.shipped(folder / "program")
+
+
+def test_a_developer_checkout_never_reads_the_extension_copy(tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    monkeypatch.setattr(update.launch, "installed", lambda: (_ for _ in ()).throw(AssertionError("no extension for git checkout")))
+    assert update.copy_is_unusable(tmp_path) is False
+
+
+def test_no_installed_extension_is_no_damaged_copy(tmp_path, monkeypatch):
+    monkeypatch.setattr(update.launch, "installed", dict)
+    assert update.copy_is_unusable(tmp_path) is False
+
+
+def test_an_extension_without_a_program_folder_is_no_damaged_copy(tmp_path, monkeypatch):
+    extension(tmp_path, monkeypatch, {}).joinpath("program").rmdir()
+    assert update.copy_is_unusable(tmp_path) is False
 
 
 def listing(*names):

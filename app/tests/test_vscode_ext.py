@@ -73,6 +73,7 @@ def test_stamped_build_digest_matches_the_program_the_swap_records(tmp_path):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
     (tmp_path / update.PROGRAM_LIST).write_bytes(parts[vscode_ext.LIST_FILE])
+    (tmp_path / update.PROGRAM_DIGEST).write_bytes(parts[vscode_ext.DIGEST_FILE])
     assert json.loads(parts[vscode_ext.LIST_FILE]) == sorted(p.relative_to(program).as_posix() for p in program.rglob("*") if p.is_file())
     carried = json.loads(parts[vscode_ext.DIGEST_FILE])["digest"]
     assert carried == vscode_ext.program_digest(update.shipped(program))
@@ -95,6 +96,7 @@ def test_install_from_before_the_list_updates_once_to_the_digest_the_build_carri
             (program / name[len(prefix):]).parent.mkdir(parents=True, exist_ok=True)
             (program / name[len(prefix):]).write_bytes(data)
     (program.parent / update.PROGRAM_LIST).write_bytes(parts[vscode_ext.LIST_FILE])
+    (program.parent / update.PROGRAM_DIGEST).write_bytes(parts[vscode_ext.DIGEST_FILE])
     (program / "stray.txt").write_text("a stray file", encoding="utf-8")
     carried = json.loads(parts[vscode_ext.DIGEST_FILE])["digest"]
     root = tmp_path / "root"
@@ -290,10 +292,11 @@ def test_program_behind_digest_of_the_build_is_what_the_swap_records(tmp_path):
     (program / "My Jobs").mkdir()
     (program / "My Jobs" / "a.txt").write_text("y", encoding="utf-8")
     (tmp_path / update.PROGRAM_LIST).write_text('["app/jobs.py"]', encoding="utf-8")
+    built = vscode_ext.program_digest({"app/jobs.py": hashlib.sha256(b"x").hexdigest()})
+    (tmp_path / update.PROGRAM_DIGEST).write_text(json.dumps({"digest": built}), encoding="utf-8")
     root = tmp_path / "root"
     root.mkdir()
     assert update.swap_in(program, root)
-    built = vscode_ext.program_digest({"app/jobs.py": hashlib.sha256(b"x").hexdigest()})
     assert (root / update.DIGEST).read_text(encoding="utf-8") == built
     (root / update.DIGEST).unlink()
     assert not update.swap_in(program, root)  # same files: digest written again, nothing swapped
@@ -307,6 +310,8 @@ def test_program_behind_digest_read_by_node_equals_the_one_python_wrote(tmp_path
     (program / "app").mkdir(parents=True)
     (program / "app" / "jobs.py").write_text("x", encoding="utf-8")
     (tmp_path / update.PROGRAM_LIST).write_text('["app/jobs.py"]', encoding="utf-8")
+    built = vscode_ext.program_digest({"app/jobs.py": hashlib.sha256(b"x").hexdigest()})
+    (tmp_path / update.PROGRAM_DIGEST).write_text(json.dumps({"digest": built}), encoding="utf-8")
     root = tmp_path / "root"
     root.mkdir()
     update.swap_in(program, root)
@@ -676,7 +681,7 @@ def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check
     assert "setupExec" not in offer and "install.setUp" not in offer and "execFile" not in offer
     run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
     assert run.index('action === "hold"') < run.index("showQuickPick") < run.index("install.setUp(")
-    assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage(result.line)" in run
+    assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage([result.line, ...kept]" in run
 
 
 # the Marketplace takes at most this number of keywords (VS Code doc "Publishing Extensions")
