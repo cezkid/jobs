@@ -174,7 +174,8 @@ def updates(env: Env) -> Result:
     if env.copy_is_unusable():
         return Result(name, False, "The copy of the program that VS Code downloaded is damaged, so this computer stays on the version it has.",
                       "No repair is needed: the next version of the add-on arrives as a new copy, and the start after it "
-                      "updates. Tell the user that updates wait until then. `remove-extension` does not repair it.")
+                      "updates. Tell the user that updates wait until then, and that no date is known. "
+                      "`remove-extension` does not repair it.")
     return Result(name, True, "Nothing held back.")
 
 

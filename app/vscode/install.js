@@ -68,8 +68,8 @@ const FAIL = {
   notFolder: (dir) => `${dir} is a file, not a folder. Move it, then try again.`,
   folderBusy: (dir) => `The folder ${dir} already has other files in it. Move them or pick an empty folder, then try again.`,
   folderCharacter: (dir, character) => `The folder ${dir} has ${character} in its path, and CEZ Job Finder cannot use it. Pick a folder without it, then try again.`,
-  deadLink: (dir) => `${dir} is a link to a folder that is gone. Remove the link, then try again.`,
-  otherDisk: (data, dir) => `${data} is on another disk than ${dir}, and CEZ Job Finder cannot use it. Put it on the same disk, then try again.`,
+  deadLink: (dir) => `${dir} is a link to something that is gone. Remove the link, then try again.`,
+  otherDisk: (data) => `${data} is a link to a different disk, and CEZ Job Finder cannot use it. Remove the link, then try again.`,
   folderWrite: (dir) => `Could not make the folder ${dir}. Check that you can write there, then try again.`,
   uvDownload: "Could not download uv. Check your internet, then try again.",
   uvChecked: "The uv download did not match its check code, so it was not used. Try again later.",
@@ -173,8 +173,8 @@ function checkFolder(fs, dir) {
       const target = fs.statSync(data, { throwIfNoEntry: false });
       if (!target) throw new SetupError(FAIL.deadLink(data));
       if (!target.isDirectory()) throw new SetupError(FAIL.notFolder(data));
-      // a rename cannot go from one disk to another
-      if (target.dev !== fs.statSync(dir).dev) throw new SetupError(FAIL.otherDisk(data, dir));
+      // a rename cannot go from one disk to another. A plain folder is never refused for its dev
+      if (fs.lstatSync(data).isSymbolicLink() && target.dev !== fs.statSync(dir).dev) throw new SetupError(FAIL.otherDisk(data));
     }
     return { fresh: false };
   }
@@ -399,7 +399,7 @@ function clearStopped(ctx, staging, lock) {
   const { fs } = ctx;
   let left = readStagingMark(fs, staging);
   // a stop in the removal of the staging folder can take the mark first
-  if (!left && fs.existsSync(staging)) left = newestKeptFolder(fs, path.dirname(staging));
+  if (!left && fs.existsSync(staging)) left = newestKeptFolder(fs, path.dirname(staging), staging);
   if (left && fs.existsSync(left)) ctx.replaced = left;
   tryRemove(fs, staging);
   // a live owner is in its last steps: its lock stays, and this run needs none
@@ -501,9 +501,14 @@ function readStagingMark(fs, staging) {
   }
 }
 
-// the names sort by time
-function newestKeptFolder(fs, data) {
-  const newest = fs.readdirSync(data).filter((name) => name.startsWith(REPLACED_PREFIX)).sort().pop();
+// a run makes its kept folder after its staging folder. The names sort by time
+function newestKeptFolder(fs, data, staging) {
+  const since = fs.statSync(staging).birthtimeMs;
+  const madeSince = (name) => {
+    const stats = fs.statSync(path.join(data, name), { throwIfNoEntry: false });
+    return !!stats && stats.isDirectory() && stats.birthtimeMs >= since;
+  };
+  const newest = fs.readdirSync(data).filter((name) => name.startsWith(REPLACED_PREFIX)).sort().reverse().find(madeSince);
   return newest ? path.join(data, newest) : null;
 }
 
@@ -536,14 +541,17 @@ function programFiles(fs, programDir) {
   return list.filter((file) => !isPrivate(file));
 }
 
-// a staged file can be empty after a power loss, or from an older build.
-// An entry that left the staging folder stays where it is
-function refreshStaged(fs, programDir, staging) {
-  for (const file of programFiles(fs, programDir)) {
-    if (!existsOrLink(fs, path.join(staging, partsOf(file)[0]))) continue;
-    const from = path.join(programDir, file);
-    const to = path.join(staging, file);
-    if (!fs.existsSync(to) || !fs.readFileSync(to).equals(fs.readFileSync(from))) fs.cpSync(from, to);
+// a staged copy can be damaged or from an older build, so it is made again.
+// An entry that is in the folder and not in staging is placed: it stays
+function restage(fs, dir, programDir, staging) {
+  const files = programFiles(fs, programDir);
+  const staged = fs.readdirSync(staging).filter((entry) => !entry.startsWith(STAGING_MARK));
+  for (const entry of staged) fs.rmSync(path.join(staging, entry), { recursive: true, force: true });
+  for (const file of files) {
+    const top = partsOf(file)[0];
+    if (staged.includes(top) || !existsOrLink(fs, path.join(dir, top))) {
+      fs.cpSync(path.join(programDir, file), path.join(staging, file), { recursive: true });
+    }
   }
 }
 
@@ -552,7 +560,7 @@ function refreshStaged(fs, programDir, staging) {
 function placeProgram(ctx, staging) {
   const { fs, dir, programDir } = ctx;
   let replaced = readStagingMark(fs, staging);
-  if (replaced) refreshStaged(fs, programDir, staging);
+  if (replaced) restage(fs, dir, programDir, staging);
   else {
     fs.rmSync(staging, { recursive: true, force: true });
     for (const file of programFiles(fs, programDir)) {

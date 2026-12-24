@@ -189,6 +189,7 @@ def test_doctor_updates_held_back(tmp_path):
 def test_doctor_names_a_damaged_copy_of_the_program(tmp_path):
     r = doctor.updates(env(tmp_path, copy_is_unusable=lambda: True))
     assert not r.ok and r.name == "Program updates" and "damaged" in r.say and "next version" in r.fix
+    assert "no date is known" in r.fix
 
 
 def test_doctor_names_held_back_files_before_a_damaged_copy(tmp_path):

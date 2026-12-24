@@ -10,8 +10,8 @@ rewrites it gets one of the two, not an empty page.
 import contextlib
 import os
 import sys
-import threading
 import time
+import uuid
 from pathlib import Path
 
 POLL_S = 0.2
@@ -52,10 +52,11 @@ def _no_open(path: Path, refused: OSError) -> SystemExit:
 
 
 def _takes_a_new_file(folder: Path) -> bool:
-    """False when the folder refuses a write. The name is this thread's own: no other run deletes it."""
-    probe = folder / f".{os.getpid()}.{threading.get_ident()}.try"
+    """False when the folder refuses a write. Each try makes a file under a new name."""
+    probe = folder / f".{uuid.uuid4().hex}.try"
     try:
-        os.close(os.open(probe, os.O_CREAT | os.O_EXCL | os.O_RDWR))
+        # O_TEMPORARY: Windows deletes the file at the close, also when the run is killed
+        os.close(os.open(probe, os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, "O_TEMPORARY", 0)))
     except PermissionError:
         return False
     except OSError:

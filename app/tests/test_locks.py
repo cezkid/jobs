@@ -196,6 +196,14 @@ def test_windows_folder_that_denies_a_new_file_ends_at_once_naming_the_folder(tm
     assert not isinstance(stop.value, locks.Busy) and time.monotonic() - started < PROMPT_S
 
 
+def test_each_write_probe_of_a_folder_has_its_own_name_and_leaves_no_file(tmp_path, monkeypatch):
+    real_open, names = os.open, []
+    monkeypatch.setattr(locks.os, "open", lambda path, *args: names.append(Path(path).name) or real_open(path, *args))
+    assert locks._takes_a_new_file(tmp_path) and locks._takes_a_new_file(tmp_path)
+    first, second = names
+    assert first != second and list(tmp_path.iterdir()) == []
+
+
 def test_directory_at_the_lock_path_ends_at_once_naming_the_folder(tmp_path):
     (tmp_path / "x.lock").mkdir()
     with pytest.raises(SystemExit, match="has a folder named x.lock") as stop:

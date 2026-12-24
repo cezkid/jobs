@@ -178,10 +178,9 @@ def test_extension_never_reads_files_from_the_program_folder():
         # JOBS_VSCODE_PROBE_HOLD's folder)
         # + resume import's own record of the file it just read (setup.SOURCE)
         # + the build's file list beside the program folder (setup's copy, a click)
-        # + a staged program file and its source in the extension (a resumed setup compares them)
         reads = ["path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
                  "path.join(root", "path.join(root", "taken", "reqFile"] if name == "extension.js" else (
-                     ["path.join(path.dirname(programDir", "to", "from"] if name == "install.js" else [])
+                     ["path.join(path.dirname(programDir"] if name == "install.js" else [])
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
     assert 'MARKER = path.join(".data", ' in starts and 'AI_FILE = path.join(".data", ' in starts

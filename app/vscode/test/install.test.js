@@ -14,6 +14,8 @@ const STOPPED_EXIT = 7;
 const CHILD_LIMIT_MS = 30 * 1000;
 // well past the age at which setup takes a lock over
 const OLD_LOCK_MS = 60 * 60 * 1000;
+// longer than the step of a file system's clock
+const LATER_MS = 20;
 
 function scratch() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "jobs-install-"));
@@ -309,7 +311,7 @@ test("no step quits or installs VS Code, runs a remote script or reaches outside
 
 test("every failure sentence is plain words", () => {
   for (const v of Object.values(install.FAIL)) {
-    const line = typeof v === "function" ? v("/x/jobs", "/x") : v;
+    const line = typeof v === "function" ? v("/x/jobs") : v;
     assert.ok(!BANNED_WORDS.test(line), line);
     assert.ok(line.endsWith("."), line);
   }
@@ -745,8 +747,10 @@ test("program: a marked staging folder with no program fails, and the next run c
   const s = scratch();
   fs.mkdirSync(stagingOf(s), { recursive: true });
   fs.writeFileSync(path.join(stagingOf(s), ".complete-replaced-x"), "");
+  fs.mkdirSync(path.join(s.dir, "app"));
   assert.throws(() => lay(s), { message: install.FAIL.program });
-  assert.equal(lay(s).line, install.SAY.programCopied);
+  const { ctx, line } = lay(s);
+  assert.equal(line, install.SAY.programReplaced(ctx.replaced));
   assert.ok(fs.existsSync(path.join(s.dir, "app", "jobs.py")));
 });
 
@@ -815,6 +819,76 @@ test("program: a setup resumed in the middle of placement copies no placed entry
   });
 });
 
+function stoppedBeforePlacement() {
+  const s = scratch();
+  assert.equal(stopChild(s, { from: path.join(stagingOf(s), "pyproject.toml") }), STOPPED_EXIT);
+  return s;
+}
+
+test("program: a resumed setup takes a staged file or folder of the wrong kind from the program again", () => {
+  const s = stoppedBeforePlacement();
+  fs.rmSync(path.join(stagingOf(s), "app"), { recursive: true });
+  fs.writeFileSync(path.join(stagingOf(s), "app"), "a file");
+  fs.rmSync(path.join(stagingOf(s), "pyproject.toml"));
+  fs.mkdirSync(path.join(stagingOf(s), "pyproject.toml"));
+  assert.equal(lay(s).line, install.SAY.programCopied);
+  assert.equal(fs.readFileSync(path.join(s.dir, "pyproject.toml"), "utf8"), "[project]\n");
+  assert.equal(fs.readFileSync(path.join(s.dir, "app", "jobs.py"), "utf8"), "# program\n");
+});
+
+test("program: a resumed setup places no staged file that the build does not list", () => {
+  const s = stoppedBeforePlacement();
+  fs.writeFileSync(path.join(stagingOf(s), "app", "stale.py"), "stale");
+  fs.writeFileSync(path.join(stagingOf(s), "stale.txt"), "stale");
+  assert.equal(lay(s).line, install.SAY.programCopied);
+  assert.deepStrictEqual(Object.keys(walk(s.dir)).sort(), [path.join(".data", "ai"), path.join("app", "jobs.py"), "pyproject.toml"].sort());
+});
+
+test("program: a resumed setup places a new entry that is in neither the staging folder nor the folder", () => {
+  const s = stoppedBeforePlacement();
+  fs.writeFileSync(path.join(s.programDir, "uv.lock"), "lock");
+  assert.equal(lay(s).line, install.SAY.programCopied);
+  assert.equal(fs.readFileSync(path.join(s.dir, "uv.lock"), "utf8"), "lock");
+});
+
+// the program in place, with no staging folder ever made: NTFS gives a remade name its old birth time
+function placedProgram() {
+  const s = scratch();
+  fs.mkdirSync(path.join(s.dir, "app"), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, "app", "jobs.py"), "# program\n");
+  fs.mkdirSync(path.join(s.dir, ".data"));
+  return s;
+}
+
+const oldKept = (s) => fs.mkdirSync(path.join(s.dir, ".data", "replaced-20260101T000000000Z"));
+
+function assertNamesNoFolder(s) {
+  const { ctx, line } = lay(s);
+  assert.equal(line, install.SAY.programKept);
+  assert.equal(ctx.replaced, undefined);
+}
+
+test("program: with no staging folder, a kept folder of an older setup is not named", () => {
+  const s = placedProgram();
+  oldKept(s);
+  assertNamesNoFolder(s);
+});
+
+test("program: a kept folder made before the staging folder is not named", () => {
+  const s = placedProgram();
+  oldKept(s);
+  for (const made = Date.now(); Date.now() - made < LATER_MS;);
+  fs.mkdirSync(stagingOf(s));
+  assertNamesNoFolder(s);
+});
+
+test("program: a file with the name of a kept folder is not named", () => {
+  const s = placedProgram();
+  fs.mkdirSync(stagingOf(s));
+  fs.writeFileSync(path.join(s.dir, ".data", "replaced-notes.txt"), "mine");
+  assertNamesNoFolder(s);
+});
+
 test("program: a stop in the removal of the staging folder still names the newest kept folder", async () => {
   const s = scratch();
   lay(s);
@@ -853,7 +927,7 @@ test("program: a file at the path of the lock is removed, also where no rename r
   assert.ok(!fs.existsSync(lockOf(s)));
 });
 
-test("folder: a .data that is a link to a folder that is gone is refused with its own line", async (t) => {
+test("folder: a .data that is a link to something that is gone is refused with its own line", async (t) => {
   const s = scratch();
   const data = path.join(s.dir, ".data");
   const target = path.join(s.root, "elsewhere");
@@ -868,17 +942,32 @@ test("folder: a .data that is a link to a folder that is gone is refused with it
   assert.deepStrictEqual(await install.setUp(opts(s).o), { ok: false, step: "folder", line: install.FAIL.deadLink(data) });
 });
 
-test("folder: a .data on another disk than its folder is refused with its own line", async () => {
+// this fs says that `data` is on a disk of its own
+const otherDiskFs = (data) => ({ ...fs, statSync: (target, ...rest) => {
+  const stats = fs.statSync(target, ...rest);
+  if (target === data) stats.dev += 1;
+  return stats;
+} });
+
+test("folder: a .data that is a link to a different disk is refused with its own line", async (t) => {
+  const s = scratch();
+  const data = path.join(s.dir, ".data");
+  fs.mkdirSync(s.dir);
+  fs.mkdirSync(path.join(s.root, "elsewhere"));
+  try {
+    fs.symlinkSync(path.join(s.root, "elsewhere"), data, "junction");
+  } catch (e) {
+    return t.skip("this system makes no link here");
+  }
+  const got = await install.setUp(opts(s, { o: { fs: otherDiskFs(data) } }).o);
+  assert.deepStrictEqual(got, { ok: false, step: "folder", line: install.FAIL.otherDisk(data) });
+});
+
+test("folder: a plain .data folder is never refused for its disk number", async () => {
   const s = scratch();
   const data = path.join(s.dir, ".data");
   fs.mkdirSync(data, { recursive: true });
-  const twoDisks = { ...fs, statSync: (target, ...rest) => {
-    const stats = fs.statSync(target, ...rest);
-    if (target === data) stats.dev += 1;
-    return stats;
-  } };
-  const got = await install.setUp(opts(s, { o: { fs: twoDisks } }).o);
-  assert.deepStrictEqual(got, { ok: false, step: "folder", line: install.FAIL.otherDisk(data, s.dir) });
+  assert.deepStrictEqual(await install.setUp(opts(s, { o: { fs: otherDiskFs(data) } }).o), { ok: true, folder: s.dir });
 });
 
 function layWithList(s, extra) {

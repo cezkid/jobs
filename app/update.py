@@ -67,7 +67,7 @@ def listed(program: Path) -> list[str]:
     """The paths the build put in `program`, private ones left out; a stray file beside them is no program file."""
     try:
         names = json.loads((program.parent / PROGRAM_LIST).read_text(encoding="utf-8"))
-    except ValueError as damaged:
+    except (OSError, ValueError) as damaged:
         raise Broken from damaged
     if not (isinstance(names, list) and all(map(stays_inside, names))):
         raise Broken
@@ -102,7 +102,7 @@ def copy_is_unusable(root: Path) -> bool:
     if folder is None or not (folder / "program").is_dir():
         return False
     if not has_list(folder / "program"):
-        return True
+        return False  # an older build carries no list: that copy is old, not damaged
     try:
         shipped(folder / "program")
     except Broken:

@@ -159,12 +159,23 @@ def test_a_whole_copy_in_the_extension_is_usable(tmp_path, monkeypatch):
 @pytest.mark.parametrize("damage", [
     lambda folder: write(folder / "program" / "app" / "jobs.py", "changed"),
     lambda folder: (folder / "program" / "app" / "jobs.py").unlink(),
-    lambda folder: (folder / update.PROGRAM_LIST).unlink(),
     lambda folder: (folder / update.PROGRAM_DIGEST).unlink(),
-], ids=["changed file", "file gone", "no list", "no digest"])
+], ids=["changed file", "file gone", "no digest"])
 def test_a_damaged_copy_in_the_extension_is_unusable(tmp_path, monkeypatch, damage):
     damage(extension(tmp_path, monkeypatch, {"app/jobs.py": "new"}))
     assert update.copy_is_unusable(tmp_path) is True
+
+
+def test_an_older_copy_without_the_file_list_is_no_damaged_copy(tmp_path, monkeypatch):
+    (extension(tmp_path, monkeypatch, {"app/jobs.py": "new"}) / update.PROGRAM_LIST).unlink()
+    assert update.copy_is_unusable(tmp_path) is False
+
+
+def test_a_file_list_that_is_gone_makes_the_copy_broken(tmp_path, monkeypatch):
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    (folder / update.PROGRAM_LIST).unlink()
+    with pytest.raises(update.Broken):
+        update.shipped(folder / "program")
 
 
 def test_a_developer_checkout_never_reads_the_extension_copy(tmp_path, monkeypatch):

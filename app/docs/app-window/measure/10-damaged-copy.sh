@@ -1,8 +1,8 @@
 #!/bin/bash
-# Measures a damaged program copy in the installed add-on (the update line, the doctor row, a removal),
-# the time of setup's program step, and the time from the window's start to the add-on's activation.
+# Measures a damaged program copy in the installed add-on, setup's program step and the add-on's activation time.
 # usage: 10-damaged-copy.sh <scratch dir> <repo root>
 M=$1; REPO=$2
+[ -n "$M" ] && [ -n "$REPO" ] || exit 1
 rm -rf "$M"; mkdir -p "$M/jobs" "$M/vs/data/User/globalStorage" "$M/home" "$M/empty"; cd "$M" || exit 1
 echo '{"workbench.startupEditor":"none"}' > vs/data/User/settings.json
 echo '{"userDataProfiles":[{"location":"cez-job-finder","name":"CEZ Job Finder","icon":"briefcase"}]}' > vs/data/User/globalStorage/storage.json
@@ -23,6 +23,8 @@ for n in 1 2 3; do
     console.log("  program step", Number(process.hrtime.bigint() - t) / 1e6 | 0, "ms");
   ' "$(cygpath -w "$M/jobs/app/vscode/install.js")" "$(cygpath -w "$M/$(EXT)/program")" "$(cygpath -w "$M/laid$n")"
 done
+echo "## the whole copy of the listing, read by the doctor of this build"
+(cd jobs && uv run --quiet app/jobs.py doctor 2>&1 | grep "Program updates")
 echo "## the digest file is damaged"
 printf x > "$(EXT)/program-digest.json"
 (cd jobs && uv run --quiet app/update.py 2>&1 | tail -1 && uv run --quiet app/jobs.py doctor 2>&1 | grep -A1 "Program updates")
