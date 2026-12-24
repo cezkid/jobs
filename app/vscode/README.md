@@ -25,7 +25,7 @@ The extension is free. It needs a paid AI plan: Claude Pro, ChatGPT Plus or GitH
 
 ## Quiet in every other folder
 
-Outside a Job Finder folder, the extension shows no page or job list, writes nothing and starts no program until you open its view on the left or choose to set up Job Finder. The view shows your Today page from your Job Finder folder and brings an old list up to date. Its links open in your own browser, and a button with a task opens the Job Finder window. It adds an icon on the left, an optional editor choice for two Job Finder files, the commands CEZ Job Finder: Set up and CEZ Job Finder: Open, and one question, shown one time, about setting up. In a folder that you do not trust, it starts no program.
+Outside a Job Finder folder, the extension shows no page or job list, writes nothing and starts no program until you open its view on the left or choose to set up Job Finder. The view shows your Today page from your Job Finder folder. A look at it starts no program. Its status buttons save in your Job Finder folder, where a job's folder can move to its new stage. Its links open in your own browser, with the sign-ins of that browser. A button with a task opens the Job Finder window and hands it the words. It adds an icon on the left, an optional editor choice for two Job Finder files, the commands CEZ Job Finder: Set up and CEZ Job Finder: Open, and one question, shown one time, about setting up. In a folder that you do not trust, it starts no program.
 
 ## What setup puts on your computer
 

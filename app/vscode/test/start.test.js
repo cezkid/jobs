@@ -385,12 +385,31 @@ test("skippedFiles lists the file names, never the digest line", () => {
   assert.deepStrictEqual(start.skippedFiles(""), []);
 });
 
+// the side view's line says "has the words" only once a window took the request
+test("say request: gone when a window takes it, not gone when none does in the wait", async () => {
+  const LIMIT = 300;
+  const EVERY = 100;
+  const waits = [];
+  const wait = async (ms) => { waits.push(ms); };
+  let looks = 0;
+  const takenAtThirdLook = () => ++looks < 3;
+  assert.equal(await start.gone("f", { exists: takenAtThirdLook, limit: LIMIT, every: EVERY, wait }), true);
+  assert.deepEqual(waits, [EVERY, EVERY]);
+  waits.length = 0;
+  assert.equal(await start.gone("f", { exists: () => true, limit: LIMIT, every: EVERY, wait }), false);
+  assert.deepEqual(waits, [EVERY, EVERY, EVERY], "the wait ran past its limit");
+  assert.equal(await start.gone("f", { exists: () => false, limit: LIMIT, every: EVERY, wait }), true);
+  assert.ok(start.SAY_TAKE_WAIT_MS < start.SAY_MAX_AGE_MS, "the side view waits longer than a request lives");
+});
+
 // a request that outlived its window, or one that is not short plain words, must type nothing into a chat
 test("say request: the words of a fresh request only", () => {
   const path = require("path");
   const NOW = 1700000000000;
-  const { file, temp, taken, text } = start.sayRequestFile("root", "apply to job 12", NOW);
-  assert.deepEqual([file, temp, taken], [path.join("root", start.SAY_REQUEST), `${file}.tmp`, `${file}.taken`]);
+  const PID = 4242;
+  const { file, temp, text } = start.sayRequestFile("root", "apply to job 12", NOW, PID);
+  assert.deepEqual([file, temp], [path.join("root", start.SAY_REQUEST), `${file}.${PID}.tmp`]);
+  assert.deepEqual(start.sayRequestPaths("root"), { file, taken: `${file}.taken` });
   assert.equal(start.sayRequest(text, NOW), "apply to job 12");
   assert.equal(start.sayRequest(text, NOW + start.SAY_MAX_AGE_MS), "apply to job 12");
   assert.equal(start.sayRequest(text, NOW + start.SAY_MAX_AGE_MS + 1), null);

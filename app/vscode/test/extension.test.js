@@ -2,6 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
+const childProcess = require("node:child_process");
 const os = require("node:os");
 const path = require("node:path");
 const Module = require("node:module");
@@ -13,11 +14,25 @@ const manifest = require("../package.json");
 const HELD_AFTER_MS = 2000;
 const quiet = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : quiet()), apply: () => quiet() });
 const withFallback = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : quiet()) });
-const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [], shown: () => {}, providers: {}, editors: {}, ran: [], external: [] };
+const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [], shown: () => {}, focused: () => {}, providers: {}, editors: {}, ran: [], external: [], watchers: [] };
 let world = {};
 const fake = withFallback({
   extensions: withFallback({ getExtension: (id) => (world.retiredListed && id === start.RETIRED_EXTENSION_ID ? { id } : undefined) }),
-  workspace: withFallback({ get workspaceFolders() { return world.folders; }, get isTrusted() { return world.trusted !== false; } }),
+  workspace: withFallback({
+    get workspaceFolders() { return world.folders; },
+    get isTrusted() { return world.trusted !== false; },
+    // a test fires the events itself: watcher.created(), watcher.changed()
+    createFileSystemWatcher: (pattern) => {
+      const watcher = withFallback({
+        pattern, dispose() {},
+        onDidCreate: (run) => { watcher.created = run; return { dispose() {} }; },
+        onDidChange: (run) => { watcher.changed = run; return { dispose() {} }; },
+      });
+      seen.watchers.push(watcher);
+      return watcher;
+    },
+  }),
+  RelativePattern: class { constructor(base, pattern) { Object.assign(this, { base, pattern }); } },
   commands: withFallback({
     registerCommand: (name, run) => { seen.commands[name] = run; return { dispose() {} }; },
     executeCommand: (name, ...args) => {
@@ -33,6 +48,7 @@ const fake = withFallback({
     tabGroups: withFallback({ all: [], close: () => Promise.resolve(true) }),
     registerCustomEditorProvider: (type, provider) => { seen.editors[type] = provider; return { dispose() {} }; },
     registerWebviewViewProvider: (id, provider) => { seen.providers[id] = provider; return { dispose() {} }; },
+    onDidChangeWindowState: (run) => { seen.focused = run; return { dispose() {} }; },
     createTreeView: (id) => {
       seen.views.push(id);
       return { dispose() {}, onDidChangeVisibility: (run) => { seen.shown = run; return { dispose() {} }; } };
@@ -49,7 +65,7 @@ const extension = require("../extension");
 
 function activate(t, state) {
   world = state;
-  Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [] });
+  Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [], watchers: [] });
   t.mock.method(start, "showSetupNotice", () => false);
   extension.activate(withFallback({ subscriptions: [], extension: { packageJSON: manifest }, extensionUri: { fsPath: "." }, globalState: { get: () => undefined, update: () => Promise.resolve() } }));
 }
@@ -131,31 +147,31 @@ test("the open command runs setup when the program is not on the computer", asyn
 test("the activity bar view shows outside a Job Finder folder, on a computer that can run setup", (t) => {
   onThisComputer(t, { value: true });
   activate(t, { retiredListed: false });
-  assert.deepStrictEqual([seen.views, context(start.SHOW_HOME_KEY), context(start.STARTABLE_KEY)],
+  assert.deepStrictEqual([seen.views, context(start.SHOW_ICON_KEY), context(start.STARTABLE_KEY)],
     [[start.HOME_VIEW], true, true]);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "job-finder-"));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   for (const name of [".data", "My Resume"]) fs.mkdirSync(path.join(folder, name));
   // untrusted: activation starts no program
   activate(t, { retiredListed: false, trusted: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
-  assert.strictEqual(context(start.SHOW_HOME_KEY), false);
+  assert.strictEqual(context(start.SHOW_ICON_KEY), false);
   t.mock.method(start, "setupSupported", () => false);
   activate(t, { retiredListed: false });
-  assert.strictEqual(context(start.SHOW_HOME_KEY), false, "a Linux or remote window shows the icon");
+  assert.strictEqual(context(start.SHOW_ICON_KEY), false, "a Linux or remote window shows the icon");
 });
 
 test("the manifest names the view, its keys and the open command as the code does", () => {
   const { views, viewsWelcome, commands, menus } = manifest.contributes;
   const view = Object.values(views).flat().find((v) => v.id === start.HOME_VIEW) || {};
   const keys = (when) => String(when).split(" && ");
-  assert.ok(keys(view.when).includes(start.SHOW_HOME_KEY), view.when);
+  assert.ok(keys(view.when).includes(start.SHOW_ICON_KEY), view.when);
   const welcome = Object.fromEntries(viewsWelcome.filter((w) => w.view === start.HOME_VIEW).map((w) => [w.when, w.contents]));
   assert.deepStrictEqual(Object.keys(welcome).sort(), [`!${start.STARTABLE_KEY}`, start.STARTABLE_KEY]);
   assert.ok(welcome[start.STARTABLE_KEY].includes(`(command:${start.OPEN_COMMAND})`));
   assert.ok(welcome[`!${start.STARTABLE_KEY}`].includes(`(command:${start.SETUP_COMMAND})`));
   assert.ok(commands.some((c) => c.command === start.OPEN_COMMAND));
   const entry = menus.commandPalette.find((m) => m.command === start.OPEN_COMMAND) || {};
-  assert.deepStrictEqual(keys(entry.when).sort(), [start.SHOW_HOME_KEY, start.STARTABLE_KEY].sort());
+  assert.deepStrictEqual(keys(entry.when).sort(), [start.SHOW_ICON_KEY, start.STARTABLE_KEY].sort());
 });
 
 test("the view offers Open after setup ran from another window", (t) => {
@@ -243,7 +259,7 @@ function sideView() {
   return view;
 }
 
-test("the icon shows Today itself once the default folder holds a program and search settings", (t) => {
+test("the icon shows Today itself once the default folder is Job Finder's, with a program and search settings", (t) => {
   const { folder, put } = jobFinderFolder(t, { settings: false });
   const installed = { value: true };
   onThisComputer(t, installed, folder);
@@ -251,18 +267,25 @@ test("the icon shows Today itself once the default folder holds a program and se
   assert.ok(start.SIDE_VIEW in seen.providers);
   assert.strictEqual(context(start.HAS_TODAY_KEY), false, "setup's questions are not answered yet");
   put(SETTINGS);
-  seen.shown();
+  // setup ended in the Job Finder window: the user comes back to this one
+  seen.focused({ focused: false });
+  assert.strictEqual(context(start.HAS_TODAY_KEY), false);
+  seen.focused({ focused: true });
   assert.strictEqual(context(start.HAS_TODAY_KEY), true);
   installed.value = false;
   seen.shown();
   assert.strictEqual(context(start.HAS_TODAY_KEY), false, "a folder with no program has no list to trust");
+  installed.value = true;
+  fs.rmSync(path.join(folder, ".data"), { recursive: true });
+  seen.shown();
+  assert.strictEqual(context(start.HAS_TODAY_KEY), false, "a folder that is not Job Finder's got the Today view");
 });
 
 test("the manifest shows the home view or the side view, never both, and names them as the code does", () => {
   const { views, commands, menus } = manifest.contributes;
   const all = Object.values(views).flat();
   const keys = (id) => String((all.find((v) => v.id === id) || {}).when).split(" && ").sort();
-  const shared = [start.SHOW_HOME_KEY, "isWorkspaceTrusted"];
+  const shared = [start.SHOW_ICON_KEY, "isWorkspaceTrusted"];
   assert.deepStrictEqual(keys(start.HOME_VIEW), [...shared, `!${start.HAS_TODAY_KEY}`].sort());
   assert.deepStrictEqual(keys(start.SIDE_VIEW), [...shared, start.HAS_TODAY_KEY].sort());
   assert.strictEqual(all.find((v) => v.id === start.SIDE_VIEW).type, "webview");
@@ -273,11 +296,19 @@ test("the manifest shows the home view or the side view, never both, and names t
   assert.ok(commands.find((c) => c.command === start.OPEN_COMMAND).icon);
 });
 
-test("a side view's clicks leave this window's tabs and chat alone", async (t) => {
+// what a program run of a test answers
+const ranFine = (file, args, options, done) => { (done || options)(null, "", ""); return { on() {}, kill() {} }; };
+
+test("a side view's clicks: links leave the window, files open as tabs, a task goes to the Job Finder window", async (t) => {
   const { folder } = jobFinderFolder(t);
   onThisComputer(t, { value: true }, folder);
   t.mock.method(start, "uvCandidates", () => []);
-  const started = t.mock.method(install, "start", async () => {});
+  const { file: request } = start.sayRequestPaths(folder);
+  const started = t.mock.method(install, "start", async () => {
+    assert.ok(!fs.existsSync(request), "a request written before the start script ends can go stale while it runs");
+  });
+  const taken = { value: true };
+  t.mock.method(start, "gone", async () => taken.value);
   activate(t, { retiredListed: false });
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
@@ -290,28 +321,62 @@ test("a side view's clicks leave this window's tabs and chat alone", async (t) =
   seen.ran = [];
   await view.click({ action: index((a) => a.type === "posting") });
   assert.deepStrictEqual([seen.external, seen.ran], [["https://jobs.example.com/a?x=1"], []]);
+  // files open as tabs: nothing of the folder is handed to a program of the computer
   const file = (rel) => index((a) => a.type === "open" && a.how === "file" && a.path === rel);
   await view.click({ action: file(RESUME) });
-  assert.deepStrictEqual(seen.external.slice(1).map((uri) => uri.fsPath), [path.join(folder, ...RESUME.split("/"))]);
-  // a file that Windows would start is shown in the file manager, never handed to its program
   await view.click({ action: file(NOT_A_RESUME) });
-  assert.deepStrictEqual([seen.external.length, seen.ran.map(([name, uri]) => [name, path.basename(uri.fsPath)])],
-    [2, [["revealFileInOS", "start-me.cmd"]]]);
+  await view.click({ action: index((a) => a.type === "open" && a.how === "page") });
+  assert.deepStrictEqual(seen.ran.map(([name, uri]) => [name, path.basename(uri.fsPath)]),
+    [["vscode.open", path.basename(RESUME)], ["vscode.open", path.basename(NOT_A_RESUME)], ["vscode.openWith", path.basename(LIST.guides[0].path)]]);
+  // the file manager marks a file of the job folder, so it shows that folder itself
   seen.ran = [];
   await view.click({ action: index((a) => a.type === "open" && a.how === "folder") });
-  await view.click({ action: index((a) => a.type === "open" && a.how === "page") });
-  assert.deepStrictEqual(seen.ran.map(([name]) => name), ["revealFileInOS", "vscode.openWith"]);
-  await view.click({ action: index((a) => a.type === "say" && a.words === "apply to job 12") });
-  const request = JSON.parse(fs.readFileSync(path.join(folder, start.SAY_REQUEST), "utf8"));
-  assert.deepStrictEqual([request.words, started.mock.callCount(), started.mock.calls[0].arguments[0].dir], ["apply to job 12", 1, folder]);
-  assert.deepStrictEqual(seen.ran.map(([name]) => name), ["revealFileInOS", "vscode.openWith"], "a chat of this window got the words");
-  assert.ok(view.posted.some((msg) => msg.type === "status" && msg.text === today.windowLine(12)), JSON.stringify(view.posted));
+  assert.deepStrictEqual(seen.ran.map(([name, uri]) => [name, path.basename(path.dirname(uri.fsPath))]), [["revealFileInOS", "12 - Example Co"]]);
+  assert.strictEqual(seen.external.length, 1);
+  seen.ran = [];
+  const apply = index((a) => a.type === "say" && a.words === "apply to job 12");
+  const lastLine = () => view.posted.filter((msg) => msg.type === "status").pop();
+  await view.click({ action: apply });
+  assert.deepStrictEqual([JSON.parse(fs.readFileSync(request, "utf8")).words, started.mock.callCount(), started.mock.calls[0].arguments[0].dir],
+    ["apply to job 12", 1, folder]);
+  assert.deepStrictEqual(seen.ran, [], "a chat of this window got the words");
+  assert.deepStrictEqual([lastLine().text, lastLine().done], [today.handOffLine(12), today.HAND_OFF_DONE]);
+  // no window took the request: the line must not say that one has the words
+  fs.rmSync(request);
+  taken.value = false;
+  await view.click({ action: apply });
+  assert.deepStrictEqual([lastLine().text, lastLine().done], [today.handOffWaitLine(12), null]);
   const posted = view.posted.length;
   await view.click({ look: "dark" });
   assert.strictEqual(view.posted.length, posted, "the side view changed the Job Finder window's look");
 });
 
-test("a say button says so when the Job Finder window does not start", async (t) => {
+const A_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// a look at the panel is not a yes: the program of the default folder runs on a click only
+test("a side view runs no program until a click, with an old list too", async (t) => {
+  const { folder } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, folder);
+  t.mock.method(start, "uvCandidates", () => [process.execPath]);
+  const ran = t.mock.method(childProcess, "execFile", ranFine);
+  const spawned = t.mock.method(childProcess, "spawn", () => { throw new Error("spawn"); });
+  const old = new Date(Date.now() - A_WEEK_MS);
+  fs.utimesSync(path.join(folder, start.TODAY), old, old);
+  activate(t, { retiredListed: false });
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  view.shown();
+  view.visible = false;
+  view.shown();
+  view.visible = true;
+  view.shown();
+  seen.focused({ focused: true });
+  assert.deepStrictEqual([ran.mock.callCount(), spawned.mock.callCount()], [0, 0]);
+  await view.click({ action: today.TRY_AGAIN });
+  assert.strictEqual(ran.mock.callCount(), 1, "a click reached no program: this test sees no run at all");
+});
+
+test("a task button says so when the Job Finder window does not start, and leaves no request", async (t) => {
   const { folder } = jobFinderFolder(t);
   onThisComputer(t, { value: true }, folder);
   t.mock.method(install, "start", async () => { throw new Error("no start"); });
@@ -322,29 +387,39 @@ test("a say button says so when the Job Finder window does not start", async (t)
   await view.click({ action: m.actions.findIndex((a) => a.type === "say" && a.words === "apply to job 12") });
   assert.ok(view.posted.some((msg) => msg.type === "status" && msg.text === install.FAIL.start), JSON.stringify(view.posted));
   assert.deepStrictEqual(view.posted.filter((msg) => msg.type === "busy").pop(), { type: "busy", on: false, label: undefined });
+  // a request left here would type its words at the next start, with no click in that window
+  assert.ok(!fs.existsSync(start.sayRequestPaths(folder).file));
 });
 
-// a page of a folder that only looks like Job Finder's must run nothing, in a window with a side view too
-test("a side view does not make another folder's page this window's own", (t) => {
+// the side view alone draws the default folder here: its pages opened as editors run nothing, as any other folder's
+test("a side view does not make a page of its folder, or of another, this window's own", (t) => {
   const { folder } = jobFinderFolder(t);
   const other = jobFinderFolder(t).folder;
   onThisComputer(t, { value: true }, folder);
   activate(t, { retiredListed: false });
-  const pageOf = (dir) => {
+  const pageOf = (dir, type = today.VIEW_TYPE, name = start.TODAY) => {
     const panel = sideView();
     panel.onDidChangeViewState = panel.onDidChangeVisibility;
-    seen.editors[today.VIEW_TYPE].resolveCustomTextEditor({ uri: { scheme: "file", fsPath: path.join(dir, "Today.md") } }, panel);
+    seen.editors[type].resolveCustomTextEditor({ uri: { scheme: "file", fsPath: path.join(dir, name) } }, panel);
     return panel;
   };
-  const strange = pageOf(other);
-  assert.ok(strange.webview.html.includes(start.OTHER_FOLDER_LINE) && strange.click === null, strange.webview.html.slice(-300));
-  const own = pageOf(folder);
-  assert.match(own.webview.html, /Job 12/);
-  assert.match(own.webview.html, /open CEZ Job Finder with the words typed in its chat/);
+  for (const panel of [pageOf(other), pageOf(folder), pageOf(folder, today.WELCOME_TYPE, start.START_HERE)]) {
+    assert.ok(panel.webview.html.includes(start.OTHER_FOLDER_LINE) && panel.click === null, panel.webview.html.slice(-300));
+  }
+  // a Linux or remote window has no icon: the default folder there is no side view's
+  t.mock.method(start, "setupSupported", () => false);
+  activate(t, { retiredListed: false });
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  assert.ok(view.webview.html.includes(start.OTHER_FOLDER_LINE), "a window with no icon takes the default folder as its own");
 });
 
-const until = async (done, tries = 100) => {
-  while (!done() && tries-- > 0) await new Promise((ok) => setTimeout(ok, 20));
+const POLL_MS = 20;
+const TRIES = 100;
+// long enough for words on their way to reach the fake chat
+const QUIET_TRIES = 10;
+const until = async (done, tries = TRIES) => {
+  while (!done() && tries-- > 0) await new Promise((ok) => setTimeout(ok, POLL_MS));
 };
 
 test("words from a side view go into the Job Finder window's chat once; a leftover or other words never", async (t) => {
@@ -353,19 +428,50 @@ test("words from a side view go into the Job Finder window's chat once; a leftov
   t.mock.method(start, "uvCandidates", () => []);
   t.mock.method(start, "uvFolderToAdd", () => null);
   t.mock.method(start, "programBehind", () => false);
-  const file = path.join(folder, start.SAY_REQUEST);
+  const { file, taken } = start.sayRequestPaths(folder);
   const typed = () => seen.ran.filter(([name]) => name === "workbench.action.chat.open").map(([, arg]) => arg);
-  const windowStartsWith = async (words, at) => {
-    fs.writeFileSync(file, start.sayRequestFile(folder, words, at).text);
-    activate(t, { retiredListed: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
-    await until(() => !fs.existsSync(file));
-    await until(() => typed().length > 0, 10);
-    assert.ok(!fs.existsSync(file), "the request stays for the next start");
+  const ask = (words, at = Date.now()) => {
+    seen.ran = [];
+    fs.writeFileSync(file, start.sayRequestFile(folder, words, at, process.pid).text);
   };
-  await windowStartsWith("apply to job 12", Date.now());
-  assert.deepStrictEqual(typed(), [{ query: "apply to job 12", isPartialQuery: true }]);
-  await windowStartsWith("apply to job 12", Date.now() - start.SAY_MAX_AGE_MS - 1000);
+  const settled = async () => {
+    await until(() => !fs.existsSync(file));
+    await until(() => typed().length > 0, QUIET_TRIES);
+    assert.ok(!fs.existsSync(file) && !fs.existsSync(taken), "the request stays for the next start");
+  };
+  const once = [{ query: "apply to job 12", isPartialQuery: true }];
+  // a click started this window: the request can be there before the window is
+  ask("apply to job 12");
+  activate(t, { retiredListed: false, folders: [{ uri: { scheme: "file", fsPath: folder } }], answer: () => Promise.resolve() });
+  await settled();
+  assert.deepStrictEqual(typed(), once);
+  // the user comes from another window: the line stays on screen as a notice
+  assert.deepStrictEqual(seen.messages, [[today.readyLine("fill", "12", process.platform)]]);
+  // the window is open: the file's create and change events both come
+  const watcher = seen.watchers.find((w) => w.pattern.pattern === path.basename(start.SAY_REQUEST));
+  assert.ok(watcher && watcher.pattern.base.fsPath === path.dirname(file), "no watcher on the request of this window's folder");
+  ask("apply to job 12");
+  watcher.created();
+  watcher.changed();
+  await settled();
+  assert.deepStrictEqual(typed(), once, "two events of one request typed two times");
+  // a scanner holds the new file for a moment: the claim tries again
+  ask("apply to job 12");
+  const rename = fs.renameSync;
+  let held = 1;
+  t.mock.method(fs, "renameSync", (from, to) => {
+    if (from === file && held-- > 0) throw Object.assign(new Error("held"), { code: "EBUSY" });
+    return rename(from, to);
+  });
+  watcher.created();
+  await settled();
+  assert.deepStrictEqual(typed(), once, "a file held for a moment lost its words");
+  ask("apply to job 12", Date.now() - start.SAY_MAX_AGE_MS - 1000);
+  watcher.created();
+  await settled();
   assert.deepStrictEqual(typed(), [], "a leftover request typed its words");
-  await windowStartsWith("delete every file", Date.now());
+  ask("delete every file");
+  watcher.created();
+  await settled();
   assert.deepStrictEqual(typed(), [], "words that no button carries reached the chat");
 });

@@ -1324,17 +1324,23 @@ test("notice page: one plain line, no button, no script, text escaped", () => {
 });
 
 // the side view sits in a window of another folder: its chat would get Job Finder's words without its rules
-test("side view: say buttons name the Job Finder window, status buttons stay here, no look switch", () => {
+test("side view: task buttons name the Job Finder window, status buttons stay here, no look switch or chat words", () => {
   const m = today.model(RAW, say);
-  const page = today.render(m, { mode: today.WINDOW_MODE, nonce: "abc123", ai: "claude", sideView: true });
-  assert.match(page, /open CEZ Job Finder with the words typed in its chat\. Nothing is sent until you press Enter there/);
+  const page = today.render(m, { mode: today.HAND_OFF_MODE, nonce: "abc123", ai: "claude", sideView: true });
+  assert.match(page, /open CEZ Job Finder and hand it the words\. Nothing is sent until you press Enter there/);
   const apply = page.match(/<button[^>]*class="go"[^>]*>Apply</)[0];
-  assert.ok(apply.includes(`data-busy="${today.WINDOW_BUSY}"`), apply);
-  assert.ok(apply.includes("Opens CEZ Job Finder with &quot;apply to job 12&quot; typed in its chat"), apply);
+  assert.ok(apply.includes(`data-busy="${today.HAND_OFF_BUSY}"`), apply);
+  assert.ok(apply.includes("Opens CEZ Job Finder with &quot;apply to job 12&quot; ready for its chat"), apply);
   const sent = page.match(/<button[^>]*>I sent it</)[0];
   assert.ok(!sent.includes("data-busy") && sent.includes("Saves it here, no chat"), sent);
   assert.doesNotMatch(page, /data-look=/);
-  assert.match(today.render(m, { mode: today.WINDOW_MODE, nonce: "abc123" }), /data-look=/);
-  assert.equal(today.windowLine(12), "Job 12: CEZ Job Finder opens with the words typed in its chat - press Enter there.");
-  assert.equal(today.windowLine(), "CEZ Job Finder opens with the words typed in its chat - press Enter there.");
+  // the chat of the side view's window is not Job Finder's: no words to type there
+  assert.ok(m.examples.length > 0 && !page.includes("For example:"), "the side view invites words into this window's chat");
+  assert.match(page, /<body [^>]*data-side="1"/);
+  const whole = today.render(m, { mode: today.HAND_OFF_MODE, nonce: "abc123" });
+  assert.ok(/data-look=/.test(whole) && whole.includes("For example:") && !whole.includes('data-side="1"'));
+  // a line that says a window has the words is for a taken request only
+  assert.equal(today.handOffLine(12), "Job 12: CEZ Job Finder has the words - look at its chat.");
+  assert.equal(today.handOffLine(), "CEZ Job Finder has the words - look at its chat.");
+  assert.match(today.handOffWaitLine(12), /^Job 12: CEZ Job Finder is opening and gets the words when it is ready\. If its chat stays empty, close CEZ Job Finder, open it again/);
 });

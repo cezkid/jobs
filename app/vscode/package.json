@@ -86,13 +86,13 @@
         {
           "id": "cezJobFinder.home",
           "name": "CEZ Job Finder",
-          "when": "cezJobFinder.showHome && isWorkspaceTrusted && !cezJobFinder.hasToday"
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && !cezJobFinder.hasToday"
         },
         {
           "id": "cezJobFinder.side",
           "name": "Today",
           "type": "webview",
-          "when": "cezJobFinder.showHome && isWorkspaceTrusted && cezJobFinder.hasToday"
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.hasToday"
         }
       ],
       "explorer": [
@@ -120,7 +120,7 @@
       {
         "command": "cezJobFinder.open",
         "title": "CEZ Job Finder: Open",
-        "icon": "$(link-external)"
+        "icon": "$(empty-window)"
       },
       {
         "command": "cezJobFinder.setup",
@@ -135,7 +135,7 @@
       "commandPalette": [
         {
           "command": "cezJobFinder.open",
-          "when": "cezJobFinder.startable && cezJobFinder.showHome"
+          "when": "cezJobFinder.startable && cezJobFinder.showIcon"
         },
         {
           "command": "cezJobFinder.setup",
