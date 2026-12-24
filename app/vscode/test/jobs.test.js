@@ -117,7 +117,7 @@ test("extension runs panel rows and page buttons through the one doAction", () =
   assert.strictEqual(src.split("executeCommand(CLEAR_STORAGE").length, 2);
   assert.match(body("clearSignins"), /executeCommand\(CLEAR_STORAGE\)/);
   const outside = src.replace(body("doAction"), "").replace(body("openLink"), "").replace(body("takeLink"), "");
-  for (const call of ["openExternal(", "executeCommand(BROWSER_OPEN", "keeper.set(", "sayWords(root, action.words", "revealInExplorer"]) {
+  for (const call of ["openExternal(", "executeCommand(BROWSER_OPEN", "keeper.set(", "sayWords(root, action.words", "revealInExplorer", "revealFileInOS"]) {
     assert.ok(!outside.includes(call), `${call} outside doAction`);
   }
   assert.strictEqual(outside.split("openLink(").length, 2, "openLink called outside doAction + takeLink");
