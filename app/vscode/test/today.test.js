@@ -1322,3 +1322,19 @@ test("notice page: one plain line, no button, no script, text escaped", () => {
   assert.ok(html.includes("This page &lt;b&gt;belongs&lt;/b&gt; to another folder."));
   assert.ok(!/<button|<script/i.test(html));
 });
+
+// the side view sits in a window of another folder: its chat would get Job Finder's words without its rules
+test("side view: say buttons name the Job Finder window, status buttons stay here, no look switch", () => {
+  const m = today.model(RAW, say);
+  const page = today.render(m, { mode: today.WINDOW_MODE, nonce: "abc123", ai: "claude", sideView: true });
+  assert.match(page, /open CEZ Job Finder with the words typed in its chat\. Nothing is sent until you press Enter there/);
+  const apply = page.match(/<button[^>]*class="go"[^>]*>Apply</)[0];
+  assert.ok(apply.includes(`data-busy="${today.WINDOW_BUSY}"`), apply);
+  assert.ok(apply.includes("Opens CEZ Job Finder with &quot;apply to job 12&quot; typed in its chat"), apply);
+  const sent = page.match(/<button[^>]*>I sent it</)[0];
+  assert.ok(!sent.includes("data-busy") && sent.includes("Saves it here, no chat"), sent);
+  assert.doesNotMatch(page, /data-look=/);
+  assert.match(today.render(m, { mode: today.WINDOW_MODE, nonce: "abc123" }), /data-look=/);
+  assert.equal(today.windowLine(12), "Job 12: CEZ Job Finder opens with the words typed in its chat - press Enter there.");
+  assert.equal(today.windowLine(), "CEZ Job Finder opens with the words typed in its chat - press Enter there.");
+});

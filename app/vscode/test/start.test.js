@@ -384,3 +384,22 @@ test("skippedFiles lists the file names, never the digest line", () => {
   assert.deepStrictEqual(start.skippedFiles(text), ["app/today.js", "README.md"]);
   assert.deepStrictEqual(start.skippedFiles(""), []);
 });
+
+// a request that outlived its window, or one that is not short plain words, must type nothing into a chat
+test("say request: the words of a fresh request only", () => {
+  const path = require("path");
+  const NOW = 1700000000000;
+  const { file, temp, taken, text } = start.sayRequestFile("root", "apply to job 12", NOW);
+  assert.deepEqual([file, temp, taken], [path.join("root", start.SAY_REQUEST), `${file}.tmp`, `${file}.taken`]);
+  assert.equal(start.sayRequest(text, NOW), "apply to job 12");
+  assert.equal(start.sayRequest(text, NOW + start.SAY_MAX_AGE_MS), "apply to job 12");
+  assert.equal(start.sayRequest(text, NOW + start.SAY_MAX_AGE_MS + 1), null);
+  assert.ok(start.SAY_MAX_AGE_MS > start.LINK_MAX_AGE_MS, "a cold start of the window takes longer than a link request lives");
+  const bad = [
+    "", "not json", "null", JSON.stringify({ words: "apply to job 12" }), JSON.stringify({ t: NOW }),
+    JSON.stringify({ t: NOW, words: "" }), JSON.stringify({ t: NOW, words: 12 }), JSON.stringify({ t: String(NOW), words: "x" }),
+    JSON.stringify({ t: NOW, words: "x".repeat(start.SAY_MAX_CHARS + 1) }),
+  ];
+  for (const text of bad) assert.equal(start.sayRequest(text, NOW), null, text.slice(0, 40));
+  assert.equal(start.sayRequest(JSON.stringify({ t: NOW, words: "x".repeat(start.SAY_MAX_CHARS) }), NOW).length, start.SAY_MAX_CHARS);
+});

@@ -173,13 +173,14 @@ def test_extension_never_reads_files_from_the_program_folder():
         assert all("joinPath(context.extensionUri, ...today.FONT_DIR)" in u
                    or "path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER)" in u for u in uses), uses
         # files read: launcher's start-page marker, the dashboard's data, the look, which AI, a
-        # link jobs.py hands over (taken = renamed in start.LINK_DIR) - all under .data/, never app/;
+        # link jobs.py hands over (taken = renamed in start.LINK_DIR), the words a side view hands over
+        # (taken = renamed start.SAY_REQUEST) - all under .data/, never app/;
         # the welcome page's saved answers (setup.ANSWERS); a scratch probe driver's request (reqFile,
         # JOBS_VSCODE_PROBE_HOLD's folder)
         # + resume import's own record of the file it just read (setup.SOURCE)
         # + the build's file list beside the program folder (setup's copy, a click)
         reads = ["path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
-                 "path.join(root", "path.join(root", "taken", "reqFile"] if name == "extension.js" else (
+                 "path.join(root", "path.join(root", "taken", "taken", "reqFile"] if name == "extension.js" else (
                      ["path.join(path.dirname(programDir"] if name == "install.js" else [])
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
@@ -583,8 +584,12 @@ def test_setup_click_starts_a_folders_own_script_only_after_a_modal_question_nam
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
     ask = "showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON)"
-    assert run.index(ask) < run.index("install.start(")
-    assert run.count("install.start(") == 1 and run.index("action === \"open\"") < run.index(ask)
+    assert run.index(ask) < run.index("startWindow(dir)")
+    assert run.count("startWindow(dir)") == 1 and run.index("action === \"open\"") < run.index(ask)
+    # the one place that runs the script; its other caller is a side view's button, behind the folder gate
+    assert source.count("install.start(") == 1 and source.count("startWindow(") == 3
+    hand_off = source[source.index("async function sayInWindow"):source.index("function watchSay")]
+    assert hand_off.index("refusal(root)") < hand_off.index("startWindow(root)")
     repair = "showInformationMessage(start.repairNotice(dir), { modal: true }, start.SETUP_BUTTON)"
     assert run.index("install.isJobFinderFolder(fs, dir)") < run.index(repair) < run.index("install.setUp(")
     assert "start.setupPicks(dir)" in run
@@ -597,26 +602,32 @@ def test_setup_click_starts_a_folders_own_script_only_after_a_modal_question_nam
 def test_a_page_of_another_folder_starts_nothing_and_writes_nothing():
     # Today.md / START HERE.md map by file name in every folder: the page's folder must be the window's own
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    for name in ("showToday", "showWelcome"):
+    for name, handler in (("showToday", "drawToday("), ("showWelcome", "onDidReceiveMessage")):
         body = source[source.index(f"function {name}("):]
         body = body[:body.index("\n}\n")]
         assert "showOtherFolder(root, panel, fonts)" in body
-        assert body.index("showOtherFolder(root, panel, fonts)") < body.index("onDidReceiveMessage")
+        assert body.index("showOtherFolder(root, panel, fonts)") < body.index(handler)
+    # the dashboard's handler starts from the page (behind showOtherFolder) or from the side view, whose
+    # folder is this computer's default one and never a page's or a workspace's
+    assert source.count("drawToday(") == 3
+    side = source[source.index("function showSide("):source.index("function drawToday(")]
+    assert "const root = defaultFolder();" in side and "document" not in side
+    assert source.count("sideFolder = ") == 2 and "sideFolder = inFolder ? null : defaultFolder();" in source
     other = source[source.index("function showOtherFolder"):]
     other = other[:other.index("\n}\n")]
     assert "today.notice(" in other and "onDidReceiveMessage" not in other
     gate = source[source.index("function ownFolder"):source.index("// the plain line a refused click shows")]
     assert "fs.realpathSync" in gate and "workspaceFolders" in gate and "own: ownFolder(root)" in gate
     ready = source[source.index("function markReady"):source.index("async function openPage")]
-    assert "ownFolder(root)" in ready
+    assert "ownFolder(root)" in ready and "isSideFolder(root)" in ready
     # every click path that runs a program, writes, or opens a link asks the gate first
     for name in ("switchLook", "chooseResume"):
         body = source[source.index(f"function {name}("):]
         assert "refusal(root)" in body[:body.index("\n}\n")], name
     action = source[source.index("async function doAction"):]
     action = action[:action.index("\n}\n")]
-    assert action.index('action.type === "posting" || action.type === "company"') < action.index("openLink(url, true)")
-    assert action.index("refusal(root)") < action.index("openLink(url, true)")
+    assert action.index('action.type === "posting" || action.type === "company"') < action.index("openLink(url, true, ui.sideView)")
+    assert action.index("refusal(root)") < action.index("openLink(url, true, ui.sideView)")
     take = source[source.index("async function takeLink"):]
     assert "!programRoot()" in take[:take.index("\n}\n")]
 
@@ -688,9 +699,11 @@ def test_activity_bar_icon_shows_outside_job_finder_with_open_or_set_up():
     pkg = vscode_ext.manifest()
     contributes = pkg["contributes"]
     [container] = contributes["viewsContainers"]["activitybar"]
-    [view] = contributes["views"][container["id"]]
-    # an untrusted window starts no program, so the view and its button stay out of it
-    assert view["when"] == "cezJobFinder.showHome && isWorkspaceTrusted"
+    view, side = contributes["views"][container["id"]]
+    # an untrusted window starts no program, so both views stay out of it; the side view takes the home view's place
+    shown = "cezJobFinder.showHome && isWorkspaceTrusted"
+    assert view["when"] == f"{shown} && !cezJobFinder.hasToday"
+    assert (side["id"], side["type"], side["when"]) == ("cezJobFinder.side", "webview", f"{shown} && cezJobFinder.hasToday")
     welcome = {w["when"]: w["contents"] for w in contributes["viewsWelcome"] if w["view"] == view["id"]}
     assert set(welcome) == {"cezJobFinder.startable", "!cezJobFinder.startable"}
     assert "(command:cezJobFinder.open)" in welcome["cezJobFinder.startable"]

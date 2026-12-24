@@ -218,6 +218,24 @@ function answerFor(file, answer) {
   return { temp: `${done}.tmp`, done, text: JSON.stringify(answer) };
 }
 
+// where + what the side view writes for a say button; written whole (temp, then renamed)
+function sayRequestFile(root, words, now) {
+  const file = path.join(root, SAY_REQUEST);
+  return { file, temp: `${file}.tmp`, taken: `${file}.taken`, text: JSON.stringify({ t: now, words }) };
+}
+
+// a say request's text => its words, or null: unreadable, a leftover, not short plain words
+function sayRequest(text, now) {
+  let req;
+  try {
+    req = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!req || typeof req.t !== "number" || !(Math.abs(now - req.t) <= SAY_MAX_AGE_MS)) return null;
+  return typeof req.words === "string" && req.words.length > 0 && req.words.length <= SAY_MAX_CHARS ? req.words : null;
+}
+
 // Setup from the extension (app/vscode/install.js runs the steps). A click starts it: nothing here
 // starts a program by itself. The notice shows once per VS Code profile (globalState SETUP_ASKED).
 const SETUP_COMMAND = "cezJobFinder.setup";
@@ -226,6 +244,15 @@ const OPEN_COMMAND = "cezJobFinder.open";
 const HOME_VIEW = "cezJobFinder.home";
 const SHOW_HOME_KEY = "cezJobFinder.showHome";
 const STARTABLE_KEY = "cezJobFinder.startable";
+// the side view: Today in the side bar of a window that is not Job Finder's own. Its key is set while the
+// default folder holds a program and search settings; the home view steps aside then
+const SIDE_VIEW = "cezJobFinder.side";
+const HAS_TODAY_KEY = "cezJobFinder.hasToday";
+// a say button of the side view: {t, words} for the chat of the Job Finder window. That window's cold
+// start takes longer than a link request lives
+const SAY_REQUEST = path.join(".data", "say-request.json");
+const SAY_MAX_AGE_MS = 2 * 60 * 1000;
+const SAY_MAX_CHARS = 400;
 // this add-on's id in an install made before the Marketplace listing (launch.py RETIRED_EXTENSION_ID).
 // A window that runs that copy holds the same commands and pages: this one registers nothing there
 const RETIRED_EXTENSION_ID = "cez-job-finder.window";
@@ -360,4 +387,5 @@ module.exports = {
   warmUpPlan,
   RETIRED_EXTENSION_ID, SETUP_COMMAND, OPEN_COMMAND, HOME_VIEW, SHOW_HOME_KEY, STARTABLE_KEY, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, OPEN_BUTTON, SETUP_TITLE, OPEN_TITLE, SETUP_UNTRUSTED_LINE,
   PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks, signInLine,
+  SIDE_VIEW, HAS_TODAY_KEY, SAY_REQUEST, SAY_MAX_AGE_MS, SAY_MAX_CHARS, sayRequestFile, sayRequest,
 };

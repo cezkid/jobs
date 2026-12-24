@@ -334,15 +334,30 @@ function sayText(button) {
 // (job-apply skill, owner 2026-10-13): said before the click, not after
 const APPLY_TITLE = "Makes your resume for this job and fills the employer's form with it - you check the page and click Submit. ";
 
+// the side view of another VS Code window: its chat belongs to another folder, so a say button opens
+// the Job Finder window with the words typed in that window's chat
+const WINDOW_MODE = "window";
+// file types a side view hands to their own program; a start of any other type could run it
+const OWN_PROGRAM = new Set([".pdf"]);
+const WINDOW_BUSY = "Opening CEZ Job Finder\u2026";
+const WINDOW_DONE = "In CEZ Job Finder";
+
+function windowLine(num = null) {
+  const line = "CEZ Job Finder opens with the words typed in its chat - press Enter there.";
+  return num ? `Job ${num}: ${line}` : line;
+}
+
 function sayTitle(button, mode) {
   if (button.status) return "Saves it here, no chat - you can undo it";
   if (button.id === "apply") return (APPLY_TITLE + sayTitle({ ...button, id: null }, mode)).trim();
+  if (mode === WINDOW_MODE) return `Opens CEZ Job Finder with "${button.words}" typed in its chat`;
   if (mode === "fill") return `Puts "${button.words}" in the chat box`;
   if (mode === "new") return "Opens a new chat with these words typed in - press Enter to start";
   return "";
 }
 
 function howLine(mode) {
+  if (mode === WINDOW_MODE) return "Buttons with a task open CEZ Job Finder with the words typed in its chat. Nothing is sent until you press Enter there.";
   if (mode === "fill") return "Buttons put the words in the chat box. Nothing is sent until you press Enter.";
   if (mode === "new") return "Buttons open a new chat with the words typed in. Nothing is sent until you press Enter.";
   return "Buttons copy the words. Paste them in the chat box and press Enter.";
@@ -998,7 +1013,8 @@ const SCRIPT = `(${page})(acquireVsCodeApi(), document, window, ${CLEAR_MS}, ${U
 // look = auto | light | dark (lookOf), marked on the switch
 // ready = the chat extension already running (busy label says "Opening", not "Starting Claude")
 // restart = start.restartLine when a newer copy of the window extension waits (quiet, never yellow)
-function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready = false, restart = null }) {
+// sideView = drawn in the side bar of another window: it follows that window's theme, so no look switch
+function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready = false, restart = null, sideView = false }) {
   const h = escapeHtml;
   const btn = (text, action, { cls = "", title = "", busy = "", name = "", key = "", about = "", hides = "" } = {}) =>
     `<button type="button" data-a="${action}"${key ? ` data-k="${h(key)}"` : ""}${busy ? ` data-busy="${h(busy)}"` : ""}`
@@ -1012,7 +1028,7 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
     const text = sayText(b, mode);
     // status change: never yellow, never busy (no chat to wait on)
     return btn(text, b.action, { cls: go && !b.status ? "go" : QUIET.has(b.id) ? "quiet" : "", title: sayTitle(b, mode),
-      busy: b.status ? "" : busyLabel(ai, ready),
+      busy: b.status ? "" : mode === WINDOW_MODE ? WINDOW_BUSY : busyLabel(ai, ready),
       name: name || named(text, num), key: `${num || ""}:${b.id}`, about });
   };
   const acts = (c, lead) => c.say.map((b, i) => say(b, lead && i === 0, { num: c.num })).join("");
@@ -1141,7 +1157,7 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
 <body data-day="${h(m.date)}">${skip}<main><div class="top"><div><h1>Today</h1><p class="sub">${h(m.date)}</p>${restart ? `<p class="note restart">${h(restart)}</p>` : ""}${tiles}</div></div>
 <p class="how" id="how">${h(howLine(mode))}</p>
 ${setup}${sections}${todo}${empty}
-<section class="later" aria-labelledby="s-say">${heading("s-say", "What you can say")}${asks}${examples}${guides}${lookSwitch(lookOf(look))}</section>
+<section class="later" aria-labelledby="s-say">${heading("s-say", "What you can say")}${asks}${examples}${guides}${sideView ? "" : lookSwitch(lookOf(look))}</section>
 ${BAR}</main>
 <script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
@@ -1378,6 +1394,7 @@ module.exports = {
   DATA, VERSION, OPENABLE, FONT_DIR, FONTS, fontFaces, BEST_SHOWN, isBest, ROWS_AFTER, CHAT_OPEN, CLAUDE_ID, CLAUDE_TESTED, CLAUDE_NEW_CHAT,
   escapeHtml, templates, templateFor, cleanUrl, cleanSite, openLink, readingPane, cleanPath, model, claudeTested, sayMode, claudeNewChatArgs, sayText, sayTitle,
   howLine, jobOf, readyLine, doneLabel, CLEAR_MS, SLOW_MS, busyLabel, startingLine, say, STILL_OPENING,
+  WINDOW_MODE, WINDOW_BUSY, WINDOW_DONE, windowLine, OWN_PROGRAM,
   STATUS_SET, UNDO_MS, statusLine, undoneLine, undoLate, statusFailed, UNDO_FAILED, statusKeeper, without,
   LOOKS, LOOK_FILE, lookOf, lookDone, lookSwitch, csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, fallback, notice,
 };
