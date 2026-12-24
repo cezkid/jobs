@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { spawnSync } = require("node:child_process");
 const install = require("../install");
 
 const BANNED_WORDS = /\b(config|yml|json|slug|params|facet|pytest|repo|commit|branch|PR|API|schema|traceback)\b/i;
@@ -466,6 +467,105 @@ test("program: a stop between two entries leaves no done mark, and the next run 
   assert.ok(!fs.existsSync(path.join(dir, "app", "jobs.py")));
   assert.equal(install.layProgram({ ...o, dir, ai: "claude" }), install.SAY.programCopied);
   assert.ok(fs.existsSync(path.join(dir, "app", "jobs.py")) && fs.existsSync(path.join(dir, "pyproject.toml")));
+});
+
+// a child process exits for real between two renames: no rollback runs
+function stopChild(s, exitBeforeRename, exitOnCopy = false) {
+  const script = path.join(s.root, "stop.js");
+  fs.writeFileSync(script, `const fs = require("node:fs");
+const install = require(${JSON.stringify(path.resolve(__dirname, "../install"))});
+let renames = 0;
+const stop = { ...fs, copyFileSync: (from, to) => { if (${exitOnCopy}) process.exit(7); return fs.copyFileSync(from, to); }, renameSync: (from, to) => { if (++renames === ${exitBeforeRename}) process.exit(7); return fs.renameSync(from, to); } };
+install.layProgram({ fs: stop, dir: ${JSON.stringify(s.dir)}, programDir: ${JSON.stringify(s.programDir)}, ai: "claude" });
+`);
+  return spawnSync(process.execPath, [script]).status;
+}
+
+function usersFolder(s) {
+  fs.mkdirSync(path.join(s.programDir, ".claude"));
+  fs.writeFileSync(path.join(s.programDir, ".claude", "settings.json"), "program");
+  fs.mkdirSync(path.join(s.dir, ".claude"), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, ".claude", "settings.local.json"), "mine");
+  fs.writeFileSync(path.join(s.dir, ".claude", "edited.md"), "my edit");
+  fs.writeFileSync(path.join(s.dir, "pyproject.toml"), "my project");
+  fs.mkdirSync(path.join(s.dir, "My Resume"));
+}
+
+test("program: a process that stops between two renames leaves a marked staging folder", () => {
+  const s = scratch();
+  usersFolder(s);
+  assert.equal(stopChild(s, 3), 7);
+  const staging = path.join(s.dir, ".data", "program-new");
+  assert.ok(fs.readdirSync(staging).some((name) => name.startsWith(".complete-replaced-")) && fs.existsSync(path.join(staging, "pyproject.toml")));
+  assert.ok(!fs.existsSync(path.join(s.dir, "app", "jobs.py")));
+});
+
+test("program: after a real stop the next run names one kept folder and keeps each kept file", () => {
+  const s = scratch();
+  usersFolder(s);
+  assert.equal(stopChild(s, 3), 7);
+  const { o } = opts(s);
+  const ctx = { ...o, dir: s.dir, ai: "claude" };
+  const line = install.layProgram(ctx);
+  const kept = fs.readdirSync(path.join(s.dir, ".data")).filter((name) => name.startsWith("replaced-"));
+  assert.equal(kept.length, 1);
+  assert.equal(ctx.replaced, path.join(s.dir, ".data", kept[0]));
+  assert.equal(line, install.SAY.programReplaced(ctx.replaced));
+  assert.deepStrictEqual(walk(ctx.replaced), {
+    "pyproject.toml": "my project",
+    [path.join(".claude", "settings.local.json")]: "mine",
+    [path.join(".claude", "edited.md")]: "my edit",
+  });
+  assert.equal(fs.readFileSync(path.join(s.dir, ".claude", "settings.local.json"), "utf8"), "mine");
+  assert.equal(fs.readFileSync(path.join(s.dir, ".claude", "settings.json"), "utf8"), "program");
+  assert.ok(fs.existsSync(path.join(s.dir, "app", "jobs.py")));
+  assert.ok(!fs.existsSync(path.join(s.dir, ".data", "program-new")));
+});
+
+test("program: a stop after the user's entry moved out and before its kept file is copied keeps the kept file", () => {
+  const s = scratch();
+  usersFolder(s);
+  assert.equal(stopChild(s, 0, true), 7);
+  assert.ok(!fs.existsSync(path.join(s.dir, ".claude")));
+  const { o } = opts(s);
+  const ctx = { ...o, dir: s.dir, ai: "claude" };
+  install.layProgram(ctx);
+  assert.equal(fs.readFileSync(path.join(s.dir, ".claude", "settings.local.json"), "utf8"), "mine");
+  assert.equal(fs.readdirSync(path.join(s.dir, ".data")).filter((name) => name.startsWith("replaced-")).length, 1);
+  assert.ok(fs.existsSync(path.join(ctx.replaced, ".claude", "edited.md")));
+});
+
+test("program: a live lock from another window stops setup, and a dead owner's lock is taken over", () => {
+  const s = scratch();
+  const lock = path.join(s.dir, ".data", "program-new.lock");
+  const { o } = opts(s);
+  const run = () => install.layProgram({ ...o, dir: s.dir, ai: "claude" });
+  fs.mkdirSync(lock, { recursive: true });
+  fs.writeFileSync(path.join(lock, String(process.ppid)), "");
+  assert.throws(run, { message: install.FAIL.program });
+  assert.ok(!fs.existsSync(path.join(s.dir, "app")));
+  fs.rmSync(path.join(lock, String(process.ppid)));
+  fs.writeFileSync(path.join(lock, "2147483646"), "");
+  assert.equal(run(), install.SAY.programCopied);
+  assert.ok(!fs.existsSync(lock));
+});
+
+test("program: one failed rollback rename does not stop the other rollback renames", () => {
+  const s = scratch();
+  fs.mkdirSync(s.dir, { recursive: true });
+  fs.writeFileSync(path.join(s.dir, "pyproject.toml"), "my project");
+  let renames = 0;
+  const failing = { ...fs, renameSync: (from, to) => { if (++renames === 3 || renames === 4) throw new Error("refused"); return fs.renameSync(from, to); } };
+  const { o } = opts(s);
+  assert.throws(() => install.layProgram({ ...o, fs: failing, dir: s.dir, ai: "claude" }), { message: install.FAIL.program });
+  assert.equal(fs.readFileSync(path.join(s.dir, "pyproject.toml"), "utf8"), "my project");
+});
+
+test("program: a .data that is a file is no Job Finder mark", () => {
+  const s = scratch();
+  fs.mkdirSync(s.dir, { recursive: true });
+  fs.writeFileSync(path.join(s.dir, ".data"), "x");
+  assert.equal(install.isJobFinderFolder(fs, s.dir), false);
 });
 
 test("a % or another refused character in the folder path stops setup first, with a plain line", async () => {
