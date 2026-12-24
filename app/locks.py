@@ -10,6 +10,7 @@ rewrites it gets one of the two, not an empty page.
 import contextlib
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -46,14 +47,29 @@ def _no_open(path: Path, refused: OSError) -> SystemExit:
     return SystemExit(NO_OPEN.format(folder=path.parent, reason=_reason(refused)))
 
 
+def _takes_a_new_file(folder: Path) -> bool:
+    """False when the folder refuses a write. The name is this thread's own: no other run deletes it."""
+    probe = folder / f".{os.getpid()}.{threading.get_ident()}.try"
+    try:
+        os.close(os.open(probe, os.O_CREAT | os.O_EXCL | os.O_RDWR))
+    except PermissionError:
+        return False
+    except OSError:
+        return True
+    with contextlib.suppress(OSError):
+        probe.unlink()
+    return True
+
+
 def _acquire(path: Path) -> int | None:
     """An open, locked handle on the file `path` names now, or None when another run holds it.
     A refusal that no other run causes ends the command here, naming the folder."""
     try:
         fd = os.open(path, os.O_CREAT | os.O_RDWR)
     except PermissionError as refused:
-        if sys.platform == "win32" and not path.is_dir():
-            return None  # Windows: the last holder is deleting it
+        # Windows gives this one error for a file its last holder deletes and for a folder that refuses the write
+        if sys.platform == "win32" and not path.is_dir() and _takes_a_new_file(path.parent):
+            return None
         raise _no_open(path, refused) from None
     except OSError as refused:
         raise _no_open(path, refused) from None

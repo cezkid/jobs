@@ -152,8 +152,8 @@ def test_a_lock_another_run_holds_is_waited_for_not_reported_as_a_disk_fault(tmp
             pass
 
 
-def test_folder_with_no_write_right_ends_at_once_naming_the_folder(tmp_path, monkeypatch):
-    _platform(monkeypatch, "linux")
+def test_folder_with_no_write_right_ends_at_once_naming_the_folder(tmp_path, monkeypatch, platform):
+    _platform(monkeypatch, platform)
     monkeypatch.setattr(locks.os, "open", _raise(PermissionError(errno.EACCES, "Permission denied")))
     started = time.monotonic()
     with pytest.raises(SystemExit, match="Permission denied") as stop:
@@ -164,11 +164,36 @@ def test_folder_with_no_write_right_ends_at_once_naming_the_folder(tmp_path, mon
 
 
 def test_windows_file_its_last_holder_is_deleting_is_waited_for(tmp_path, monkeypatch):
+    # measured 2026-12-24, Windows 11: a delete-pending file gives errno 13 and no winerror, as a refused folder does
+    lock, real_open = tmp_path / "x.lock", os.open
+
+    def open_but_the_lock(path, *args, **kwargs):
+        if Path(path) == lock:
+            raise PermissionError(errno.EACCES, "Permission denied")
+        return real_open(path, *args, **kwargs)
+
     _platform(monkeypatch, "win32")
-    monkeypatch.setattr(locks.os, "open", _raise(PermissionError(errno.EACCES, "Permission denied")))
+    monkeypatch.setattr(locks.os, "open", open_but_the_lock)
     with pytest.raises(locks.Busy, match="another chat"):
-        with locks.held(tmp_path / "x.lock", "another chat", wait_s=SHORT_WAIT_S):
+        with locks.held(lock, "another chat", wait_s=SHORT_WAIT_S):
             pass
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="icacls is a Windows program")
+def test_windows_folder_that_denies_a_new_file_ends_at_once_naming_the_folder(tmp_path):
+    folder, who = tmp_path / ".data", os.environ["USERNAME"]
+    folder.mkdir()
+    subprocess.run(["icacls", str(folder), "/deny", f"{who}:(WD,AD)"], check=True, capture_output=True)
+    try:
+        started = time.monotonic()
+        with pytest.raises(SystemExit, match="Permission denied") as stop:
+            with locks.held(folder / "x.lock", "busy", wait_s=LONG_WAIT_S):
+                pass
+    finally:
+        subprocess.run(["icacls", str(folder), "/remove:d", who], check=True, capture_output=True)
+    assert str(folder) in str(stop.value) and "busy" not in str(stop.value)
+    assert not isinstance(stop.value, locks.Busy) and time.monotonic() - started < PROMPT_S
 
 
 def test_directory_at_the_lock_path_ends_at_once_naming_the_folder(tmp_path):
