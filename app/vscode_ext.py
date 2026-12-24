@@ -31,10 +31,11 @@ VERSION_LINE = re.compile(r'("version"\s*:\s*")[^"]*(")')
 # Literata + its licence (OFL asks the licence travel w/ the fonts): the Today + welcome pages' typeface
 SHIPPED = ("package.json", "extension.js", "start.js", "today.js", "jobs.js", "setup.js", "install.js", "say.json", "setup-form.json",
            "media/fonts/literata.woff2", "media/fonts/literata-italic.woff2", "media/fonts/OFL-literata.txt",
-           "README.md", "LICENSE.txt", "media/icon.png")
+           "README.md", "LICENSE.txt", "media/icon.png", "media/activity.svg")
 
 KNOWN_TYPES = {".json": "application/json", ".js": "application/javascript", ".vsixmanifest": "text/xml",
-               ".woff2": "font/woff2", ".txt": "text/plain", ".png": "image/png", ".md": "text/markdown"}
+               ".woff2": "font/woff2", ".txt": "text/plain", ".png": "image/png", ".md": "text/markdown",
+               ".svg": "image/svg+xml"}
 QUOTE = {'"': "&quot;"}
 
 

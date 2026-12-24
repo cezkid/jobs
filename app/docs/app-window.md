@@ -184,9 +184,14 @@ the user's own install + subscriptions.
   (`SETUP_EXEC_LIMIT_MS`); the download is `https` only, follows redirects, 120 s for the whole file
   (`install.fetchBytes`, `SETUP_DOWNLOAD_LIMIT_MS`). A click on Install in the Extensions view is not measured
   (the run that built this had no desktop); a CLI install activates it (#10).
+- Activity bar icon (`media/activity.svg`, one colour, because VS Code paints it as a mask): shows outside a Job
+  Finder folder only (`cezJobFinder.outsideFolder`). Its view holds a short text and one button. With a startable
+  program at the default folder (`cezJobFinder.installed`) the button is "Open CEZ Job Finder" (command
+  `cezJobFinder.open`, which starts it with no question: the click is the user's yes). Without one it is "Set up
+  CEZ Job Finder" (the setup command). The Job Finder window does not show the icon.
 - Window extension `app/vscode/` (plain JS, no npm): public on the Marketplace, one version = extension + program.
   Not machine-local and not kept out of Settings Sync, so with Sync on VS Code can install it on the user's other
-  computers (#5); there it does nothing outside a Job Finder folder but offer setup one time. Each start asks the
+  computers (#5); there, outside a Job Finder folder, it shows its icon and offers setup one time. Each start asks the
   Marketplace for the newest build (Microsoft sees the extension name + VS Code's usual request headers, nothing of
   the user's); VS Code also checks on its own schedule. Declares
   `untrustedWorkspaces: limited` (#a): before trust it shows the pages as on disk + one plain line,
@@ -198,8 +203,8 @@ the user's own install + subscriptions.
   folder) shows one plain line and starts and writes nothing (`start.isOwnFolder`, `extension.showOtherFolder`).
 - Setup limits: the command says one plain line on Linux and in remote windows (`start.setupSupported`). "Open CEZ
   Job Finder" runs the default folder's start script only when that folder holds `app/jobs.py` and the platform's
-  start script, after a modal question that names the folder; a folder with other Job Finder files gets the repair
-  question, then setup (it keeps the program there). `.venv` alone marks no Job Finder folder; OS litter alone is an
+  start script, after a modal question that names the folder (`cezJobFinder.open` asks no question); a folder
+  with other Job Finder files gets the repair question, then setup (it keeps the program there). `.venv` alone marks no Job Finder folder; OS litter alone is an
   empty folder. VS Code's own `code` is found from `vscode.env.appRoot` (`install.codeBinDir`), put on the child PATH,
   and linked into `~/.local/bin` on a Mac; a `.cmd` / `.bat` start needs a full path, because cmd.exe finds a bare name on the PATH but the script's own `%~dp0` is then the current folder, so it runs through `cmd.exe /d /s /c` with one quoted
   line (`install.spawnPlan`); Windows extracts with `System32/tar.exe`; a uv that answers `--version` is used as it is, as
@@ -245,9 +250,9 @@ the user's own install + subscriptions.
   before the window exists); start script when launch fails. Also closes on a click or after 45 s.
   No pid file / single instance: a reused pid would hide it for good. Extension also starts on
   `workspaceContains:app/jobs.py` (#p): page ~0.3 s sooner where the Jobs panel isn't drawn at start.
-  `activate` registers the two page editors and the setup command, then returns outside a Job Finder
-  folder: no view (`cezJobFinder.inFolder`), watcher, file write or start page, at most the one setup notice,
-  and no program without a click.
+  `activate` registers the two page editors, the setup and open commands and the icon's view, then returns
+  outside a Job Finder folder: no Jobs list (`cezJobFinder.inFolder`), watcher, file write or start
+  page, at most the one setup notice, and no program without a click.
 - Buttons put words in the chat, never send: Copilot fills its box; Claude + ChatGPT can't be
   filled w/o a new chat (#d, #e) => copy + open + one paste line. No `vscode://` handler.
 

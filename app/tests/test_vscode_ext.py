@@ -25,7 +25,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     with zipfile.ZipFile(path) as z:
         own = sorted(n for n in z.namelist() if not n.startswith(vscode_ext.PROGRAM_DIR + "/"))
         assert own == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
-                       "extension/extension.js", "extension/install.js", "extension/jobs.js",
+                       "extension/extension.js", "extension/install.js", "extension/jobs.js", "extension/media/activity.svg",
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
                        "extension/program-digest.json", "extension/program-files.json",
@@ -650,8 +650,8 @@ def test_untrusted_folder_starts_no_watcher_before_trust():
 
 
 def test_extension_is_inert_outside_a_job_finder_folder():
-    # onStartupFinished starts it in every folder: before the check only the two editors and the setup
-    # command register, at most one notice shows, and no program starts without a click
+    # onStartupFinished starts it in every folder: before the check only the editors, the commands and the
+    # icon's view register, at most one notice shows, and no program starts without a click
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source[source.index("function activate"):]
     before = body[:body.index("if (!inFolder) return;")]
@@ -682,6 +682,26 @@ def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check
     run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
     assert run.index('action === "hold"') < run.index("showQuickPick") < run.index("install.setUp(")
     assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage([result.line, ...kept]" in run
+
+
+def test_activity_bar_icon_shows_outside_job_finder_with_open_or_set_up():
+    pkg = vscode_ext.manifest()
+    contributes = pkg["contributes"]
+    [container] = contributes["viewsContainers"]["activitybar"]
+    [view] = contributes["views"][container["id"]]
+    assert view["when"] == "cezJobFinder.outsideFolder"
+    welcome = {w["when"]: w["contents"] for w in contributes["viewsWelcome"] if w["view"] == view["id"]}
+    assert set(welcome) == {"cezJobFinder.installed", "!cezJobFinder.installed"}
+    assert "(command:cezJobFinder.open)" in welcome["cezJobFinder.installed"]
+    assert "(command:cezJobFinder.setup)" in welcome["!cezJobFinder.installed"]
+    [command] = [c for c in contributes["commands"] if c["command"] == "cezJobFinder.open"]
+    assert command["title"] == "CEZ Job Finder: Open"
+    palette = {m["command"]: m["when"] for m in contributes["menus"]["commandPalette"]}
+    assert palette["cezJobFinder.open"] == "cezJobFinder.installed && cezJobFinder.outsideFolder"
+    # VS Code paints the icon as a mask: a second colour would be lost
+    icon = ElementTree.fromstring((vscode_ext.SOURCE / container["icon"]).read_text(encoding="ascii"))
+    assert len({shape.get("fill") for shape in icon.iter() if shape.get("fill")}) == 1
+    assert container["icon"] in vscode_ext.SHIPPED and vscode_ext.KNOWN_TYPES[".svg"] == "image/svg+xml"
 
 
 # the Marketplace takes at most this number of keywords (VS Code doc "Publishing Extensions")

@@ -17,6 +17,7 @@ The extension is free. It needs a paid AI plan: Claude Pro, ChatGPT Plus or GitH
 
 ## What you see
 
+- An icon on the left of VS Code that opens Job Finder, or sets it up.
 - A welcome page that sets up your search.
 - A Today page with the best jobs to apply to next.
 - A Jobs list in the Explorer.
@@ -24,7 +25,7 @@ The extension is free. It needs a paid AI plan: Claude Pro, ChatGPT Plus or GitH
 
 ## Quiet in every other folder
 
-Outside a Job Finder folder, the extension shows no page or list, writes nothing and starts no program until you choose to set up. It adds an optional editor choice for two Job Finder files, the command CEZ Job Finder: Set up, and one question, shown one time, about setting up. In a folder that you do not trust, it starts no program.
+Outside a Job Finder folder, the extension shows no page or job list, writes nothing and starts no program until you choose to open or set up Job Finder. It adds an icon on the left, an optional editor choice for two Job Finder files, the commands CEZ Job Finder: Set up and CEZ Job Finder: Open, and one question, shown one time, about setting up. In a folder that you do not trust, it starts no program.
 
 ## What setup puts on your computer
 

@@ -221,6 +221,11 @@ function answerFor(file, answer) {
 // Setup from the extension (app/vscode/install.js runs the steps). A click starts it: nothing here
 // starts a program by itself. The notice shows once per VS Code profile (globalState SETUP_ASKED).
 const SETUP_COMMAND = "cezJobFinder.setup";
+const OPEN_COMMAND = "cezJobFinder.open";
+// the activity bar view and its context keys, as package.json names them
+const HOME_VIEW = "cezJobFinder.home";
+const OUTSIDE_FOLDER_KEY = "cezJobFinder.outsideFolder";
+const INSTALLED_KEY = "cezJobFinder.installed";
 // this add-on's id in an install made before the Marketplace listing (launch.py RETIRED_EXTENSION_ID).
 // A window that runs that copy holds the same commands and pages: this one registers nothing there
 const RETIRED_EXTENSION_ID = "cez-job-finder.window";
@@ -353,6 +358,6 @@ module.exports = {
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,
   warmUpPlan,
-  RETIRED_EXTENSION_ID, SETUP_COMMAND, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, OPEN_BUTTON, SETUP_TITLE, OPEN_TITLE, SETUP_UNTRUSTED_LINE,
+  RETIRED_EXTENSION_ID, SETUP_COMMAND, OPEN_COMMAND, HOME_VIEW, OUTSIDE_FOLDER_KEY, INSTALLED_KEY, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, OPEN_BUTTON, SETUP_TITLE, OPEN_TITLE, SETUP_UNTRUSTED_LINE,
   PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks, signInLine,
 };
