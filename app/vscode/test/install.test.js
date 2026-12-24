@@ -309,7 +309,7 @@ test("no step quits or installs VS Code, runs a remote script or reaches outside
 
 test("every failure sentence is plain words", () => {
   for (const v of Object.values(install.FAIL)) {
-    const line = typeof v === "function" ? v("/x/jobs") : v;
+    const line = typeof v === "function" ? v("/x/jobs", "/x") : v;
     assert.ok(!BANNED_WORDS.test(line), line);
     assert.ok(line.endsWith("."), line);
   }
@@ -698,6 +698,8 @@ test("program: a program entry that cannot move back keeps the user's file aside
     [path.join(".data", "program-new", "app", "jobs.py")]: "# program\n",
   });
   assert.ok(!fs.existsSync(lockOf(s)));
+  // a kept folder's name holds the time: the second run must start at a later one
+  for (const firstRunEnd = Date.now(); Date.now() === firstRunEnd;);
   lay(s);
   const second = keptFolders(s).find((name) => name !== first);
   assert.deepStrictEqual(walk(s.dir), {
@@ -787,6 +789,96 @@ test("program: a program that is here leaves the lock of a live process, and rem
   holdLock(s, DEAD_PID);
   assert.equal(lay(s).line, install.SAY.programKept);
   assert.ok(!fs.existsSync(lockOf(s)));
+});
+
+test("program: a resumed setup copies again each staged file that is empty or gone", () => {
+  const s = scratch();
+  assert.equal(stopChild(s, { from: path.join(stagingOf(s), "pyproject.toml") }), STOPPED_EXIT);
+  fs.writeFileSync(path.join(stagingOf(s), "pyproject.toml"), "");
+  fs.rmSync(path.join(stagingOf(s), "app", "jobs.py"));
+  assert.equal(lay(s).line, install.SAY.programCopied);
+  assert.equal(fs.readFileSync(path.join(s.dir, "pyproject.toml"), "utf8"), "[project]\n");
+  assert.equal(fs.readFileSync(path.join(s.dir, "app", "jobs.py"), "utf8"), "# program\n");
+});
+
+test("program: a setup resumed in the middle of placement copies no placed entry again", () => {
+  const s = scratch();
+  usersFolder(s);
+  assert.equal(stopChild(s, { from: path.join(stagingOf(s), "app") }), STOPPED_EXIT);
+  fs.writeFileSync(path.join(stagingOf(s), "app", "jobs.py"), "");
+  const { ctx } = lay(s);
+  assert.equal(fs.readFileSync(path.join(s.dir, "app", "jobs.py"), "utf8"), "# program\n");
+  assert.deepStrictEqual(walk(ctx.replaced), {
+    "pyproject.toml": "my project",
+    [path.join(".claude", "settings.local.json")]: "mine",
+    [path.join(".claude", "edited.md")]: "my edit",
+  });
+});
+
+test("program: a stop in the removal of the staging folder still names the newest kept folder", async () => {
+  const s = scratch();
+  lay(s);
+  fs.mkdirSync(stagingOf(s));
+  const data = path.join(s.dir, ".data");
+  for (const name of ["replaced-20260102T000000000Z", "replaced-20260101T000000000Z"]) {
+    fs.mkdirSync(path.join(data, name));
+    fs.writeFileSync(path.join(data, name, "notes.txt"), "mine");
+  }
+  const newest = path.join(data, "replaced-20260102T000000000Z");
+  const { o, lines } = opts(s);
+  assert.deepStrictEqual(await install.setUp(o), { ok: true, folder: s.dir, replaced: newest });
+  assert.ok(lines.includes(install.SAY.programReplaced(newest)), lines.join("|"));
+  assert.ok(!fs.existsSync(stagingOf(s)));
+});
+
+test("program: a lock with a time far in the future is taken over", () => {
+  const s = scratch();
+  holdLock(s, String(process.ppid));
+  const later = new Date(Date.now() + OLD_LOCK_MS);
+  fs.utimesSync(path.join(lockOf(s), String(process.ppid)), later, later);
+  assert.equal(lay(s).line, install.SAY.programCopied);
+  assert.ok(!fs.existsSync(lockOf(s)));
+});
+
+test("program: a file at the path of the lock is removed, also where no rename replaces it", () => {
+  const s = scratch();
+  fs.mkdirSync(path.join(s.dir, ".data"), { recursive: true });
+  fs.writeFileSync(lockOf(s), "");
+  // Windows replaces the file in a rename: this is the answer of Linux and a Mac
+  const posix = { ...fs, renameSync: (from, to) => {
+    if (to === lockOf(s) && fs.existsSync(to) && fs.statSync(to).isFile()) throw Object.assign(new Error("not a folder"), { code: "ENOTDIR" });
+    return fs.renameSync(from, to);
+  } };
+  assert.equal(lay(s, { fs: posix }).line, install.SAY.programCopied);
+  assert.ok(!fs.existsSync(lockOf(s)));
+});
+
+test("folder: a .data that is a link to a folder that is gone is refused with its own line", async (t) => {
+  const s = scratch();
+  const data = path.join(s.dir, ".data");
+  const target = path.join(s.root, "elsewhere");
+  fs.mkdirSync(path.join(s.dir, "My Resume"), { recursive: true });
+  fs.mkdirSync(target);
+  try {
+    fs.symlinkSync(target, data, "junction");
+  } catch (e) {
+    return t.skip("this system makes no link here");
+  }
+  fs.rmdirSync(target);
+  assert.deepStrictEqual(await install.setUp(opts(s).o), { ok: false, step: "folder", line: install.FAIL.deadLink(data) });
+});
+
+test("folder: a .data on another disk than its folder is refused with its own line", async () => {
+  const s = scratch();
+  const data = path.join(s.dir, ".data");
+  fs.mkdirSync(data, { recursive: true });
+  const twoDisks = { ...fs, statSync: (target, ...rest) => {
+    const stats = fs.statSync(target, ...rest);
+    if (target === data) stats.dev += 1;
+    return stats;
+  } };
+  const got = await install.setUp(opts(s, { o: { fs: twoDisks } }).o);
+  assert.deepStrictEqual(got, { ok: false, step: "folder", line: install.FAIL.otherDisk(data, s.dir) });
 });
 
 function layWithList(s, extra) {

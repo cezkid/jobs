@@ -198,7 +198,17 @@ def test_windows_folder_that_denies_a_new_file_ends_at_once_naming_the_folder(tm
 
 def test_directory_at_the_lock_path_ends_at_once_naming_the_folder(tmp_path):
     (tmp_path / "x.lock").mkdir()
-    with pytest.raises(SystemExit, match="lock file") as stop:
+    with pytest.raises(SystemExit, match="has a folder named x.lock") as stop:
+        with locks.held(tmp_path / "x.lock", "busy", wait_s=LONG_WAIT_S):
+            pass
+    assert str(tmp_path) in str(stop.value) and not isinstance(stop.value, locks.Busy)
+
+
+def test_a_folder_at_the_lock_path_is_named_where_the_system_says_it_is_a_folder(tmp_path, monkeypatch):
+    (tmp_path / "x.lock").mkdir()
+    _platform(monkeypatch, "linux")
+    monkeypatch.setattr(locks.os, "open", _raise(IsADirectoryError(errno.EISDIR, "Is a directory")))
+    with pytest.raises(SystemExit, match="has a folder named x.lock") as stop:
         with locks.held(tmp_path / "x.lock", "busy", wait_s=LONG_WAIT_S):
             pass
     assert str(tmp_path) in str(stop.value) and not isinstance(stop.value, locks.Busy)
@@ -206,7 +216,7 @@ def test_directory_at_the_lock_path_ends_at_once_naming_the_folder(tmp_path):
 
 def test_lock_folder_that_cannot_be_made_ends_at_once_naming_the_folder(tmp_path):
     (tmp_path / ".data").write_text("a file where the folder goes", encoding="utf-8")
-    with pytest.raises(SystemExit, match="cannot make its lock file") as stop:
+    with pytest.raises(SystemExit, match="cannot write in") as stop:
         with locks.held(tmp_path / ".data" / "x.lock", "busy", wait_s=LONG_WAIT_S):
             pass
     assert str(tmp_path / ".data") in str(stop.value) and not isinstance(stop.value, locks.Busy)

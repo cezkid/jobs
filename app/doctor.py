@@ -42,6 +42,7 @@ class Env:
     fonts_installed: Callable[[], list[str]] = lambda: __import__("resume.typeface", fromlist=["x"]).installed()
     email_env: Path = field(default_factory=lambda: cfg.EMAIL_ENV)
     chosen_font: Callable[[], str] = lambda: chosen_font_name()
+    copy_is_unusable: Callable[[], bool] = lambda: __import__("update").copy_is_unusable(cfg.ROOT)
 
 
 def windows_program(run: Callable[[str], object] | None = None) -> str | None:
@@ -159,16 +160,22 @@ def window_extension(env: Env) -> Result:
 
 
 def updates(env: Env) -> Result:
-    """app/update.py skips an update that would wipe program files edited on this computer."""
+    """app/update.py skips an update that would wipe edited program files, or whose copy is damaged."""
     import update
     name = "Program updates"
     try:
         files = update.kept_files(env.data / update.SKIPPED.name)
     except OSError:
-        return Result(name, True, "Nothing held back.")
-    return Result(name, False, "Updates are paused: program files were changed on this computer and an update would replace them.",
-                  "Send the fix to the maintainer (Framework defects), or with the user's yes undo the change; the next start then updates.",
-                  ", ".join(files))
+        pass
+    else:
+        return Result(name, False, "Updates are paused: program files were changed on this computer and an update would replace them.",
+                      "Send the fix to the maintainer (Framework defects), or with the user's yes undo the change; the next start then updates.",
+                      ", ".join(files))
+    if env.copy_is_unusable():
+        return Result(name, False, "The copy of the program that VS Code downloaded is damaged, so this computer stays on the version it has.",
+                      "No repair is needed: the next version of the add-on arrives as a new copy, and the start after it "
+                      "updates. Tell the user that updates wait until then. `remove-extension` does not repair it.")
+    return Result(name, True, "Nothing held back.")
 
 
 def chosen_ai(env: Env) -> Result:

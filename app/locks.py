@@ -17,8 +17,10 @@ from pathlib import Path
 POLL_S = 0.2
 NO_LOCK = ("The disk of {folder} does not let one program hold a file while it writes ({reason}). "
            "Move the folder to this computer's own disk, then try again.")
-NO_OPEN = ("Job Finder cannot make its lock file in {folder} ({reason}). "
+NO_OPEN = ("Job Finder cannot write in {folder} ({reason}). "
            "Check that your account may write there and that the disk has free space, then try again.")
+FOLDER_IN_THE_WAY = ("{folder} has a folder named {name} where Job Finder keeps a file of that name. "
+                     "Move that folder out, then try again.")
 
 
 class Busy(SystemExit):
@@ -44,6 +46,8 @@ def _reason(refused: OSError) -> str:
 
 
 def _no_open(path: Path, refused: OSError) -> SystemExit:
+    if path.is_dir():
+        return SystemExit(FOLDER_IN_THE_WAY.format(folder=path.parent, name=path.name))
     return SystemExit(NO_OPEN.format(folder=path.parent, reason=_reason(refused)))
 
 

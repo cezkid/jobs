@@ -12,7 +12,8 @@ def env(tmp_path, **over):
         data=tmp_path, now=lambda: NOW, autorun_on=lambda: True, schedule_elsewhere=lambda: None,
         scheduled_program=lambda: None,
         window_behind=lambda: False, retired_add_on_listed=lambda: False, ai_extension=lambda name: True, settings_path=lambda: tmp_path / "s.yml",
-        resume_path=tmp_path / "r.yml", fonts_installed=lambda: ["Caladea"], email_env=tmp_path / "email.env")
+        resume_path=tmp_path / "r.yml", fonts_installed=lambda: ["Caladea"], email_env=tmp_path / "email.env",
+        copy_is_unusable=lambda: False)
     base.update(over)
     return doctor.Env(**base)
 
@@ -183,3 +184,21 @@ def test_doctor_updates_held_back(tmp_path):
     assert not r.ok and r.detail == "app/today.js" and "app/" not in r.say
     (tmp_path / "update-skipped").write_text("digest: abc\napp/today.js\n", encoding="utf-8")
     assert doctor.updates(env(tmp_path)).detail == "app/today.js"
+
+
+def test_doctor_names_a_damaged_copy_of_the_program(tmp_path):
+    r = doctor.updates(env(tmp_path, copy_is_unusable=lambda: True))
+    assert not r.ok and r.name == "Program updates" and "damaged" in r.say and "next version" in r.fix
+
+
+def test_doctor_names_held_back_files_before_a_damaged_copy(tmp_path):
+    (tmp_path / "update-skipped").write_text("app/today.js\n", encoding="utf-8")
+    r = doctor.updates(env(tmp_path, copy_is_unusable=lambda: True))
+    assert r.detail == "app/today.js" and "damaged" not in r.say
+
+
+def test_doctor_reads_the_extension_copy_for_this_folder(monkeypatch):
+    import update
+    asked = []
+    monkeypatch.setattr(update, "copy_is_unusable", lambda root: asked.append(root) or True)
+    assert doctor.Env().copy_is_unusable() and asked == [doctor.cfg.ROOT]

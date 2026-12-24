@@ -187,9 +187,9 @@ async function runSetupCommand(context) {
         say: (line) => progress.report({ message: line }),
       }));
     // not modal, not awaited: setUp opened the Job Finder window, which covers a modal that then holds the sign-in line
-    if (result.replaced) vscode.window.showInformationMessage(install.SAY.filesKept(result.replaced));
-    if (result.ok) vscode.window.showInformationMessage(start.signInLine(pick.ai));
-    else vscode.window.showErrorMessage(result.line);
+    const kept = result.replaced ? [install.SAY.filesKept(result.replaced)] : [];
+    if (result.ok) vscode.window.showInformationMessage([...kept, start.signInLine(pick.ai)].join(" "));
+    else vscode.window.showErrorMessage([result.line, ...kept].join(" "));
   } finally {
     settingUp = false;
   }
