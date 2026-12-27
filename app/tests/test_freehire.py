@@ -420,6 +420,33 @@ def test_a_refetched_row_keeps_the_link_it_had_when_the_job_search_sends_none(co
     assert store.all_jobs(conn)[0]["url"] == "https://x.test/moved"
 
 
+def test_names_the_job_search_sends_with_html_entities_are_stored_plain():
+    got = freehire.normalize({"public_slug": "a", "title": "Risk &amp; Controls Lead ", "company": "JPMorgan Chase &amp; Co.",
+                              "location": "Dallas &amp; Plano, TX"}, "t")
+    assert (got["title"], got["company"], got["location"]) == ("Risk & Controls Lead", "JPMorgan Chase & Co.", "Dallas & Plano, TX")
+    bare = freehire.normalize({"public_slug": "a", "title": "Analyst"}, "t")
+    assert (bare["company"], bare["location"]) == ("", None)
+
+
+def test_a_job_check_repairs_names_stored_with_entities(conn, capsys):
+    store.upsert(conn, [{**make_job("a"), "company": "JPMorgan Chase &amp; Co.", "location": None},
+                        {**make_job("b"), "title": "R&D; Sales&notes", "company": "AT&T", "location": ""}], days_ago(1))
+    saved = "INSERT INTO applications (key, url, company, title, state, state_at, added_at) VALUES (?, '', ?, ?, 'saved', ?, ?)"
+    conn.execute(saved, ("https://x.test/a", "JPMorgan Chase &amp; Co.", "Risk &amp; Controls Lead", days_ago(1), days_ago(1)))
+    conn.execute(saved, ("https://x.test/b", None, "P&L Analyst; Finance", days_ago(1), days_ago(1)))
+    before = {r["public_slug"]: dict(r) for r in conn.execute("SELECT * FROM jobs")}
+
+    freehire.after_fetch(conn, detail({}), "https://api.test", days_ago(0), asks.Budget())
+
+    after = {r["public_slug"]: dict(r) for r in conn.execute("SELECT * FROM jobs")}
+    assert after["a"] == {**before["a"], "company": "JPMorgan Chase & Co."}
+    assert after["b"] == before["b"]
+    assert [tuple(r) for r in conn.execute("SELECT company, title FROM applications ORDER BY key")] == [
+        ("JPMorgan Chase & Co.", "Risk & Controls Lead"), (None, "P&L Analyst; Finance")]
+    assert "stored names: 2 repaired" in capsys.readouterr().out
+    assert freehire.decode_stored(conn) == 0
+
+
 def test_a_row_the_job_search_sends_without_url_is_stored_blank():
     assert freehire.normalize({"public_slug": "a", "title": "Analyst"}, "t")["url"] == ""
     assert freehire.normalize({"public_slug": "a", "title": "Analyst", "url": None}, "t")["url"] == ""

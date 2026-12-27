@@ -3,7 +3,7 @@ from pathlib import Path
 
 from markdown_it import MarkdownIt
 
-from text import html_to_text, html_to_text_counted, inert_md, strip_hidden
+from text import html_to_text, html_to_text_counted, inert_md, plain_line, strip_hidden
 
 
 def test_html_to_text_strips_tags_keeps_breaks():
@@ -50,6 +50,18 @@ def test_strip_hidden_joins_words_silently():
 def test_html_to_text_strips_hidden_incl_entities():
     assert html_to_text_counted("<p>Py&#x200B;thon</p>" + tags("hi") + "&#x202E;") == ("Python", 3)
     assert html_to_text("<p>Py\u200bthon</p>") == "Python"
+
+
+def test_plain_line_decodes_entities_that_end_in_a_semicolon_only():
+    assert plain_line(" JPMorgan Chase &amp; Co. ") == "JPMorgan Chase & Co."
+    assert plain_line("Caf&eacute; &#38; Bar &#x26; Grill") == "Caf\u00e9 & Bar & Grill"
+    for words in ("R&AMPLE Engineer", "Sales&notes clerk", "AT&T", "P&L Analyst; Finance", "Q&A &unknown; Lead"):
+        assert plain_line(words) == words
+    assert plain_line(None) == ""
+
+
+def test_plain_line_decodes_no_entity_into_a_hidden_character():
+    assert plain_line("Py&#x200B;thon Lead&#xE0041;&#x202E;") == "Python Lead"
 
 
 # hostile posting: every way employer text could load, link or run something in a .md preview

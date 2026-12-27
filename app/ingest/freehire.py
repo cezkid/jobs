@@ -12,6 +12,7 @@ import cfg
 import companies
 import paytext
 import store
+from text import plain_line
 
 API_OFFSET_CEILING = 10000
 # same filters + rows as /jobs/search, description whole (5,855 chars vs 986 per row, 2026-10-09; same
@@ -123,12 +124,12 @@ def normalize(raw: dict, tier: str) -> dict:
     return {
         "public_slug": raw["public_slug"],
         "tier": tier,
-        "title": raw["title"].strip(),
-        "company": (raw.get("company") or "").strip(),
+        "title": plain_line(raw["title"]),
+        "company": plain_line(raw.get("company")),
         "company_slug": raw.get("company_slug"),
         "url": raw.get("url") or "",  # blank since 2026-11-23: links() asks for it
         "source": raw.get("source"),
-        "location": raw.get("location"),
+        "location": plain_line(raw["location"]) if raw.get("location") else raw.get("location"),
         "cities": raw.get("cities") or [],
         "countries": raw.get("countries") or [],
         "regions": raw.get("regions") or [],
@@ -310,13 +311,33 @@ def links(conn, client: httpx.Client, base: str, now: datetime | None = None,
     return len(got), sum(1 for _, url, _ in got if url)
 
 
+# one-line text copied from the job search, per table: the columns normalize() decodes + their saved copies
+ONE_LINE_TEXT = (("jobs", "public_slug", ("title", "company", "location")), ("applications", "key", ("company", "title")))
+
+
+def decode_stored(conn) -> int:
+    """Rows stored with an HTML entity in a name ("JPMorgan Chase &amp; Co.") -> the name as normalize() stores it."""
+    fixed = 0
+    for table, key, cols in ONE_LINE_TEXT:
+        held = conn.execute(f"SELECT {key}, {', '.join(cols)} FROM {table} WHERE "
+                            + " OR ".join(f"{c} LIKE '%&%;%'" for c in cols)).fetchall()
+        # a blank value stays as stored: NULL and "" both mean none
+        plain = [([plain_line(r[c]) if r[c] else r[c] for c in cols], r) for r in held]
+        changed = [(*new, r[key]) for new, r in plain if new != [r[c] for c in cols]]
+        with conn:
+            conn.executemany(f"UPDATE {table} SET {', '.join(f'{c} = ?' for c in cols)} WHERE {key} = ?", changed)
+        fixed += len(changed)
+    return fixed
+
+
 def after_fetch(conn, client: httpx.Client, base: str, fetch_started: str, budget: asks.Budget) -> None:
-    """Links first: the alert and the Today page read them. Company records next, before the older jobs:
+    """Stored names first (no ask), then links: the alert and the Today page read both. Company records next, before the older jobs:
     they take the record asks the recheck leaves (RECORD_ASKS), so a first check's list is marked. Jobs
     were found either way, so a step that fails is logged and the next one runs."""
     now = datetime.now(timezone.utc)
     company_asks = RECORD_ASKS - len(recheck_due(conn, fetch_started, now))
-    steps = (("job links", "{1} of {0} found", lambda: links(conn, client, base, now, budget)),
+    steps = (("stored names", "{0} repaired", lambda: (decode_stored(conn),)),
+             ("job links", "{1} of {0} found", lambda: links(conn, client, base, now, budget)),
              ("company websites", "{0} looked up",
               lambda: (companies.refresh(conn, client, base, now, company_asks, budget),)),
              ("older jobs", "{0} asked, {1} closed", lambda: recheck(conn, client, base, fetch_started, now, budget)),

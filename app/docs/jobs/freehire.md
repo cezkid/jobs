@@ -259,6 +259,13 @@ AWS, Vanguard, Ford, Booz Allen) => no source block.
   the real employer only in the text ("Position at <employer>"), the closing line names the wrong firm too. Its
   rows open "This is a fully remote job, the offer is available from: <places>" (300 of 300 sampled). Match a copy by
   title + text, never company (`apply/listing_copy.py`). `source=jobvite` rows carry `external_id` `<tenant>:<id>`.
+- **HTML entities in names** (2026-12-27). `company` came as `JPMorgan Chase &amp; Co.` on 13 of 3,956 stored
+  rows, all `source=dice`, fetched 2026-12-11 to 2026-12-25 (the slug says `-amp-` too); 18 other dice rows
+  carried the plain `&`. `title` + `location`: 0 of 3,956. The page showed the entity as text, and the row
+  matched no other JPMorgan row as the same employer. `text.plain_line` decodes an entity that ends in `;`
+  (never the legacy `&AMP` / `&not` forms: "R&AMPLE", "Sales&notes" are words) in `title`, `company`,
+  `location` at `normalize`, and removes hidden characters (`&#xE0041;` decodes to one).
+  `freehire.decode_stored` repairs stored rows + their saved copies (`applications`) at each job check.
 - **Test postings live in results** (2026-09-19). `builtin-integration-sandbox` ("Senior
   Financial Analyst - Job 89 9/19/2026 ...") held 5 of 100 finance remote rows, also in
   `software_engineering`; no `enrichment.requirements` => cannot be tailored. Example profile
