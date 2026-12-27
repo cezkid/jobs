@@ -1001,6 +1001,7 @@ async function hasBrowser() {
 // A string, not a Uri: passed on exactly as written (a Uri re-encodes it; a rebuilt link 404s)
 // LINK_BESIDE = a click on Today / the Jobs panel: `{openToSide}` = VS Code's side group, locked once
 // opened so the user's own files never land in it (bundle read 1.141); the pane reuses it
+// LINK_OVER = `jobs.py open` and a side view's click: a plain tab, no split of that window
 const LINK_OVER = "over";
 const LINK_BESIDE = "beside";
 

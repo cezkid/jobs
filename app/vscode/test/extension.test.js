@@ -296,8 +296,8 @@ test("the manifest shows the home view or the side view, never both, and names t
   assert.ok(commands.find((c) => c.command === start.OPEN_COMMAND).icon);
 });
 
-// what a program run of a test answers
 const BROWSER_OPEN = "workbench.action.browser.open";
+// what a program run of a test answers
 const ranFine = (file, args, options, done) => { (done || options)(null, "", ""); return { on() {}, kill() {} }; };
 
 test("a side view's clicks: links and files open as tabs of its window, a task goes to the Job Finder window", async (t) => {

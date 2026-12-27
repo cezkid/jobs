@@ -47,7 +47,7 @@ home-ai:
     are:
     - '| Resume + postings you work on; interview practice answers; a saved note about you, when it''s used; Today summary (job numbers, titles, companies - Claude, as a chat opens); what browser history shows for jobs not marked sent (`status sent`, when asked); email app password, if they turn on email (typed in chat); files in Downloads / Desktop / Documents it opens to find a resume + pages from links they give it (both w/o asking each time) | this AI chat (Claude, ChatGPT or GitHub Copilot) | User''s own AI account (Copilot: GitHub; may be shared with Microsoft); personal plans may train on it unless switched off |'
     - '| Text + screenshots of pages Claude reads in Chrome (Claude in Chrome tools: Workday applications); titles + addresses of their open Chrome tabs | this AI chat (Claude) | User''s own Claude account, each time Claude reads the page; personal plans may train on it unless switched off |'
-    - '| Text + screenshots of Job Finder window pages Copilot reads (VS Code''s browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
+    - '| Text + screenshots of pages Copilot reads in the Job Finder window, or opened from another window''s side bar (VS Code''s browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
 privacy-freehire:
   page: privacy.html
   text: 'freehire.meYour search words and filters (the city or area you search, remote or on-site, job type), with your IP address; the company names on your job list and which jobs are on it; which job from your list you make a resume for or ask about, or apply to; the title of a posting you pasted. Not your resume.To find jobs, get the whole posting, find the employer’s own posting for a job board’s copy, or see if it’s still open. At each job check (every 2 hours through the day), to find each listed company’s website and whether it’s a staffing firm, and whether each older job on your list is still open.'
@@ -61,7 +61,7 @@ privacy-freehire:
     - '| Companies + jobs on your job list (their listing names + ids, nothing about you) | freehire.me job search | At each job check (morning, then every 2 hours until 22:00), to find each company''s website and whether it''s a staffing firm, each job''s own link when the search sent none, and whether each job the newest search no longer returns is still open |'
 privacy-ai:
   page: privacy.html
-  text: 'Your AI (Claude, ChatGPT or GitHub Copilot)Your resume, the postings you work on and what you tell it, on your own account – a note you saved about yourself only when it’s used. Claude also gets your Today page’s job titles and companies as a chat opens, and the words and screenshots of pages it reads in your Chrome to fill a Workday application, plus the titles and addresses of your open Chrome tabs. GitHub Copilot gets the words and screenshots of pages in the CEZ Job Finder window that it opens or you share with it. When you ask which jobs you sent, your AI gets what your browser history on this computer shows for those jobs. If you turn on email alerts, the app password you type goes through the chat too. Your AI can read files in your Downloads, Desktop and Documents folders (to find your resume) and open web pages you give it, without asking each time; what it reads goes to your AI account.While you chat. Personal plans may train on chats unless you switch it off.'
+  text: 'Your AI (Claude, ChatGPT or GitHub Copilot)Your resume, the postings you work on and what you tell it, on your own account – a note you saved about yourself only when it’s used. Claude also gets your Today page’s job titles and companies as a chat opens, and the words and screenshots of pages it reads in your Chrome to fill a Workday application, plus the titles and addresses of your open Chrome tabs. GitHub Copilot gets the words and screenshots of pages that it opens in the CEZ Job Finder window, or that you share with it there or in a tab opened from the side bar. When you ask which jobs you sent, your AI gets what your browser history on this computer shows for those jobs. If you turn on email alerts, the app password you type goes through the chat too. Your AI can read files in your Downloads, Desktop and Documents folders (to find your resume) and open web pages you give it, without asking each time; what it reads goes to your AI account.While you chat. Personal plans may train on chats unless you switch it off.'
   why: 'privacy table: what the AI account gets'
   rests_on:
   - file: AGENTS.md
@@ -69,7 +69,7 @@ privacy-ai:
     are:
     - '| Resume + postings you work on; interview practice answers; a saved note about you, when it''s used; Today summary (job numbers, titles, companies - Claude, as a chat opens); what browser history shows for jobs not marked sent (`status sent`, when asked); email app password, if they turn on email (typed in chat); files in Downloads / Desktop / Documents it opens to find a resume + pages from links they give it (both w/o asking each time) | this AI chat (Claude, ChatGPT or GitHub Copilot) | User''s own AI account (Copilot: GitHub; may be shared with Microsoft); personal plans may train on it unless switched off |'
     - '| Text + screenshots of pages Claude reads in Chrome (Claude in Chrome tools: Workday applications); titles + addresses of their open Chrome tabs | this AI chat (Claude) | User''s own Claude account, each time Claude reads the page; personal plans may train on it unless switched off |'
-    - '| Text + screenshots of Job Finder window pages Copilot reads (VS Code''s browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
+    - '| Text + screenshots of pages Copilot reads in the Job Finder window, or opened from another window''s side bar (VS Code''s browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
   - file: .claude/settings.json
     contains: Read(~/Downloads/**)
   - file: app/workspace.py
@@ -272,13 +272,13 @@ home-remove:
   rests_on: *window-signins
 privacy-delete-side:
   page: privacy.html
-  text: 'Opened a job or company from the side bar of another VS Code window? VS Code keeps those sign-ins with its own, and the step above leaves them. To clear them, run Browser: Clear Storage (Global) from VS Code’s Command Palette.'
+  text: 'Opened a job or company from the side bar of another VS Code window? VS Code keeps those sign-ins outside the Job Finder window, and the step above leaves them. To clear them, press Ctrl+Shift+P (on a Mac, Cmd+Shift+P) and run Browser: Clear Storage (Global) from VS Code’s Command Palette. This signs you out of every page in VS Code’s browser. If you set VS Code to keep browser data for each folder, run Browser: Clear Storage (Workspace) in that window.'
   why: side view links are tabs of that window, outside the storage clear-signins empties; command read in VS Code's bundle
   rests_on:
   - file: app/vscode/extension.js
     contains: 'openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)'
   - file: app/docs/app-window.md
-    contains: 'The user removes them with the palette command "Browser: Clear Storage'
+    contains: 'The palette command "Browser: Clear Storage (Global)" removes them'
 privacy-stays:
   page: privacy.html
   text: Your resume, jobs, settings and notes about you stay on your computer.
