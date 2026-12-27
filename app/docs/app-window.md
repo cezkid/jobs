@@ -206,7 +206,21 @@ the user's own install + subscriptions.
   Today.md changes. A look at it starts no program: the list is as old as the last job check or start, and a
   program runs only from a click.
   - Status buttons save in place (`jobs.py status`, as on the page).
-  - A job title or a company opens in the user's own browser (`LINK_OUTSIDE`), with that browser's sign-ins.
+  - A job title or a company opens as a new tab in the editor area of the window that holds the view
+    (`LINK_OVER`), and the side bar stays. That is VS Code's default place (`workbench.browser.newTabPlacement` =
+    `activeGroup`; `sideGroup` or `window` sends it to a side group or a window of its own). It is a kept tab
+    (VS Code: pinned), so it replaces no preview tab (bundle read VS Code 1.151.1). VS Code with no browser of
+    its own (before 1.109) sends the link to the system browser.
+  - That tab's sign-ins, site data and list of visited pages are not Job Finder's. With VS Code's default storage
+    all local windows share them, and they stay after the add-on and Job Finder's folder are removed. `jobs.py
+    clear-signins` does not reach them. The palette command "Browser: Clear Storage (Global)" removes them, for
+    every page in that shared storage; with `workbench.browser.dataStorage` = `workspace` it is "Browser: Clear
+    Storage (Workspace)" in that window. `status sent` reads no history of VS Code's browser.
+  - That window's own chat can read the tab when the user shares it (VS Code's browser tools), without Job
+    Finder's rules.
+  - A site that does not work in a tab (Google sign-in): "Open in External Browser" in the "..." at the end of
+    the page's address bar, or the command palette.
+  - Not measured on screen: the tab's place, the side bar after the click, that menu item.
   - A resume and a guide open as tabs in the window that holds the view. "Folder" shows the job folder in the
     file manager.
   - A button with a task ("Apply") runs the start script, then writes its words to `.data/say-request.json`
@@ -411,8 +425,8 @@ VS Code's Integrated Browser (1.109+): any http(s) site, sign-ins, uploads. Bund
   the tab toolbar's overflow menu (never call it a button).
 - Only localhost links route there by themselves; `vscode.env.openExternal` still goes to the system
   browser => ours calls the command.
-- `workbench.browser.dataStorage` default `global` = partition `persist:vscode-browser`, shared by
-  every VS Code window + profile, kept after uninstall => `workspace` (window scope, so
+- `workbench.browser.dataStorage` default = `global` in a local window (partition `persist:vscode-browser`,
+  shared by every VS Code window + profile, kept after uninstall), `workspace` in a remote one => `workspace` (window scope, so
   `app/workspace.py` COMMON): sign-ins + cookies for this folder only. Untrusted folder forces
   ephemeral (nothing kept; #r: cookie gone once the trust entry is removed). Kept at
   `<data>/User/workspaceStorage/<workspace id>/browserStorage`, profile or not (#s) - OUTSIDE the
@@ -554,8 +568,9 @@ week; VS Code 1.140). Not measured in the window yet.
 - Side view's task buttons typed into the chat of the window that holds the view: that chat belongs to another
   folder. Job Finder's instructions, skills and settings do not load there, and the chat's copy is filed under
   that folder.
-- Side view's links as tabs in the window that holds the view: browser data there is that window's (VS Code's
-  default is `global`, shared with every VS Code window), never Job Finder's own.
+- Side view's links in the user's own browser: the owner wants the page inside VS Code (2026-12-27).
+- Side view's links in the reading pane (`LINK_BESIDE`): it splits the editor area of a window that holds the
+  user's other work.
 - Side view's list made again when it shows: a look at a panel would run the default folder's program, and the
   launcher's own rebuild would meet it at `today.lock`.
 - Side view's resume through `openExternal`: the link VS Code builds from a file path breaks on a `#` in a

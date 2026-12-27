@@ -637,8 +637,8 @@ def test_a_page_of_another_folder_starts_nothing_and_writes_nothing():
         assert "refusal(root)" in body[:body.index("\n}\n")], name
     action = source[source.index("async function doAction"):]
     action = action[:action.index("\n}\n")]
-    assert action.index('action.type === "posting" || action.type === "company"') < action.index("openLink(url, ui.sideView ? LINK_OUTSIDE : LINK_BESIDE)")
-    assert action.index("refusal(root)") < action.index("openLink(url, ui.sideView ? LINK_OUTSIDE : LINK_BESIDE)")
+    assert action.index('action.type === "posting" || action.type === "company"') < action.index("openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)")
+    assert action.index("refusal(root)") < action.index("openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)")
     take = source[source.index("async function takeLink"):]
     assert "!programRoot()" in take[:take.index("\n}\n")]
 

@@ -44,7 +44,8 @@ history -> one clickable question, as `AGENTS.md` #Where each job stands.
 
 Reads Chrome, Brave, Edge, Arc, Vivaldi, Chromium (every profile), Firefox, Safari, and Job
 Finder's own window - each history copied first (an open browser locks it). Nothing fetched,
-nothing sent; only lines about jobs in progress are printed. macOS: Safari needs Full Disk
+nothing sent; only lines about jobs in progress are printed. A page opened in a tab from the side bar of
+another VS Code window leaves no history that this reads. macOS: Safari needs Full Disk
 Access - reported as "could not read", never asked for. Phone, other computer, a browser not
 listed: not seen - say so when it matters.
 

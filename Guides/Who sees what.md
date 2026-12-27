@@ -8,6 +8,7 @@ me?" to see it all on one page.
 | Your resume, jobs, settings, notes about you, Today page | Only you - this computer |
 | A copy of each chat with Claude (its chat history) | Only you - this computer, outside this folder; deleted after 30 days |
 | Sign-ins and pages you open inside the CEZ Job Finder window | Only you - this computer, kept by VS Code for this window alone, outside this folder (not your usual browser). The website itself sees your visit, as in any browser |
+| Sign-ins, and the list of pages you visited, for job or company pages you open from the side bar of another VS Code window | Only you - this computer, kept by VS Code, by default together for all its windows, outside this folder. The website itself sees your visit, as in any browser |
 | What you're searching for (not your resume) | freehire.me, to find jobs |
 | Which job from your list you make a resume for or ask about (not your resume) | freehire.me, to get the whole posting, what its application asks, or if it's still open |
 | Your resume + jobs you ask about, what you say in interview practice, a note about you when it's used, and the jobs on your Today page when a Claude chat opens | Your own AI chat account (Claude, ChatGPT or GitHub Copilot - Copilot's may be shared with Microsoft) |
@@ -15,7 +16,7 @@ me?" to see it all on one page.
 | Files in your Downloads, Desktop and Documents folders the AI opens to find your resume, and web pages you give it | Your own AI chat account - it can open them without asking each time |
 | Which of your jobs your browser history shows you applied to, when you ask "which did I send?" (read on this computer; only the answer goes to the chat) | Your own AI chat account |
 | Pages Claude reads in your Chrome browser while it fills a Workday application (the page's words and pictures of it), and the titles and addresses of your open Chrome tabs | Your own Claude account, each time it reads the page |
-| Pages GitHub Copilot reads inside the CEZ Job Finder window - ones it opens itself, or ones you agree to share when VS Code asks (the page's words and pictures of it) | Your own GitHub account (may be shared with Microsoft), each time it reads the page |
+| Pages GitHub Copilot reads inside the CEZ Job Finder window, or opened from another window's side bar - ones it opens itself, or ones you agree to share when VS Code asks (the page's words and pictures of it) | Your own GitHub account (may be shared with Microsoft), each time it reads the page |
 | What you apply with | That employer, when you click Submit - many sites get your resume as soon as you choose it, a few get other parts as they're filled (Ashby: each answer as you fill its box, and a town or school letter by letter as you type it; Breezy: the address you type goes to Google letter by letter, for place suggestions; Teamtailor: a town letter by letter as you type it; Zoho Recruit: your email as you leave its box when the form has screening questions, and a zip code, city, state or skill letter by letter as you type it), and on some your email (on some also your name and phone) goes when you click Continue or Next on their first box, before the form; the AI tells you first |
 | Your name, email, phone and town, on a JazzHR application | Gainsight, JazzHR's analytics company, when you click Submit - for about 1 in 100 applicants, picked by JazzHR's page |
 | What you type on a Dover application (name, email, phone, answers) and your resume's file name | PostHog, Dover's analytics company, as you type - before you click Apply; Dover's page records every visit |
@@ -29,6 +30,10 @@ me?" to see it all on one page.
 add-on, stay in VS Code after the folder is deleted. Say "Remove CEZ Job Finder" in the chat first:
 it turns off the daily check, clears the sign-ins and removes the add-on from VS Code. Then delete
 the folder. If you deleted the folder first, remove the add-on yourself in VS Code's Extensions list.
+Sign-ins from pages you opened from the side bar of another VS Code window stay. To clear them, press
+Ctrl+Shift+P (on a Mac, Cmd+Shift+P), type Clear Storage and choose "Browser: Clear Storage
+(Global)". This signs you out of every page in VS Code's browser. If you set VS Code to keep browser
+data for each folder, choose "(Workspace)" in that window.
 
 **Kept on this computer, not locked:** your files are plain files - anyone who can sign in to
 your computer as you can open them, including saved form answers and the email app password.
