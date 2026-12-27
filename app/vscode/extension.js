@@ -1003,19 +1003,15 @@ async function hasBrowser() {
 // opened so the user's own files never land in it (bundle read 1.141); the pane reuses it
 const LINK_OVER = "over";
 const LINK_BESIDE = "beside";
-// a click in a side view: the user's own browser. The browser data of that window is not Job Finder's
-const LINK_OUTSIDE = "outside";
 
 function openLink(url, where = LINK_OVER) {
-  const external = (link) => vscode.env.openExternal(link);
-  if (where === LINK_OUTSIDE) return today.openLink(url, { hasBrowser: () => false, external });
   const beside = where === LINK_BESIDE;
   paneFrom = beside ? vscode.window.tabGroups.activeTabGroup : paneFrom;
   return today.openLink(url, {
     hasBrowser,
     inWindow: beside ? (link) => pane.show(link, () => vscode.commands.executeCommand(BROWSER_OPEN, { url: link, openToSide: true }))
       : (link) => vscode.commands.executeCommand(BROWSER_OPEN, link),
-    external,
+    external: (link) => vscode.env.openExternal(link),
   });
 }
 
@@ -1262,12 +1258,12 @@ async function doAction(root, at, action, ui) {
   }
   if (action.type === "posting") {
     const url = today.cleanUrl(action.url);
-    if (url) await openLink(url, ui.sideView ? LINK_OUTSIDE : LINK_BESIDE);
+    if (url) await openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE);
     return;
   }
   if (action.type === "company") {
     const url = today.cleanSite(action.url);
-    if (url) await openLink(url, ui.sideView ? LINK_OUTSIDE : LINK_BESIDE);
+    if (url) await openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE);
     return;
   }
   if (action.type === "open") {

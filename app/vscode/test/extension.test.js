@@ -218,7 +218,7 @@ const NOT_A_RESUME = "My Jobs/1 To apply/13 - Example Co/start-me.cmd";
 const LIST = {
   version: 1, date: "Tuesday, September 29", progress: "", tiles: [], todo: [], empty: null, examples: [],
   sections: [{ id: "waiting", title: "Waiting on you", note: null, more: null, cards: [{
-    num: 12, title: "Financial Analyst", company: "Example Co", detail: "Ready to send", url: "https://jobs.example.com/a?x=1",
+    num: 12, title: "Financial Analyst", company: "Example Co", company_url: "https://example.com/", detail: "Ready to send", url: "https://jobs.example.com/a?x=1",
     resume: RESUME, folder: "My Jobs/1 To apply/12 - Example Co", say: ["apply to job 12", "I sent job 12"] }, {
     num: 13, title: "Budget Analyst", company: "Example Co", detail: "Ready to send", resume: NOT_A_RESUME, say: [] }] }],
   guides: [{ title: "Who sees what", path: "Guides/Who sees what.md" }],
@@ -297,9 +297,10 @@ test("the manifest shows the home view or the side view, never both, and names t
 });
 
 // what a program run of a test answers
+const BROWSER_OPEN = "workbench.action.browser.open";
 const ranFine = (file, args, options, done) => { (done || options)(null, "", ""); return { on() {}, kill() {} }; };
 
-test("a side view's clicks: links leave the window, files open as tabs, a task goes to the Job Finder window", async (t) => {
+test("a side view's clicks: links and files open as tabs of its window, a task goes to the Job Finder window", async (t) => {
   const { folder } = jobFinderFolder(t);
   onThisComputer(t, { value: true }, folder);
   t.mock.method(start, "uvCandidates", () => []);
@@ -310,6 +311,9 @@ test("a side view's clicks: links leave the window, files open as tabs, a task g
   const taken = { value: true };
   t.mock.method(start, "gone", async () => taken.value);
   activate(t, { retiredListed: false });
+  const commands = [BROWSER_OPEN];
+  fake.commands.getCommands = async () => commands;
+  t.after(() => delete fake.commands.getCommands);
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
   assert.match(view.webview.html, /Job 12/);
@@ -319,7 +323,16 @@ test("a side view's clicks: links leave the window, files open as tabs, a task g
   const m = today.model(LIST, say);
   const index = (pick) => m.actions.findIndex(pick);
   seen.ran = [];
-  await view.click({ action: index((a) => a.type === "posting") });
+  const posting = index((a) => a.type === "posting");
+  await view.click({ action: posting });
+  assert.deepStrictEqual([seen.external, seen.ran], [[], [[BROWSER_OPEN, "https://jobs.example.com/a?x=1"]]]);
+  seen.ran = [];
+  await view.click({ action: index((a) => a.type === "company") });
+  assert.deepStrictEqual([seen.external, seen.ran], [[], [[BROWSER_OPEN, "https://example.com/"]]]);
+  // a VS Code with no browser of its own: the computer's browser takes the link
+  commands.length = 0;
+  seen.ran = [];
+  await view.click({ action: posting });
   assert.deepStrictEqual([seen.external, seen.ran], [["https://jobs.example.com/a?x=1"], []]);
   // files open as tabs: nothing of the folder is handed to a program of the computer
   const file = (rel) => index((a) => a.type === "open" && a.how === "file" && a.path === rel);

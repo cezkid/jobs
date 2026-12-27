@@ -29,8 +29,9 @@ edit a file, open a terminal or install anything.
 - Today page buttons put their words in the chat, never send them: Copilot fills its chat box;
   Claude: one fresh sidebar chat w/ them typed in; ChatGPT: copy + open, user pastes + presses Enter.
 - The icon on the left of another VS Code window shows Today in that window's side bar. Status buttons and
-  files work there; links open in their own browser. A button with a task opens the Job Finder window and
-  hands it the words for its chat - the chat of that other window is not Job Finder's.
+  files work there; job + company links open as tabs of that window. A button with a task opens the Job Finder window and
+  hands it the words for its chat - the chat of that other window is not Job Finder's. A site that won't
+  work in such a tab: "Open in External Browser" in the tab's "..." menu.
 - Show file or link: `uv run app/jobs.py open "<path or https url>"` - file opens as VS Code
   tab, link as a tab in the Job Finder window (their browser when the window is closed; it prints
   which - say that). Add `--outside` for their own browser: a site that won't work inside (Google
@@ -88,6 +89,8 @@ edit a file, open a terminal or install anything.
   (window sign-ins live outside the folder; deleting it leaves them), then `uv run app/jobs.py
   remove-extension` (the add-on out of each VS Code profile that lists it; last, since
   clear-signins runs through it), then they delete the folder themselves (`docs/privacy.html#delete`).
+  Pages opened from the side bar of another VS Code window: `clear-signins` leaves their sign-ins; they
+  run "Browser: Clear Storage (Global)" from VS Code's Command Palette (clears every such page's).
   Chats stay in their AI account - delete them there; Claude also keeps each chat on this computer
   30 days for its chat history (deleted after). Folder already gone: they remove the add-on in VS Code's
   Extensions list. Settings Sync and other computers: unmeasured, never promise.
@@ -277,6 +280,7 @@ when asked, at setup, and before any step sending something new off computer.
 | Job list, logs, email password (email optional), What Job Finder knows about you page, welcome page form answers | `.data/` (hidden) | Private - only this computer |
 | Copy of each Claude chat (resume, notes read in it) | Claude Code's chat history, `~/.claude/projects/` (outside the folder) | Private - only this computer; deleted after 30 days |
 | Sign-ins + site data of pages opened in the Job Finder window | the window's own browser storage, kept by VS Code outside the folder (this folder only, not their usual browser or other VS Code windows; `uv run app/jobs.py clear-signins` empties it, `app/docs/app-window.md`) | Private - only this computer; the page's own site sees the visit, as in any browser |
+| Sign-ins + site data of job + company pages opened from the side bar of another VS Code window | that window's own browser storage, kept by VS Code outside the folder (by default shared by VS Code's windows; `clear-signins` does not empty it, "Browser: Clear Storage (Global)" does) | Private - only this computer; the page's own site sees the visit, as in any browser |
 | CEZ Job Finder program | `app/` (hidden) | Public, open source - same for everyone |
 | The extension's name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |
 | Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |

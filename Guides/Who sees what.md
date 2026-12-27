@@ -8,6 +8,7 @@ me?" to see it all on one page.
 | Your resume, jobs, settings, notes about you, Today page | Only you - this computer |
 | A copy of each chat with Claude (its chat history) | Only you - this computer, outside this folder; deleted after 30 days |
 | Sign-ins and pages you open inside the CEZ Job Finder window | Only you - this computer, kept by VS Code for this window alone, outside this folder (not your usual browser). The website itself sees your visit, as in any browser |
+| Sign-ins and job or company pages you open from the side bar of another VS Code window | Only you - this computer, kept by VS Code, by default together for all its windows, outside this folder. The website itself sees your visit, as in any browser |
 | What you're searching for (not your resume) | freehire.me, to find jobs |
 | Which job from your list you make a resume for or ask about (not your resume) | freehire.me, to get the whole posting, what its application asks, or if it's still open |
 | Your resume + jobs you ask about, what you say in interview practice, a note about you when it's used, and the jobs on your Today page when a Claude chat opens | Your own AI chat account (Claude, ChatGPT or GitHub Copilot - Copilot's may be shared with Microsoft) |
@@ -29,6 +30,8 @@ me?" to see it all on one page.
 add-on, stay in VS Code after the folder is deleted. Say "Remove CEZ Job Finder" in the chat first:
 it turns off the daily check, clears the sign-ins and removes the add-on from VS Code. Then delete
 the folder. If you deleted the folder first, remove the add-on yourself in VS Code's Extensions list.
+Sign-ins from pages you opened from the side bar of another VS Code window stay: to clear them, run
+"Browser: Clear Storage (Global)" from VS Code's Command Palette.
 
 **Kept on this computer, not locked:** your files are plain files - anyone who can sign in to
 your computer as you can open them, including saved form answers and the email app password.

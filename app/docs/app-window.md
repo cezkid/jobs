@@ -206,7 +206,15 @@ the user's own install + subscriptions.
   Today.md changes. A look at it starts no program: the list is as old as the last job check or start, and a
   program runs only from a click.
   - Status buttons save in place (`jobs.py status`, as on the page).
-  - A job title or a company opens in the user's own browser (`LINK_OUTSIDE`), with that browser's sign-ins.
+  - A job title or a company opens as a new tab in the editor area of the window that holds the view
+    (`LINK_OVER`), and the side bar stays. The tab is pinned, so it replaces no preview tab (bundle read VS Code
+    1.151.1). VS Code with no browser of its own (before 1.109) sends the link to the system browser.
+  - That tab's sign-ins and site data are that window's, not Job Finder's: with VS Code's default storage, all
+    VS Code windows that have no setting of their own share them, and they stay after an uninstall. `jobs.py
+    clear-signins` does not reach them. The user removes them with the palette command "Browser: Clear Storage
+    (Global)", which clears that shared storage for every page.
+  - A site that does not work in a tab (Google sign-in): "Open in External Browser" in the tab toolbar's
+    overflow menu, or the command palette.
   - A resume and a guide open as tabs in the window that holds the view. "Folder" shows the job folder in the
     file manager.
   - A button with a task ("Apply") runs the start script, then writes its words to `.data/say-request.json`
@@ -554,8 +562,9 @@ week; VS Code 1.140). Not measured in the window yet.
 - Side view's task buttons typed into the chat of the window that holds the view: that chat belongs to another
   folder. Job Finder's instructions, skills and settings do not load there, and the chat's copy is filed under
   that folder.
-- Side view's links as tabs in the window that holds the view: browser data there is that window's (VS Code's
-  default is `global`, shared with every VS Code window), never Job Finder's own.
+- Side view's links in the user's own browser: the owner wants the page inside VS Code (2026-12-27).
+- Side view's links in the reading pane (`LINK_BESIDE`): it splits the editor area of a window that holds the
+  user's other work.
 - Side view's list made again when it shows: a look at a panel would run the default folder's program, and the
   launcher's own rebuild would meet it at `today.lock`.
 - Side view's resume through `openExternal`: the link VS Code builds from a file path breaks on a `#` in a

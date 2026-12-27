@@ -270,6 +270,15 @@ home-remove:
   text: 'Ask the chat to turn off the daily check, clear the sign-ins from pages opened in the app’s window and remove the CEZ Job Finder add-on from VS Code. VS Code keeps the sign-ins outside the folder. Then delete the CEZ Job Finder folder. More'
   why: same as privacy-delete, short
   rests_on: *window-signins
+privacy-delete-side:
+  page: privacy.html
+  text: 'Opened a job or company from the side bar of another VS Code window? VS Code keeps those sign-ins with its own, and the step above leaves them. To clear them, run Browser: Clear Storage (Global) from VS Code’s Command Palette.'
+  why: side view links are tabs of that window, outside the storage clear-signins empties; command read in VS Code's bundle
+  rests_on:
+  - file: app/vscode/extension.js
+    contains: 'openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)'
+  - file: app/docs/app-window.md
+    contains: 'The user removes them with the palette command "Browser: Clear Storage'
 privacy-stays:
   page: privacy.html
   text: Your resume, jobs, settings and notes about you stay on your computer.
