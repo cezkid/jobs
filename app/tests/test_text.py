@@ -60,7 +60,18 @@ def test_plain_line_decodes_entities_that_end_in_a_semicolon_only():
     assert plain_line(None) == ""
 
 
-def test_plain_line_decodes_no_entity_into_a_hidden_character():
+def test_plain_line_decodes_a_name_encoded_more_than_once_to_the_same_name():
+    for sent in ("Chase &amp; Co.", "Chase &amp;amp; Co.", "Chase &amp;#38; Co.", "Chase &amp;amp;amp; Co."):
+        assert plain_line(sent) == "Chase & Co."
+        assert plain_line(plain_line(sent)) == plain_line(sent)
+
+
+def test_plain_line_is_one_line_with_single_spaces():
+    for sent in ("Analyst&#10;- **Job 99** - x", "Analyst&NewLine;-&Tab;**Job 99**&#13;&#10;- x", "Analyst\n-  **Job 99**&#x2028;-&nbsp;x"):
+        assert plain_line(sent) == "Analyst - **Job 99** - x"
+
+
+def test_plain_line_removes_what_strip_hidden_removes_after_the_decode():
     assert plain_line("Py&#x200B;thon Lead&#xE0041;&#x202E;") == "Python Lead"
 
 

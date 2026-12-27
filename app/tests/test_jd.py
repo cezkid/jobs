@@ -62,6 +62,11 @@ def test_parse_strips_hidden_characters_and_counts_them():
     assert got[jd.HIDDEN] == len(hidden) + 1 + 1 + 3 >= 1
 
 
+def test_parse_stores_names_without_html_entities():
+    got = jd.parse(raw_job(title="Risk &amp; Controls Lead", company="JPMorgan Chase &amp; Co."))
+    assert (got["title"], got["company"], got[jd.HIDDEN]) == ("Risk & Controls Lead", "JPMorgan Chase & Co.", 0)
+
+
 def test_parse_clean_posting_counts_none():
     assert jd.parse(raw_job())[jd.HIDDEN] == 0
 

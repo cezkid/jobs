@@ -83,6 +83,12 @@ def test_company_known_from_another_site_means_board_missing():
         assert coverage.check(client, BASE, LINK, "Acme")["verdict"] == "board_missing"
 
 
+def test_company_found_when_the_job_search_sends_its_name_with_an_html_entity():
+    rows = [{**row("https://boards.greenhouse.io/tj/jobs/123"), "company": "Tom &amp; Jerry"}]
+    with client_for(rows) as client:
+        assert coverage.check(client, BASE, LINK, "Tom & Jerry")["verdict"] == "board_missing"
+
+
 def test_company_not_in_freehire_and_no_company():
     other = [{"company": "Zeta", "company_slug": "zeta", "url": "https://x.test/1", "title": "x"}]
     with client_for([], search_rows=other) as client:

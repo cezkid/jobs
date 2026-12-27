@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 import httpx
 
 import cfg
+from text import plain_line
 
 PAGE = 100
 # rows read per company; Cisco has ~2,000 (2026-10-11), Workday giants more - a miss past it says so
@@ -90,7 +91,7 @@ def company_guess(link: str) -> str | None:
 
 
 def squash(text: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", (text or "").lower())
+    return re.sub(r"[^a-z0-9]", "", plain_line(text).lower())
 
 
 def company_slugs(client: httpx.Client, base: str, company: str) -> list[str]:

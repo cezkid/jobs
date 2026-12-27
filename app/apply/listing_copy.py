@@ -48,6 +48,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from apply import systems
+from text import plain_line
 
 JOBGETHER = r"jobgether\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?offer/"  # an optional locale part
 LINK = re.compile(r"https?://(?:www\.)?(?:(?:echojobs\.io|builtin\.com)/job/|himalayas\.app/companies/[^/]+/jobs/|startup\.jobs/|wellfound\.com/jobs/|" + JOBGETHER + ")",
@@ -177,7 +178,7 @@ def resolve(description: str | None, base: str, get=httpx.get, title: str | None
     except (httpx.HTTPError, ValueError):
         return None
     hits = sorted(((-overlap(text, row.get("description")), n, row) for n, row in enumerate(rows)
-                   if row.get("source") not in SOURCES and " ".join((row.get("title") or "").split()).casefold() == title.casefold()),
+                   if row.get("source") not in SOURCES and plain_line(row.get("title")).casefold() == title.casefold()),
                   key=lambda hit: hit[:2])
     fills, asked, linked = fillable_sources(), 0, []
     for score, _, row in hits:
@@ -194,7 +195,7 @@ def resolve(description: str | None, base: str, get=httpx.get, title: str | None
         best = [hit for hit in best if near(hit[2], places(description))]
     if not best or len({link for _, link, _ in best}) != 1:
         return None
-    return best[0][1], best[0][2].get("company") or ""
+    return best[0][1], plain_line(best[0][2].get("company"))
 
 
 def apply_link(description: str | None, base: str, get=httpx.get, title: str | None = None, head=httpx.head) -> str | None:

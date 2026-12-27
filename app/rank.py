@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 import cfg
 import software
 import store
+from text import plain_line
 from us_states import US_STATES
 
 PERIODS_PER_YEAR = {"year": 1, "month": 12, "week": 52, "day": 260, "hour": 2080}
@@ -104,7 +105,7 @@ def norm(text: str | None) -> str:
 
 
 def norm_company(name: str | None) -> str:
-    parts = norm(name).split()
+    parts = norm(plain_line(name)).split()  # a name in their settings may hold the entity a row once showed
     while len(parts) > 1 and parts[-1] in COMPANY_SUFFIXES:
         parts.pop()
     return " ".join(parts)
