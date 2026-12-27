@@ -79,6 +79,12 @@ def test_copy_without_the_same_text_elsewhere_is_not_resolved():
     assert listing_copy.apply_link("<p>no title heading</p>", "https://api.example", get=get) is None
 
 
+def test_copy_resolves_when_the_job_search_sends_the_title_with_an_html_entity():
+    body = COPY.split("</h1>", 1)[1]
+    get, _ = search([{**row("workday", "Research &amp; Search Engineer", body, POSTING), "company": "Tom &amp; Jerry"}])
+    assert listing_copy.resolve(body, "https://api.example", get=get, title="Research & Search Engineer") == (POSTING, "Tom & Jerry")
+
+
 def test_built_in_copy_resolves_by_its_own_title_and_whole_text():
     body = COPY.split("</h1>", 1)[1]
     get, asked = search([

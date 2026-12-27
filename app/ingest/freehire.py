@@ -12,6 +12,7 @@ import cfg
 import companies
 import paytext
 import store
+from text import plain_line
 
 API_OFFSET_CEILING = 10000
 # same filters + rows as /jobs/search, description whole (5,855 chars vs 986 per row, 2026-10-09; same
@@ -118,17 +119,23 @@ def pay_word_only(title: str, params: dict) -> bool:
     return any(found(title, w) and not found(stripped, w) for w in q)
 
 
+def plain_or_blank(value: str | None) -> str | None:
+    """plain_line; a blank value stays as sent: None and "" both mean none."""
+    return plain_line(value) if value else value
+
+
 def normalize(raw: dict, tier: str) -> dict:
     e = raw.get("enrichment") or {}
+    title = plain_line(raw["title"])
     return {
         "public_slug": raw["public_slug"],
         "tier": tier,
-        "title": raw["title"].strip(),
-        "company": (raw.get("company") or "").strip(),
+        "title": title,
+        "company": plain_line(raw.get("company")),
         "company_slug": raw.get("company_slug"),
         "url": raw.get("url") or "",  # blank since 2026-11-23: links() asks for it
         "source": raw.get("source"),
-        "location": raw.get("location"),
+        "location": plain_or_blank(raw.get("location")),
         "cities": raw.get("cities") or [],
         "countries": raw.get("countries") or [],
         "regions": raw.get("regions") or [],
@@ -148,7 +155,7 @@ def normalize(raw: dict, tier: str) -> dict:
         "reality": raw.get("reality") or {},
         # true or absent, never false: absent = no clearance wording found, not "none needed"
         # ... or the board's own title tag says one is needed (535 of 814 tagged rows lacked the flag)
-        "requires_clearance": True if raw.get("requires_clearance") or CLEARANCE_TAG.search(raw["title"]) else None,
+        "requires_clearance": True if raw.get("requires_clearance") or CLEARANCE_TAG.search(title) else None,
     }
 
 
@@ -310,13 +317,32 @@ def links(conn, client: httpx.Client, base: str, now: datetime | None = None,
     return len(got), sum(1 for _, url, _ in got if url)
 
 
+# names copied from the job search: a listed job's row + its record. A record with no listing holds the user's
+# own words, and its key is built from them (status.outside_key) - never rewritten
+STORED_NAMES = (("jobs", "public_slug", ("title", "company", "location"), "1"),
+                ("applications", "key", ("company", "title"), store.LISTED))
+
+
+def decode_stored(conn) -> int:
+    """Rows stored with an HTML entity in a name ("JPMorgan Chase &amp; Co.") -> plain_line of it; how many rows."""
+    fixed = set()
+    for table, key, cols, which in STORED_NAMES:
+        for col in cols:
+            held = conn.execute(f"SELECT {key}, {col} FROM {table} WHERE {col} LIKE '%&%;%' AND {which}").fetchall()
+            changed = [(plain, r[key], r[col]) for r in held if (plain := plain_line(r[col])) != r[col]]
+            with conn:  # only the value read: another chat's newer one stays
+                conn.executemany(f"UPDATE {table} SET {col} = ? WHERE {key} = ? AND {col} = ?", changed)
+            fixed |= {(table, r[1]) for r in changed}
+    return len(fixed)
+
+
 def after_fetch(conn, client: httpx.Client, base: str, fetch_started: str, budget: asks.Budget) -> None:
-    """Links first: the alert and the Today page read them. Company records next, before the older jobs:
-    they take the record asks the recheck leaves (RECORD_ASKS), so a first check's list is marked. Jobs
-    were found either way, so a step that fails is logged and the next one runs."""
+    """Stored names + links first: the alert and the Today page read them. Company records next, before the older
+    jobs: they take the record asks the recheck leaves (RECORD_ASKS). A step that fails is logged, the next one runs."""
     now = datetime.now(timezone.utc)
     company_asks = RECORD_ASKS - len(recheck_due(conn, fetch_started, now))
-    steps = (("job links", "{1} of {0} found", lambda: links(conn, client, base, now, budget)),
+    steps = (("stored names", "{0} repaired", lambda: (decode_stored(conn),)),
+             ("job links", "{1} of {0} found", lambda: links(conn, client, base, now, budget)),
              ("company websites", "{0} looked up",
               lambda: (companies.refresh(conn, client, base, now, company_asks, budget),)),
              ("older jobs", "{0} asked, {1} closed", lambda: recheck(conn, client, base, fetch_started, now, budget)),

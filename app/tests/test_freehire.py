@@ -5,6 +5,7 @@ import pytest
 
 import asks
 import companies
+import status
 import store
 from conftest import make_job
 from ingest import freehire
@@ -418,6 +419,67 @@ def test_a_refetched_row_keeps_the_link_it_had_when_the_job_search_sends_none(co
     assert (store.all_jobs(conn)[0]["url"], store.all_jobs(conn)[0]["title"]) == (had, "Analyst II")
     store.upsert(conn, [{**make_job("a"), "url": "https://x.test/moved"}], days_ago(0))
     assert store.all_jobs(conn)[0]["url"] == "https://x.test/moved"
+
+
+def test_names_the_job_search_sends_with_html_entities_are_stored_plain():
+    got = freehire.normalize({"public_slug": "a", "title": "Risk &amp; Controls Lead", "company": "JPMorgan Chase &amp; Co.",
+                              "location": "Dallas &amp; Plano, TX"}, "t")
+    assert (got["title"], got["company"], got["location"]) == ("Risk & Controls Lead", "JPMorgan Chase & Co.", "Dallas & Plano, TX")
+    for blank in (None, ""):
+        bare = freehire.normalize({"public_slug": "a", "title": "Analyst", "company": blank, "location": blank}, "t")
+        assert (bare["company"], bare["location"]) == ("", blank)
+    tagged = freehire.normalize({"public_slug": "a", "title": "Developer with Security&nbsp;Clearance"}, "t")
+    assert (tagged["title"], tagged["requires_clearance"]) == ("Developer with Security Clearance", True)
+
+
+SAVED = ("INSERT INTO applications (key, url, company, title, public_slug, state, state_at, added_at)"
+         " VALUES (?, NULL, ?, ?, ?, 'saved', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')")
+
+
+def test_a_job_check_repairs_names_stored_with_entities(conn, capsys):
+    store.upsert(conn, [{**make_job("a"), "company": "JPMorgan Chase &amp; Co.", "location": None},
+                        {**make_job("b"), "title": "R&D; Sales&notes", "company": "AT&T", "location": ""},
+                        {**make_job("c"), "title": "Risk &amp; Controls Lead", "location": "Dallas &amp;amp; Plano, TX"}], days_ago(1))
+    conn.execute(SAVED, ("https://x.test/a", "JPMorgan Chase &amp; Co.", "Risk &amp; Controls Lead", "a"))
+    conn.execute(SAVED, ("https://x.test/b", None, "P&L Analyst; Finance", "b"))
+    before = {r["public_slug"]: dict(r) for r in conn.execute("SELECT * FROM jobs")}
+
+    freehire.after_fetch(conn, detail({}), "https://api.test", days_ago(0), asks.Budget())
+
+    after = {r["public_slug"]: dict(r) for r in conn.execute("SELECT * FROM jobs")}
+    assert after["a"] == {**before["a"], "company": "JPMorgan Chase & Co."}
+    assert after["b"] == before["b"]
+    assert after["c"] == {**before["c"], "title": "Risk & Controls Lead", "location": "Dallas & Plano, TX"}
+    assert [tuple(r) for r in conn.execute("SELECT company, title FROM applications ORDER BY key")] == [
+        ("JPMorgan Chase & Co.", "Risk & Controls Lead"), (None, "P&L Analyst; Finance")]
+    assert "stored names: 3 repaired" in capsys.readouterr().out
+    assert freehire.decode_stored(conn) == 0
+
+
+def test_the_repair_never_rewrites_a_record_that_no_listing_holds(conn):
+    """Its key is built from its names (status.outside_key): new names would point at no record."""
+    names = ("Tom &amp; Jerry LLC", "Risk &amp; Controls Lead")
+    conn.execute(SAVED, (status.outside_key(*names), *names, None))
+    conn.execute(SAVED, ("https://x.test/pasted", *names, "tom-jerry-llc-risk-controls-lead"))
+    assert freehire.decode_stored(conn) == 0
+    assert {tuple(r) for r in conn.execute("SELECT company, title FROM applications")} == {names}
+
+
+def test_the_repair_leaves_a_name_another_chat_changed_after_the_read(conn, monkeypatch):
+    store.upsert(conn, [{**make_job("a"), "company": "Chase &amp; Co."}], days_ago(1))
+
+    def refetched(name):
+        conn.execute("UPDATE jobs SET company = 'Chase Bank' WHERE public_slug = 'a'")
+        return "Chase & Co."
+    monkeypatch.setattr(freehire, "plain_line", refetched)
+    freehire.decode_stored(conn)
+    assert conn.execute("SELECT company FROM jobs").fetchone()[0] == "Chase Bank"
+
+
+def test_a_name_sent_encoded_twice_is_stored_once_and_stays(conn):
+    row = freehire.normalize({"public_slug": "a", "title": "Analyst", "company": "Chase &amp;amp; Co."}, "remote")
+    store.upsert(conn, [{**make_job("a"), **row}], days_ago(0))
+    assert (row["company"], freehire.decode_stored(conn)) == ("Chase & Co.", 0)
 
 
 def test_a_row_the_job_search_sends_without_url_is_stored_blank():

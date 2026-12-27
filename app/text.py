@@ -58,6 +58,19 @@ def html_to_text(markup: str | None) -> str:
     return html_to_text_counted(markup)[0]
 
 
+# an entity ends in ";": "R&AMPLE" and "Sales&notes" are words, not the legacy "&AMP" and "&not"
+ENTITY = re.compile(r"&(?:#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
+
+
+def plain_line(text: str | None) -> str:
+    """A name the job search sent (title, company, place) as one line w/o HTML entities, however often encoded:
+    "Chase &amp;amp; Co." -> "Chase & Co.". What strip_hidden removes goes too: "&#xE0041;" decodes to one."""
+    text = text or ""
+    while (decoded := ENTITY.sub(lambda m: html.unescape(m[0]), text)) != text:
+        text = decoded
+    return " ".join(strip_hidden(text)[0].split())
+
+
 # markdown chars that start a link, image, html tag or code span ("(" too: no "](x" left in the file);
 # backslash first so a "\[" in the text can't unescape ours. * _ # - ")" and line breaks stay:
 # bullets, "1)" lists + paragraphs read as before

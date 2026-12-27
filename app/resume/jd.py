@@ -5,7 +5,7 @@ import httpx
 
 import cfg
 from resume import handoff, import_pdf
-from text import html_to_text_counted, strip_hidden
+from text import html_to_text_counted, plain_line, strip_hidden
 
 PRIORITIES = ("required", "preferred")
 # requirements past this crowd tailor task + coverage table w/o adding signal
@@ -107,8 +107,8 @@ def parse(raw: dict) -> dict:
     ]
     job = {
         "public_slug": slug,
-        "title": clean(raw["title"]),
-        "company": clean(raw.get("company")),
+        "title": plain_line(clean(raw["title"])),
+        "company": plain_line(clean(raw.get("company"))),
         "url": raw["url"],
         "source": raw.get("source"),
         "text": clean(raw.get("description"), markup=True),

@@ -369,6 +369,12 @@ def test_company_blocklist_matches_name_as_well_as_slug():
     assert slugs(rank.rank(jobs, config, NOW)) == ["b"]
 
 
+def test_company_blocklist_matches_a_name_saved_with_its_html_entity():
+    config = cfg.merge(CONFIG, {"blocklist": {"companies": ["JPMorgan Chase &amp; Co."]}})
+    jobs = [make_job("a", company="JPMorgan Chase & Co.", company_slug="jpmorgan-chase-co"), make_job("b")]
+    assert slugs(rank.rank(jobs, config, NOW)) == ["b"]
+
+
 def test_reasons_say_why_in_plain_words():
     job = make_job("r", collections=["fortune500"], posted_at="2026-09-12T10:00:00Z",
                    reality={"repost_count": 3, "mass_posting_count": 1}, **usd(70000, 90000))

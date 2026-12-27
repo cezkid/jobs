@@ -259,6 +259,19 @@ AWS, Vanguard, Ford, Booz Allen) => no source block.
   the real employer only in the text ("Position at <employer>"), the closing line names the wrong firm too. Its
   rows open "This is a fully remote job, the offer is available from: <places>" (300 of 300 sampled). Match a copy by
   title + text, never company (`apply/listing_copy.py`). `source=jobvite` rows carry `external_id` `<tenant>:<id>`.
+- **HTML entities in names** (2026-12-27). `company` came as `JPMorgan Chase &amp; Co.` on 13 of 3,956 stored
+  rows, all `source=dice`, fetched 2026-12-11 to 2026-12-25 (the slug says `-amp-` too); 18 other dice rows
+  carried the plain `&` (one user's job list). `title` + `location`: 0 of 3,956. Stored as sent, the entity
+  shows as text and the row matches no other JPMorgan row as the same employer. `text.plain_line` makes a name
+  one plain line: it decodes each HTML entity that ends in `;`, however often encoded (never the legacy `&AMP` /
+  `&not` forms: "R&AMPLE", "Sales&notes" are words; a real name inside words, `Research&Product;`, decodes too),
+  removes what `strip_hidden` removes (`&#xE0041;` decodes to one) and turns line breaks and space runs into one
+  space (`&#10;` would start a new line on the Today page). Used on `title`, `company`, `location` at
+  `normalize`, on `title` + `company` of a job's own record (`jd.parse`), on the rows `listing_copy` and
+  `coverage` compare, and inside `rank.norm_company` (a name in `blocklist.companies` may hold the entity).
+  `freehire.decode_stored` repairs stored `jobs` rows + the record of a listed job (`applications`) at each job
+  check. Not repaired: a record no listing holds (its key is built from its names), job folders and their files,
+  `company_slug`.
 - **Test postings live in results** (2026-09-19). `builtin-integration-sandbox` ("Senior
   Financial Analyst - Job 89 9/19/2026 ...") held 5 of 100 finance remote rows, also in
   `software_engineering`; no `enrichment.requirements` => cannot be tailored. Example profile
