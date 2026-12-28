@@ -14,14 +14,16 @@ const VERSION = 1;
 // files a button may open: the user's own folders + our guides, nothing above the Job Finder folder
 const OPENABLE = ["My Jobs/", "My Resume/", "Guides/"];
 // Copilot's chat box takes words w/o sending (workbench.action.chat.open isPartialQuery). Claude:
-// a fresh sidebar chat w/ the words typed in, not sent (owner 2026-10-03; app-window.md d, j) -
-// only on the Claude versions measured + sidebar set, else copy. ChatGPT: no fill (e) => copy.
+// a fresh sidebar chat w/ the words typed in, not sent (owner 2026-10-03; app-window.md af) -
+// only on the Claude versions measured, else copy. ChatGPT: no fill (e) => copy.
 const FILL = new Set(["copilot"]);
-const CHAT_OPEN = { claude: "claude-vscode.sidebar.open", chatgpt: "chatgpt.openSidebar" };
+// Claude: VS Code's own command for the chat's view. claude-vscode.sidebar.open with no words also writes
+// claudeCode.preferredLocation into the user's settings (app-window.md af)
+const CHAT_OPEN = { claude: "claudeVSCodeSidebarSecondary.focus", chatgpt: "chatgpt.openSidebar" };
 const CLAUDE_ID = "anthropic.claude-code";
-// tested range: from 2.1.288 up to (not incl.) the next minor
-const CLAUDE_TESTED = { from: [2, 1, 288], below: [2, 2, 0] };
-const CLAUDE_NEW_CHAT = "claude-vscode.editor.open";
+// tested range: from the version read up to (not incl.) the next minor
+const CLAUDE_TESTED = { from: [2, 1, 358], below: [2, 2, 0] };
+const CLAUDE_NEW_CHAT = "claude-vscode.sidebar.open";
 // setup steps that stop the job search working => above the job sections, yellow; others stay last, quiet
 const BLOCKERS = new Set(["import", "morning"]);
 // sections past this many jobs draw as one-line rows; new jobs always do, 10 shown, rest in the chat
@@ -308,18 +310,10 @@ function claudeTested(version) {
 }
 
 // fill = Copilot's box; new = fresh Claude sidebar chat; copy = everything else.
-// claude = { version, location } of the installed Claude extension + claudeCode.preferredLocation:
-// "panel" would put the new chat in an editor tab over Today => copy instead
-function sayMode(ai, claude = {}) {
+// claudeVersion = the installed Claude extension's, null when none
+function sayMode(ai, claudeVersion = null) {
   if (FILL.has(ai)) return "fill";
-  if (ai === "claude" && claudeTested(claude.version) && claude.location === "sidebar") return "new";
-  return "copy";
-}
-
-// args for claude-vscode.editor.open: no session + words => fresh chat, words typed in, not
-// sent; honor-preferred-location => sidebar, never a tab (bundle read: app-window.md d, j)
-function claudeNewChatArgs(words) {
-  return [undefined, words, undefined, undefined, false, { programmatic: "honor-preferred-location" }];
+  return ai === "claude" && claudeTested(claudeVersion) ? "new" : "copy";
 }
 
 // what a say button's own text reads: fill/new => the label ("Apply"); copy => honest
@@ -334,35 +328,15 @@ function sayText(button) {
 // (job-apply skill, owner 2026-10-13): said before the click, not after
 const APPLY_TITLE = "Makes your resume for this job and fills the employer's form with it - you check the page and click Submit. ";
 
-// the side view of another VS Code window: its chat belongs to another folder, so a task button hands
-// its words to the Job Finder window, which starts or comes to the front
-const HAND_OFF_MODE = "hand-off";
-const HAND_OFF_BUSY = "Opening CEZ Job Finder\u2026";
-const HAND_OFF_DONE = "In CEZ Job Finder";
-
-const forJob = (num, line) => (num ? `Job ${num}: ${line}` : line);
-
-// a Job Finder window took the words
-function handOffLine(num = null) {
-  return forJob(num, "CEZ Job Finder has the words - look at its chat.");
-}
-
-// no window took them in start.SAY_TAKE_WAIT_MS: a slow start, or an open window from before an update
-function handOffWaitLine(num = null) {
-  return forJob(num, "CEZ Job Finder is opening and gets the words when it is ready. If its chat stays empty, close CEZ Job Finder, open it again, then click this button again.");
-}
-
 function sayTitle(button, mode) {
   if (button.status) return "Saves it here, no chat - you can undo it";
   if (button.id === "apply") return (APPLY_TITLE + sayTitle({ ...button, id: null }, mode)).trim();
-  if (mode === HAND_OFF_MODE) return `Opens CEZ Job Finder with "${button.words}" ready for its chat`;
   if (mode === "fill") return `Puts "${button.words}" in the chat box`;
   if (mode === "new") return "Opens a new chat with these words typed in - press Enter to start";
   return "";
 }
 
 function howLine(mode) {
-  if (mode === HAND_OFF_MODE) return "Buttons with a task open CEZ Job Finder and hand it the words. Nothing is sent until you press Enter there.";
   if (mode === "fill") return "Buttons put the words in the chat box. Nothing is sent until you press Enter.";
   if (mode === "new") return "Buttons open a new chat with the words typed in. Nothing is sent until you press Enter.";
   return "Buttons copy the words. Paste them in the chat box and press Enter.";
@@ -382,6 +356,15 @@ function readyLine(mode, num = null, platform = "darwin") {
     : mode === "new" ? "new chat ready on the right - press Enter"
       : `copied - click the chat box, paste (${keys}), press Enter.`;
   return num ? `Job ${num}: ${line}` : line[0].toUpperCase() + line.slice(1);
+}
+
+// the same for ASK: the chat waits for the user's own words
+function askLines(platform) {
+  return (mode) => ({
+    text: mode === "copy" ? `Copied - click the chat box, paste (${platform === "darwin" ? "Cmd+V" : "Ctrl+V"}), add your request, press Enter.`
+      : "The chat is ready on the right - type your request after the words there, then press Enter.",
+    done: doneLabel(mode),
+  });
 }
 
 function doneLabel(mode) {
@@ -511,12 +494,25 @@ function without(m, gone) {
   return { ...m, sections: sections.filter((s) => s.cards.length || s.more) };
 }
 
+// the chat back on screen: no new chat, no words. A view this VS Code or this AI version does not have =>
+// the side bar that holds the chats
+async function showChat(ai, exec) {
+  const command = ai === "copilot" ? "workbench.action.chat.open" : CHAT_OPEN[ai];
+  for (const open of [command, "workbench.action.focusAuxiliaryBar"].filter(Boolean)) {
+    try {
+      await exec(open);
+      return;
+    } catch {}
+  }
+}
+
 // one say button press: words into the chat, never sent; returns the mode that ran.
 // exec(command, ...args) + copy(text) = vscode calls; busy(on) + status(text, { done, hold }) =
 // page feedback (done = the pressed button's label after; hold = line stays until the next one).
 // busy at once; starting line if still waiting after SLOW_MS; then ready line, or copy fallback
 // lines(ran) => { text, done }: a page's own words once they're in (the welcome page's), else Today's
-async function say({ ai, mode, words, platform, exec, copy, status, busy, wait = setTimeout, clear = clearTimeout, warm = false, lines = null }) {
+// typed = what goes in the chat box when it is more than the words (chat.js chatWords)
+async function say({ ai, mode, words, typed = words, platform, exec, copy, status, busy, wait = setTimeout, clear = clearTimeout, warm = false, lines = null }) {
   const num = jobOf(words);
   const ready = (ran) => {
     const own = lines ? lines(ran) : null;
@@ -532,7 +528,7 @@ async function say({ ai, mode, words, platform, exec, copy, status, busy, wait =
     if (mode === "send") {
       let filled = false;
       try {
-        await exec("workbench.action.chat.open", { query: words, isPartialQuery: true });
+        await exec("workbench.action.chat.open", { query: typed, isPartialQuery: true });
         filled = true;
         await exec("workbench.action.chat.submit");
         ready(mode);
@@ -546,20 +542,20 @@ async function say({ ai, mode, words, platform, exec, copy, status, busy, wait =
     if (mode === "fill") {
       try {
         // fills the box, never sends: isPartialQuery
-        await exec("workbench.action.chat.open", { query: words, isPartialQuery: true });
+        await exec("workbench.action.chat.open", { query: typed, isPartialQuery: true });
         ready(mode);
         return mode;
       } catch {}
     }
     if (mode === "new") {
       try {
-        await exec(CLAUDE_NEW_CHAT, ...claudeNewChatArgs(words));
+        await exec(CLAUDE_NEW_CHAT, { prompt: typed });
         ready(mode);
         return mode;
       } catch {}
     }
-    await copy(words);
-    if (CHAT_OPEN[ai]) await Promise.resolve().then(() => exec(CHAT_OPEN[ai])).catch(() => {});
+    await copy(typed);
+    if (CHAT_OPEN[ai]) await showChat(ai, exec);
     ready("copy");
     return "copy";
   } finally {
@@ -1038,7 +1034,7 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
     const text = sayText(b, mode);
     // status change: never yellow, never busy (no chat to wait on)
     return btn(text, b.action, { cls: go && !b.status ? "go" : QUIET.has(b.id) ? "quiet" : "", title: sayTitle(b, mode),
-      busy: b.status ? "" : mode === HAND_OFF_MODE ? HAND_OFF_BUSY : busyLabel(ai, ready),
+      busy: b.status ? "" : busyLabel(ai, ready),
       name: name || named(text, num), key: `${num || ""}:${b.id}`, about });
   };
   const acts = (c, lead) => c.say.map((b, i) => say(b, lead && i === 0, { num: c.num })).join("");
@@ -1156,7 +1152,10 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
   const empty = m.empty ? `<section aria-label="Nothing new"><ul class="list">${line(m.empty, true)}</ul></section>` : "";
   jumps.push(["s-say", "What you can say"]);
   const asks = m.asks.length ? `<div class="acts">${m.asks.map((b) => say(b, false)).join("")}</div>` : "";
-  const examples = m.examples.length && !sideView
+  // the chat of a side view's window follows Job Finder only when a button of this page starts it
+  const ask = sideView ? `<p class="says">Want something else? Start here, then type it in the chat.</p>
+<div class="acts">${btn(ASK_LABEL, ASK, { busy: busyLabel(ai, ready), key: ":ask" })}</div>` : "";
+  const examples = m.examples.length
     ? `<p class="says">For example: ${m.examples.map((ex) => ex.map((w) => `<q>${h(w)}</q>`).join(" or ")).join(" · ")}</p>` : "";
   const guides = m.guides.length
     ? `<h3>Guides</h3><ul class="guides">${m.guides.map((g) => `<li>${guideBtn(g, `Open the guide ${g.title}`)}</li>`).join("")}</ul>` : "";
@@ -1167,7 +1166,7 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
 <body data-day="${h(m.date)}"${sideView ? ' data-side="1"' : ""}>${skip}<main><div class="top"><div><h1>Today</h1><p class="sub">${h(m.date)}</p>${restart ? `<p class="note restart">${h(restart)}</p>` : ""}${tiles}</div></div>
 <p class="how" id="how">${h(howLine(mode))}</p>
 ${setup}${sections}${todo}${empty}
-<section class="later" aria-labelledby="s-say">${heading("s-say", "What you can say")}${asks}${examples}${guides}${sideView ? "" : lookSwitch(lookOf(look))}</section>
+<section class="later" aria-labelledby="s-say">${heading("s-say", "What you can say")}${asks}${ask}${examples}${guides}${sideView ? "" : lookSwitch(lookOf(look))}</section>
 ${BAR}</main>
 <script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
@@ -1213,6 +1212,9 @@ const TRY_AGAIN = -2;
 const SHOW_CHAT = -4;
 const ALLOW_HERE = -5;
 const CHOOSE_RESUME = -6;
+// the side view's button for a request of the user's own: Job Finder's chat with no words yet
+const ASK = -10;
+const ASK_LABEL = "Ask Job Finder";
 const WELCOME_GUIDES = [
   { action: -7, title: "What you can ask", path: "Guides/What you can ask.md" },
   { action: -8, title: "Who sees what", path: "Guides/Who sees what.md" },
@@ -1402,9 +1404,8 @@ ${BAR}</main>
 module.exports = {
   VIEW_TYPE, WELCOME_TYPE, AI_NAMES, START_LABELS, startLabel, setupReady, afterStart, SHOW_CHAT, ALLOW_HERE, CHOOSE_RESUME, WELCOME_GUIDES, guideAction, SIGN_IN, SIGN_IN_ANY, setupLine, welcome,
   DATA, VERSION, OPENABLE, FONT_DIR, FONTS, fontFaces, BEST_SHOWN, isBest, ROWS_AFTER, CHAT_OPEN, CLAUDE_ID, CLAUDE_TESTED, CLAUDE_NEW_CHAT,
-  escapeHtml, templates, templateFor, cleanUrl, cleanSite, openLink, readingPane, cleanPath, model, claudeTested, sayMode, claudeNewChatArgs, sayText, sayTitle,
+  escapeHtml, templates, templateFor, cleanUrl, cleanSite, openLink, readingPane, cleanPath, model, claudeTested, sayMode, sayText, sayTitle,
   howLine, jobOf, readyLine, doneLabel, CLEAR_MS, SLOW_MS, busyLabel, startingLine, say, STILL_OPENING,
-  HAND_OFF_MODE, HAND_OFF_BUSY, HAND_OFF_DONE, handOffLine, handOffWaitLine,
   STATUS_SET, UNDO_MS, statusLine, undoneLine, undoLate, statusFailed, UNDO_FAILED, statusKeeper, without,
-  LOOKS, LOOK_FILE, lookOf, lookDone, lookSwitch, csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, fallback, notice,
+  LOOKS, LOOK_FILE, lookOf, lookDone, lookSwitch, csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, ASK, askLines, fallback, notice, showChat,
 };
