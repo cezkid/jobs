@@ -391,6 +391,13 @@ def test_a_side_tab_with_an_older_extension_never_puts_an_older_program_back(tmp
     folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "theirs", manifest: json.dumps({"version": theirs})})
     assert update.update(tmp_path, folder / "program") == update.UP_TO_DATE
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == ("theirs" if swapped else "here")
+    # the window reads this record and asks no more for the program it carries (start.heldBack)
+    held = tmp_path / update.SKIPPED
+    assert held.exists() != swapped
+    if not swapped:
+        carried = json.loads((folder / update.PROGRAM_DIGEST).read_text(encoding="utf-8"))["digest"]
+        assert held.read_text(encoding="utf-8") == f"{update.SKIPPED_DIGEST}{carried}\n"
+        assert update.kept_files(held) == []
 
 
 def test_the_update_command_reads_the_flag_that_the_extension_sends(monkeypatch, capsys):

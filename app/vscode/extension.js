@@ -1181,11 +1181,28 @@ async function takeLink(file) {
   if (url) await openLink(url);
 }
 
-// VS Code shows a PDF as unreadable characters unless an extension of this profile draws it
-function needsPdfViewer(file) {
-  const draws = (ext) => (((ext.packageJSON || {}).contributes || {}).customEditors || [])
-    .some((editor) => (editor.selector || []).some((s) => /pdf/i.test(String(s.filenamePattern))));
-  return /\.pdf$/i.test(file) && !vscode.extensions.all.some(draws);
+// the editors for a PDF, VS Code's own first; none in a VS Code before its own one, with no add-on for it
+function pdfViewers() {
+  const own = (ext) => Boolean((ext.packageJSON || {}).isBuiltin);
+  return [...vscode.extensions.all].sort((a, b) => own(b) - own(a))
+    .flatMap((ext) => ((ext.packageJSON || {}).contributes || {}).customEditors || [])
+    .filter((editor) => (editor.selector || []).some((s) => /pdf/i.test(String(s.filenamePattern))))
+    .map((editor) => editor.viewType);
+}
+
+const isPdf = (file) => /\.pdf$/i.test(file);
+
+// false = this window has no viewer for it: text of a PDF is unreadable characters
+const canShow = (file) => !isPdf(file) || pdfViewers().length > 0;
+
+// a kept tab. Two viewers of one kind of file, and VS Code asks which: the viewer is named, except where the
+// user chose one
+function showFile(file) {
+  const uri = vscode.Uri.file(file);
+  const chosen = vscode.workspace.getConfiguration("workbench").get("editorAssociations") || {};
+  const viewers = isPdf(file) && !Object.keys(chosen).some(isPdf) ? pdfViewers() : [];
+  return viewers.length > 1 ? vscode.commands.executeCommand("vscode.openWith", uri, viewers[0], { preview: false })
+    : vscode.commands.executeCommand("vscode.open", uri, { preview: false });
 }
 
 // `jobs.py open <file> <link>`: each file a kept tab, as a click in the file list opens it (PDF in
@@ -1194,9 +1211,9 @@ function needsPdfViewer(file) {
 async function showFiles(files) {
   const shown = [];
   for (const file of files) {
-    if (needsPdfViewer(file)) continue;
+    if (!canShow(file)) continue;
     try {
-      await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), { preview: false });
+      await showFile(file);
       shown.push(file);
     } catch {}
   }
@@ -1343,8 +1360,7 @@ async function doAction(root, at, action, ui) {
     if (ui.sideView && action.how === "folder") return vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(fileToMarkIn(file)));
     if (action.how === "folder") return vscode.commands.executeCommand("revealInExplorer", uri);
     if (action.how === "page") return vscode.commands.executeCommand("vscode.openWith", uri, start.PREVIEW_EDITOR);
-    if (needsPdfViewer(file)) return openOutside(root, file, ui);
-    return vscode.commands.executeCommand("vscode.open", uri, { preview: false });
+    return canShow(file) ? showFile(file) : openOutside(root, file, ui);
   }
   if (action.type === "status") {
     const refused = refusal(root);

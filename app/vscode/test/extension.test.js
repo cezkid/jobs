@@ -14,7 +14,7 @@ const manifest = require("../package.json");
 
 // a setup command that has not ended by now waits for a message nobody answers
 const HELD_AFTER_MS = 2000;
-const PDF_VIEWER = { packageJSON: { contributes: { customEditors: [{ selector: [{ filenamePattern: "*.pdf" }] }] } } };
+const PDF_VIEWER = { packageJSON: { contributes: { customEditors: [{ viewType: "added.pdf", selector: [{ filenamePattern: "*.pdf" }] }] } } };
 const quiet = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : quiet()), apply: () => quiet() });
 const withFallback = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : quiet()) });
 const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [], shown: () => {}, focused: () => {}, providers: {}, editors: {}, ran: [], external: [], watchers: [] };
@@ -23,7 +23,7 @@ const fake = withFallback({
   extensions: withFallback({
     getExtension: (id) => (world.retiredListed && id === start.RETIRED_EXTENSION_ID ? { id }
       : id === today.CLAUDE_ID && world.claude ? { id, isActive: true, packageJSON: { version: world.claude } } : undefined),
-    get all() { return world.pdfViewer === false ? [] : [PDF_VIEWER]; },
+    get all() { return world.viewers || [PDF_VIEWER]; },
   }),
   workspace: withFallback({
     get workspaceFolders() { return world.folders; },
@@ -533,12 +533,25 @@ test("a window with the side view takes the requests of its own chat, and no oth
   assert.deepStrictEqual([opened(), fs.existsSync(mine)], [[], true]);
 });
 
+test("a resume opens in VS Code's own viewer where the window has two, with no question", async (t) => {
+  const { folder } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, folder);
+  const own = { packageJSON: { isBuiltin: true, contributes: { customEditors: [{ viewType: "own.pdf", selector: [{ filenamePattern: "*.pdf" }] }] } } };
+  activate(t, { retiredListed: false, viewers: [PDF_VIEWER, own] });
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  seen.ran = [];
+  const m = today.model(LIST, say);
+  await view.click({ action: m.actions.findIndex((a) => a.type === "open" && a.how === "file" && a.path === RESUME) });
+  assert.deepStrictEqual(seen.ran.map(([name, , viewer]) => [name, viewer]), [["vscode.openWith", "own.pdf"]]);
+});
+
 test("a resume opens in the computer's app where no extension of the window draws a PDF", async (t) => {
   const { folder } = jobFinderFolder(t);
   onThisComputer(t, { value: true }, folder);
   t.mock.method(start, "uvCandidates", () => [process.execPath]);
   const ran = t.mock.method(childProcess, "execFile", ranFine);
-  activate(t, { retiredListed: false, pdfViewer: false });
+  activate(t, { retiredListed: false, viewers: [] });
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
   seen.ran = [];

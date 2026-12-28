@@ -135,7 +135,7 @@ class Kept(Exception):
 
 
 def kept_files(skipped: Path) -> list[str]:
-    """The files SKIPPED names; OSError when no update is held back."""
+    """The changed files SKIPPED names, none when it holds back an older program; OSError when there is no such file."""
     lines = skipped.read_text(encoding="utf-8").splitlines()
     return [line for line in lines if line and not line.startswith(SKIPPED_DIGEST)]
 
@@ -203,6 +203,16 @@ def is_older(program: Path, root: Path) -> bool:
     return bool(theirs and mine and theirs < mine)
 
 
+def hold_back(digest_text: str, root: Path) -> None:
+    """The window asks no more for this program; a record that names changed files stays."""
+    try:
+        if kept_files(root / SKIPPED):
+            return
+    except OSError:
+        pass
+    (root / SKIPPED).write_text(SKIPPED_DIGEST + digest_text + "\n", encoding="utf-8")
+
+
 def update(root: Path, carried: Path | None = None) -> str:
     """The newest program into root. carried = the program folder inside the extension copy that asks: that one is
     taken as it is, with no download and no install."""
@@ -216,6 +226,7 @@ def update(root: Path, carried: Path | None = None) -> str:
             folder = launch.installed().get(vscode_ext.extension_id().lower()) if carried is None else carried.parent
             swapped = False
             if carried is not None and is_older(carried, root):
+                hold_back(vscode_ext.program_digest(shipped(carried)), root)
                 return UP_TO_DATE
             if folder is not None and (folder / "program").is_dir():
                 if has_list(folder / "program"):
