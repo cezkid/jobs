@@ -136,5 +136,5 @@ def test_the_skills_hook_says_nothing_when_the_program_is_not_there(tmp_path):
     root = chat_gate.ROOT
     call = json.dumps({"tool_name": "Read", "tool_input": {"file_path": str(root / "AGENTS.md")}})
     for gate, says in ((root / "app" / "chat_gate.py", "allow"), (tmp_path / "gone.py", "")):
-        ran = subprocess.run([sys.executable, "-I", "-c", code, str(gate)], input=call, capture_output=True, text=True, check=False)
+        ran = subprocess.run([sys.executable, "-I", "-c", code, str(gate)], input=call, capture_output=True, encoding="utf-8", check=False)
         assert ran.returncode == 0 and says in ran.stdout and bool(ran.stdout) == bool(says), ran.stderr
