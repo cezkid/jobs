@@ -221,6 +221,10 @@ AWS, Vanguard, Ford, Booz Allen) => no source block.
   (312 of 6,701 rows on one list). `applied_count` read 0 after one header-only ask (n = 1) - whether a
   GET counts is unmeasured. `external_id` (`host/site:/job/...` on Workday, `board:id` on Greenhouse) could
   rebuild some links - not used: a built link is a guess.
+- **`posted_at` stamped again** (2026-12-27). Old listings come back at the top of `sort=posted_at`. On the
+  newest 300 US `comeet` rows, the 287 that led to an employer's own site had `posted_at` a median 68 days after
+  `created_at` (270 over 7 days); the 13 `comeet.com` rows, 14 days (8 over 7). Other sources are unmeasured.
+  Not handled in code.
 - **Every link tagged** (2026-09-30). `url` carries `utm_source=freehire.me` (1431 of 1431 stored
   rows); a link copied from the employer's page doesn't. `store.link_key` drops `utm_*` before
   comparing; links stay as served.

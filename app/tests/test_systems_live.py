@@ -19,17 +19,19 @@ CONTACT = {"email", "name", "first_name", "resume"}
 
 
 def newest(source: str):
-    """The newest US postings' own links, one at a time. 50 rows, not 10: one employer posting a batch can
-    fill the newest 10 alone, all on its own careers domain (17 Roku links on www.weareroku.com in a row
-    on Greenhouse, 2026-10-03). The job search sends `url` blank since 2026-11-23: each link is asked of
-    its pass-through link as the job check does (freehire.own_link, header-only), only as far down the
-    list as the test reads."""
-    r = httpx.get(SEARCH, params={"countries": "us", "source": source, "limit": 50, "sort": "posted_at",
+    """Each employer's newest link in the newest US rows, one at a time. An employer on its own careers domain
+    can fill many rows in a row (Comeet: 16 employers filled the newest 50, none matched, 2026-12-27). The job
+    search sends `url` blank: each link is asked as the job check does (freehire.own_link), only as far as read."""
+    r = httpx.get(SEARCH, params={"countries": "us", "source": source, "limit": 100, "sort": "posted_at",
                                   "order": "desc"}, timeout=30)
     r.raise_for_status()
     budget = asks.Budget()
+    employers = set()
     with httpx.Client(timeout=30) as client:
         for row in r.json()["data"]:
+            if row["company_slug"] in employers:
+                continue
+            employers.add(row["company_slug"])
             if link := row.get("url") or freehire.own_link(client, BASE, row["public_slug"], budget):
                 yield link
 
@@ -52,9 +54,9 @@ def test_newest_postings_match_and_forms_read(system):
             assert CONTACT & {q["key"] for q in got}, f"no contact box read off {system.NAME} form"
             break
         else:
-            assert hits, f"none of the {seen} newest {source} links matches {system.NAME}"
+            assert hits, f"none of the {seen} newest {source} employers' links matches {system.NAME}"
             pytest.fail(f"every {source} posting tried was closed")
-        print(f"coverage {system.NAME} / {source}: first match at link {seen} of the newest US links")
+        print(f"coverage {system.NAME} / {source}: first match at employer {seen} of the newest US rows")
 
 
 # employer's own careers page w/ the form embedded (?gh_jid=): 10-17 of the newest 50 Greenhouse links
@@ -74,5 +76,5 @@ def test_greenhouse_employer_site_links_read():
         assert CONTACT & {q["key"] for q in got}, "no contact box read off an employer-site Greenhouse form"
         return
     if not seen:
-        pytest.skip("no employer-site link among the newest 50 today")
+        pytest.skip("no employer-site link among the newest rows today")
     pytest.fail("every employer-site Greenhouse posting tried was closed")
