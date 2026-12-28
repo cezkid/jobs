@@ -37,6 +37,8 @@ DIGEST = Path(".data") / "program-digest"
 SWAP_LOCK = Path(".data") / "update.lock"
 SWAP_LOCK_WAIT_S = 120
 BUSY = "Another update is running; continuing."
+# app/vscode/extension.js passes its own program folder after it
+CARRIED_FLAG = "--from"
 
 
 def digest(path: Path) -> str:
@@ -189,16 +191,32 @@ def swap_in(program: Path, root: Path) -> bool:
     return True
 
 
-def update(root: Path) -> str:
+def is_older(program: Path, root: Path) -> bool:
+    """True when `program` is a build from before the one in root: another VS Code profile can hold an older
+    extension than the one that updated root last."""
+    def version(folder: Path) -> tuple[int, ...] | None:
+        try:
+            return launch.version_tuple(json.loads((folder / vscode_ext.PROGRAM_MANIFEST).read_text(encoding="utf-8")).get("version"))
+        except (OSError, ValueError, AttributeError):
+            return None
+    theirs, mine = version(program), version(root)
+    return bool(theirs and mine and theirs < mine)
+
+
+def update(root: Path, carried: Path | None = None) -> str:
+    """The newest program into root. carried = the program folder inside the extension copy that asks: that one is
+    taken as it is, with no download and no install."""
     if (root / ".git").exists():
         pulled = subprocess.run(["git", "-C", str(root), "pull", "--ff-only", "-q"], check=False)
         return UP_TO_DATE if pulled.returncode == 0 else OFFLINE
-    fetched = launch.install_newest_window_extension()
+    fetched = launch.install_newest_window_extension() if carried is None else carried.is_dir()
     try:
         with locks.held(root / SWAP_LOCK, BUSY, SWAP_LOCK_WAIT_S):
             # read under the lock: another start's install can move the extension to a new folder
-            folder = launch.installed().get(vscode_ext.extension_id().lower())
+            folder = launch.installed().get(vscode_ext.extension_id().lower()) if carried is None else carried.parent
             swapped = False
+            if carried is not None and is_older(carried, root):
+                return UP_TO_DATE
             if folder is not None and (folder / "program").is_dir():
                 if has_list(folder / "program"):
                     swapped = swap_in(folder / "program", root)
@@ -218,9 +236,10 @@ def update(root: Path) -> str:
 
 
 def main() -> None:
-    said = update(cfg.ROOT)
+    carried = Path(sys.argv[2]) if sys.argv[1:2] == [CARRIED_FLAG] and len(sys.argv) == 3 else None
+    said = update(cfg.ROOT, carried)
     print(said)
-    if said == UP_TO_DATE:
+    if said == UP_TO_DATE and carried is None:
         # new window extension into the profile now, by the NEW program (this process still holds
         # the old modules); an open window on the old one gets a plain restart line
         subprocess.run([sys.executable, str(cfg.ROOT / "app" / "jobs.py"), "window-update", launch.FETCHED_FLAG], check=False)

@@ -15,6 +15,7 @@ const jobs = require("./jobs");
 const say = require("./say.json");
 const setup = require("./setup");
 const setupForm = require("./setup-form.json");
+const chat = require("./chat");
 
 // probe: set only by a scratch window measurement (app/docs/app-window.md "Measured"). Writes
 // what the window holds to this path, then quits the window. Never set on a user's computer.
@@ -61,12 +62,13 @@ function activate(context) {
   vscode.commands.executeCommand("setContext", "cezJobFinder.inFolder", inFolder);
   sideFolder = !inFolder && setupIsSupported() ? defaultFolder() : null;
   offerSetup(context, inFolder);
+  // a chat that an older copy of this extension started here still asks this window for files and links
+  if (sideFolder && fs.existsSync(path.join(sideFolder, start.LINK_DIR))) readySideWindow(context);
   if (!inFolder) return;
   jobsTree = showJobs(context);
   startProgramWork(context);
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => {
     if (!startProgramWork(context)) return;
-    takeSay().catch(() => {});
     const root = programRoot();
     const redraw = () => todayDraws.forEach((draw) => { try { draw(); } catch {} });
     redraw();
@@ -80,9 +82,6 @@ function activate(context) {
   const opened = out && process.env[PROBE_OPEN_ENV] ? Promise.resolve() : openStartPage().catch(() => {});
   const shown = opened.then((root) => (root ? openJobs(context) : null)).catch(() => null);
   const warmed = shown.then(() => opened).then((root) => (root ? warmUp(root) : null)).catch(() => null);
-  // a side view's button started this window: its words go in once the chat is up
-  chatUp = warmed;
-  takeSay().catch(() => {});
   if (!out) return;
   const editor = process.env[PROBE_EDITOR_ENV];
   if (editor) {
@@ -144,7 +143,7 @@ function offerSetup(context, inFolder) {
     vscode.window.onDidChangeWindowState((state) => { if (state.focused) setIconViewKeys(); }));
   const fontDir = vscode.Uri.joinPath(context.extensionUri, ...today.FONT_DIR);
   // kept while hidden: a status line and its Undo outlive a look at another view
-  context.subscriptions.push(vscode.window.registerWebviewViewProvider(start.SIDE_VIEW, { resolveWebviewView: (view) => showSide(view, fontDir) },
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider(start.SIDE_VIEW, { resolveWebviewView: (view) => showSide(view, fontDir, context) },
     { webviewOptions: { retainContextWhenHidden: true } }));
   vscode.commands.executeCommand("setContext", "cezJobFinder.setupReady", true);
   const defaultStartable = setIconViewKeys();
@@ -158,7 +157,7 @@ function offerSetup(context, inFolder) {
     .then((pick) => { if (pick === start.SETUP_BUTTON) runSetupCommand(context); }, () => {});
 }
 
-// runs only from a click (the command, the notice button or a side view's button), never from activation itself
+// runs only from a click (the command or the notice button), never from activation itself
 function setupExec(command, args, { cwd, env, timeout, windowsVerbatimArguments }) {
   return new Promise((resolve) => {
     const limit = Math.min(timeout || SETUP_EXEC_LIMIT_MS, SETUP_EXEC_LIMIT_MS);
@@ -304,16 +303,46 @@ function startProgramWork(context) {
   if (programStarted || !programRoot()) return false;
   programStarted = true;
   putUvOnPath(context);
-  watchLinks(context);
-  watchSay(context);
+  watchLinks(context, programRoot());
   watchPane(context);
-  updateProgramWhenBehind(programRoot());
+  updateProgramWhenBehind(programRoot(), ["update"]);
   return true;
 }
 
-// a window opened w/o the Desktop icon runs no start script: the extension VS Code updated carries the
-// newer program. One try each activation; a failure leaves the program there as it is
-function updateProgramWhenBehind(root) {
+// A window with the side view, ready for a chat that runs Job Finder from another folder: uv on PATH, this
+// window's id for `jobs.py open`, and the watcher that takes those requests. Safe to call again
+let sideReady = false;
+
+function readySideWindow(context) {
+  if (sideReady || !sideFolder || !mayRun(sideFolder)) return;
+  sideReady = true;
+  putUvOnPath(context);
+  process.env[chat.WINDOW_ENV] = String(process.pid);
+  // Copilot's commands run in VS Code's terminals, which take their environment from this list
+  context.environmentVariableCollection.replace(chat.WINDOW_ENV, String(process.pid));
+  watchLinks(context, sideFolder);
+}
+
+// the skill that Claude's words call, written at a click. false = the words name the rules file instead
+function writeChatSkill(root) {
+  const file = chat.skillFile({ home: os.homedir(), configDir: process.env.CLAUDE_CONFIG_DIR });
+  const text = chat.skillText({ root, platform: process.platform });
+  try {
+    const now = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+    if (now === text) return true;
+    if (!chat.mayReplaceSkill(now)) return false;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(`${file}.tmp`, text);
+    fs.renameSync(`${file}.tmp`, file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The extension that VS Code updated carries the newer program: Job Finder's own window brings it in as it
+// starts, a side view before a task. A failure leaves the program there as it is. Resolves once it is over
+function updateProgramWhenBehind(root, args, starting = () => {}) {
   let carried = "";
   try { carried = require("./program-digest.json").digest; } catch {}
   let recorded = "";
@@ -330,17 +359,19 @@ function updateProgramWhenBehind(root) {
     skipped: editedSince ? "" : start.heldBack(skippedText, carried, recorded),
   });
   const uv = behind && !refreshing ? programUv(root) : null;
-  if (!uv) return;
+  if (!uv) return Promise.resolve();
   refreshing = true;  // a Today rebuild asked meanwhile waits: it must not hold app/ files open under the swap
-  childProcess.execFile(uv, ["run", "app/jobs.py", "update"], { cwd: root, windowsHide: true, timeout: 240000 }, () => {
+  starting();
+  return new Promise((over) => childProcess.execFile(uv, ["run", "app/jobs.py", ...args], { cwd: root, windowsHide: true, timeout: 240000 }, () => {
     refreshing = false;
+    over();
     const asked = refreshNext;
     refreshNext = null;
     refreshToday(root, (e) => {
       if (asked) asked.forEach((d) => d(e));
       todayDraws.forEach((draw) => { try { draw(); } catch {} });
     });
-  });
+  }));
 }
 
 // closing the window: VS Code waits for this, so a job just removed is saved
@@ -547,11 +578,11 @@ function showToday(document, panel, fontDir) {
 }
 
 // the same dashboard in the side bar of a window that is not Job Finder's own (the icon on the left)
-function showSide(view, fontDir) {
+function showSide(view, fontDir, context) {
   sideViews.add(view);
   view.onDidDispose(() => sideViews.delete(view));
   const root = defaultFolder();
-  drawToday(root, view, pageFonts(view, fontDir), { page: vscode.Uri.file(path.join(root, start.TODAY)), sideView: true,
+  drawToday(root, view, pageFonts(view, fontDir), { page: vscode.Uri.file(path.join(root, start.TODAY)), sideView: true, context,
     whenShown: (shown) => view.onDidChangeVisibility(() => {
       if (!view.visible) return;
       shown();
@@ -560,7 +591,7 @@ function showSide(view, fontDir) {
 }
 
 // panel = a custom editor's panel or a side view: both carry webview + onDidDispose
-function drawToday(root, panel, fonts, { page, sideView, whenShown }) {
+function drawToday(root, panel, fonts, { page, sideView, whenShown, context = null }) {
   const at = (rel) => path.join(root, ...rel.split("/"));
   let m = null;
   let closed = false;
@@ -573,7 +604,7 @@ function drawToday(root, panel, fonts, { page, sideView, whenShown }) {
     // the restart line is about the Job Finder window's own copy, which a side view does not run
     const restart = refusal(root) || (sideView ? null : restartNow(root));
     if (!sideView) todayShown = { restart, at: Date.now() };
-    panel.webview.html = m ? today.render(m, { mode: sideView ? today.HAND_OFF_MODE : sayModeNow(root), ai, nonce, fonts,
+    panel.webview.html = m ? today.render(m, { mode: sayModeNow(root), ai, nonce, fonts,
       look: currentLook(root), ready: chatWarm(ai), restart, sideView })
       : today.fallback({ nonce, reason, fonts });
   };
@@ -599,7 +630,7 @@ function drawToday(root, panel, fonts, { page, sideView, whenShown }) {
   const subs = [
     watcher, watcher.onDidChange(draw), watcher.onDidCreate(draw),
     whenShown(draw),
-    panel.webview.onDidReceiveMessage((msg) => act(root, at, page, m, msg, panel, retry, keeper, draw, sideView).catch(() => {})),
+    panel.webview.onDidReceiveMessage((msg) => act(root, at, page, m, msg, panel, retry, keeper, draw, sideView, context).catch(() => {})),
   ];
   todayDraws.add(draw);
   panel.onDidDispose(() => {
@@ -636,16 +667,9 @@ function welcomeNotes(root) {
   return notes;
 }
 
-// chat panel back on screen (closed once => VS Code keeps it closed): the AI's own view command;
-// Copilot's chat is built in. Never a new chat, never words
-async function showChat(root) {
-  const ai = currentAi(root);
-  const command = ai === "copilot" ? "workbench.action.chat.open" : today.CHAT_OPEN[ai];
-  try {
-    await vscode.commands.executeCommand(command || "workbench.action.focusAuxiliaryBar");
-  } catch {
-    try { await vscode.commands.executeCommand("workbench.action.focusAuxiliaryBar"); } catch {}
-  }
+// chat panel back on screen (closed once => VS Code keeps it closed). Never a new chat, never words
+function showChat(root) {
+  return today.showChat(currentAi(root), (command, ...args) => vscode.commands.executeCommand(command, ...args));
 }
 
 // answers saved earlier (.data/setup-form.json), {} when none or unreadable
@@ -996,7 +1020,7 @@ function tell(panel, text, { done = null, hold = false, undo = false, leave = nu
   panel.webview.postMessage({ type: "status", text, done, hold, undo, leave, back });
 }
 
-async function act(root, at, page, m, msg, panel, retry, keeper, draw, sideView = false) {
+async function act(root, at, page, m, msg, panel, retry, keeper, draw, sideView = false, context = null) {
   if (msg && typeof msg.look === "string") {
     // the look belongs to the Job Finder window: a side view never changes it
     if (!sideView && today.LOOKS.some((l) => l.word === msg.look)) switchLook(root, msg.look, panel);
@@ -1007,13 +1031,14 @@ async function act(root, at, page, m, msg, panel, retry, keeper, draw, sideView 
   const index = msg && Number.isInteger(msg.action) ? msg.action : null;
   if (index === today.SHOW_PAGE) return vscode.commands.executeCommand("vscode.openWith", page, start.PREVIEW_EDITOR);
   if (index === today.TRY_AGAIN) return retry();
-  const action = m && index != null ? m.actions[index] : null;
-  if (!action) return;
-  return doAction(root, at, action, {
+  const ui = {
     tell: (text, how) => tell(panel, text, how),
     busy: (on, label) => panel.webview.postMessage({ type: "busy", on, label }),
-    keeper, sideView,
-  });
+    keeper, sideView, context,
+  };
+  if (sideView && index === today.ASK) return sayFromSide(root, "", ui, today.askLines(process.platform));
+  const action = m && index != null ? m.actions[index] : null;
+  if (action) return doAction(root, at, action, ui);
 }
 
 // VS Code's Integrated Browser (1.109+): a url string, never { reuseUrlFilter } - a matching tab
@@ -1088,13 +1113,9 @@ function watchPane(context) {
 // `jobs.py open "<link>"` (every AI shows a link with it) => a tab here; `jobs.py open <file> <link>`
 // => the files as tabs first (showFiles); `jobs.py clear-signins` =>
 // this window's sign-ins emptied; `apply-form fill --in-window` (trial) => attach / detach. Job
-// Finder's folder only.
+// Finder's folder only. A window with the side view takes the requests that carry its own id, no others.
 // Requests already waiting as the window starts: fresh ones opened, leftovers deleted unseen
-function watchLinks(context) {
-  const folder = (vscode.workspace.workspaceFolders || [])[0];
-  if (!folder || folder.uri.scheme !== "file") return;
-  const root = folder.uri.fsPath;
-  if (!start.isJobFinder((rel) => fs.existsSync(path.join(root, rel)))) return;
+function watchLinks(context, root) {
   const dir = path.join(root, start.LINK_DIR);
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -1111,7 +1132,11 @@ function watchLinks(context) {
   try {
     names = fs.readdirSync(dir);
   } catch {}
-  for (const name of names) if (start.isLinkFile(name)) takeLink(path.join(dir, name)).catch(() => {});
+  for (const name of names) if (isOwnRequest(name)) takeLink(path.join(dir, name)).catch(() => {});
+}
+
+function isOwnRequest(name) {
+  return start.isLinkFile(name, sideFolder ? { window: String(process.pid), jobFinderWindow: false } : {});
 }
 
 const CLAIM_TRIES = 5;
@@ -1134,7 +1159,7 @@ async function claim(file, taken) {
 
 // claim by rename: jobs.py deletes the same name when its wait ends => only one side opens it
 async function takeLink(file) {
-  if (!start.isLinkFile(path.basename(file)) || !programRoot()) return;
+  if (!isOwnRequest(path.basename(file)) || !mayRun(path.dirname(path.dirname(path.dirname(file))))) return;
   // no browser in this VS Code (before 1.109) => left alone: jobs.py opens the system browser
   // after its wait and says so
   if (!(await hasBrowser().catch(() => false))) return;
@@ -1156,12 +1181,20 @@ async function takeLink(file) {
   if (url) await openLink(url);
 }
 
+// VS Code shows a PDF as unreadable characters unless an extension of this profile draws it
+function needsPdfViewer(file) {
+  const draws = (ext) => (((ext.packageJSON || {}).contributes || {}).customEditors || [])
+    .some((editor) => (editor.selector || []).some((s) => /pdf/i.test(String(s.filenamePattern))));
+  return /\.pdf$/i.test(file) && !vscode.extensions.all.some(draws);
+}
+
 // `jobs.py open <file> <link>`: each file a kept tab, as a click in the file list opens it (PDF in
 // its viewer, a guide formatted), one after another; the answer goes out once the last tab shows -
 // jobs.py opens the link after it, so the page is in front (#x)
 async function showFiles(files) {
   const shown = [];
   for (const file of files) {
+    if (needsPdfViewer(file)) continue;
     try {
       await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), { preview: false });
       shown.push(file);
@@ -1310,6 +1343,7 @@ async function doAction(root, at, action, ui) {
     if (ui.sideView && action.how === "folder") return vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(fileToMarkIn(file)));
     if (action.how === "folder") return vscode.commands.executeCommand("revealInExplorer", uri);
     if (action.how === "page") return vscode.commands.executeCommand("vscode.openWith", uri, start.PREVIEW_EDITOR);
+    if (needsPdfViewer(file)) return openOutside(root, file, ui);
     return vscode.commands.executeCommand("vscode.open", uri, { preview: false });
   }
   if (action.type === "status") {
@@ -1319,13 +1353,13 @@ async function doAction(root, at, action, ui) {
   }
   if (action.type === "say") {
     if (!today.templateFor(action.words, today.templates(say))) return;
-    return ui.sideView ? handOffSay(root, action.words, ui) : sayOnce(root, action.words, ui);
+    return ui.sideView ? sayFromSide(root, action.words, ui) : sayOnce(root, action.words, ui);
   }
 }
 
-// a side view's task button: this window's chat belongs to another folder, so the Job Finder window starts
-// or comes to the front and takes the words from start.SAY_REQUEST (takeSay there)
-async function handOffSay(root, words, ui) {
+// a side view's task button: the chat of this window works in another folder, so its words bring the way to
+// Job Finder's rules (chat.chatWords)
+async function sayFromSide(root, words, ui, lines = null) {
   const busy = saying || settingUp;
   const refused = busy ? today.STILL_OPENING : refusal(root);
   if (refused) {
@@ -1333,64 +1367,34 @@ async function handOffSay(root, words, ui) {
     return ui.tell(refused, { hold: !busy });
   }
   saying = true;
-  ui.busy(true, today.HAND_OFF_BUSY);
   try {
-    // the start script can swap the program: a status click's save ends first
+    // the update can swap the program: a status click's save ends first
     await ui.keeper.saved();
-    await startWindow(root);
-    // written after the start script: the request's short life then covers the window's own start only
-    const { file, temp, text } = start.sayRequestFile(root, words, Date.now(), process.pid);
-    fs.writeFileSync(temp, text);
-    fs.renameSync(temp, file);
-    const taken = await start.gone(file, { exists: fs.existsSync, limit: start.SAY_TAKE_WAIT_MS });
-    const num = today.jobOf(words);
-    ui.tell(taken ? today.handOffLine(num) : today.handOffWaitLine(num), { done: taken ? today.HAND_OFF_DONE : null, hold: true });
-  } catch {
-    ui.tell(install.FAIL.start, { hold: true });
+    const carried = path.join(ui.context.extensionUri.fsPath, start.PROGRAM_FOLDER);
+    await updateProgramWhenBehind(root, ["update", "--from", carried], () => {
+      ui.busy(true, today.UPDATING);
+      ui.tell(today.UPDATING_LINE, { hold: true });
+    });
+    readySideWindow(ui.context);
+    const ai = currentAi(root);
+    const typed = chat.chatWords({ ai, root, words, skill: ai === "claude" && writeChatSkill(root) });
+    await sayWords(root, words, ui.tell, ui.busy, lines, null, typed);
   } finally {
     saying = false;
     ui.busy(false);
   }
 }
 
-// words from a side view in another VS Code window, into this window's chat. A plain pattern on the
-// .data folder itself, as watchLinks
-function watchSay(context) {
-  const root = programRoot();
-  if (!root) return;
-  const { file } = start.sayRequestPaths(root);
-  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)));
-  const take = () => takeSay().catch(() => {});
-  context.subscriptions.push(watcher, watcher.onDidCreate(take), watcher.onDidChange(take));
+// a file this window cannot show, in the computer's own app: `jobs.py open` builds a link that holds for every
+// folder name
+function openOutside(root, file, ui) {
+  const uv = programUv(root);
+  if (!uv) return ui.tell(refusal(root) || OPEN_FAILED, { hold: true });
+  childProcess.execFile(uv, ["run", "app/jobs.py", "open", "--outside", file], { cwd: root, windowsHide: true, timeout: 60000 },
+    (err) => { if (err) ui.tell(OPEN_FAILED); });
 }
 
-// the chat's warm-up at a window start: words typed before it ends would lose the focus to it
-let chatUp = Promise.resolve();
-const SAY_RETRY_MS = 1000;
-
-// one request, typed once: the create event, the change event and the window start all come here
-async function takeSay() {
-  await chatUp;
-  const root = programRoot();
-  if (!root) return;
-  if (saying) {
-    // a chat button of this window is still opening: the request keeps its place
-    setTimeout(() => takeSay().catch(() => {}), SAY_RETRY_MS);
-    return;
-  }
-  const { file, taken } = start.sayRequestPaths(root);
-  if (!(await claim(file, taken))) return;
-  let text = "";
-  try {
-    text = fs.readFileSync(taken, "utf8");
-    fs.unlinkSync(taken);
-  } catch {}
-  const words = start.sayRequest(text, Date.now());
-  if (!words || !today.templateFor(words, today.templates(say))) return;
-  // the user comes from another window: the ready line is a notice that stays, not a few seconds in the status bar
-  const tell = (line, how) => (how && how.done ? vscode.window.showInformationMessage(line) : vscode.window.setStatusBarMessage(line, today.CLEAR_MS));
-  return sayOnce(root, words, { tell, busy: () => {} });
-}
+const OPEN_FAILED = "Couldn't open that file. Click Folder to see it in your file list.";
 
 // one at a time: a 2nd click would open a 2nd new chat => said, never silently dropped.
 // lines = the page's own ready words (today.say)
@@ -1407,17 +1411,9 @@ async function sayOnce(root, words, ui, lines = null, mode = null) {
   }
 }
 
-// installed Claude's version + where it opens chats: decides "new" vs "copy" (today.sayMode)
-function claudeSeen() {
-  const ext = vscode.extensions.getExtension(today.CLAUDE_ID);
-  return {
-    version: ext ? ext.packageJSON.version : null,
-    location: vscode.workspace.getConfiguration("claudeCode").get("preferredLocation"),
-  };
-}
-
 function sayModeNow(root) {
-  return today.sayMode(currentAi(root), claudeSeen());
+  const claude = vscode.extensions.getExtension(today.CLAUDE_ID);
+  return today.sayMode(currentAi(root), claude ? claude.packageJSON.version : null);
 }
 
 let saying = false;
@@ -1432,10 +1428,10 @@ function chatWarm(ai) {
 }
 
 // words into the chat, never sent (today.say); returns the mode that ran (probe reads it)
-async function sayWords(root, words, status, busy = () => {}, lines = null, how = null) {
+async function sayWords(root, words, status, busy = () => {}, lines = null, how = null, typed = words) {
   const ai = currentAi(root);
   const mode = await today.say({
-    ai, mode: how || sayModeNow(root), words, platform: process.platform, status, busy, warm: chatWarm(ai), lines,
+    ai, mode: how || sayModeNow(root), words, typed, platform: process.platform, status, busy, warm: chatWarm(ai), lines,
     exec: (command, ...args) => vscode.commands.executeCommand(command, ...args),
     copy: (text) => vscode.env.clipboard.writeText(text),
   });
@@ -1567,7 +1563,7 @@ async function probe(context, out, opened, warmed) {
   const folder = (vscode.workspace.workspaceFolders || [])[0];
   if (words && folder) {
     const root = folder.uri.fsPath;
-    report.say = { words, ai: currentAi(root), claude: claudeSeen(), status: [] };
+    report.say = { words, ai: currentAi(root), mode: sayModeNow(root), status: [] };
     report.say.tabsBefore = readWindow();
     report.say.claudeActiveBefore = Boolean(watched && watched.isActive);
     const pressed = Date.now();

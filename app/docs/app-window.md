@@ -444,7 +444,7 @@ Without this, a fix on the Marketplace reaches such a window only after a click 
   the new copy's provider (measured in a scratch window, 1.151.1, 2026-12-28). The shell looks when the
   list changes, when the window comes to the front, and at a fixed interval (`RETRY_EVERY_MS`).
 - Only where the copy's `swappable()` holds: a window that shows the icon, with no setup running, no task
-  on its way to the Job Finder window and no status click that still has its Undo. Job Finder's own window
+  on its way to the chat and no status click that still has its Undo. Job Finder's own window
   is excluded: its chat hand-off, its pane and an attached form hang on the copy that started.
 - A window keeps the `contributes`, activation events and capabilities of the copy that it started. A newer
   copy that changes one of them (`selfupdate.WINDOW_KEEPS`) waits for a restart of the extensions.

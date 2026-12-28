@@ -59,7 +59,7 @@ If no request comes with this text, run its \`today --brief\` command and say wh
 // skill = the skill file above is in place. Without it, and for every other AI, the words name the rules file
 function chatWords({ ai, root, words, skill }) {
   if (ai === "claude" && skill) return `/${SKILL_NAME} ${words}`;
-  return `${words} (CEZ Job Finder: read and follow "${rulesFile(root)}")`;
+  return `${words} (CEZ Job Finder: read and follow "${rulesFile(root)}")`.trimStart();
 }
 
 module.exports = { SKILL_NAME, SKILL_MARK, WINDOW_ENV, rulesFile, skillFile, mayReplaceSkill, skillText, chatWords };

@@ -387,6 +387,10 @@ function startingLine(ai, ready = false) {
   return ai === "claude" && !ready ? "Starting Claude - the first time takes a few seconds" : "Opening the chat - one moment";
 }
 
+// a side view's task waits for the newer program that the extension carries
+const UPDATING = "Updating\u2026";
+const UPDATING_LINE = "Updating CEZ Job Finder first - this can take a minute";
+
 // a 2nd chat button while one is opening: said, never silently dropped
 const STILL_OPENING = "One moment - the last one is still opening.";
 
@@ -1405,7 +1409,7 @@ module.exports = {
   VIEW_TYPE, WELCOME_TYPE, AI_NAMES, START_LABELS, startLabel, setupReady, afterStart, SHOW_CHAT, ALLOW_HERE, CHOOSE_RESUME, WELCOME_GUIDES, guideAction, SIGN_IN, SIGN_IN_ANY, setupLine, welcome,
   DATA, VERSION, OPENABLE, FONT_DIR, FONTS, fontFaces, BEST_SHOWN, isBest, ROWS_AFTER, CHAT_OPEN, CLAUDE_ID, CLAUDE_TESTED, CLAUDE_NEW_CHAT,
   escapeHtml, templates, templateFor, cleanUrl, cleanSite, openLink, readingPane, cleanPath, model, claudeTested, sayMode, sayText, sayTitle,
-  howLine, jobOf, readyLine, doneLabel, CLEAR_MS, SLOW_MS, busyLabel, startingLine, say, STILL_OPENING,
+  howLine, jobOf, readyLine, doneLabel, CLEAR_MS, SLOW_MS, busyLabel, startingLine, say, STILL_OPENING, UPDATING, UPDATING_LINE,
   STATUS_SET, UNDO_MS, statusLine, undoneLine, undoLate, statusFailed, UNDO_FAILED, statusKeeper, without,
   LOOKS, LOOK_FILE, lookOf, lookDone, lookSwitch, csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, ASK, askLines, fallback, notice, showChat,
 };
