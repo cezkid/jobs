@@ -34,7 +34,7 @@
   "engines": {
     "vscode": "^1.100.0"
   },
-  "main": "./extension.js",
+  "main": "./shell.js",
   "activationEvents": [
     "onStartupFinished",
     "workspaceContains:app/jobs.py",

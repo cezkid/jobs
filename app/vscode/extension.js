@@ -121,6 +121,7 @@ function codeBinFolder() {
 // the icon's views follow the default folder: no program => "Set up"; a program => "Open"; Job Finder's
 // folder with a program and search settings => Today itself. Returns whether the program can start
 function setIconViewKeys() {
+  if (released) return false;
   const startable = defaultFolderIsStartable();
   const folder = defaultFolder();
   const hasToday = startable && start.isJobFinder((rel) => fs.existsSync(path.join(folder, rel))) && fs.existsSync(path.join(folder, start.SETTINGS));
@@ -345,6 +346,28 @@ function deactivate() {
   return Promise.all([...keepers].map((k) => k.saved()));
 }
 
+// The shell (shell.js) puts a newer copy of the extension in this one's place, in a window that is not
+// Job Finder's own: there a chat, a pane and a half-filled form hang on this copy, and it stays.
+function swappable() {
+  return sideFolder !== null && !settingUp && !released;
+}
+
+const sideViews = new Set();
+let released = false;
+const RELEASE_WAIT_MS = 3000;
+const RELEASE_POLL_MS = 20;
+
+// VS Code closes a side view when its `when` key turns false, and opens it again through the provider
+// registered by then (measured 1.151.1). This copy's keys stay as they are from here on.
+async function release() {
+  released = true;
+  await deactivate();
+  await vscode.commands.executeCommand("setContext", start.HAS_TODAY_KEY, false);
+  for (const end = Date.now() + RELEASE_WAIT_MS; sideViews.size && Date.now() < end;) {
+    await new Promise((ok) => setTimeout(ok, RELEASE_POLL_MS));
+  }
+}
+
 function mtime(file) {
   try { return fs.statSync(file).mtimeMs; } catch { return null; }
 }
@@ -519,6 +542,8 @@ function showToday(document, panel, fontDir) {
 
 // the same dashboard in the side bar of a window that is not Job Finder's own (the icon on the left)
 function showSide(view, fontDir) {
+  sideViews.add(view);
+  view.onDidDispose(() => sideViews.delete(view));
   const root = defaultFolder();
   drawToday(root, view, pageFonts(view, fontDir), { page: vscode.Uri.file(path.join(root, start.TODAY)), sideView: true,
     whenShown: (shown) => view.onDidChangeVisibility(() => {
@@ -1609,4 +1634,4 @@ async function holdFor(dir, root) {
   return log;
 }
 
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, swappable, release };

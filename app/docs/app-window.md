@@ -237,7 +237,7 @@ the user's own install + subscriptions.
   Not machine-local and not kept out of Settings Sync, so with Sync on VS Code can install it on the user's other
   computers (#5); there, outside a Job Finder folder, it shows its icon and offers setup one time. Each start asks the
   Marketplace for the newest build (Microsoft sees the extension name + VS Code's usual request headers, nothing of
-  the user's); VS Code also checks on its own schedule. Declares
+  the user's); VS Code also checks on its own schedule, and the extension asks for its own newest version (#Own update). Declares
   `untrustedWorkspaces: limited` (#a): before trust it shows the pages as on disk + one plain line,
   and starts no child process, link watcher, pane watcher, link or tab attach (`start.mayRunProgram`,
   `extension.programUv`, `extension.refusal`); trust granted => they start (`onDidGrantWorkspaceTrust`). Before trust it
@@ -367,8 +367,9 @@ Owner checks still open (beyond the button checks above):
 
 ## Window extension after an update - what + why
 
-An open window keeps the window extension it started with: a newly installed copy loads only in a
-new window, and the Desktop icon on an open window only brings it forward. Owner 2026-10-05: 0.24
+An open Job Finder window keeps the window extension it started with: a newly installed copy loads only in a
+new window, and the Desktop icon on an open window only brings it forward. A window with the side view
+changes to a newer copy by itself (#Own update). Owner 2026-10-05: 0.24
 shipped, the window kept running 0.19 since the day before, links quietly opened in the browser.
 - `jobs.py update` in a folder without `.git` installs the newest window extension by id, then swaps
   the `program/` folder of the installed extension into the folder (no `main.zip` download). The
@@ -401,6 +402,45 @@ shipped, the window kept running 0.19 since the day before, links quietly opened
 - `jobs.py open` falling back to the browser, and `apply-form fill --in-window`, say the same line.
 - Words: close its window, then open it again from the Desktop icon - measured enough (#u); no Quit
   menu needed.
+
+## Own update - what + why
+
+Owner 2026-12-28: a fix was on the Marketplace, and a VS Code window with the side view ran the copy from the
+day before. The fix needed an install by hand and a click on "Restart Extensions".
+
+- Measured (bundle read, VS Code 1.151.1, 2026-12-28): VS Code asks the Marketplace for extension updates when
+  a window starts, then every 12 h (`UpdatesCheckInterval`). It installs an update by itself only
+  `extensions.autoUpdateDelay` hours after the release (default 12, since 1.125; publishers on VS Code's own
+  trusted list are exempt): "helps avoid installing potentially problematic updates immediately after release".
+  An active extension keeps its old copy until "Restart Extensions" (`canRemoveExtension` is false once
+  activation started). `extensions.autoRestart` restarts every extension of the window, which stops a chat
+  mid-answer. `workbench.extensions.action.checkForUpdates` opens the Extensions view or a dialog.
+- `shell.js` is the extension's `main`. It loads `extension.js` of a copy and that copy's modules from the copy's
+  folder with its own loader and gives them its own `vscode`: VS Code hands out the API by the folder of the
+  file that asks, and knows only the folder that it started. The copy gets VS Code's context with the copy's
+  folder, version and its own `subscriptions`.
+- A newer copy in the profile's list of installed extensions (`extensions.json`: beside the extensions for the
+  default profile, in the profile's folder for a named one) takes the place of the copy at work. The old
+  copy's `release()` saves a job just removed and turns the side view's key off, so VS Code closes the view.
+  The shell disposes the old copy's subscriptions and activates the new copy, which turns the key on: VS Code
+  opens the view through the new copy's provider (measured in a scratch window, 1.151.1, 2026-12-28). The
+  shell looks when the list changes, when the window comes to the front, and once an hour.
+- Only where the copy's `swappable()` holds: a window with the side view and no setup running. Job Finder's
+  own window is excluded: its chat hand-off, its pane and an attached form hang on the copy that started.
+  A newer copy that does not load leaves the old one untouched. One that does not start gives the place
+  back. That version is not tried again in that window.
+- Own check (`shell.check`): at most once an hour for each window, the first one 30 s after the window starts.
+  It asks the Marketplace for the newest version (the extension's name only, `selfupdate.fetchNewest`) and runs
+  VS Code's `workbench.extensions.installExtension` only as VS Code's own settings allow: `extensions.autoUpdate`
+  not off, the extension not pinned, the release older than `extensions.autoUpdateDelay`. The delay is the
+  user's or their organisation's guard against a bad release, so the check never goes around it. With the
+  delay at 0, a release is at work within the hour.
+- The shell itself changes only when the window restarts its extensions. A copy keeps this contract for the
+  shells of older copies: entry file `extension.js`; exports `activate(context)`, `deactivate()`,
+  `swappable()`, `release()`; `package.json` `main` = `./shell.js`.
+- The program in the Job Finder folder is not part of this. It updates at the start of the Job Finder
+  window (#Window extension after an update).
+
 
 ## Links inside the window - what + why
 

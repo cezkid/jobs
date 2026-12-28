@@ -488,3 +488,58 @@ test("words from a side view go into the Job Finder window's chat once; a leftov
   await settled();
   assert.deepStrictEqual(typed(), [], "words that no button carries reached the chat");
 });
+
+// a copy of its own: one that the shell released never works again, as in a window
+function freshCopy(t, state) {
+  world = state;
+  Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [], watchers: [] });
+  t.mock.method(start, "showSetupNotice", () => false);
+  delete require.cache[require.resolve("../extension")];
+  const copy = require("../extension");
+  copy.activate(withFallback({ subscriptions: [], extension: { packageJSON: manifest }, extensionUri: { fsPath: "." }, globalState: { get: () => undefined, update: () => Promise.resolve() } }));
+  return copy;
+}
+
+test("the shell may replace a copy only in a window with the side view, and never while setup runs", async (t) => {
+  onThisComputer(t, { value: true });
+  let started;
+  t.mock.method(install, "start", () => new Promise((ok) => { started = ok; }));
+  const copy = freshCopy(t, { retiredListed: false, answer: () => Promise.resolve() });
+  assert.strictEqual(copy.swappable(), true);
+  const opening = seen.commands[start.OPEN_COMMAND]();
+  await new Promise((ok) => setImmediate(ok));
+  assert.strictEqual(copy.swappable(), false, "a copy was replaced under a running setup");
+  started();
+  await opening;
+  assert.strictEqual(copy.swappable(), true);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "job-finder-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  for (const name of [".data", "My Resume"]) fs.mkdirSync(path.join(folder, name));
+  const own = freshCopy(t, { retiredListed: false, trusted: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
+  assert.strictEqual(own.swappable(), false, "Job Finder's own window keeps the copy that it started");
+  t.mock.method(start, "setupSupported", () => false);
+  assert.strictEqual(freshCopy(t, { retiredListed: false }).swappable(), false, "a window with no icon has no side view to hand over");
+  assert.strictEqual(freshCopy(t, { retiredListed: true }).swappable(), false, "a copy that stood down has nothing to hand over");
+});
+
+test("a released copy closes its side view, waits for it, and leaves the view's key alone after", async (t) => {
+  const { folder } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, folder);
+  const copy = freshCopy(t, { retiredListed: false });
+  const view = sideView();
+  const closers = [];
+  view.onDidDispose = (run) => { closers.push(run); return { dispose() {} }; };
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  assert.strictEqual(context(start.HAS_TODAY_KEY), true);
+  let done = false;
+  const released = copy.release().then(() => { done = true; });
+  await new Promise((ok) => setTimeout(ok, 100));
+  assert.deepStrictEqual([context(start.HAS_TODAY_KEY), done], [false, false], "the next copy would start beside a view that this one still draws");
+  // VS Code closes the view when its key turns false
+  closers.forEach((run) => run());
+  await released;
+  seen.focused({ focused: true });
+  seen.shown();
+  assert.strictEqual(context(start.HAS_TODAY_KEY), false, "a released copy opened its own view again");
+  assert.strictEqual(copy.swappable(), false);
+});
