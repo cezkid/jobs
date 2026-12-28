@@ -30,7 +30,7 @@ Setup starts only when you choose Set up. It then does these steps:
 
 - It downloads the program `uv` from GitHub (astral-sh/uv, one fixed version, its checksum verified), if your computer has no `uv`. `uv` then gets Python and the Python packages that the app needs.
 - It makes the folder `jobs` in your home folder and puts the app there. The app comes inside this extension. Its source code is public.
-- It adds the chat panel of your AI to VS Code (Claude or ChatGPT; GitHub Copilot is part of VS Code), in the VS Code profile that you use. A VS Code that cannot show a PDF also gets a PDF viewer (tomoki1207.pdf).
+- It adds the chat panel of your AI to VS Code (Claude or ChatGPT; GitHub Copilot is part of VS Code), in the VS Code profile that you use.
 - It puts a CEZ Job Finder icon on your Desktop. On Windows it also adds a Start menu shortcut and a `jobfinder:` link type, so that a job alert can open the app.
 - The Desktop icon shows Job Finder on the left of the VS Code window that you have open.
 

@@ -26,11 +26,13 @@ def test_launch_creates_private_folders_on_fresh_install(tmp_path, monkeypatch):
     monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
     monkeypatch.setattr(launch, "ensure_extensions", lambda choice: steps.append(choice))
     monkeypatch.setattr(launch, "show_side_tab", lambda: steps.append("side tab"))
-    monkeypatch.setattr(launch, "unlink_window_profile", lambda: None)
+    for name in ("unlink_window_profile", "remove_generated_settings", "remove_retired_extension"):
+        monkeypatch.setattr(launch, name, lambda name=name: steps.append(name))
     launch.main()
     assert sorted(p.name for p in tmp_path.iterdir() if not p.name.startswith(".")) == ["My Jobs", "My Resume", "My Settings"]
     launch.main()  # second launch leaves what is already there alone
-    assert steps == ["claude", "side tab"] * 2
+    # each of the three needs VS Code closed, so before the side tab starts it; the older add-on goes once the new one is in
+    assert steps == ["unlink_window_profile", "remove_generated_settings", "claude", "remove_retired_extension", "side tab"] * 2
 
 
 class FakeVSCode:
@@ -91,7 +93,8 @@ def test_a_program_outside_the_default_folder_shows_in_a_window_on_its_own_folde
     fake = FakeVSCode(tmp_path, monkeypatch, is_open=True, takes_after=1)
     monkeypatch.setenv("JOBS_DIR", str(tmp_path / "other"))
     launch.show_side_tab()
-    assert fake.calls == [["--reuse-window", str(cfg.ROOT)]]
+    # never `--reuse-window`: the folder would take the place of the user's project
+    assert fake.calls == [["--profile", "Default", "--new-window", str(cfg.ROOT)]]
 
 
 @pytest.mark.parametrize("packs, args", [(None, ["--profile", "Default"]), ("{}", ["--profile", "Default"]),
@@ -139,31 +142,39 @@ def test_vs_codes_state_without_the_old_window_stays_as_it_is(tmp_path, monkeypa
     assert (file.read_text(encoding="utf-8") if file.exists() else None) == text
 
 
-def test_leftovers_of_the_old_window_go_and_the_users_own_settings_stay(tmp_path):
-    data, settings = tmp_path / ".data", tmp_path / "settings.json"
-    data.mkdir()
-    launch.remove_window_leftovers(data, settings)
-    assert list(data.iterdir()) == []  # nothing waits for an answer
-    (data / "splash-start").write_text("", encoding="utf-8")
+def test_an_old_loading_picture_ends(tmp_path):
+    launch.end_old_splash(tmp_path)
+    assert list(tmp_path.iterdir()) == []  # nothing waits for an answer
+    (tmp_path / "splash-start").write_text("", encoding="utf-8")
+    launch.end_old_splash(tmp_path)
+    assert [p.name for p in tmp_path.iterdir()] == [launch.SPLASH_DONE]
+
+
+def test_the_old_windows_settings_go_with_vs_code_closed_and_the_users_own_stay(tmp_path, monkeypatch):
+    settings, is_open = tmp_path / "settings.json", [True]
+    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: is_open[0])
+    launch.remove_generated_settings(settings)
     settings.write_text(f"{launch.GENERATED_MARK}\n{{}}", encoding="utf-8")
-    launch.remove_window_leftovers(data, settings)
-    assert [p.name for p in data.iterdir()] == [launch.SPLASH_DONE] and not settings.exists()
+    launch.remove_generated_settings(settings)
+    assert settings.exists()  # an open window of the older program reads it
+    is_open[0] = False
+    launch.remove_generated_settings(settings)
+    assert not settings.exists()
     settings.write_text('{"editor.fontSize": 14}', encoding="utf-8")
-    launch.remove_window_leftovers(data, settings)
+    launch.remove_generated_settings(settings)
     assert settings.exists()
 
 
 def test_each_update_brings_the_computer_up_to_this_program(monkeypatch):
     # the Desktop icon may never be clicked: `jobs.py update` runs this, from the side tab too
     steps = []
-    for name in ("remove_window_leftovers", "ensure_toast_wiring", "ensure_windows_icon", "ensure_mac_icon", "ensure_schedule",
-                 "watch_chrome", "remove_retired_extension"):
+    for name in ("end_old_splash", "ensure_toast_wiring", "ensure_windows_icon", "ensure_mac_icon", "ensure_schedule",
+                 "watch_chrome"):
         monkeypatch.setattr(launch, name, lambda name=name: steps.append(name))
     monkeypatch.setattr(launch.cfg, "ensure_private_dirs", lambda: None)
     monkeypatch.setattr(launch.sys, "platform", "win32")
     launch.keep_up()
-    assert steps == ["remove_window_leftovers", "ensure_toast_wiring", "ensure_windows_icon", "ensure_schedule", "watch_chrome",
-                     "remove_retired_extension"]
+    assert steps == ["end_old_splash", "ensure_toast_wiring", "ensure_windows_icon", "ensure_schedule", "watch_chrome"]
 
 
 def test_start_here_content_still_reachable_from_today():
@@ -202,25 +213,6 @@ def test_toast_switched_off_fails_instead_of_vanishing(monkeypatch):
     monkeypatch.setattr(notify.autorun, "powershell", lambda script: failed)
     with pytest.raises(RuntimeError, match="Settings > System > Notifications"):
         notify.notify("t", "b")
-
-
-def pdf_extension(extensions, name="tomoki1207.pdf-1.2.2", pattern="*.pdf"):
-    folder = extensions / name
-    folder.mkdir(parents=True)
-    (folder / "package.json").write_text(json.dumps(
-        {"contributes": {"customEditors": [{"selector": [{"filenamePattern": pattern}]}]}}),
-        encoding="utf-8")
-
-
-def test_pdf_viewer_detected_whoever_provides_it(tmp_path):
-    # without one, clicking a resume in the file list shows "binary file" instead of the page
-    assert not launch.has_pdf_viewer(tmp_path)
-    (tmp_path / "some.extension-1.0.0").mkdir()
-    (tmp_path / "some.extension-1.0.0" / "package.json").write_text("not json", encoding="utf-8")
-    pdf_extension(tmp_path, "markdown.viewer-2.0.0", "*.md")
-    assert not launch.has_pdf_viewer(tmp_path)
-    pdf_extension(tmp_path, "someone.elses-pdf-viewer-3.0.0")
-    assert launch.has_pdf_viewer(tmp_path)
 
 
 def test_workspace_lets_the_ai_write_only_job_finder_folders():
@@ -532,10 +524,10 @@ def test_scratch_vscode_keeps_every_path_and_call_off_the_owners(tmp_path, monke
     runs = []
     monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
     monkeypatch.setattr(launch.subprocess, "run", lambda args, **kw: runs.append(args) or DONE)
-    launch.code(["--install-extension", launch.PDF_EXTENSION])
+    launch.code(["--install-extension", launch.CLAUDE_EXTENSION])
     assert runs == [["/bin/code", "--user-data-dir", str(paths.data), "--extensions-dir", str(paths.extensions),
                      "--shared-data-dir", str(paths.shared),
-                     "--install-extension", launch.PDF_EXTENSION]]
+                     "--install-extension", launch.CLAUDE_EXTENSION]]
     (paths.extensions / "anthropic.claude-code-2.0.0").mkdir(parents=True)
     assert launch.has_extension(launch.CLAUDE_EXTENSION)
 
@@ -835,17 +827,16 @@ def listed(ext_dir, *ids):
 
 
 def test_extension_in_another_profile_does_not_count(tmp_path, monkeypatch):
-    # the extensions folder holds every profile's => a PDF viewer from another profile read as
-    # present, never installed into the one that the side tab runs in, and resumes showed as binary
+    # the extensions folder holds every profile's: a chat from another one would read as present here
     import ai
     paths = profile_paths(tmp_path, monkeypatch)
-    pdf_extension(paths.extensions, "tomoki1207.pdf-1.0.0")
+    paths.extensions.mkdir(parents=True, exist_ok=True)
     (paths.extensions / "extensions.json").write_text("[]", encoding="utf-8")
     write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
     own = listing(paths, True)
     own.parent.mkdir(parents=True)
-    own.write_text(json.dumps(listed(paths.extensions, "tomoki1207.pdf", "anthropic.claude-code")), encoding="utf-8")
-    assert not launch.has_pdf_viewer() and not launch.has_extension(launch.CLAUDE_EXTENSION)
+    own.write_text(json.dumps(listed(paths.extensions, "anthropic.claude-code")), encoding="utf-8")
+    assert not launch.has_extension(launch.CLAUDE_EXTENSION)
     # which AI the user has is read from every profile: an older install kept its chat in its own one
     assert ai.current(tmp_path / "no-choice") == "claude"
 
@@ -862,13 +853,10 @@ def list_extension(paths, ident, version="1.0.0", manifest=None):
     own.write_text(json.dumps(entries), encoding="utf-8")
 
 
-PDF_MANIFEST = {"contributes": {"customEditors": [{"selector": [{"filenamePattern": "*.pdf"}]}]}}
-
-
 @pytest.mark.parametrize("choice, ai_ext", [("claude", "anthropic.claude-code"), ("chatgpt", "openai.chatgpt"),
                                             ("copilot", None)])
 def test_one_install_call_for_only_what_vs_code_lacks(tmp_path, monkeypatch, choice, ai_ext):
-    # one call per extension = ~3 s each at every launch (one batched call: 3.0 s for all four);
+    # one call per extension = ~3 s each at every launch (one batched call: 3.0 s);
     # one already listed reinstalled = slower launch for nothing; Copilot's chat is built in
     import vscode_ext
     paths = profile_paths(tmp_path, monkeypatch)
@@ -879,12 +867,11 @@ def test_one_install_call_for_only_what_vs_code_lacks(tmp_path, monkeypatch, cho
     assert launch.ensure_extensions(choice)
     ours, version = vscode_ext.extension_id(), vscode_ext.manifest()["version"]
     vsix = str(tmp_path / "vsix" / f"{ours}-{version}.vsix")
-    wanted = [*([ai_ext] if ai_ext else []), launch.PDF_EXTENSION, vsix]
+    wanted = [*([ai_ext] if ai_ext else []), vsix]
     assert calls == [[*(a for ext in wanted for a in ("--install-extension", ext)), "--force"]]
     assert Path(vsix).exists()
     if ai_ext:
         list_extension(paths, ai_ext)
-    list_extension(paths, launch.PDF_EXTENSION, manifest=PDF_MANIFEST)
     list_extension(paths, ours, version)
     calls.clear()
     assert launch.ensure_extensions(choice) and calls == []  # all listed => no code call at all
@@ -945,13 +932,6 @@ def test_quiet_code_call_holds_no_pipe_so_its_time_limit_holds(monkeypatch):
     assert seen["stdout"] is None and seen["stderr"] is None
 
 
-def test_users_own_pdf_viewer_kept(tmp_path, monkeypatch):
-    # two viewers claiming .pdf => VS Code asks which editor on every single click
-    paths = profile_paths(tmp_path, monkeypatch)
-    list_extension(paths, "someone.elses-pdf-viewer", manifest=PDF_MANIFEST)
-    assert launch.PDF_EXTENSION not in [ext for ext, _ in launch.missing_extensions(None)]
-
-
 def test_code_calls_built_in_one_place():
     # a call site building its own command skips the scratch folders => a test or a live look drives the
     # owner's VS Code; every call site named here so a new one is a deliberate choice
@@ -967,7 +947,7 @@ def test_code_calls_built_in_one_place():
                 if callee == "shutil.which" and ast.unparse(call.args[0]) in ("'code'", '"code"'):
                     sites.setdefault(name, set()).add(f"which:{func.name}")
     assert sites == {"launch.py": {"which:code_command", "code", "uninstall_from", "open_in_vscode",
-                                   "ensure_extensions", "install_newest_window_extension", "show_side_tab"}}
+                                   "ensure_extensions", "install_newest_window_extension", "ask_for_side_tab"}}
 
 
 def as_cmd(monkeypatch):

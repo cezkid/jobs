@@ -116,7 +116,7 @@ step 4 "getting CEZ Job Finder ready..."
 (cd "$DIR" && uv sync --quiet) || fail "could not get CEZ Job Finder ready."
 
 step 5 "adding the AI panel to VS Code..."
-# AI panel, PDF viewer, Job Finder's side tab (plain lines). Fails => the AI panel alone
+# AI panel, Job Finder's side tab (plain lines). Fails => the AI panel alone
 if ! (cd "$DIR" && uv run app/jobs.py window-setup); then
   if [ -n "$ai_extension" ]; then
     code --install-extension "$ai_extension" --force >/dev/null 2>&1 || fail "could not add the AI panel to VS Code."

@@ -18,16 +18,26 @@ const chat = require("./chat");
 
 function activate(context) {
   if (vscode.extensions.getExtension(start.RETIRED_EXTENSION_ID)) return;
+  followWindowFolder(context);
+  closeOldPages();
+  offerSetup(context);
+  if (!sideFolder) return;
+  // the user trusts the folder of a window that was open before that
+  context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => {
+    followWindowFolder(context);
+    setIconViewKeys();
+    watchShowRequest(context);
+  }));
+  watchShowRequest(context);
+}
+
+function followWindowFolder(context) {
   const first = (vscode.workspace.workspaceFolders || [])[0];
   const isOwnWindow = !!first && first.uri.scheme === "file" && vscode.workspace.isTrusted
     && start.isJobFinder((rel) => fs.existsSync(path.join(first.uri.fsPath, rel)));
   sideFolder = !setupIsSupported() ? null : isOwnWindow ? first.uri.fsPath : defaultFolder();
-  closeOldPages();
-  offerSetup(context);
-  if (!sideFolder) return;
   // a chat that this window started before a newer copy of the extension took over still asks it for files and links
   if (isOwnWindow || process.env[chat.WINDOW_ENV] === String(process.pid)) readySideWindow(context);
-  watchShowRequest(context);
 }
 
 // tabs that VS Code brings back from a window of before the side view: nothing draws them now
@@ -38,13 +48,13 @@ function closeOldPages() {
 }
 
 const SHOW_TURN_MS = 1500;
-let watchesShow = false;
+let watchedFolder = null;
 
 // the Desktop icon's request (app/launch.py show_side_tab): the window in front takes it at once, another one
 // after its turn. The window that deletes the file shows the view
 function watchShowRequest(context) {
-  if (watchesShow || !sideFolder || !fs.existsSync(path.join(sideFolder, ".data"))) return;
-  watchesShow = true;
+  if (!sideFolder || watchedFolder === sideFolder || !fs.existsSync(path.join(sideFolder, ".data"))) return;
+  watchedFolder = sideFolder;
   const file = path.join(sideFolder, start.SHOW_SIDE);
   const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)));
   const take = () => takeShowRequest().catch(() => {});
@@ -173,7 +183,7 @@ async function runSetupCommand(context) {
     if (!pick) return;
     const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: start.SETUP_TITLE }, (progress) =>
       install.setUp({
-        ai: pick.ai, env, home, fs, codeBin, exec: setupExec, addExtension, needsPdfViewer: pdfViewers().length === 0,
+        ai: pick.ai, env, home, fs, codeBin, exec: setupExec, addExtension,
         programDir: path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER), programDigest: carriedDigest(),
         download: (url, { timeout }) => install.fetchBytes(https.get, url, { timeout: Math.min(timeout || SETUP_DOWNLOAD_LIMIT_MS, SETUP_DOWNLOAD_LIMIT_MS) }),
         say: (line) => progress.report({ message: line }),

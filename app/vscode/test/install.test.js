@@ -75,7 +75,7 @@ function opts(s, extra = {}) {
     f, lines, added,
     o: { ai: "claude", programDir: s.programDir, fs, exec: f.exec, download: async () => { throw new Error("no internet"); },
       addExtension: async (id) => { added.push(id); if ((extra.refuse || []).includes(id)) throw new Error("no internet"); },
-      needsPdfViewer: true, say: (l) => lines.push(l), env: { PATH: "/bin" }, home: s.home, platform: "win32", arch: "x64", ...extra.o },
+      say: (l) => lines.push(l), env: { PATH: "/bin" }, home: s.home, platform: "win32", arch: "x64", ...extra.o },
   };
 }
 
@@ -243,7 +243,7 @@ test("steps run in order on Windows, each says one line", async () => {
   assert.deepStrictEqual(f.calls.map((c) => c.label), [
     "uv --version", "powershell -NoProfile", "uv sync", "powershell -NoProfile", "uv run desktop-icon",
   ]);
-  assert.deepStrictEqual(added, ["anthropic.claude-code", "tomoki1207.pdf"]);
+  assert.deepStrictEqual(added, ["anthropic.claude-code"]);
   for (const name of [".data", "My Resume", "My Jobs", "My Settings"]) assert.ok(fs.existsSync(path.join(s.dir, name)), name);
   assert.ok(f.calls[2].options.cwd === s.dir && f.calls[2].command === "uv");
   assert.deepStrictEqual(install.STEP_NAMES, ["uv", "program", "environment", "extensions", "icon"]);
@@ -288,19 +288,13 @@ test("a setup that stopped leaves a folder that is not set up, and the next one 
   assert.strictEqual(install.isStartable(fs, s.dir, "win32"), true);
 });
 
-test("no chat add-on stops setup with a plain line; no PDF viewer does not; Copilot's chat is part of VS Code", async () => {
+test("no chat add-on stops setup with a plain line; Copilot's chat is part of VS Code", async () => {
   const chat = opts(scratch(), { refuse: ["anthropic.claude-code"] });
   assert.deepStrictEqual(await install.setUp(chat.o), { ok: false, step: "extensions", line: install.FAIL.chat });
   assert.ok(!chat.f.calls.some((c) => c.label === "uv run desktop-icon"));
-  const viewer = opts(scratch(), { refuse: ["tomoki1207.pdf"], o: { ai: "chatgpt" } });
-  assert.strictEqual((await install.setUp(viewer.o)).ok, true);
-  assert.deepStrictEqual(viewer.added, ["openai.chatgpt", "tomoki1207.pdf"]);
   const copilot = opts(scratch(), { o: { ai: "copilot" } });
   assert.strictEqual((await install.setUp(copilot.o)).ok, true);
-  assert.deepStrictEqual(copilot.added, ["tomoki1207.pdf"]);
-  const hasViewer = opts(scratch(), { o: { needsPdfViewer: false } });
-  assert.strictEqual((await install.setUp(hasViewer.o)).ok, true);
-  assert.deepStrictEqual(hasViewer.added, ["anthropic.claude-code"]);
+  assert.deepStrictEqual(copilot.added, []);
 });
 
 test("a refused Desktop icon says so and does not stop setup", async () => {

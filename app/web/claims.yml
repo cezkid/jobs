@@ -382,7 +382,7 @@ terms-ai-writes:
     contains: No other program writes resume content.
 terms-install:
   page: terms.html
-  text: 'You install VS Code (Microsoft) yourself. Setup then adds what CEZ Job Finder needs: uv (Astral), Python and its packages, and add-ons for VS Code (your AI’s chat unless it is Copilot, a PDF viewer if it has none), each under its maker’s license.'
+  text: 'You install VS Code (Microsoft) yourself. Setup then adds what CEZ Job Finder needs: uv (Astral), Python and its packages, and add-ons for VS Code (your AI’s chat unless it is Copilot), each under its maker’s license.'
   why: setup from the extension - uv, uv sync, window-setup's add-ons; VS Code is there before it
   rests_on: &setup-adds
   - file: app/vscode/install.js
@@ -397,8 +397,6 @@ terms-install:
     contains: 'const DEFAULT_FOLDER_NAME = "jobs";'
   - file: app/vscode/install.js
     contains: 'iconDone: "The CEZ Job Finder icon is on your Desktop.",'
-  - file: app/launch.py
-    contains: PDF_EXTENSION =
   - file: app/launch.py
     contains: def ensure_start_shortcut(
 first-start:
@@ -432,7 +430,7 @@ home-phone:
     contains: 'const SETUP_BUTTON = "Set up";'
 home-setup:
   page: index.html
-  text: 'It gets the programs uv and Python if your computer needs them, puts the app in a folder named jobs in your home folder, adds your AI’s chat to VS Code (Copilot’s is already there), and puts an icon on your Desktop, on Windows also in the Start menu. That icon shows the app on the left of VS Code. A VS Code that can’t show a PDF gets a PDF viewer. All the code is public.'
+  text: 'It gets the programs uv and Python if your computer needs them, puts the app in a folder named jobs in your home folder, adds your AI’s chat to VS Code (Copilot’s is already there), and puts an icon on your Desktop, on Windows also in the Start menu. That icon shows the app on the left of VS Code. All the code is public.'
   why: setup's steps (install.js setUp), as the Marketplace page lists them
   rests_on: *setup-adds
 desktop-icon:

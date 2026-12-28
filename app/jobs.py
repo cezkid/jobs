@@ -46,7 +46,7 @@ COMMANDS = {
     "launch": ("launch", "show the side tab in the VS Code window the user has (Desktop icon)"),
     "open": (None, "open file or link for user, as a tab in the VS Code window of this chat; the computer's own app or browser when no window takes it; --outside: browser always; several (resume + posting): files first, links last - the page stays in front"),
     "remove-extension": (None, "take the CEZ Job Finder add-on out of VS Code (each VS Code profile that lists it) and its Claude skill out of ~/.claude/skills - before removing the app"),
-    "window-setup": (None, "installer step: the AI chat, the PDF viewer and Job Finder's side tab into VS Code, plain progress lines"),
+    "window-setup": (None, "installer step: the AI chat and Job Finder's side tab into VS Code, plain progress lines"),
     "desktop-icon": (None, "installer step: the CEZ Job Finder icon on the Desktop (Windows shortcut, Mac app), plain line"),
     "window-update": (None, "after an update: Desktop icon, notices and daily schedule brought up to this program"),
     "doctor": ("doctor", "read-only offline self-check in plain words: morning check, window, AI, settings, resume, fonts, email; --json"),

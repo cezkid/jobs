@@ -129,7 +129,7 @@ try {
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
 
     Step 5 'adding the AI panel to VS Code...'
-    # AI panel, PDF viewer, Job Finder's side tab (plain lines). Fails => the AI panel alone
+    # AI panel, Job Finder's side tab (plain lines). Fails => the AI panel alone
     Push-Location $Dir
     uv run app/jobs.py window-setup
     $setupFailed = $LASTEXITCODE

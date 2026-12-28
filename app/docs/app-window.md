@@ -12,7 +12,7 @@ Measure in a scratch VS Code only (`JOBS_VSCODE_DIR`, [README](README.md)), neve
 | Task ("Apply", "Ask Job Finder") | the AI chat of that window | one new chat, its words typed in, not sent |
 | Resume, guide, job page, company page | a tab in that window | one tab for each click |
 | Application form | Job Finder's own Chrome (`app/apply/browser.py`) | nothing |
-| Add-ons (the AI's chat, a PDF viewer where VS Code has none) | the VS Code profile of the window that ran setup | the add-ons |
+| Add-on (the AI's chat) | the VS Code profile of the window that ran setup | the add-on |
 
 Owner 2026-12-28: "i want everything to run from vscode side tab not open cez job finder custom window".
 
@@ -97,9 +97,8 @@ loads. Yellow only on buttons (owner rule).
   parameters): folder (`JOBS_DIR` or `~/jobs`; an empty or Job Finder folder, else refused), uv from
   PATH or `~/.local/bin` or the pinned release (sha256 checked before any file is written, system `tar`),
   the program copied from the extension's `program/` (an existing program stays, its next update
-  swaps it) with the private folders and `.data/ai`, `uv sync`, the AI's chat extension (and a PDF viewer where
-  `extension.pdfViewers` finds none) by VS Code itself into the profile of that window
-  (`workbench.extensions.installExtension`; no chat stops setup, no viewer does not), `jobs.py desktop-icon`
+  swaps it) with the private folders and `.data/ai`, `uv sync`, the AI's chat extension by VS Code itself into the profile of that window
+  (`workbench.extensions.installExtension`; no chat stops setup), `jobs.py desktop-icon`
   (`launch.create_desktop_icon`, also run by `install-windows.ps1`). The copy is JS, not `update.swap_in`:
   on Windows `venv-windows.ps1` must run before any Python, and it lives in the program.
 - Setup starts in the extension, with no terminal step. Command `cezJobFinder.setup` ("CEZ Job Finder: Set up",
@@ -123,25 +122,28 @@ loads. Yellow only on buttons (owner rule).
 
 ## The Desktop icon
 
-`start-windows.bat` / `start-mac.sh` run `jobs.py launch`, then `jobs.py update`.
+`start-windows.bat` / `start-mac.sh` run `jobs.py launch`, then `jobs.py update`, then the message of a launch that
+failed: it waits for a click, and an update can repair the next start.
 
 - `launch`: private folders, missing add-ons in VS Code's default profile (`launch.missing_extensions`, one batched
   install), then the side tab (`launch.show_side_tab`). It writes `.data/show-side` and runs `code --reuse-window`.
   The first window that has the side view deletes the file and shows the view (`extension.takeShowRequest`): the window
   in front at once, another one after `SHOW_TURN_MS`. A file older than `start.SHOW_MAX_AGE_MS` is deleted unseen.
+  A program outside the default folder opens a new window on its own folder: `--reuse-window <folder>` would replace
+  the user's project.
 - No window takes it in time (an untrusted window, a profile without the add-on): `code --new-window` and one more wait.
   Still none: the start script shows one plain message that names the icon. VS Code gives a new window the profile of the
   window used last, so the call names the default profile (`launch.default_profile_args`; bundle read, 1.151.1).
 - The window from before the side tab had a VS Code profile, CEZ Job Finder, linked to Job Finder's folder. With VS Code
   closed, a click takes the link out (`launch.unlink_window_profile`), so the folder opens in the user's own profile. The
-  profile itself stays for the user to delete.
+  profile itself stays for the user to delete. VS Code closed too: the settings file that the older program made in Job
+  Finder's folder goes (`launch.remove_generated_settings`), and the add-on from before the listing (#aa).
 - Measured 2026-12-28 (Windows 11, VS Code 1.151.1, scratch, an install from before the side tab): its window still open:
   15.5 s for the whole start script; the next click 5.6 s; VS Code closed 13.3 s.
 - Then Today is made again (`launch.refresh_today`), as a status click does.
 - Windows and Mac only. The icon opens no window of its own when VS Code is open.
 - After each update `jobs.py window-update` runs the NEW program's `launch.keep_up`: the Desktop and Start icons, the
-  schedule, the Mac's Chrome watcher, the add-on from before the listing (#aa), and what the window of an older
-  program left (`launch.remove_window_leftovers`). The side tab's own update runs it too, so a user who never clicks the
+  schedule, the Mac's Chrome watcher, and the end of an older program's loading picture (`launch.end_old_splash`). The side tab's own update runs it too, so a user who never clicks the
   Desktop icon gets it.
 
 ## Program update
@@ -349,6 +351,8 @@ never opens, and `code` still exits 0. Use `mktemp -d /tmp/jfv.XXXX`.
 - Links in a pane beside the page: it splits the editor area of a window that holds the user's other work.
 - Simple Browser (`simpleBrowser.show`) for job links: an iframe, so sites that refuse framing stay blank.
 - The list made again when the view shows: a look at a panel would run a program.
+- A PDF viewer add-on: VS Code 1.151.1 has a viewer of its own, and with two it asks which one for each PDF of the
+  user's other work. With no viewer, a resume opens in the computer's own app (`extension.canShow`).
 - A resume through `openExternal`: the link VS Code builds from a file path breaks on a `#` in a folder name ("C#
   Developer"), and a file handed to the computer can start a program.
 - `*` activation: it runs before VS Code has started. `onStartupFinished` is enough for the icon.

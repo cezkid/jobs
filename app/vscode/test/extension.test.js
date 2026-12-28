@@ -30,6 +30,7 @@ const fake = withFallback({
   workspace: withFallback({
     get workspaceFolders() { return world.folders; },
     get isTrusted() { return world.trusted !== false; },
+    onDidGrantWorkspaceTrust: (run) => { seen.trusts = run; return { dispose() {} }; },
     // a test fires the events itself: watcher.created(), watcher.changed()
     createFileSystemWatcher: (pattern) => {
       const watcher = withFallback({
@@ -160,7 +161,6 @@ test("setup ends in the side view of the window that ran it, with the chat and n
   await seen.commands[start.OPEN_COMMAND]();
   assert.strictEqual(context(start.READY_KEY), true, "the view did not change after setup ended");
   assert.deepStrictEqual(seen.ran, [["workbench.extensions.installExtension", "example.chat"], [SHOW_SIDE]]);
-  assert.strictEqual(setUp.mock.calls[0].arguments[0].needsPdfViewer, false, "a second PDF viewer makes VS Code ask which one to use");
 });
 
 test("the activity bar view shows in every window of a computer that can run setup", (t) => {
@@ -445,6 +445,20 @@ test("a side view runs no program until a click, with an old list too", async (t
   assert.deepStrictEqual([ran.mock.callCount(), spawned.mock.callCount()], [0, 0]);
   await view.click({ action: today.TRY_AGAIN });
   assert.strictEqual(ran.mock.callCount(), 1, "a click reached no program: this test sees no run at all");
+});
+
+// the Desktop icon opens a folder that VS Code does not know: the view waits for the user's answer about trust
+test("a window whose folder the user trusts shows that folder's own view and takes the icon's request", async (t) => {
+  const { folder, put } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, path.join(folder, "none here"));
+  chatWindowIsLeftClean(t);
+  put(start.SHOW_SIDE.split(path.sep).join("/"), "");
+  freshCopy(t, { retiredListed: false, trusted: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
+  world.trusted = true;
+  seen.trusts();
+  await until(() => seen.ran.some(([name]) => name === SHOW_SIDE));
+  assert.ok(seen.ran.some(([name]) => name === SHOW_SIDE));
+  assert.ok(!fs.existsSync(path.join(folder, start.SHOW_SIDE)));
 });
 
 // the Desktop icon only writes a file: with no window that takes it, a click on the icon shows nothing
