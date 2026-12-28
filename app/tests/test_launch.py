@@ -793,8 +793,8 @@ class FakeWindow:
     def __init__(self, root, clear_answer=None, show_answer=None, claim_after_s=0.0):
         import jobs
         self.claim_after_s, self.error = claim_after_s, None
-        self.show_answer = {"ok": True} if show_answer is None else show_answer
-        self.dir, self.opened, self.cleared, self.done = root / jobs.LINK_DIR, [], 0, None
+        self.show_answer = show_answer
+        self.dir, self.opened, self.asked, self.cleared, self.done = root / jobs.LINK_DIR, [], [], 0, None
         self.clear_answer = {"ok": True} if clear_answer is None else clear_answer
 
     def watch(self):
@@ -825,10 +825,12 @@ class FakeWindow:
                     self.opened.append(req["files"])
                     if self.show_answer != "silent":
                         temp = request.with_suffix(".done.tmp")
-                        temp.write_text(json.dumps(self.show_answer), encoding="utf-8")
+                        answer = {"ok": True, "shown": req["files"]} if self.show_answer is None else self.show_answer
+                        temp.write_text(json.dumps(answer), encoding="utf-8")
                         jobs.retry_busy(lambda: temp.rename(request.with_suffix(".done")))
                 else:
                     self.opened.append(req["url"])
+                self.asked.append(request.name)
             self.done.wait(0.01)
 
     def __enter__(self):
@@ -981,6 +983,54 @@ def test_one_file_or_one_link_opens_as_before(tmp_path, monkeypatch):
         jobs.open_all([str(resume)])
         jobs.open_all([POSTING])
     assert by_code == [str(resume.resolve())] and window.opened == [POSTING]
+
+
+CHAT_WINDOW = "4711"
+
+
+def test_open_from_a_side_tab_chat_goes_to_that_window_and_never_runs_code(tmp_path, monkeypatch, capsys):
+    # the chat of the user's own VS Code window asked: `code <file>` would open or raise Job Finder's window
+    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch, version=None)
+    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: pytest.fail("asked for Job Finder's own window"))
+    monkeypatch.setenv(jobs.WINDOW_ENV, CHAT_WINDOW)
+    with FakeWindow(tmp_path) as window:
+        jobs.main()
+    assert window.opened == [[str(resume.resolve())], POSTING] and by_code == [] and browser == []
+    assert all(name.endswith(f"-{CHAT_WINDOW}.json") for name in window.asked) and len(window.asked) == 2
+    assert capsys.readouterr().out == f"{jobs.IN_THIS_WINDOW}\n" * 2
+
+
+def test_open_from_a_side_tab_chat_falls_back_to_the_computers_own_apps(tmp_path, monkeypatch, capsys):
+    # no PDF viewer in the user's profile, a Word file, a folder, or the window is gone
+    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch)
+    monkeypatch.setenv(jobs.WINDOW_ENV, CHAT_WINDOW)
+    word, folder = resume.with_suffix(".docx"), resume.parent
+    word.write_bytes(b"PK")
+    with FakeWindow(tmp_path, show_answer={"ok": False, "shown": []}) as window:
+        jobs.open_all([str(resume), str(word), str(folder), POSTING])
+    assert window.opened == [[str(resume.resolve())], POSTING] and by_code == []
+    assert browser == [p.resolve().as_uri() for p in (resume, word, folder)]
+    assert capsys.readouterr().out == f"{jobs.IN_COMPUTER_APP}\n" * 3 + f"{jobs.IN_THIS_WINDOW}\n"
+    monkeypatch.setattr(jobs, "LINK_WAIT", 0)
+    browser.clear()
+    jobs.open_all([POSTING])
+    assert browser == [POSTING] and capsys.readouterr().out == f"{jobs.IN_BROWSER}\n"
+
+
+def test_open_from_a_side_tab_chat_still_refuses_other_programs(tmp_path, monkeypatch):
+    jobs, browser = link_setup(tmp_path, monkeypatch)
+    monkeypatch.setenv(jobs.WINDOW_ENV, CHAT_WINDOW)
+    for bad in ("vscode://anthropic.claude-code/open", "file:///etc/passwd", "My Jobs/no such file.md"):
+        with pytest.raises(SystemExit, match="not opened: "):
+            jobs.open_all([bad])
+    assert browser == [] and not (tmp_path / jobs.LINK_DIR).exists()
+
+
+def test_a_window_id_that_is_no_number_names_no_file(monkeypatch):
+    import jobs
+    for bad in ("", "../x", "12.json", "1 2"):
+        monkeypatch.setenv(jobs.WINDOW_ENV, bad)
+        assert jobs.chat_window() is None, bad
 
 
 def test_open_words_of_one_unquoted_path_still_join(tmp_path):
@@ -1922,6 +1972,22 @@ def test_uninstall_window_extension_calls_both_profiles_and_says_removed(tmp_pat
     assert second[-2:] == ["--uninstall-extension", extension]
     assert "--profile" not in fake.calls[1][0]
     assert all(kw["timeout"] == launch.UNINSTALL_TIMEOUT for _, kw in fake.calls)
+
+
+def test_chat_skill_goes_with_the_extension_and_a_skill_of_the_users_own_stays(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    skill = tmp_path / launch.CHAT_SKILL
+    assert launch.remove_chat_skill() is True  # none there
+    skill.parent.mkdir(parents=True)
+    skill.write_text("my own job-finder skill", encoding="utf-8")
+    assert launch.remove_chat_skill() is True and skill.exists()
+    skill.write_text(f"---\n---\n{launch.CHAT_SKILL_MARK}", encoding="utf-8")
+    assert launch.remove_chat_skill() is True and not skill.parent.exists()
+
+
+def test_chat_skill_name_and_mark_match_the_extension():
+    chat = (cfg.APP / "vscode" / "chat.js").read_text(encoding="utf-8")
+    assert f'SKILL_MARK = "{launch.CHAT_SKILL_MARK}"' in chat and f'SKILL_NAME = "{launch.CHAT_SKILL.parent.name}"' in chat
 
 
 def test_uninstall_window_extension_holds_no_pipe_so_the_time_limit_holds(tmp_path, monkeypatch):

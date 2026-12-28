@@ -47,7 +47,7 @@ COMMANDS = {
     "look": ("look", "window look: prints it; look auto | light | dark saves it + switches the open window"),
     "update": ("update", "get latest Job Finder program; never touches My folders"),
     "launch": ("launch", "open VS Code on Today (START HERE before setup), chat in right sidebar (Desktop launcher)"),
-    "open": (None, "open file or link for user: VS Code tab (PDF too); link as a tab in the Job Finder window, browser when it's closed; --outside: browser always; several (resume + posting): files first, links last - the page stays in front"),
+    "open": (None, "open file or link for user, as a tab in the VS Code window of this chat, else in the Job Finder window; the computer's own app or browser when no window takes it; --outside: browser always; several (resume + posting): files first, links last - the page stays in front"),
     "clear-signins": (None, "empty sign-ins + site data of pages opened in the Job Finder window (VS Code keeps them outside this folder) - before removing the app"),
     "remove-extension": (None, "take the CEZ Job Finder add-on out of VS Code (each VS Code profile that lists it) - after clear-signins, before removing the app"),
     "window-setup": (None, "installer step: Job Finder's VS Code profile + its extensions, plain progress lines"),
@@ -76,13 +76,25 @@ def opens_as_tab(path: Path) -> bool:
 # under *.json; whoever renames or deletes it first opens it, so never twice. No other local way
 # in: code's CLI server is remote-only, the start-page marker is read once, vscode:// is refused
 LINK_DIR = Path(".data") / "open-link"
+# set by the extension for what its window's chat starts (app/vscode/chat.js WINDOW_ENV): the window's id.
+# It goes in the request's name, and only that window looks for it
+WINDOW_ENV = "JOBS_WINDOW"
 # extension claims in well under this; past it the window isn't Job Finder's (or has no browser)
 LINK_WAIT = 2.0
 # requests older than this are leftovers (extension.js discards them unseen too: LINK_MAX_AGE_MS)
 LINK_MAX_AGE = 10.0
 # printed so the AI says where it opened
 IN_WINDOW = "opened in the Job Finder window"
+IN_THIS_WINDOW = "opened in the window of this chat"
 IN_BROWSER = "opened in your browser"
+IN_COMPUTER_APP = "opened in the computer's own app for this file (Word, Pages ...)"
+NOT_OPENED = "not opened: {!r} is not a file here or a web link (https://...)"
+
+
+def chat_window() -> str | None:
+    """Id of the VS Code window whose chat runs this program, None when no window said so."""
+    window = os.environ.get(WINDOW_ENV, "")
+    return window if window.isascii() and window.isdigit() else None
 
 
 def web_link(target: str) -> bool:
@@ -104,16 +116,17 @@ def retry_busy(step, tries: int = 20, pause: float = 0.05):
             time.sleep(pause)
 
 
-def send_to_window(url: str, root: Path, wait: float | None = None) -> bool:
-    """Hand the link to Job Finder's window; True once its extension took it."""
-    return send_request({"url": url}, root, wait) is not None
+def send_to_window(url: str, root: Path, wait: float | None = None, window: str | None = None) -> bool:
+    """Hand the link to a window (send_request); True once its extension took it."""
+    return send_request({"url": url}, root, wait, window) is not None
 
 
-def send_request(request: dict, root: Path, wait: float | None = None) -> str | None:
-    """Hand a request to Job Finder's window; its name once the extension took it, else None."""
+def send_request(request: dict, root: Path, wait: float | None = None, window: str | None = None) -> str | None:
+    """Hand a request to one window by its id, or to Job Finder's own window (None); its name once the
+    extension took it, else None."""
     wait = LINK_WAIT if wait is None else wait
     folder = root / LINK_DIR
-    name = uuid.uuid4().hex
+    name = f"{uuid.uuid4().hex}-{window}" if window else uuid.uuid4().hex
     temp, request_file = folder / f"{name}.tmp", folder / f"{name}.json"
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -214,24 +227,57 @@ SHOW_CLAIM_WAIT = 6.0
 def show_in_window(files: list[str], wait: float | None = None, answer_wait: float | None = None) -> bool:
     """Files as tabs in Job Finder's own window, every one up before this returns. False: no
     window, one from before SHOW_SINCE, or it never answered - the caller opens them as before."""
-    import cfg
     import launch
     if not launch.vscode_running() or (launch.window_running_version() or (0,)) < SHOW_SINCE:
         return False
+    return len(show_files(files, wait, answer_wait)) == len(files)
+
+
+def show_files(files: list[str], wait: float | None = None, answer_wait: float | None = None,
+               window: str | None = None) -> list[str]:
+    """Asks a window to show the files as tabs; the full paths it says it showed."""
+    import cfg
     name = send_request({"do": SHOW_REQUEST, "files": [str(Path(f).resolve()) for f in files]}, cfg.PRIVATE,
-                        SHOW_CLAIM_WAIT if wait is None else wait)
+                        SHOW_CLAIM_WAIT if wait is None else wait, window)
     if not name:
-        return False
+        return []
     try:
         answer = window_answer(name, cfg.PRIVATE, SHOW_WAIT if answer_wait is None else answer_wait)
     except TimeoutError:
-        return False
-    return isinstance(answer, dict) and answer.get("ok") is True
+        return []
+    shown = answer.get("shown") if isinstance(answer, dict) else None
+    return [f for f in shown if isinstance(f, str)] if isinstance(shown, list) else []
+
+
+def open_in_chat_window(targets: list[str], window: str, outside: bool = False) -> None:
+    """`open` from the chat of another VS Code window: tabs of that window, never Job Finder's own window.
+    What it does not take goes to the computer's own program for that file, or the browser."""
+    import cfg
+    files = [t for t in targets if Path(t).exists()]
+    tabs = [f for f in files if Path(f).is_file() and Path(f).suffix.lower() not in SYSTEM_APP_SUFFIXES]
+    shown = show_files(tabs, window=window) if tabs else []
+    for file in files:
+        if str(Path(file).resolve()) in shown:
+            print(IN_THIS_WINDOW)
+        else:
+            webbrowser.open(Path(file).resolve().as_uri())
+            print(IN_COMPUTER_APP)
+    for link in targets[len(files):]:
+        if not web_link(link):
+            sys.exit(NOT_OPENED.format(link))
+        if not outside and send_to_window(link, cfg.PRIVATE, window=window):
+            print(IN_THIS_WINDOW)
+        else:
+            webbrowser.open(link)
+            print(IN_BROWSER)
 
 
 def open_all(targets: list[str], outside: bool = False) -> None:
     """`open`'s targets in order. Files followed by a link: the files' tabs are up before the link
     opens (show_in_window), so the page - window tab or browser - is what stays in front."""
+    window = chat_window()
+    if window:
+        return open_in_chat_window(targets, window, outside)
     files = [t for t in targets if Path(t).exists()]
     links = targets[len(files):]
     tabs = [f for f in files if opens_as_tab(Path(f))] if links else []
@@ -257,12 +303,12 @@ def open_for_user(target: str, outside: bool = False, wait: float | None = None)
         else:
             webbrowser.open(path.resolve().as_uri())
             if path.suffix.lower() in SYSTEM_APP_SUFFIXES:
-                print("opened in the computer's own app for this file (Word, Pages ...)")
+                print(IN_COMPUTER_APP)
         return
     # only a file here or a web page: a link to another program (vscode://, a script) from a
     # posting's text never runs
     if not web_link(target):
-        sys.exit(f"not opened: {target!r} is not a file here or a web link (https://...)")
+        sys.exit(NOT_OPENED.format(target))
     # outside: a site that fails inside the window (Google sign-in)
     if not outside and launch.vscode_running() and send_to_window(target, cfg.PRIVATE, wait):
         print(IN_WINDOW)
@@ -317,7 +363,10 @@ def main() -> None:
         import launch
         ok, line = launch.uninstall_window_extension()
         print(line)
-        sys.exit(0 if ok else 1)
+        skill_gone = launch.remove_chat_skill()
+        if not skill_gone:
+            print(f"not removed: {launch.CHAT_SKILL} in the user's .claude folder - delete it w/ your file tools")
+        sys.exit(0 if ok and skill_gone else 1)
     elif name == "window-setup":
         import launch
         launch.window_setup()

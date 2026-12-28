@@ -173,9 +173,14 @@ function restartLine({ own, installed }) {
   return null;
 }
 
-// request file jobs.py writes: <32 hex>.json, nothing else in the folder
-function isLinkFile(name) {
-  return typeof name === "string" && /^[0-9a-f]{32}\.json$/.test(name);
+// request file jobs.py writes: <32 hex>-<window id>.json for one window (the one whose chat asked), or
+// <32 hex>.json for Job Finder's own window
+const REQUEST_NAME = /^[0-9a-f]{32}(?:-(\d+))?\.json$/;
+
+function isLinkFile(name, { window = null, jobFinderWindow = true } = {}) {
+  const found = typeof name === "string" ? REQUEST_NAME.exec(name) : null;
+  if (!found) return false;
+  return found[1] === undefined ? jobFinderWindow : found[1] === window;
 }
 
 // a request's text => {url} (a link to open), {clear: true} (empty the window's sign-ins),

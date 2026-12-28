@@ -146,6 +146,18 @@ test("open-link request: http(s) link from a fresh request file only", () => {
   }
 });
 
+// two windows show Today side by side: a file or link asked for in one chat never lands in the other window
+test("a request goes only to the window of the chat that asked", () => {
+  const id = "0123456789abcdef0123456789abcdef";
+  const side = { window: "4711", jobFinderWindow: false };
+  assert.equal(start.isLinkFile(`${id}-4711.json`, side), true);
+  for (const name of [`${id}-471.json`, `${id}-47110.json`, `${id}-.json`, `${id}.json`, `${id}-4711.json.taken`]) {
+    assert.equal(start.isLinkFile(name, side), false, name);
+  }
+  assert.equal(start.isLinkFile(`${id}.json`, { window: "4711" }), true);
+  assert.equal(start.isLinkFile(`${id}-12.json`, { window: "4711" }), false);
+});
+
 // jobs.py open <file> <link>: the files' tabs first, shown by the window itself (the link waits
 // for its answer) - absolute paths only, a handful, fresh
 test("show-files request: absolute paths from a fresh request only", () => {

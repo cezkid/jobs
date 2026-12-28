@@ -6,6 +6,19 @@ API facts + measured pitfalls: `app/docs/jobs/freehire.md` - read before changin
 ingest code. Read by Claude Code (via `CLAUDE.md`), OpenAI Codex (ChatGPT) and GitHub Copilot in
 VS Code - the three AIs the installer offers (`.data/ai`).
 
+## Chat in another folder
+
+This chat's working folder is not the folder of this file (a Job Finder button in the side tab of another VS Code
+window started it) -> root = this file's folder:
+- Commands: `uv run --directory "<root>" app/jobs.py <command>` wherever these files or a program's output say
+  `uv run app/jobs.py <command>`. Never `cd`, no pipe, one command per call; look at a file or folder w/ your
+  file tools, not `ls` or `cat` - each of those asks the user first.
+- Paths here, in skills + in program output start at root: read + write them as full paths.
+- A skill named here = the file `<root>/app/skills/<name>.md`.
+- The chat's own folder belongs to the user's other work: create, change, run nothing there; its project rules
+  don't apply to this task.
+- Save nothing about the user in your own memory (that switch is off only in Job Finder's folder).
+
 ## User = not technical
 
 User opens VS Code through "CEZ Job Finder" desktop shortcut (or the icon on the left of any other

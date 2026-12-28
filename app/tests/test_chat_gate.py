@@ -1,0 +1,101 @@
+"""The hook that approves Job Finder's own calls in a chat of another folder (chat_gate.py): one wrong yes
+runs a stranger's command on the user's computer without a question."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import cfg
+import chat_gate
+
+
+@pytest.fixture
+def places(tmp_path):
+    root, home = tmp_path / "my jobs", tmp_path / "home"
+    for folder in (*chat_gate.PRIVATE, "app"):
+        (root / folder).mkdir(parents=True)
+    for folder in chat_gate.RESUME_PLACES:
+        (home / folder).mkdir(parents=True)
+    return root.resolve(), home.resolve()
+
+
+def shell(places, command, tool="Bash"):
+    root, home = places
+    return chat_gate.approves(tool, {"command": command.replace("ROOT", root.as_posix())}, root, home)
+
+
+RUN = 'uv run --directory "ROOT" app/jobs.py'
+
+
+@pytest.mark.parametrize("command", [
+    f"{RUN} today --brief", f"{RUN} status set 12 applied", f"{RUN} open 'My Jobs/1 To apply/a.pdf' \"https://x.example/?a=1&b=2\"",
+    f"{RUN} status ask; {RUN} find", f"{RUN} status ask && {RUN} find", f"{RUN} status ask\n{RUN} find",
+])
+def test_the_programs_own_command_needs_no_question(places, command):
+    assert shell(places, command) and shell(places, command, "PowerShell")
+
+
+def test_a_windows_path_with_single_backslashes_is_the_same_folder(places):
+    root, home = places
+    command = f'uv run --directory "{root}" app/jobs.py find'
+    assert chat_gate.approves("Bash", {"command": command}, root, home)
+
+
+@pytest.mark.parametrize("command", [
+    "", "ls", "rm -rf x", "uv run app/jobs.py find",
+    'uv run --directory "ROOT/app" app/jobs.py find', 'uv run --directory "ROOT/.." app/jobs.py find',
+    'uv run --directory . app/jobs.py find', 'uv run --directory "ROOT" app/other.py find',
+    'uv run --directory "ROOT" --with evil app/jobs.py find', 'uv run --directory "ROOT" python -c "x"',
+    f"{RUN} find | sh", f"{RUN} find > x", f"{RUN} find & calc", f"{RUN} find || calc", f"{RUN} find; calc", f"{RUN} find\ncalc",
+    f"{RUN} $(calc)", f"{RUN} `calc`", f'{RUN} "$(calc)"', f'{RUN} "$HOME"', f"{RUN} $x", f"{RUN} @(calc)", f"{RUN} (calc)",
+    f'{RUN} "a`"; calc; `""', f"{RUN} \u201cfind\u201d; calc", f"{RUN} 'a\u2019; calc; \u2018b'", f"X=1 {RUN} find",
+    f'{RUN} "unclosed', f"{RUN} find # calc", f"{RUN} {{a,b}}", f"{RUN} *", f"{RUN} ~", f"{RUN} \\ find",
+])
+def test_every_other_command_is_left_to_the_user(places, command):
+    assert not shell(places, command) and not shell(places, command, "PowerShell")
+
+
+def test_reads_and_writes_stay_in_the_job_finder_folder(places):
+    root, home = places
+
+    def ok(tool, **given):
+        return chat_gate.approves(tool, {k: str(v) for k, v in given.items()}, root, home)
+
+    assert ok("Read", file_path=root / "AGENTS.md") and ok("Grep", path=root, pattern="x")
+    assert ok("Read", file_path=home / "Downloads" / "resume.pdf")
+    assert ok("Edit", file_path=root / "My Settings" / "Search settings.yml") and ok("Write", file_path=root / ".data" / "a.json")
+    for tool, path in [("Read", home / ".ssh" / "id"), ("Read", root / ".." / "other" / "x"), ("Read", "AGENTS.md"),
+                       ("Read", str(root) + "-other/x"), ("Write", root / "app" / "jobs.py"), ("Edit", root / "AGENTS.md"),
+                       ("Write", root / ".data" / ".." / "app" / "chat_gate.py"), ("Write", home / "Downloads" / "x")]:
+        assert not ok(tool, file_path=path), (tool, path)
+    assert not ok("Grep", pattern="x") and not ok("Glob", pattern="**")
+    assert not ok("Task", prompt="x") and not ok("mcp__x__y")
+
+
+def test_a_link_that_leads_out_of_the_private_folder_is_followed_first(places):
+    root, home = places
+    try:
+        (root / "My Jobs" / "out").symlink_to(home, target_is_directory=True)
+    except OSError:
+        pytest.skip("this account may not make links")
+    assert not chat_gate.approves("Write", {"file_path": str(root / "My Jobs" / "out" / ".bashrc")}, root, home)
+
+
+def test_as_claude_runs_it_yes_or_silence():
+    def ask(call):
+        done = subprocess.run([sys.executable, "-I", str(cfg.APP / "chat_gate.py")], input=json.dumps(call).encode("utf-8"),
+                              capture_output=True, timeout=60)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.decode("utf-8").strip()
+    yes = json.loads(ask({"tool_name": "Read", "tool_input": {"file_path": str(cfg.APP.parent / "AGENTS.md")}}))
+    assert yes["hookSpecificOutput"]["permissionDecision"] == "allow"
+    assert ask({"tool_name": "Bash", "tool_input": {"command": "calc"}}) == ""
+
+
+def test_the_folders_are_those_that_the_projects_own_settings_allow():
+    allowed = json.loads((cfg.APP.parent / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["allow"]
+    assert {f"Edit(/{name}/**)" for name in chat_gate.PRIVATE} == {a for a in allowed if a.startswith("Edit(")}
+    assert {f"Read(~/{name}/**)" for name in chat_gate.RESUME_PLACES} == {a for a in allowed if a.startswith("Read(")}
+    assert "WebFetch" in allowed and Path(chat_gate.__file__).parent == cfg.APP
