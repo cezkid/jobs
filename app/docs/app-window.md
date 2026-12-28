@@ -8,7 +8,7 @@ Measure in a scratch VS Code only (`JOBS_VSCODE_DIR`, [README](README.md)), neve
 
 | Part | Where | What it changes in the user's VS Code |
 |---|---|---|
-| Icon, setup form, Today, status buttons, task buttons | the side view of the window that the user has open | nothing: no folder added, no setting written, no tab moved |
+| Icon, setup form, Today, the lists under it, status buttons, task buttons | the side bar of the window that the user has open | nothing: no folder added, no setting written, no tab moved |
 | Task ("Apply", "Ask Job Finder") | the AI chat of that window | one new chat, its words typed in, not sent |
 | Resume, guide, job page, company page | a tab in that window | one tab for each click |
 | Application form | Job Finder's own Chrome (`app/apply/browser.py`) | nothing |
@@ -22,9 +22,9 @@ Owner 2026-12-28: "i want everything to run from vscode side tab not open cez jo
   Its views show in a trusted window (`isWorkspaceTrusted`) on a computer that can run setup
   (`cezJobFinder.showIcon`). A container with no shown view has no icon, so a Linux or remote window and an
   untrusted window show none (#ad).
-- One view shows at a time (`setIconViewKeys`: read at activation, each time a view shows, each time the window
+- Setup or Today shows, never both (`setIconViewKeys`: read at activation, each time a view shows, each time the window
   gets the focus and after a run). No finished setup (`cezJobFinder.ready` off): a short text and the button "Set up
-  CEZ Job Finder". Else the side view (owner 2026-12-24: one click on the icon, no button before the list). Command
+  CEZ Job Finder". Else the side view with the lists under it (owner 2026-12-24: one click on the icon, no button before the list). Command
   `cezJobFinder.open` ("CEZ Job Finder: Open", palette) shows it too.
 - Its folder (`sideFolder`): a trusted window whose first folder is a Job Finder folder shows that one, so a developer
   checkout shows its own jobs. Every other window shows the default folder (`install.jobsFolder`; home or
@@ -42,6 +42,34 @@ Owner 2026-12-28: "i want everything to run from vscode side tab not open cez jo
   `font-src` = `cspSource` only.
 - Pages that a window from before the side tab brings back (`cezJobFinder.*` editor tabs) are closed at activation.
 - `untrustedWorkspaces: limited`: an untrusted window shows no icon, starts no program and opens no link.
+
+## The lists under Today
+
+Four tree views in the same container, folded until the user opens one (`views.js` says what they show,
+`trees.js` wires them to VS Code). The shape is GitLens's side bar: icons on a row, the rest on right-click and
+in the "..." list, buttons in the title, folded secondary views, a welcome text when a list is empty.
+
+| List | Shows | A click opens |
+|---|---|---|
+| My Jobs | one group for each stage folder with its count; a job as "Job N - Company - Title", its files in it | the file as a tab |
+| My Resume | the files in plain names | the file as a tab |
+| Guides | the guides | the guide as a page |
+| Settings | the search settings, the notes about them, what Job Finder knows, which AI | the file; `about show`, then its page; a pick, then `ai` |
+
+- They show where Today shows (`cezJobFinder.ready`). A look reads folders and starts no program. My Jobs,
+  My Resume and Settings read again when their folder changes; the watch starts at the first look and does not hold a folder that a status click moves (#ah).
+- A click opens only a path that exists under the real path of `My Jobs/`, `My Resume/`, `My Settings/` or `Guides/`
+  (`extension.openPath`). A hidden part or a program file shows in no list.
+- A job's status goes through Today's own keeper (`extension.keeperOf`): one queue and one Undo for each folder. The
+  message holds the Undo, because a list has no place for it, and Today shows the same line.
+- A job's number counts only while its folder name matches the company and title in `.data/jd.json`. A renamed folder
+  still opens its files, and offers no status and no task, so a click cannot file another job.
+- Apply, follow-up and interview practice go to the chat as a Today button does, with words from `say.json` only.
+- Text of a posting or an employer is a label or a tooltip in plain text, never a command, a link or markup.
+- "Add or replace resume" and a file dropped on My Resume take the same way as the form's pick
+  (`extension.takeResume`), then "import my resume" goes to the chat. The old resume stays: the chat reads the
+  new file and asks what to keep.
+- Each action is a palette command as "CEZ Job Finder: ...". With no row, a job command asks which job.
 
 ## What a click does
 
@@ -61,8 +89,8 @@ loads. Yellow only on buttons (owner rule).
 - A job title or a company opens as a kept tab in the editor area, in VS Code's default place
   (`workbench.browser.newTabPlacement`), and the side bar stays. A VS Code with no browser of its own (before 1.109)
   sends the link to the system browser. No website on record = a plain name.
-- A resume and a guide open as tabs. "Folder" shows the job folder in the file manager. Only paths under `My Jobs/`,
-  `My Resume/` and `Guides/` that exist under the folder's real path.
+- A resume and a guide open as tabs. "Folder" shows the job folder in the file manager. #The lists under Today says
+  which paths open.
   - A button with a task ("Apply") starts a chat in the window that holds the view, with the words typed in and not
     sent (`sayFromSide`, `chat.chatWords`). "Ask Job Finder" does the same with no words. That chat's folder is the user's
     other work, so the words carry the way to Job Finder's rules:
@@ -194,12 +222,12 @@ Without this, a fix on the Marketplace reaches such a window only after a click 
   nothing. Limit: a window of a named profile that holds the same version follows the default profile's
   list, so a version pinned in that profile alone holds there only from the next restart.
 - A newer copy that the list names takes the place of the copy at work. The old copy's `release()` saves a
-  job just removed and turns the side view's key off, so VS Code closes the view. The shell disposes the old
-  copy's subscriptions and activates the new copy, which turns the key on: VS Code opens the view through
-  the new copy's provider (measured in a scratch window, 1.151.1, 2026-12-28). The shell looks when the
+  job just removed and turns the side view's key off, so VS Code closes the view and the lists. The shell disposes the old
+  copy's subscriptions and activates the new copy, which turns the key on: VS Code opens them through
+  the new copy's providers (#ah). The shell looks when the
   list changes, when the window comes to the front, and at a fixed interval (`RETRY_EVERY_MS`).
 - Only where the copy's `swappable()` holds: a window that shows the icon, with no setup running, no form
-  that is half filled in, no task on its way to the chat and no status click that still has its Undo.
+  that is half filled in, no task on its way to the chat, no list action at work and no status click that still has its Undo.
 - A window keeps the `contributes`, activation events and capabilities of the copy that it started. A newer
   copy that changes one of them (`selfupdate.WINDOW_KEEPS`) waits for a restart of the extensions.
 - A newer copy that does not load leaves the old copy at work. A side view that does not close, or a copy
@@ -330,11 +358,15 @@ never opens, and `code` still exits 0. Use `mktemp -d /tmp/jfv.XXXX`.
 | ae | The side view: Today in the side bar of a window that is not a Job Finder window | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-24: scratch `--user-data-dir` and `--extensions-dir`, the vsix built from the branch, the real home (a program and search settings at the default folder), a window on an empty folder. The page's wrap at 300 px: headless Chrome 2026-12-24, the page in a 300 px frame. | One click on the icon shows "CEZ Job Finder: Today" with the list on the side bar's own background, in Literata, with no second "Today" title, its job rows wrapped to the side bar with their Apply button and "..." menu; the title bar holds the Open button; no tab opened. Not measured: a theme other than Dark Modern, a side bar narrower than 300 px, a Mac. |
 | af | A side view's task in the chat of its own window (`sayFromSide`, `chat.js`, `app/chat_gate.py`) | Windows 11 (10.0.26300), VS Code 1.151.1, Claude 2.1.358, 2026-12-28: scratch `--user-data-dir`, `--extensions-dir` and `--shared-data-dir`, the vsix built from the branch, `JOBS_VSCODE_DIR` = the scratch folder, the real `~/.claude`, `JOBS_DIR` = a scratch folder with sample jobs, whose program was an older one and whose path has a space; the window on another folder with its own `CLAUDE.md`. Clicks on the screen: the icon, Apply on a job, Send. Then `jobs.py open <resume> <page>` with the `JOBS_WINDOW` that the chat's process held. Prompts of a chat: Claude in print mode and a chat with three requests, 2026-12-28. | Apply: "/job-finder apply to job 4" in the box of a new Claude chat in the right side bar, the skill name marked as known, nothing sent, no tab opened, no file written in the window's folder or its settings. Before it, `jobs.py update` with the named folder brought a program that knows it up to date, 2 s to the words, no Marketplace call. A program from before that (0.51.10) did its full update instead (Marketplace, about 20 s) and got a program with no `app/chat_gate.py` => the words with the rules file's path, no skill. Sent: Claude read `AGENTS.md` and the skill files by full path and ran `uv run --directory "<root>" app/jobs.py ...`. `JOBS_WINDOW` = the extension host's process number in Claude's process. `jobs.py open`: both as tabs of that window in 0.8 s, the page in front. Two viewers for a PDF (VS Code's own `pdf-preview` and an add-on): `vscode.open` shows the notice "There are multiple default editors", which also covers the page tab => the viewer is named, and no notice shows. A missing hook file: Python ends with code 2, which Claude reads as "blocked" => the hook runs its file only when it is there. A chat with three requests: with the skill's `allowed-tools` alone 0, 2 and 2 permission questions; with its hook 0, 0 and 0 => the hook. Not measured: ChatGPT's approvals and Copilot's in such a window, a Mac, Windows without Git Bash. |
 | ag | Setup and its form in the side view (`runSetupCommand`, `showSide`) | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-28: a scratch VS Code (`JOBS_VSCODE_DIR`) with only the vsix built from the branch, `JOBS_DIR` = a folder that did not exist, uv on PATH, the window on another folder. Clicks on the screen: the icon, "Set up CEZ Job Finder", Claude, the form's button; then the demo search settings copied in. | One window all the time, no tab, nothing written in its folder. VS Code asks one question of its own, "Do you trust the publisher Anthropic?", the first time a profile gets that publisher's extension. After it: the program, the private folders and `.data/ai` in the new folder, the chat in the right side bar, the form in the side view. The button: `setup-form.json` saved, "/job-finder Set me up ..." in a new chat, nothing sent. Search settings and the first list written => the view shows Today. An extension test in the same VS Code: `getExtension` finds a new add-on 3 ms before the install command ends, and the command rejects where the publisher question is not answered with a yes. A setup that stopped leaves `.data/setup-running`, and the icon offers setup again. Not measured: a refused question on the screen, a Mac, a computer with no uv, ChatGPT and Copilot. |
+| ah | The lists under Today (`views.js`, `trees.js`) | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-28: a scratch VS Code (`JOBS_VSCODE_DIR`) with the vsix built from the branch, `JOBS_DIR` = a scratch folder with sample jobs that status clicks moved to each stage, the window on another folder. Clicks, keys and drags sent through VS Code's debug port. | One click on the icon: Today, and the four lists folded under it; no tab, no message. A resume and a posting open as tabs. "I have an interview": the message at once, the folder moved in 1.7 s, the list right in 2.2 s; Undo brought it back. The watch on My Jobs holds no folder: with the list open, each folder could be renamed. An open tab of a file holds the stage folder (VS Code's own watch), and the job's folder still moves. Apply: the words in Copilot's chat box, not sent. A PDF dropped on My Resume: `asFile().uri` gives its path, the file is copied and "import my resume" is in the chat box; a text file gets a plain line. A job named `$(trash) [click](command:x) <b>x</b>` shows as that text in the list and in the pick. A side bar 172 px wide: the icons cover most of the name of the row under the pointer, so a row has three and its tooltip gives the full name. A newer copy with the lists open: they are back in 0.5 s, their groups folded, tabs unchanged. Not measured: a drag from the real file manager (the drag came from the debug port), "Show its folder" on the screen, ChatGPT and Claude, a Mac. |
 
 ## Rejected
 
 - A VS Code window, profile and settings of Job Finder's own: a second window for each task, and a jump away from
   the user's work (owner 2026-12-28).
+- The lists inside the Today page: a page needs its own keys, menus, search and screen reader support, and a tree
+  view has VS Code's.
+- The lists open from the start: they take the height of Today, which is what the user came for.
 - Own Electron / Tauri shell: Claude, ChatGPT + Copilot chats exist only as VS Code extensions on the user's
   subscriptions, and no shell can host them.
 - VS Code Agents window (1.132): its extension allowlist excludes `anthropic.claude-code` + `openai.chatgpt`.

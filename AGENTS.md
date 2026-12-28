@@ -42,7 +42,9 @@ edit a file, open a terminal or install anything.
   of its own, and changes no VS Code setting. Why + what was rejected: `app/docs/app-window.md`.
 - Today page buttons put their words in the chat, never send them: Copilot fills its chat box;
   Claude: one fresh sidebar chat w/ them typed in; ChatGPT: copy + open, user pastes + presses Enter.
-- The side tab shows the setup form, then Today. All of it works in the window it is in: status buttons, files, job +
+- The side tab shows the setup form, then Today w/ four folded lists under it: My Jobs (by where each job stands), My
+  Resume, Guides, Settings. "Where is my resume?" / "what did I apply to?" -> open My Resume / My Jobs > Applied there; a
+  job's row opens its files, right-click or "..." changes where it stands. All of it works in the window it is in: status buttons, files, job +
   company links as tabs, a button with a task in that window's chat (Claude: words led by `/job-finder`; the others: words
   that name this file). "Ask Job Finder" there starts a chat for anything else. A site that won't work in such a
   tab: "Open in External Browser" in the "..." at the end of the page's address bar.
@@ -52,8 +54,9 @@ edit a file, open a terminal or install anything.
   that). Add `--outside` for their own browser: a site that won't work inside (Google sign-in) or they ask. Posting + its
   resume: ONE call, both targets (`open "<resume>" "<link>"`) - links open last, so the page
   stays in front (a resume opened after it hid the posting's tab + the browser: measured).
-- Need file from user (resume PDF or Word file): `open "<root>/My Resume"` shows the folder,
-  ask them to drag it in, then use the file just added there (not the made `First_Last_Resume.pdf`). Dropped in
+- Need file from user (resume PDF or Word file): they click + at the top of My Resume in the side tab, or drag the file
+  onto that list. Side tab not in sight: `open "<root>/My Resume"` shows the folder, ask them to drag it in. Then use the
+  file just added there (not the made `First_Last_Resume.pdf`). Dropped in
   Copilot's chat instead: a PDF reaches Claude / GPT-5+ models only, w/o its path; a Word file
   arrives as a few unreadable bytes (`app/docs/app-window.md` #Copilot's chat) - ask for the drag
   onto My Resume. A path that arrives w/ a chat drop still works. Older
@@ -405,7 +408,7 @@ maintainer or other users - git ignores them, `/report-defect` gates check it.
   (Desktop icon -> extension: show the side tab, then deleted), `open-link/` (`jobs.py open` -> the window of that chat), `program-files.json` (each shipped file's hash as last updated: an update that would wipe an edit made here skips, `update-skipped` lists it; also names an older program a window must not bring back), `replaced-<time>/` (their files that had a program file's name, moved aside by setup - never deleted), `program-new/` (setup's copy in progress; its `.complete-<name>` file = copy is whole, `<name>` = folder for their replaced files), `program-new.lock/` (setup's own lock, `app/vscode/install.js`: folder holding a file named by its window's process number; holds while that process lives, up to setup's step time limit), `*.lock` files (one writer at a time, `app/locks.py`; one left by a stopped command holds nothing), `retired-removal-tried` (left by an older program), `vscode/` (vsix a developer checkout builds), `program-digest` (sha256 of the program file set last swapped in from the extension), `resume-index.yml`, AI task files for import,
   pasted postings + `resume-gaps`.
 - `app/` - all code: `jobs.py` single entry, `launch.py` (Desktop icon: shows the side tab; `keep_up` after each update), `vscode/` (the
-  extension: setup form + Today in the side tab, setup steps in `install.js`, its entry `shell.js` runs the newest installed copy, plain JS; packed by `vscode_ext.py` w/ the program inside), `update.py`
+  extension: setup form, Today + the lists under it (`views.js`, `trees.js`) in the side tab, setup steps in `install.js`, its entry `shell.js` runs the newest installed copy, plain JS; packed by `vscode_ext.py` w/ the program inside), `update.py`
   (program-only update: installs the newest extension from the Marketplace, swaps its `program/` in; `git pull` in developer checkout), `cfg.py`, `ingest/`,
   `rank.py`, `us_states.py` (US state codes + names: job places, application forms), `places.py` (miles from home to a job's office; town list `us-places.tsv`, GeoNames CC BY 4.0), `ai.py` (which AI: `.data/ai`, `jobs.py ai`), `about.py` (About me notes + What Job Finder knows page), `status.py` (where each job stands: saved ... applied ... offer; files job folders by it), `today.py` (Today page), `asks.py` (one stop for a job check's asks after the fetch), `alert.py`,
   `doctor.py` (read-only self-check), `notify.py`, `daily.py`, `autorun.py`, `locks.py` (chats side by side), `attribution.py` (Claude credit on fixes), `resume/`, `apply/` (application fillers),

@@ -30,7 +30,8 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
                        "extension/program-digest.json", "extension/program-files.json",
                        "extension/say.json", "extension/selfupdate.js", "extension/setup-form.json", "extension/setup.js",
-                       "extension/shell.js", "extension/start.js", "extension/today.js"]
+                       "extension/shell.js", "extension/start.js", "extension/today.js",
+                       "extension/trees.js", "extension/views.js"]
         identity = ElementTree.fromstring(z.read("extension.vsixmanifest")).find("v:Metadata/v:Identity", NS)
         ElementTree.fromstring(z.read("[Content_Types].xml"))
         packed = json.loads(z.read("extension/package.json"))
@@ -181,7 +182,9 @@ def test_extension_never_reads_files_from_the_program_folder():
         # the build's file list beside the program folder
         reads = ["file", "path.join(root", "path.join(root", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
                  "file"] if name == "extension.js" else (
-                     ["path.join(path.dirname(programDir"] if name == "install.js" else [])
+                     ["path.join(path.dirname(programDir"] if name == "install.js" else
+                     # a list's own reads: the job file of each folder under My Jobs (views.JOB_FILE)
+                     ["file"] if name == "trees.js" else [])
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
     assert 'SHOW_SIDE = path.join(".data", ' in starts and 'AI_FILE = path.join(".data", ' in starts
@@ -226,6 +229,22 @@ def test_extension_stands_down_beside_the_retired_add_on_and_runs_without_it(ret
     else:
         # a real, whole activation, so the empty run above means the guard
         assert seen["registered"] and "error" not in seen, seen
+
+
+def test_the_lists_name_the_folders_and_files_that_the_program_writes():
+    # names out of step => a stage with no jobs in it, a page that a click does not find
+    import about
+    import followup
+    import status
+    from apply import form
+    from resume import feedback, letter, tailor
+    lists = (vscode_ext.SOURCE / "views.js").read_text(encoding="utf-8")
+    stages = re.findall(r'folder: "([^"]+)"', lists)
+    assert stages == list(dict.fromkeys(status.STAGES.values()))
+    assert f'JOB_DATA = "{tailor.JOB_DATA}"' in lists and 'JOB_FILE = "jd.json"' in lists
+    assert f"/{about.VIEW.name}`" in lists and f'NOTES_FILE = "{about.FILE.name}"' in lists
+    for name in (tailor.POSTING_FILE, tailor.CHECK_FILE, form.ANSWERS_FILE, letter.MD_FILE, followup.FILE, feedback.REPORT_NAME):
+        assert f"/^{re.escape(name).replace(chr(92) + ' ', ' ').replace(chr(92) + '-', '-')}$/" in lists, name
 
 
 def test_the_desktop_icon_and_the_extension_name_the_same_request():
@@ -649,13 +668,14 @@ def test_activity_bar_icon_shows_outside_job_finder_with_set_up_or_its_page():
     pkg = vscode_ext.manifest()
     contributes = pkg["contributes"]
     [container] = contributes["viewsContainers"]["activitybar"]
-    view, side = contributes["views"][container["id"]]
+    view, side, *lists = contributes["views"][container["id"]]
     # an untrusted window starts no program, so both views stay out of it; the side view takes the home view's place
     shown = "cezJobFinder.showIcon && isWorkspaceTrusted"
     assert view["when"] == f"{shown} && !cezJobFinder.ready"
     assert (side["id"], side["type"], side["when"]) == ("cezJobFinder.side", "webview", f"{shown} && cezJobFinder.ready")
-    [welcome] = contributes["viewsWelcome"]
-    assert welcome["view"] == view["id"] and "(command:cezJobFinder.setup)" in welcome["contents"]
+    assert lists and {v["when"] for v in lists} == {side["when"]}
+    [welcome] = [w for w in contributes["viewsWelcome"] if w["view"] == view["id"]]
+    assert "(command:cezJobFinder.setup)" in welcome["contents"]
     [command] = [c for c in contributes["commands"] if c["command"] == "cezJobFinder.open"]
     assert command["title"] == "CEZ Job Finder: Open"
     palette = {m["command"]: m["when"] for m in contributes["menus"]["commandPalette"]}

@@ -856,7 +856,21 @@ test("status buttons: recorded here, outlined, named w/ the job, never busy, no 
     assert.doesNotMatch(page, /data-k="\d+:(sent|heard_back|closed)"[^>]*(data-busy|class="go")/);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(today.STATUS_SET).map(([k, v]) => [k, v.state])),
-    { sent: "applied", heard_back: "heard_back", closed: "closed", not_sending: "not_sending" });
+    { sent: "applied", heard_back: "heard_back", interview: "interview", offer: "offer", said_no: "no", closed: "closed", not_sending: "not_sending" });
+});
+
+// the row stays in sight in My Jobs: "removed" would be false there, and a change of mind must count
+test("a change made in My Jobs: its own line, another change of the same job counts, the same one twice does not", async () => {
+  const { k, runs, told } = keeper();
+  await k.set(12, "closed", "", true);
+  await k.set(12, "closed", "", true);
+  await k.set(12, "interview", "", true);
+  await k.undo(12);
+  assert.deepEqual(runs, ["status set 12 closed", "status set 12 interview", "status undo 12 --from interview"]);
+  assert.deepEqual(told.map(([text]) => text), ["Job 12 marked as closed.", "Job 12 saved - you have an interview.", "Undone - Job 12 is back where it was."]);
+  await k.set(13, "sent");
+  await k.set(13, "closed");
+  assert.equal(runs.length, 4, "Today took a second click on a job that is leaving the page");
 });
 
 // a Best job whose posting stopped taking applications had only "Apply": no way off the page
