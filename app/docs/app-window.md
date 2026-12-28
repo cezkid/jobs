@@ -85,6 +85,7 @@ Scripts: [measure/5-*.sh](app-window/measure/); results: [probes/](app-window/pr
 | ad | The activity bar icon and its view in a window that is not a Job Finder window | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-24: scratch `--user-data-dir` and `--extensions-dir`, the vsix built from the branch, a window with no folder. Once with a scratch `USERPROFILE` (no program), once with the real one (a startable program at the default folder). The rules for a hidden container: read in the 1.151.1 workbench bundle, not run. | The icon shows below the Extensions icon after activation. No program: the view says "Set up CEZ Job Finder", and the setup notice shows too. Startable program: the view says "Open CEZ Job Finder"; one click ran the start script with no question, and the Job Finder window came to the front on the listing's newest version. Bundle: an extension's container hides when no view of it passes its `when`; `onView` is implicit. Not measured: a Job Finder window, a remote window, Restricted Mode, the activity bar at the top, a Mac. |
 | ae | The side view: Today in the side bar of a window that is not a Job Finder window | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-24: scratch `--user-data-dir` and `--extensions-dir`, the vsix built from the branch, the real home (a program and search settings at the default folder), a window on an empty folder. The page's wrap at 300 px: headless Chrome 2026-12-24, the page in a 300 px frame. | One click on the icon shows "CEZ Job Finder: Today" with the list on the side bar's own background, in Literata, with no second "Today" title, its job rows wrapped to the side bar with their Apply button and "..." menu; the title bar holds the Open button; no tab opened. Not measured: a theme other than Dark Modern, a side bar narrower than 300 px, a Mac. |
 | af | A side view's task in the chat of its own window (`sayFromSide`, `chat.js`, `app/chat_gate.py`) | Windows 11 (10.0.26300), VS Code 1.151.1, Claude 2.1.358, 2026-12-28: scratch `--user-data-dir`, `--extensions-dir` and `--shared-data-dir`, the vsix built from the branch, `JOBS_VSCODE_DIR` = the scratch folder, the real `~/.claude`, `JOBS_DIR` = a scratch folder with sample jobs, whose program was an older one and whose path has a space; the window on another folder with its own `CLAUDE.md`. Clicks on the screen: the icon, Apply on a job, Send. Then `jobs.py open <resume> <page>` with the `JOBS_WINDOW` that the chat's process held. Prompts of a chat: Claude in print mode and a chat with three requests, 2026-12-28. | Apply: "/job-finder apply to job 4" in the box of a new Claude chat in the right side bar, the skill name marked as known, nothing sent, no tab opened, no file written in the window's folder or its settings. Before it, `jobs.py update` with the named folder brought a program that knows it up to date, 2 s to the words, no Marketplace call. A program from before that (0.51.10) did its full update instead (Marketplace, about 20 s) and got a program with no `app/chat_gate.py` => the words with the rules file's path, no skill. Sent: Claude read `AGENTS.md` and the skill files by full path and ran `uv run --directory "<root>" app/jobs.py ...`. `JOBS_WINDOW` = the extension host's process number in Claude's process. `jobs.py open`: both as tabs of that window in 0.8 s, the page in front. Two viewers for a PDF (VS Code's own `pdf-preview` and an add-on): `vscode.open` shows the notice "There are multiple default editors", which also covers the page tab => the viewer is named, and no notice shows. A missing hook file: Python ends with code 2, which Claude reads as "blocked" => the hook runs its file only when it is there. A chat with three requests: with the skill's `allowed-tools` alone 0, 2 and 2 permission questions; with its hook 0, 0 and 0 => the hook. Not measured: ChatGPT's approvals and Copilot's in such a window, a Mac, Windows without Git Bash. |
+| ag | Setup and its form in the side view (`runSetupCommand`, `showSide`) | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-28: a scratch VS Code (`JOBS_VSCODE_DIR`) with only the vsix built from the branch, `JOBS_DIR` = a folder that did not exist, uv on PATH, the window on another folder. Clicks on the screen: the icon, "Set up CEZ Job Finder", Claude, the form's button; then the demo search settings copied in. | One window all the time, no tab, nothing written in its folder. VS Code asks one question of its own, "Do you trust the publisher Anthropic?", the first time a profile gets that publisher's extension. After it: the program, the private folders and `.data/ai` in the new folder, the chat in the right side bar, the form in the side view. The button: `setup-form.json` saved, "/job-finder Set me up ..." in a new chat, nothing sent. Search settings and the first list written => the view shows Today. An extension test in the same VS Code: `getExtension` finds a new add-on 3 ms before the install command ends, and the command rejects where the publisher question is not answered with a yes. A setup that stopped leaves `.data/setup-running`, and the icon offers setup again. Not measured: a refused question on the screen, a Mac, a computer with no uv, ChatGPT and Copilot. |
 
 ### Today dashboard - what a click does
 
@@ -171,18 +172,19 @@ the user's own install + subscriptions.
   parameters): folder (`JOBS_DIR` or `~/jobs`; an empty or Job Finder folder, else refused), uv from
   PATH or `~/.local/bin` or the pinned release (sha256 checked before any file is written, system `tar`),
   the program copied from the extension's `program/` (an existing program stays, its next update
-  swaps it), `uv sync`, `jobs.py window-setup`, `jobs.py desktop-icon` (`launch.create_desktop_icon`,
-  also run by `install-windows.ps1`), then the start script. The copy is JS, not `update.swap_in`:
+  swaps it) with the private folders and `.data/ai`, `uv sync`, the AI's chat extension (and a PDF viewer where
+  `extension.pdfViewers` finds none) by VS Code itself into the profile of that window
+  (`workbench.extensions.installExtension`; no chat stops setup, no viewer does not), `jobs.py desktop-icon`
+  (`launch.create_desktop_icon`, also run by `install-windows.ps1`). The copy is JS, not `update.swap_in`:
   on Windows `venv-windows.ps1` must run before any Python, and it lives in the program.
 - Setup starts in the extension, with no terminal step. Command `cezJobFinder.setup` ("CEZ Job Finder: Set up",
   in the palette) exists in every window where the add-on registers: not beside the retired add-on, where the palette hides it. In a window VS Code trusts (an empty one counts), outside a Job Finder
-  folder, with no startable program at the default folder (`install.jobsFolder`), the first activation in a VS Code
+  folder, with no finished setup at the default folder (`install.jobsFolder`), the first activation in a VS Code
   profile shows one notice, "Set up CEZ Job Finder on this computer?" (Set up / Not now; `globalState`
   `start.SETUP_ASKED` is set before it shows, so never twice). The command: untrusted window => one plain line,
-  nothing runs; default folder with a program and its start script => "Open CEZ Job Finder" (that script); else one
+  nothing runs; setup finished before => the side view shows; else one
   pick list for the AI, its title the terms line of the install script, then `install.setUp` under
-  `withProgress` (the plain line of each step), then the AI's sign-in line (the install script's `SignIn`
-  text, `start.SETUP_AIS`); a failure shows the failed step's `line`, and where setup kept their files when it moved some aside. Decisions are pure (`start.showSetupNotice`,
+  `withProgress` (the plain line of each step), then the side view shows its form in the same window; a failure shows the failed step's `line`, and where setup kept their files when it moved some aside. Decisions are pure (`start.showSetupNotice`,
   `start.setupAction`, `start.setupPicks`), node-tested. Child processes: `execFile` capped at 280 s each
   (`SETUP_EXEC_LIMIT_MS`); the download is `https` only, follows redirects, 120 s for the whole file
   (`install.fetchBytes`, `SETUP_DOWNLOAD_LIMIT_MS`). A click on Install in the Extensions view is not measured
@@ -193,13 +195,12 @@ the user's own install + subscriptions.
   icon, so the Job Finder window, a Linux or remote window and an untrusted window show none (bundle read, row
   ad; a Job Finder window is not measured). One view shows at a time, by what the default folder holds
   (`setIconViewKeys`: read at activation, each time a view shows, each time the window gets the focus and after
-  a run). No startable program (`cezJobFinder.startable` off): the home view, a short text and the button "Set
-  up CEZ Job Finder" (the setup command). A program but no search settings: the home view with "Open CEZ Job
-  Finder" (command `cezJobFinder.open`, which starts it with no question: the click is the user's yes). Job
-  Finder's folder with a program and search settings (`cezJobFinder.hasToday`): the side view, which is Today
-  itself (owner 2026-12-24: one click on the icon, no button before the list).
-- Side view (`cezJobFinder.side`, a webview view kept while hidden, `showSide`): the Today dashboard of the
-  default folder, drawn by the same code as the page (`drawToday`) at the side bar's width (row ae). The
+  a run). No finished setup (a program, its environment and the private folders; `cezJobFinder.ready` off): the
+  home view, a short text and the button "Set up CEZ Job Finder" (the setup command). Else the side view (owner
+  2026-12-24: one click on the icon, no button before the list). Command `cezJobFinder.open` ("CEZ Job Finder:
+  Open", palette) shows it too.
+- Side view (`cezJobFinder.side`, a webview view kept while hidden, `showSide`): the setup form
+  (`drawWelcome`) until the chat wrote the search settings, then the Today dashboard of the default folder, drawn by the same code as the page (`drawToday`) at the side bar's width (row ae). The
   folder's path comes from this computer (`install.jobsFolder`; home or `JOBS_DIR`), never from a page or a
   workspace. The click gate (`start.mayRunProgram`) takes that folder as the window's own (`ownFolder`); a page
   of it opened as an editor stays a page of another folder (`isWindowFolder`). The view is light or dark as its
@@ -247,7 +248,8 @@ the user's own install + subscriptions.
     for the programs that its window starts, and the request's file name carries it. A file that the window does not
     show opens in the computer's own app when it is a PDF, a word processor's file or a folder, never a script; `code <file>` does not run, because it can open
     Job Finder's window.
-  - The view's title bar holds the command "CEZ Job Finder: Open".
+  - The form's button works as a task button does: saved answers in `.data/setup-form.json`, words in the window's own
+    chat. The form is drawn once, because a redraw empties it; a watcher on the search settings changes it to Today.
 - Window extension `app/vscode/` (plain JS, no npm): public on the Marketplace, one version = extension + program.
   Not machine-local and not kept out of Settings Sync, so with Sync on VS Code can install it on the user's other
   computers (#5); there, outside a Job Finder folder, it shows its icon and offers setup one time. Each start asks the
@@ -261,10 +263,7 @@ the user's own install + subscriptions.
   A page of another folder than the window's first one (`Today.md` / `START HERE.md` map by file name in every
   folder) shows one plain line and starts and writes nothing (`start.isOwnFolder`, `extension.showOtherFolder`).
   The default folder's pages are such pages in a window that shows the side view.
-- Setup limits: the command says one plain line on Linux and in remote windows (`start.setupSupported`). "Open CEZ
-  Job Finder" runs the default folder's start script only when that folder holds `app/jobs.py` and the platform's
-  start script. The setup command asks a modal question that names the folder first; the open command
-  (`cezJobFinder.open`) asks none. A folder with other Job Finder files gets the repair question, then setup
+- Setup limits: the command says one plain line on Linux and in remote windows (`start.setupSupported`). A folder with other Job Finder files gets the repair question, then setup
   (it keeps the program there). `.venv` alone marks no Job Finder folder; OS litter alone is an
   empty folder. VS Code's own `code` is found from `vscode.env.appRoot` (`install.codeBinDir`), put on the child PATH,
   and linked into `~/.local/bin` on a Mac; a `.cmd` / `.bat` start needs a full path, because cmd.exe finds a bare name on the PATH but the script's own `%~dp0` is then the current folder, so it runs through `cmd.exe /d /s /c` with one quoted

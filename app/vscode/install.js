@@ -21,6 +21,7 @@ const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
 const AI_WORDS = ["claude", "chatgpt", "copilot"];
 const AI_EXTENSIONS = { claude: "anthropic.claude-code", chatgpt: "openai.chatgpt", copilot: "" };
+const PDF_VIEWER = "tomoki1207.pdf";
 // never copied over: the user's own files + what the program makes itself
 const PRIVATE = ["My Resume", "My Jobs", "My Settings", ".data", ".venv"];
 // what marks a Job Finder folder: .venv alone is made by any Python project
@@ -36,6 +37,10 @@ const PROGRAM_LAST = "app";
 const STAGING_FOLDER = path.join(".data", "program-new");
 const STAGING_LOCK = path.join(".data", "program-new.lock");
 const STAGING_MARK = ".complete-";
+// there from the first program file until the last step ended: a folder that holds it is not set up yet
+const SETUP_RUNS = path.join(".data", "setup-running");
+// app/update.py DIGEST: the program that the folder holds
+const PROGRAM_DIGEST = path.join(".data", "program-digest");
 const REPLACED_PREFIX = "replaced-";
 // app/vscode_ext.py writes it beside the program folder: the relative path of each program file
 const PROGRAM_LIST = "program-files.json";
@@ -57,10 +62,9 @@ const SAY = {
   programKept: "CEZ Job Finder is already on this computer. Its next start brings it up to date.",
   filesKept: (folder) => `Your files that had the same names as CEZ Job Finder's files are kept in ${folder}.`,
   environmentReady: "CEZ Job Finder is ready to run.",
-  windowReady: "VS Code is ready.",
+  extensionsReady: "Your AI's chat is in VS Code.",
   iconDone: "The CEZ Job Finder icon is on your Desktop.",
   iconSkipped: "Your computer did not let CEZ Job Finder put an icon on your Desktop. Open it from VS Code next time.",
-  opening: "Opening CEZ Job Finder. Keep VS Code open until it appears.",
 };
 const FAIL = {
   ai: "Pick Claude, ChatGPT or GitHub Copilot, then try again.",
@@ -77,8 +81,7 @@ const FAIL = {
   program: "Could not copy CEZ Job Finder to its folder. Try again.",
   otherWindow: "Another CEZ Job Finder window is setting it up now. Wait for it to finish, then try again.",
   ready: "Could not get CEZ Job Finder ready. Try again.",
-  window: "Could not add the AI panel to VS Code.",
-  start: "Could not open CEZ Job Finder. Try again.",
+  chat: "Could not add your AI's chat to VS Code. Check your internet, then try again. If VS Code asks whether you trust the chat's publisher, setup needs a yes.",
 };
 
 class SetupError extends Error {}
@@ -157,10 +160,11 @@ function isJobFinderFolder(fs, dir) {
   return fs.existsSync(path.join(dir, PROGRAM_ENTRY)) || FOLDER_MARKS.some(isFolder);
 }
 
-// the folder holds a program AND the start script of this platform: the only case that "open" runs
+// the folder holds a program and the start script of this platform, and no setup that is still at work or stopped
 function isStartable(fs, dir, platform) {
   const script = START_SCRIPT[platform];
-  return !!script && fs.existsSync(path.join(dir, PROGRAM_ENTRY)) && fs.existsSync(path.join(dir, script));
+  return !!script && fs.existsSync(path.join(dir, PROGRAM_ENTRY)) && fs.existsSync(path.join(dir, script))
+    && !fs.existsSync(path.join(dir, SETUP_RUNS));
 }
 
 // existing Job Finder folder or empty/missing folder => usable; anything else refused
@@ -270,12 +274,6 @@ function tarCommand(platform, env) {
   return path.win32.join(envValue(env, "SystemRoot") || "C:\\Windows", "System32", "tar.exe");
 }
 
-// VS Code's own `code` by full path; a Windows start with no known folder has none
-function codeCommand(platform, codeBin) {
-  if (!codeBin) return platform === "win32" ? null : "code";
-  return path.join(codeBin, platform === "win32" ? "code.cmd" : "code");
-}
-
 async function runOut(ctx, command, args, cwd) {
   try {
     const plan = spawnPlan(ctx.platform, ctx.env, command, args);
@@ -368,7 +366,8 @@ function layProgram(ctx) {
   const { fs, dir } = ctx;
   let placed = false;
   try {
-    fs.mkdirSync(path.join(dir, ".data"), { recursive: true });
+    for (const name of FOLDER_MARKS) fs.mkdirSync(path.join(dir, name), { recursive: true });
+    fs.writeFileSync(path.join(dir, SETUP_RUNS), "");
     const staging = path.join(dir, STAGING_FOLDER);
     const lock = path.join(dir, STAGING_LOCK);
     const isHere = () => fs.existsSync(path.join(dir, PROGRAM_ENTRY));
@@ -380,6 +379,7 @@ function layProgram(ctx) {
         if (!isHere()) {
           placeProgram(ctx, staging);
           placed = true;
+          if (ctx.programDigest) fs.writeFileSync(path.join(dir, PROGRAM_DIGEST), ctx.programDigest);
         }
       } finally {
         dropLock(fs, lock);
@@ -635,26 +635,27 @@ async function prepareEnvironment(ctx) {
   return SAY.environmentReady;
 }
 
-// step 6: profile + extensions by the Python code; it fails => the AI panel the plain way
-async function windowSetup(ctx) {
-  if ((await run(ctx, ctx.uv, ["run", "app/jobs.py", "window-setup"], ctx.dir)) !== 0) {
-    const extension = AI_EXTENSIONS[ctx.ai];
-    const code = codeCommand(ctx.platform, ctx.codeBin);
-    if (extension && (!code || (await run(ctx, code, ["--install-extension", extension, "--force"], ctx.dir)) !== 0)) {
-      throw new SetupError(FAIL.window);
-    }
+// step 6: the AI's chat, and a PDF viewer where this VS Code has none, by VS Code itself into the profile of this window. No PDF viewer =>
+// a resume opens in the computer's own app, so only the chat stops setup
+async function addExtensions(ctx) {
+  const chat = AI_EXTENSIONS[ctx.ai];
+  try {
+    if (chat) await ctx.addExtension(chat);
+  } catch {
+    throw new SetupError(FAIL.chat);
   }
-  return SAY.windowReady;
+  if (ctx.needsPdfViewer) await Promise.resolve().then(() => ctx.addExtension(PDF_VIEWER)).catch(() => {});
+  return SAY.extensionsReady;
 }
 
 // step 7: the Python code makes the icon (launch.create_desktop_icon); a Mac may refuse the Desktop,
-// which never stops the start
+// which never stops setup
 async function desktopIcon(ctx) {
+  linkCode(ctx);
   const code = await run(ctx, ctx.uv, ["run", "app/jobs.py", "desktop-icon"], ctx.dir);
   return code === 0 ? SAY.iconDone : SAY.iconSkipped;
 }
 
-// step 8: the start script the Desktop icon runs (update, then the window)
 // a Mac that dragged VS Code in has no `code` on PATH: the start script finds it in ~/.local/bin
 function linkCode(ctx) {
   if (ctx.platform !== "darwin" || !ctx.codeBin) return;
@@ -669,21 +670,12 @@ function linkCode(ctx) {
   } catch (e) {}
 }
 
-async function start(ctx) {
-  linkCode(ctx);
-  const script = path.join(ctx.dir, START_SCRIPT[ctx.platform]);
-  const [command, args] = ctx.platform === "win32" ? [script, []] : ["bash", [script]];
-  if ((await run(ctx, command, args, ctx.dir)) !== 0) throw new SetupError(FAIL.start);
-  return SAY.opening;
-}
-
 const STEPS = [
   ["uv", ensureUv],
   ["program", layProgram],
   ["environment", prepareEnvironment],
-  ["window", windowSetup],
+  ["extensions", addExtensions],
   ["icon", desktopIcon],
-  ["start", start],
 ];
 
 // in the result only when setup moved files of the user's: the window shows where they are
@@ -691,8 +683,9 @@ function keptFiles(ctx) {
   return ctx.replaced ? { replaced: ctx.replaced } : {};
 }
 
-// opts: ai, programDir (<extension folder>/program), fs, exec(command, args, {cwd, env, timeout,
+// opts: ai, programDir (<extension folder>/program), programDigest (of that folder), fs, exec(command, args, {cwd, env, timeout,
 // windowsVerbatimArguments}) => Promise<{code, stdout}>, download(url, {timeout}) => Promise<Buffer>,
+// addExtension(id) => Promise (rejects when VS Code cannot add it), needsPdfViewer,
 // say(line), env, home, platform, arch, codeBin (folder of VS Code's own `code`, or null).
 // Returns {ok: true, folder} or {ok: false, line, step}; a failed step stops the ones after it.
 async function setUp(opts) {
@@ -718,10 +711,11 @@ async function setUp(opts) {
       return { ok: false, step: name, line: e instanceof SetupError ? e.message : FAIL.ready, ...keptFiles(ctx) };
     }
   }
+  tryRemove(ctx.fs, path.join(ctx.dir, SETUP_RUNS));
   return { ok: true, folder: ctx.dir, ...keptFiles(ctx) };
 }
 
 module.exports = {
-  UV_VERSION, MAX_DOWNLOAD_BYTES, OS_LITTER, START_SCRIPT, UV_ASSETS, UV_URL, STEP_NAMES: STEPS.map(([name]) => name), PRIVATE, FAIL, SAY,
-  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, isStartable, checkFolder, folderCharacterLine, codeBinDir, spawnPlan, tarCommand, linkCode, uvAsset, ensureUv, layProgram, prepareEnvironment, windowSetup, desktopIcon, start, childEnv, setUp,
+  AI_EXTENSIONS, SETUP_RUNS, PROGRAM_DIGEST, UV_VERSION, MAX_DOWNLOAD_BYTES, OS_LITTER, START_SCRIPT, UV_ASSETS, UV_URL, STEP_NAMES: STEPS.map(([name]) => name), PRIVATE, FAIL, SAY,
+  fetchBytes, MAX_REDIRECTS, aiWord, jobsFolder, isJobFinderFolder, isStartable, checkFolder, folderCharacterLine, codeBinDir, spawnPlan, tarCommand, linkCode, uvAsset, ensureUv, layProgram, prepareEnvironment, addExtensions, desktopIcon, childEnv, setUp,
 };

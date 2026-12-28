@@ -408,7 +408,7 @@ terms-install:
   - file: app/vscode/install.js
     contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
   - file: app/vscode/README.md
-    contains: 'It adds extensions to VS Code: the chat panel of your AI (Claude or ChatGPT; GitHub Copilot is part of VS Code), a PDF viewer (tomoki1207.pdf) and a YAML checker (redhat.vscode-yaml).'
+    contains: 'It adds the chat panel of your AI to VS Code (Claude or ChatGPT; GitHub Copilot is part of VS Code)'
   - file: app/vscode/install.js
     contains: 'const AI_EXTENSIONS = { claude: "anthropic.claude-code", chatgpt: "openai.chatgpt", copilot: "" };'
   - file: app/vscode/install.js
@@ -426,10 +426,10 @@ terms-install:
 first-start:
   page: index.html
   text: 'CEZ Job Finder opens: sign in to your AI, then fill in its first page'
-  why: hero step 4 - setup runs the start script; the window's first page is the setup form
+  why: hero step 4 - setup ends with its side view shown; the view's first page is the setup form
   rests_on:
-  - file: app/vscode/install.js
-    contains: 'opening: "Opening CEZ Job Finder. Keep VS Code open until it appears.",'
+  - file: app/vscode/extension.js
+    contains: 'if (shows) await showSideView();'
   - file: app/vscode/today.js
     contains: <h2>Sign in to your AI</h2>
   - file: app/vscode/setup-form.json
@@ -454,7 +454,7 @@ home-phone:
     contains: 'const SETUP_BUTTON = "Set up";'
 home-setup:
   page: index.html
-  text: It gets the programs uv and Python if your computer needs them, puts the app in a folder named jobs in your home folder, adds your AI’s chat (Copilot’s is already there), a PDF viewer and a file checker to VS Code, and puts an icon on your Desktop. It also makes a few VS Code settings, and on Windows a Start menu shortcut. All the code is public.
+  text: It gets the programs uv and Python if your computer needs them, puts the app in a folder named jobs in your home folder, adds your AI’s chat to VS Code (Copilot’s is already there), and puts an icon on your Desktop, on Windows also in the Start menu. That icon opens a window of its own, with a PDF viewer, a file checker and a few VS Code settings. All the code is public.
   why: setup's steps (install.js setUp), as the Marketplace page lists them
   rests_on: *setup-adds
 close-first:
@@ -477,11 +477,11 @@ desktop-icon:
     contains: def create_desktop_icon() -> None
 first-window:
   page: index.html
-  text: CEZ Job Finder opens by itself, with the chat on the right.
-  why: setup's last step opens the window; chat in the right-hand sidebar
+  text: CEZ Job Finder opens on the left of VS Code, and the chat is on the right.
+  why: setup ends with its side view shown; chat in the right-hand sidebar
   rests_on:
-  - file: app/vscode/install.js
-    contains: 'opening: "Opening CEZ Job Finder. Keep VS Code open until it appears.",'
+  - file: app/vscode/extension.js
+    contains: 'if (shows) await showSideView();'
   - file: START HERE.md
     contains: the chat on the right
 set-me-up:

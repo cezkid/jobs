@@ -104,8 +104,10 @@ function defaultFolder() {
   return install.jobsFolder({ env: process.env, home: os.homedir() });
 }
 
-function defaultFolderIsStartable() {
-  return install.isStartable(fs, defaultFolder(), process.platform);
+// setup ended here once, and none is at work here now
+function defaultFolderIsReady() {
+  const folder = defaultFolder();
+  return install.isStartable(fs, folder, process.platform) && start.isJobFinder((rel) => fs.existsSync(path.join(folder, rel)));
 }
 
 function setupIsSupported() {
@@ -117,24 +119,19 @@ function codeBinFolder() {
   return install.codeBinDir({ appRoot: vscode.env.appRoot, platform: process.platform, exists: fs.existsSync });
 }
 
-// the icon's views follow the default folder: no program => "Set up"; a program => "Open"; Job Finder's
-// folder with a program and search settings => Today itself. Returns whether the program can start
+// the icon's view follows the default folder: "Set up" until setup ended there, then Job Finder's own page
 function setIconViewKeys() {
   if (released) return false;
-  const startable = defaultFolderIsStartable();
-  const folder = defaultFolder();
-  const hasToday = startable && start.isJobFinder((rel) => fs.existsSync(path.join(folder, rel))) && fs.existsSync(path.join(folder, start.SETTINGS));
-  vscode.commands.executeCommand("setContext", start.STARTABLE_KEY, startable);
-  vscode.commands.executeCommand("setContext", start.HAS_TODAY_KEY, hasToday);
-  return startable;
+  const ready = defaultFolderIsReady();
+  vscode.commands.executeCommand("setContext", start.READY_KEY, ready);
+  return ready;
 }
 
 // the palette shows the command once it is registered here (package.json `when`), so never beside the retired add-on;
 // the notice shows once per profile, outside a Job Finder folder, in a trusted window
 function offerSetup(context, inFolder) {
   context.subscriptions.push(vscode.commands.registerCommand(start.SETUP_COMMAND, () => runSetupCommand(context)));
-  // a click on "Open CEZ Job Finder" is the user's yes: no question
-  context.subscriptions.push(vscode.commands.registerCommand(start.OPEN_COMMAND, () => runSetupCommand(context, { askToOpen: false })));
+  context.subscriptions.push(vscode.commands.registerCommand(start.OPEN_COMMAND, () => runSetupCommand(context)));
   // a view with no provider shows an error line
   const home = vscode.window.createTreeView(start.HOME_VIEW, { treeDataProvider: { getChildren: () => [], getTreeItem: (row) => row } });
   // setup can run from another window while this one is open: read again when the view shows and when the
@@ -146,11 +143,11 @@ function offerSetup(context, inFolder) {
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(start.SIDE_VIEW, { resolveWebviewView: (view) => showSide(view, fontDir, context) },
     { webviewOptions: { retainContextWhenHidden: true } }));
   vscode.commands.executeCommand("setContext", "cezJobFinder.setupReady", true);
-  const defaultStartable = setIconViewKeys();
+  const ready = setIconViewKeys();
   // the Job Finder window is one program, and a Linux or remote window cannot run setup: no icon there
   vscode.commands.executeCommand("setContext", start.SHOW_ICON_KEY, !inFolder && setupIsSupported());
   const show = start.showSetupNotice({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted, inFolder,
-    defaultStartable, asked: context.globalState.get(start.SETUP_ASKED) === true });
+    ready, asked: context.globalState.get(start.SETUP_ASKED) === true });
   if (!show) return;
   context.globalState.update(start.SETUP_ASKED, true);
   vscode.window.showInformationMessage(start.SETUP_NOTICE, start.SETUP_BUTTON, start.SETUP_LATER)
@@ -167,20 +164,10 @@ function setupExec(command, args, { cwd, env, timeout, windowsVerbatimArguments 
   });
 }
 
-// the folder's own start script: the Job Finder window starts, or comes to the front
-function startWindow(dir) {
-  const env = process.env;
-  const home = os.homedir();
-  const platform = process.platform;
-  const codeBin = codeBinFolder();
-  return install.start({ platform, dir, fs, env, home, codeBin, exec: setupExec, childEnv: install.childEnv({ env, home, platform, codeBin }) });
-}
-
-async function runSetupCommand(context, { askToOpen = true } = {}) {
+async function runSetupCommand(context) {
   // a click on this copy's notice after a newer copy took its place: that copy has the command now
   if (released) return vscode.commands.executeCommand(start.SETUP_COMMAND).then(undefined, () => {});
-  const action = start.setupAction({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted,
-    defaultStartable: defaultFolderIsStartable() });
+  const action = start.setupAction({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted, ready: defaultFolderIsReady() });
   if (action === "unsupported") {
     vscode.window.showInformationMessage(start.SETUP_UNSUPPORTED_LINE);
     return;
@@ -189,8 +176,10 @@ async function runSetupCommand(context, { askToOpen = true } = {}) {
     vscode.window.showInformationMessage(start.SETUP_UNTRUSTED_LINE);
     return;
   }
+  if (action === "show") return showSideView();
   if (settingUp) return;
   settingUp = true;
+  let shows = false;
   try {
     const env = process.env;
     const home = os.homedir();
@@ -202,20 +191,6 @@ async function runSetupCommand(context, { askToOpen = true } = {}) {
       return;
     }
     const codeBin = codeBinFolder();
-    if (action === "open") {
-      if (askToOpen) {
-        const pick = await vscode.window.showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON);
-        if (pick !== start.OPEN_BUTTON) return;
-      }
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: start.OPEN_TITLE }, async () => {
-        try {
-          await startWindow(dir);
-        } catch {
-          vscode.window.showErrorMessage(install.FAIL.start);
-        }
-      });
-      return;
-    }
     if (install.isJobFinderFolder(fs, dir)) {
       const go = await vscode.window.showInformationMessage(start.repairNotice(dir), { modal: true }, start.SETUP_BUTTON);
       if (go !== start.SETUP_BUTTON) return;
@@ -225,19 +200,64 @@ async function runSetupCommand(context, { askToOpen = true } = {}) {
     if (!pick) return;
     const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: start.SETUP_TITLE }, (progress) =>
       install.setUp({
-        ai: pick.ai, env, home, fs, codeBin, exec: setupExec,
-        programDir: path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER),
+        ai: pick.ai, env, home, fs, codeBin, exec: setupExec, addExtension, needsPdfViewer: pdfViewers().length === 0,
+        programDir: path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER), programDigest: carriedDigest(),
         download: (url, { timeout }) => install.fetchBytes(https.get, url, { timeout: Math.min(timeout || SETUP_DOWNLOAD_LIMIT_MS, SETUP_DOWNLOAD_LIMIT_MS) }),
         say: (line) => progress.report({ message: line }),
       }));
-    // not modal, not awaited: setUp opened the Job Finder window, which covers a modal that then holds the sign-in line
+    // not awaited: a person reads it later, or never
     const kept = result.replaced ? [install.SAY.filesKept(result.replaced)] : [];
-    if (result.ok) vscode.window.showInformationMessage([...kept, start.signInLine(pick.ai)].join(" "));
-    else vscode.window.showErrorMessage([result.line, ...kept].join(" "));
+    if (!result.ok) vscode.window.showErrorMessage([result.line, ...kept].join(" "));
+    else if (kept.length) vscode.window.showInformationMessage(kept[0]);
+    shows = result.ok;
   } finally {
     settingUp = false;
     setIconViewKeys();
   }
+  if (shows) await showSideView();
+}
+
+// Job Finder's own window has no side view: its page is a tab there
+function showSideView() {
+  if (!sideFolder) return vscode.window.showInformationMessage(start.READY_HERE_LINE);
+  return vscode.commands.executeCommand(`${start.SIDE_VIEW}.focus`).then(undefined, () => vscode.window.showInformationMessage(start.CLICK_ICON_LINE));
+}
+
+const ADDED_WAIT_MS = 20 * 1000;
+
+// a chat or a viewer goes into the profile of this window, by VS Code itself. VS Code asks about a publisher that
+// is new to it, and a no leaves nothing behind: rejects unless the extension is there after
+async function addExtension(id) {
+  const isHere = () => !!vscode.extensions.getExtension(id);
+  if (isHere()) return;
+  let sub = null;
+  const added = new Promise((ok) => { sub = vscode.extensions.onDidChange(() => { if (isHere()) ok(); }); });
+  try {
+    await within(vscode.commands.executeCommand("workbench.extensions.installExtension", id), SETUP_EXEC_LIMIT_MS);
+    if (!isHere()) await within(added, ADDED_WAIT_MS);
+  } finally {
+    sub.dispose();
+  }
+  if (!isHere()) throw new Error(`${id} is not here`);
+}
+
+// resolves with the promise, or once the time is over
+async function within(promise, ms) {
+  let timer = null;
+  try {
+    return await Promise.race([promise, new Promise((ok) => { timer = setTimeout(ok, ms); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// an install from before the side tab has its chat in another profile
+async function addChatWhenMissing(ai) {
+  const id = install.AI_EXTENSIONS[ai];
+  if (!id) return;
+  try {
+    await addExtension(id);
+  } catch {}
 }
 
 // Job Finder folder's path when its program may run (trusted + Job Finder's own folder), else null
@@ -344,13 +364,17 @@ function writeChatSkill(root) {
 
 const CARRIED_ENV = "JOBS_CARRIED_PROGRAM";
 
+// of the program that this copy brings; "" in a checkout, which brings none
+function carriedDigest() {
+  try { return require("./program-digest.json").digest; } catch { return ""; }
+}
+
 // The extension that VS Code updated carries the newer program: Job Finder's own window brings it in as it
 // starts, a side view before a task. A failure leaves the program there as it is. Resolves once it is over
 // carried = the program folder of this copy, for an update with no download. It goes by the environment: an
 // argument would let a chat's own approved command name any folder as the program
 function updateProgramWhenBehind(root, carried = null, starting = () => {}) {
-  let ours = "";
-  try { ours = require("./program-digest.json").digest; } catch {}
+  const ours = carriedDigest();
   let recorded = "";
   try { recorded = fs.readFileSync(path.join(root, start.PROGRAM_DIGEST), "utf8"); } catch {}
   let skippedText = "";
@@ -387,12 +411,14 @@ function deactivate() {
 }
 
 // The shell (shell.js) puts a newer copy of the extension in this one's place only in a window that is not
-// Job Finder's own, and only while nothing hangs on this copy: a setup, a task on its way, a click with its Undo.
+// Job Finder's own, and only while nothing hangs on this copy: a setup, answers half typed in the form, a task on its
+// way, a click with its Undo.
 function swappable() {
-  return sideFolder !== null && !released && !settingUp && !saying && gone.size === 0;
+  return sideFolder !== null && !released && !settingUp && !saying && formsOpen === 0 && gone.size === 0;
 }
 
 const sideViews = new Set();
+let formsOpen = 0;
 let released = false;
 const RELEASE_WAIT_MS = 3000;
 const RELEASE_POLL_MS = 20;
@@ -402,7 +428,7 @@ const RELEASE_POLL_MS = 20;
 async function release() {
   released = true;
   await deactivate();
-  await vscode.commands.executeCommand("setContext", start.HAS_TODAY_KEY, false);
+  await vscode.commands.executeCommand("setContext", start.READY_KEY, false);
   for (const end = Date.now() + RELEASE_WAIT_MS; sideViews.size && Date.now() < end;) {
     await new Promise((ok) => setTimeout(ok, RELEASE_POLL_MS));
   }
@@ -584,17 +610,43 @@ function showToday(document, panel, fontDir) {
     whenShown: (shown) => panel.onDidChangeViewState(() => { if (panel.visible) shown(); }) });
 }
 
-// the same dashboard in the side bar of a window that is not Job Finder's own (the icon on the left)
+// Job Finder in the side bar of a window that is not its own (the icon on the left): the setup form until the
+// chat wrote the search settings and the first job list, then Today
 function showSide(view, fontDir, context) {
   sideViews.add(view);
-  view.onDidDispose(() => sideViews.delete(view));
   const root = defaultFolder();
-  drawToday(root, view, pageFonts(view, fontDir), { page: vscode.Uri.file(path.join(root, start.TODAY)), sideView: true, context,
-    whenShown: (shown) => view.onDidChangeVisibility(() => {
-      if (!view.visible) return;
-      shown();
-      setIconViewKeys();
-    }) });
+  const fonts = pageFonts(view, fontDir);
+  const has = (rel) => fs.existsSync(path.join(root, rel));
+  let page = null;
+  const draw = () => {
+    // the chat still asks its questions between the two: the form stays until there is a list to show
+    const isToday = has(start.SETTINGS) && (page === null || page.isToday || has(today.DATA));
+    if (page && page.isToday === isToday) return;
+    if (page) page.close();
+    const closers = [];
+    page = { isToday, close: () => closers.splice(0).forEach((run) => run()) };
+    const panel = { webview: view.webview, onDidDispose: (run) => closers.push(run) };
+    if (!isToday) {
+      formsOpen += 1;
+      closers.push(() => { formsOpen -= 1; });
+      return drawWelcome(root, panel, fonts, { sideView: true, context });
+    }
+    drawToday(root, panel, fonts, { page: vscode.Uri.file(path.join(root, start.TODAY)), sideView: true, context,
+      whenShown: (shown) => view.onDidChangeVisibility(() => { if (view.visible) shown(); }) });
+  };
+  draw();
+  // written after its data (app/today.py write)
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(root), start.TODAY));
+  const subs = [watcher, watcher.onDidCreate(draw), watcher.onDidChange(draw), view.onDidChangeVisibility(() => {
+    if (!view.visible) return;
+    draw();
+    setIconViewKeys();
+  })];
+  view.onDidDispose(() => {
+    sideViews.delete(view);
+    subs.forEach((sub) => sub.dispose());
+    page.close();
+  });
 }
 
 // panel = a custom editor's panel or a side view: both carry webview + onDidDispose
@@ -761,9 +813,14 @@ function readResume(root, from) {
 // W/o this extension VS Code drops the association => START HERE.md as the formatted page
 function showWelcome(document, panel, fontDir) {
   const root = path.dirname(document.uri.fsPath);
-  const at = (rel) => path.join(root, ...rel.split("/"));
   const fonts = pageFonts(panel, fontDir);
   if (showOtherFolder(root, panel, fonts)) return;
+  drawWelcome(root, panel, fonts);
+}
+
+// context = a side view's, whose window holds another folder
+function drawWelcome(root, panel, fonts, { sideView = false, context = null } = {}) {
+  const at = (rel) => path.join(root, ...rel.split("/"));
   const saved = savedAnswers(root);
   let resume = typeof saved.resume === "string" && fs.existsSync(at(saved.resume)) ? saved.resume : null;
   // drawn once: a redraw would wipe what they typed (the panel stays alive while hidden)
@@ -771,12 +828,12 @@ function showWelcome(document, panel, fontDir) {
   // Copilot: its start button sends (today.say "send"); Claude + ChatGPT fill only (app-window.md #v)
   const mode = () => (ai === "copilot" ? "send" : sayModeNow(root));
   panel.webview.html = today.welcome({ mode: mode(), ai, nonce: crypto.randomBytes(16).toString("base64"), fonts,
-    ready: chatWarm(ai), notes: welcomeNotes(root), platform: process.platform, form: setupForm,
+    ready: chatWarm(ai), notes: sideView ? [] : welcomeNotes(root), sideView, platform: process.platform, form: setupForm,
     saved: setup.clean(saved, setupForm), resume: resume ? path.basename(resume) : "" });
   const ui = {
     tell: (text, how) => tell(panel, text, how),
     busy: (on, label) => panel.webview.postMessage({ type: "busy", on, label }),
-    keeper: null,
+    keeper: null, sideView, context,
   };
   const act = async (msg) => {
     if (msg && msg.form && typeof msg.form === "object") {
@@ -785,11 +842,13 @@ function showWelcome(document, panel, fontDir) {
         saveAnswers(root, answers, resume);
       } catch {
         ui.busy(false);
-        return ui.tell("Couldn't save your answers here. Type set me up in the chat instead - it asks them there.", { hold: true });
+        return ui.tell("Couldn't save your answers on this computer. Click the button again.", { hold: true });
       }
       // the words rebuilt here from what was cleaned + saved, never the page's own text
       const words = setup.summary(answers, setupForm, resume ? path.basename(resume) : "");
-      const ran = await sayOnce(root, words, ui, (how) => today.setupReady(how, process.platform), mode());
+      const lines = (how) => today.setupReady(how, process.platform);
+      // the chat may be added on the way: how the words go in is read after that
+      const ran = await (sideView ? sayFromSide(root, words, ui, lines, mode) : sayOnce(root, words, ui, lines, mode()));
       // what really ran (send / fill / new / copy) => the page shows that next step where the button was
       if (ran) panel.webview.postMessage({ type: "started", mode: ran });
       return ran;
@@ -802,7 +861,7 @@ function showWelcome(document, panel, fontDir) {
       try {
         got = await chooseResume(root, ui.busy);
       } catch {
-        got = { error: "Couldn't copy that file. Drag your resume onto My Resume in the file list instead." };
+        got = { error: "Couldn't copy that file. Try again, or click I don't have one yet - the chat asks for it later." };
       }
       if (got.error) return ui.tell(got.error, { hold: true });
       if (!got.rel) return;
@@ -1387,7 +1446,7 @@ async function doAction(root, at, action, ui) {
 
 // a side view's task button: the chat of this window works in another folder, so its words bring the way to
 // Job Finder's rules (chat.chatWords)
-async function sayFromSide(root, words, ui, lines = null) {
+async function sayFromSide(root, words, ui, lines = null, mode = null) {
   const busy = saying || settingUp;
   const refused = busy ? today.STILL_OPENING : refusal(root);
   if (refused) {
@@ -1397,7 +1456,7 @@ async function sayFromSide(root, words, ui, lines = null) {
   saying = true;
   try {
     // the update can swap the program: a status click's save ends first
-    await ui.keeper.saved();
+    if (ui.keeper) await ui.keeper.saved();
     const carried = path.join(ui.context.extensionUri.fsPath, start.PROGRAM_FOLDER);
     while (refreshing) await new Promise((ok) => setTimeout(ok, REFRESH_POLL_MS));
     await updateProgramWhenBehind(root, carried, () => {
@@ -1406,10 +1465,12 @@ async function sayFromSide(root, words, ui, lines = null) {
     });
     readySideWindow(ui.context);
     const ai = currentAi(root);
+    await addChatWhenMissing(ai);
     const typed = chat.chatWords({ ai, root, words, skill: ai === "claude" && writeChatSkill(root) });
-    await sayWords(root, words, ui.tell, ui.busy, lines, null, typed);
+    return await sayWords(root, words, ui.tell, ui.busy, lines, mode && mode(), typed);
   } catch {
     ui.tell(today.NOT_STARTED, { hold: true });
+    return null;
   } finally {
     saying = false;
     ui.busy(false);

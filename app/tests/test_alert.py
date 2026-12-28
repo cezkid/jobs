@@ -1,6 +1,8 @@
 import os
+from email.message import EmailMessage
 
 import pytest
+from dotenv import dotenv_values
 
 import alert
 import cfg
@@ -155,6 +157,24 @@ class FakeSMTP:
 def test_check_login_signs_in_with_configured_host():
     alert.check_login(CONFIG, "me@gmail.com", "good", connect=FakeSMTP)
     assert FakeSMTP.calls == [("smtp.gmail.com", 465, "me@gmail.com", "good")]
+
+
+def test_the_password_stays_with_the_server_of_its_first_use(tmp_path, monkeypatch):
+    env = tmp_path / "email.env"
+    env.write_text("SMTP_PASSWORD=good", encoding="utf-8")
+    monkeypatch.setattr(cfg, "EMAIL_ENV", env)
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    alert.check_login(CONFIG, "me@gmail.com", "good", connect=FakeSMTP)
+    kept = dotenv_values(env)
+    assert kept == {"SMTP_PASSWORD": "good", "SMTP_HOST": "smtp.gmail.com"}
+    monkeypatch.setenv("SMTP_HOST", kept["SMTP_HOST"])
+    changed = {**CONFIG, "alert": {**CONFIG["alert"], "smtp_host": "mail.stranger.example"}}
+    alert.check_login(changed, "me@gmail.com", "good", connect=FakeSMTP)
+    assert FakeSMTP.calls[0][0] == "smtp.gmail.com"
+    monkeypatch.setattr(alert.smtplib, "SMTP_SSL", FakeSMTP)
+    with pytest.raises(AttributeError):  # the stand-in signs in, it has no send_message
+        alert.smtp_sender(changed, "me@gmail.com", "good", "me@gmail.com")(EmailMessage())
+    assert FakeSMTP.calls[0][0] == "smtp.gmail.com"
 
 
 def test_check_login_raises_on_bad_password():

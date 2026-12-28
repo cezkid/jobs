@@ -1320,7 +1320,7 @@ input[type="text"], select { font: inherit; color: var(--text); background: var(
   border-radius: 6px; padding: 6px 10px; }
 input[type="text"] { width: 100%; max-width: 34rem; }
 input:focus-visible, select:focus-visible { outline: 3px solid var(--text); outline-offset: 1px; }
-.pay { display: flex; align-items: center; gap: 8px; }
+.pay { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pay input[type="text"] { width: 9rem; }
 .resume { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 #resume-name { font-weight: 600; margin: 0; }
@@ -1370,7 +1370,7 @@ body.vscode-high-contrast .after-title .arrow { background: none; border: 2px so
 // chat asks only what's left.
 // notes = lines the window must say first ({text, allow}: allow => "Allow it here");
 // saved = answers already saved (prefilled); resume = file already picked (its name)
-function welcome({ mode, nonce, ai = null, fonts = null, ready = false, notes = [], platform = "darwin", form = null, saved = {}, resume = "" }) {
+function welcome({ mode, nonce, ai = null, fonts = null, ready = false, notes = [], platform = "darwin", form = null, saved = {}, resume = "", sideView = false }) {
   const h = escapeHtml;
   const alerts = notes.map((n) => `<div class="alert" role="note"><p>${h(n.text)}</p>`
     + (n.allow ? `<div class="acts"><button type="button" data-a="${ALLOW_HERE}">${h(n.allow)}</button></div>` : "") + "</div>").join("");
@@ -1382,7 +1382,7 @@ function welcome({ mode, nonce, ai = null, fonts = null, ready = false, notes = 
   const rest = part(f.sections.map((x) => x.id).filter((id) => id !== "privacy"));
   const none = saved.no_resume === true && !resume;
   return `${head(nonce, fonts, "Welcome", FORM_CSS)}
-<body><main><h1>Welcome to CEZ Job Finder</h1>
+<body${sideView ? ' data-side="1"' : ""}><main><h1>Welcome to CEZ Job Finder</h1>
 <p class="sub">Four short steps, about 3 minutes. Then the chat checks how many jobs match and shows your first jobs. Skip anything you like - the chat asks about it.</p>
 ${alerts}<form id="setup" novalidate data-resume="${resume ? "picked" : none ? "none" : ""}"><ol class="steps">
 <li><h2>Sign in to your AI</h2><p>${h(SIGN_IN[ai] || SIGN_IN_ANY)}</p>
@@ -1398,7 +1398,7 @@ ${alerts}<form id="setup" novalidate data-resume="${resume ? "picked" : none ? "
 ${afterStart(platform)}</li>
 </ol></form>
 <section class="later" aria-labelledby="s-after"><h2 id="s-after">After that</h2>
-<p class="note">Next time, open CEZ Job Finder from its icon on your Desktop. This page becomes Today: your new jobs each morning, with buttons for what to do next.</p>
+<p class="note">Next time, open CEZ Job Finder from its icon on ${sideView ? "the left of VS Code" : "your Desktop"}. This page becomes Today: your new jobs each morning, with buttons for what to do next.</p>
 <h3>Guides</h3><ul class="guides">${guides}</ul></section>
 ${BAR}</main>
 <script nonce="${nonce}">const cezApi = acquireVsCodeApi();
