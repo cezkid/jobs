@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 import httpx
 import pytest
-from test_apply_in_window import TEAMTAILOR_PATHS, both, playwright_chrome, site, tab  # noqa: F401 - fixtures
+from test_apply_fill import TEAMTAILOR_PATHS, form_page, playwright_chrome, site  # noqa: F401 - fixtures
 
 from apply import form as fill_form
 from apply import questions, systems
@@ -158,7 +158,7 @@ def test_closed_or_unknown_posting_says_so(monkeypatch):
 
 @pytest.fixture(scope="module")
 def chrome(playwright_chrome):
-    """The window parity test's Playwright Chrome: a second sync Playwright in one run fails to start."""
+    """test_apply_fill's own Playwright Chrome: a second sync Playwright in one run fails to start."""
     return playwright_chrome
 
 
@@ -336,9 +336,9 @@ def test_what_leaves_before_submit_is_named():
     assert "as soon as it is chosen" in apply_form.upload_note(teamtailor, [resume])
 
 
-# --- in the window: the same fill through window.Page as through Playwright ---
+# --- the whole form, filled in a headless Chrome ---
 
-WINDOW_ANSWERS = {
+FORM_ANSWERS = {
     # tenant A: the requirement radio, the place list, the number box, the phone, the resume drop box
     "a": [q(teamtailor.RESUME, "file", True, "teamtailor:upload", key="resume", title="Upload resume"),
           q("candidate[first_name]", "text", "Test", "teamtailor:standard", key="first_name"),
@@ -366,46 +366,42 @@ WINDOW_ANSWERS = {
             for n in range(3, 10)],
           q("candidate[job_applications_attributes][0][cover_letter]", "longtext", "Line one\nLine two")]}
 # left to the user on each: other files + both consent boxes
-WINDOW_EXTRA = {"a": ["candidate[file_remote_url]", "candidate[consent_given]", "candidate[consent_given_future_jobs]"],
+FORM_EXTRA = {"a": ["candidate[file_remote_url]", "candidate[consent_given]", "candidate[consent_given_future_jobs]"],
                 "b": ["candidate[file_remote_url]", "candidate[consent_given]"]}
 COOKIE_TRAP = """() => { const a = document.createElement('a'); a.id = 'cookie'; a.href = '#'; a.textContent = 'Accept all';
     document.body.append(a); window.accepted = false; a.addEventListener('click', () => window.accepted = true);
     document.addEventListener('focusin', e => { if (e.target !== a) a.focus(); }, true); }"""
 # each box's value or tick, each list's pick, the resume box's name + link + error words - read off the page
-WINDOW_SHOWN = """() => [...document.querySelectorAll('#job-application-form :is(input:not([type=file]), textarea, select)')]
+FORM_SHOWN = """() => [...document.querySelectorAll('#job-application-form :is(input:not([type=file]), textarea, select)')]
     .map(e => ['checkbox', 'radio'].includes(e.type) ? e.checked : e.value)
     .concat([...document.querySelectorAll('[data-dz-name], [data-forms--inputs--upload-target="errorMsg"]')].map(e => e.textContent.trim()))"""
 
 
 @pytest.mark.parametrize("tenant", ["a", "b"])
-def test_in_window_fills_teamtailor_as_playwright_does(tenant, tab, site, playwright_chrome, tmp_path, monkeypatch):
-    # teamtailor.fill + holds + form.fill_page through each: same report, same page after, every answer read
+def test_fills_teamtailor(tenant, site, playwright_chrome, tmp_path, monkeypatch):
+    # teamtailor.fill + holds + form.fill_page: every answer read
     # back, a second fill changes nothing; consent never ticked, the cookie notice never clicked (plan-k8n.38)
     monkeypatch.setattr(fill_form, "SETTLE_MS", 300)
-    monkeypatch.setattr(teamtailor, "IDLE_WAIT_MS", 0)  # quicker than live; the late file box wait: test_apply_in_window
+    monkeypatch.setattr(teamtailor, "IDLE_WAIT_MS", 0)  # quicker than live; the late file box wait: test_apply_fill
     resume = tmp_path / "Test_Resume.pdf"
     resume.write_bytes(b"%PDF-1.4\n%%EOF\n")
-    answers = WINDOW_ANSWERS[tenant]
+    answers = FORM_ANSWERS[tenant]
     again = [a for a in answers if a["kind"] != "file"]
-    reports, pages = {}, {}
-    with both(tab, playwright_chrome, site.replace("/acme/jobs/1", TEAMTAILOR_PATHS[tenant])) as tabs:
-        for name, page in tabs.items():
-            if tenant == "b":
-                page.evaluate(COOKIE_TRAP)
-            report, extra = fill_form.fill_page(page, teamtailor, answers, str(resume), None)
-            reports[name] = dict(report)
-            assert extra == WINDOW_EXTRA[tenant]
-            once = page.evaluate(WINDOW_SHOWN)
-            assert (name, [teamtailor.fill(page, a, None) for a in again]) == (name, ["ok"] * len(again))
-            page.wait_for_timeout(300)
-            assert page.evaluate(WINDOW_SHOWN) == once
-            pages[name] = once
-            assert [a["id"] for a in answers if not teamtailor.holds(page, a)] == []
-            assert not page.evaluate("window.submitted || false")
-            assert not page.evaluate("[...document.querySelectorAll('input[name^=\"candidate[consent_given\"]')].some(b => b.checked)")
-            if tenant == "b":
-                assert page.evaluate("[document.activeElement.id, window.accepted]") == ["cookie", False]
-    assert reports["window"] == reports["playwright"]
-    assert reports["window"] == {a["id"]: "ok" for a in answers}
-    assert pages["window"] == pages["playwright"]
-    assert resume.name in pages["window"]
+    with form_page(playwright_chrome, site.replace("/acme/jobs/1", TEAMTAILOR_PATHS[tenant])) as page:
+        if tenant == "b":
+            page.evaluate(COOKIE_TRAP)
+        report, extra = fill_form.fill_page(page, teamtailor, answers, str(resume), None)
+        done = dict(report)
+        assert extra == FORM_EXTRA[tenant]
+        once = page.evaluate(FORM_SHOWN)
+        assert [teamtailor.fill(page, a, None) for a in again] == ["ok"] * len(again)
+        page.wait_for_timeout(300)
+        assert page.evaluate(FORM_SHOWN) == once
+        shown = once
+        assert [a["id"] for a in answers if not teamtailor.holds(page, a)] == []
+        assert not page.evaluate("window.submitted || false")
+        assert not page.evaluate("[...document.querySelectorAll('input[name^=\"candidate[consent_given\"]')].some(b => b.checked)")
+        if tenant == "b":
+            assert page.evaluate("[document.activeElement.id, window.accepted]") == ["cookie", False]
+    assert done == {a["id"]: "ok" for a in answers}
+    assert resume.name in shown

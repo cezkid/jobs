@@ -17,12 +17,10 @@ def current(path: Path | None = None, extensions: Path | None = None) -> str | N
         word = path.read_text(encoding="utf-8").strip().lower()
         if word in NAMES:
             return word
-    # the AI panel the user already had: Job Finder's own profile, else the default profile's list.
-    # Profile only => a fresh CEZ profile (nothing installed yet) found no AI, so none was installed
-    # into it and the window came up without its chat (owner's install, 2026-10-04)
-    places = [extensions] if extensions is not None else [None, launch.vscode_paths().extensions]
+    # the AI panel the user already had, in any VS Code profile
+    lists = [launch.installed(extensions)] if extensions is not None else [names for _, names in launch.profile_extension_lists()]
     for name, extension in EXTENSIONS.items():
-        if any(launch.has_extension(extension, place) for place in places):
+        if any(extension in names for names in lists):
             return name
     return None
 
@@ -47,7 +45,7 @@ def main() -> None:
         name = set(args[0])
     except ValueError as e:
         sys.exit(str(e))
-    print(f"AI set to {NAMES[name]}. Close and reopen CEZ Job Finder to use it.")
+    print(f"AI set to {NAMES[name]}. Job Finder's buttons use its chat from now on.")
 
 
 if __name__ == "__main__":

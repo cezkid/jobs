@@ -26,9 +26,9 @@ chat, type, press Enter. You never type commands or edit files.
   "Forget what I said about my health" - notes are saved only when you say yes, and used only for
   what each is for
 - **Anything:** "Who can see my information?" · "Why?"
-- **Light or dark:** use the switch at the top of Today, or say "dark mode"
-- **Leaving:** "Remove CEZ Job Finder" - turns off the morning check, clears sign-ins kept
-  outside the folder and removes the CEZ Job Finder add-on from VS Code; then you delete the folder
+- **Light or dark:** CEZ Job Finder looks as your VS Code does. To change it: the gear at the bottom left, Themes
+- **Leaving:** "Remove CEZ Job Finder" - turns off the morning check and removes the CEZ Job
+  Finder add-on from VS Code; then you delete the folder
 - **Students:** "I'm looking for a summer internship" · "Add my GPA" · "Add a class project to my
   resume" · "Add the club I'm treasurer of" · "I graduated" - internships, part-time jobs, your
   first job and F-1 questions: **[For students](For%20students.md)**

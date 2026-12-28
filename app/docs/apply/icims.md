@@ -128,10 +128,6 @@ address ends `/job?mode=submit_apply`, "Your application was submitted successfu
 Next on the start box: `next_button`, with `continue_on_apply` only. Not yet watched live: pressing it ourselves past
 the invisible hCaptcha (a check that shows stops `go_on`: "didn't move on").
 
-Window: offered since the owner's yes 2026-10-07 (plan-k8n.20): `fill --in-window`, off by default, one holder
-keeps the user's tab between pages; its note says the hCaptcha check, pages after Next + the resume upload are
-untested there (`vscode-browser.md` "iCIMS - route 2").
-
 ## Form definition
 
 None public found: the questions come after Next, per employer - unmeasured.

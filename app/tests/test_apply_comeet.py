@@ -6,7 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from test_apply_in_window import playwright_chrome  # noqa: F401 - fixture
+from test_apply_fill import playwright_chrome  # noqa: F401 - fixture
 
 from apply import questions as shared
 from apply import systems

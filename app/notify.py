@@ -12,8 +12,8 @@ import cfg
 PROTOCOL = "jobfinder"
 # toast needs registered app id; PowerShell's ships w/ Windows
 POWERSHELL_APP_ID = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
-# ours => toast says CEZ Job Finder w/ its icon; registered by the Start Menu shortcut the
-# launcher writes (launch.ensure_start_shortcut). No shortcut => PowerShell's, never no toast
+# ours => toast says CEZ Job Finder w/ its icon; registered by the Start Menu shortcut
+# (launch.ensure_start_shortcut). No shortcut => PowerShell's, never no toast
 APP_ID = "CEZ.JobFinder"
 OFF_REASON = "Windows notifications are switched off - turn them on in Settings > System > Notifications"
 HINT = f'Open {cfg.NAME} and ask: "any new jobs?"'
@@ -36,7 +36,7 @@ def app_id(shortcut: Path | None = None) -> str:
 
 
 def toast_xml(title: str, body: str) -> str:
-    # click -> jobfinder: protocol, registered by `jobs.py launch`
+    # click -> jobfinder: protocol (launch.register_protocol)
     return (f'<toast activationType="protocol" launch={quoteattr(PROTOCOL + ":open")}><visual>'
             f'<binding template="ToastGeneric"><text>{escape(title)}</text><text>{escape(body)}</text>'
             "</binding></visual></toast>")

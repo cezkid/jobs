@@ -82,7 +82,7 @@ task file the program writes, never the resume file.
 
 Dropped in Copilot's chat (VS Code's Local harness, source read 2026-10-06): a PDF goes whole to
 Claude / GPT-5+ models only, without its path; a .docx arrives as a hex dump of its first ~128
-bytes - no text, no path ([app-window.md](../app-window.md#copilots-chat---pinned-settings--what-a-dropped-file-becomes)).
+bytes - no text, no path ([app-window.md](../app-window.md#copilots-chat---what-a-dropped-file-becomes)).
 Either way the program can't read that copy, so the user drags it onto My Resume (`AGENTS.md` #User).
 
 ## Out: PDF only

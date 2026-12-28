@@ -110,5 +110,5 @@ None public. The page code fetches questions after the record exists (`getQuesti
 - A, B: Apply opens nothing while blocked (2026-10-03).
 - C: `#!apply-sign-in` link renders blank while blocked (2026-10-03).
 - D: `try` - "form never showed" (2026-10-03).
-- Window A (one more employer, `vscode-browser.md` Paycom - route 2): Apply opens nothing while
+- 1 more employer: Apply opens nothing while
   blocked (2026-10-07).

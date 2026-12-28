@@ -51,7 +51,7 @@ No job file (a stray note, a half-copied folder) => not a job: never counted, nu
 |---|---|
 | `status set N <state>` | that job's folder; prints `folder: <path>` |
 | `tailor prepare` | new job -> `1 To apply`; a closed one reopens (saved) -> `1 To apply`; filed before any path is printed, so the task file's answer path stays good |
-| start: launcher (`launch.first_page`) or window opened w/o it (extension, stale Today) - both `today --refresh` | every folder not where its status says, before the Today page is built |
+| a status click in the side tab, a start from the Desktop icon | every folder not where its status says, before the Today page is built |
 | `status sort` | same, on demand |
 
 Never from the chat-start hook, a plain `today` rebuild, the morning check or a reading command.
@@ -60,10 +60,10 @@ Never on a timer: a resume made weeks ago stays in To apply until the user says 
 Rules (`status.sort_folders`):
 - Rename only - never `shutil.move` (copy + delete fallback can leave a job in two places).
 - Name taken -> both left as they are, said why. Rename fails (Windows: a file open in another
-  program) -> folder stays whole, retried at next launch / `status sort`.
+  program) -> folder stays whole, retried at the next status click / `status sort`.
 - Deepest first: a job folder dragged inside another is filed before the outer one moves.
 - One chat at a time (`cfg.DATA/job-folders.lock`).
-- One way: a folder dragged to another stage by hand goes back at next launch. The user tells the
+- One way: a folder dragged to another stage by hand goes back at the next status click. The user tells the
   chat instead ("I sent job 12"); guessing a status from a drag can't tell a drag from a failed move.
 
 After a move, paths printed earlier in a chat are stale: use the last `folder:` line
@@ -73,8 +73,7 @@ same reason - never a path saved earlier.
 ## Why this layout
 
 Same pipeline job-search trackers use (to apply, applied, interviewing, closed) - convention, not
-a measured rule. Numbered so every file list shows the stages in order: VS Code (sorted by name,
-`app/workspace.py`), Finder, Explorer, a browser's upload box. Job number in the name = the
+a measured rule. Numbered so every file list shows the stages in order: VS Code, Finder, Explorer, a browser's upload box. Job number in the name = the
 number the user already says.
 
 Rejected:

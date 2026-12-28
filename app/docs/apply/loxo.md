@@ -119,7 +119,7 @@ the shadow-root upload, a file already in the hidden input, a second file, fill 
 tenant A 12 of 12 ok (required 8 of 8), tenant B 8 of 8 ok (required 4 of 4), tenant C 4 of 4 ok
 (required 1 of 2: its text-message consent question left for the applicant). Left on the page each
 time: the opt-in box. Not measured: Submit, the server's own checks (missing contact, file type /
-size), a taken-down posting, the Job Finder window (`--in-window` not offered).
+size), a taken-down posting.
 
 ## Tenant notes
 

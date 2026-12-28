@@ -11,7 +11,7 @@ def env(tmp_path, **over):
     base = dict(
         data=tmp_path, now=lambda: NOW, autorun_on=lambda: True, schedule_elsewhere=lambda: None,
         scheduled_program=lambda: None,
-        window_behind=lambda: False, retired_add_on_listed=lambda: False, ai_extension=lambda name: True, settings_path=lambda: tmp_path / "s.yml",
+        add_on_listed=lambda: True, retired_add_on_listed=lambda: False, ai_extension=lambda name: True, settings_path=lambda: tmp_path / "s.yml",
         resume_path=tmp_path / "r.yml", fonts_installed=lambda: ["Caladea"], email_env=tmp_path / "email.env",
         copy_is_unusable=lambda: False)
     base.update(over)
@@ -116,10 +116,11 @@ def test_doctor_schedule_program(tmp_path):
 
 def test_doctor_window_extension(tmp_path):
     assert doctor.window_extension(env(tmp_path)).ok
-    assert not doctor.window_extension(env(tmp_path, window_behind=lambda: True)).ok
     # the older add-on beside the new one: a restart never clears it, so the fix names the removal
-    both = doctor.window_extension(env(tmp_path, window_behind=lambda: True, retired_add_on_listed=lambda: True))
+    both = doctor.window_extension(env(tmp_path, retired_add_on_listed=lambda: True))
     assert not both.ok and "remove-extension" in both.fix and "older" in both.say
+    none = doctor.window_extension(env(tmp_path, add_on_listed=lambda: False))
+    assert not none.ok and "Desktop icon" in none.fix
 
 
 def test_doctor_chosen_ai(tmp_path):
@@ -162,7 +163,7 @@ def test_doctor_email_never_shows_password(tmp_path):
 
 def test_doctor_run_writes_nothing_and_survives_a_crashing_check(tmp_path):
     before = snapshot(tmp_path)
-    results = doctor.run(env(tmp_path, window_behind=lambda: 1 / 0))
+    results = doctor.run(env(tmp_path, retired_add_on_listed=lambda: 1 / 0))
     assert len(results) == len(doctor.CHECKS)
     assert not next(r for r in results if r.name == "window_extension").ok
     assert snapshot(tmp_path) == before

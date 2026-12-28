@@ -43,7 +43,7 @@ FOLLOW_UP_NOTE = "No reply for a while. Many employers never write back."
 FOLLOW_UP_GUIDE = {"title": "When to follow up", "path": "Guides/Following up.md"}
 # applied or further along: counted as progress on the page
 SENT = ("applied", "heard_back", "interview", "no", "offer")
-# START HERE is first-run steps only; everything else it said lives in these (launch.py)
+# START HERE holds the first steps only; these guides hold the rest
 GUIDES = (
     ("What you can ask", "Guides/What%20you%20can%20ask.md"),
     ("Who sees what", "Guides/Who%20sees%20what.md"),
@@ -68,8 +68,7 @@ SAY = (
 
 
 def chip(words: str) -> str:
-    """Words to say as a code span: pages.css draws them as bold quoted words (never yellow: yellow
-    means a button), the words stay on the page for other AIs + the chat brief."""
+    """Words to say as a code span: they stay on the page for each AI and the chat brief."""
     return f"`{words}`"
 
 
@@ -488,7 +487,7 @@ def main() -> None:
     ap.add_argument("--print", action="store_true", help="print the page instead of writing it")
     ap.add_argument("--brief", action="store_true", help="print a few lines for a new chat (Claude session-start hook)")
     ap.add_argument("--refresh", action="store_true", help="file job folders under their stage, then write the page"
-                    " (launcher + window do this at start)")
+                    " (a status click and the Desktop icon do this)")
     args = ap.parse_args()
     if args.brief:
         print_brief()

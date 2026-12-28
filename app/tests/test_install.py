@@ -146,25 +146,12 @@ def test_windows_shortcut_has_brand_icon_and_starts_minimized():
     assert (INSTALL / "icon.ico").exists()
 
 
-# marker written on a VS Code already there = launcher quiets a developer's own editor app-wide
-@pytest.mark.parametrize("name, start, end", [
-    ("install-mac.sh", 'if [ ! -d "$VSCODE_APP" ]; then', "\n  fi\n"),
-    ("install-windows.ps1", "if (-not (Have 'code')) {", "\n    }\n"),
-])
-def test_vscode_ours_marker_only_where_installer_downloads_vscode(name, start, end):
-    body = script(name)
-    assert body.count("vscode-ours") == 1
-    branch = body[body.index(start):]
-    branch = branch[:branch.index(end)]
-    assert "update.code.visualstudio.com" in branch and "vscode-ours" in branch
-
-
 @pytest.mark.parametrize("name, setup, fallback", [
     ("install-mac.sh", 'if ! (cd "$DIR" && uv run app/jobs.py window-setup); then',
      'code --install-extension "$ai_extension" --force'),
     ("install-windows.ps1", "uv run app/jobs.py window-setup", 'code --install-extension $AiExtension --force'),
 ])
-def test_ai_panel_step_sets_up_the_window_after_the_program_is_ready_and_falls_back(name, setup, fallback):
+def test_ai_panel_step_sets_up_vs_code_after_the_program_is_ready_and_falls_back(name, setup, fallback):
     # launcher output goes nowhere (start-mac.sh, no Windows console) => installs + their failures
     # belong in the installer's window; window-setup needs the program downloaded + synced first
     body = script(name)
@@ -200,8 +187,8 @@ def test_all_set_said_only_once_the_window_is_on_its_way(name, launch):
     assert "Done." not in body
     signs = [l for l in body.splitlines() if "In the chat on the right, click Sign in" in l]
     assert len(signs) == 3 and not any("press Enter" in l for l in signs), signs
-    assert "Fill in its first page, then click the yellow button at the bottom to put your answers in the chat." in body
-    assert 'Next time, double-click "CEZ Job Finder" on your Desktop.' in body
+    assert "Fill in the page on the left, then click its yellow button to put your answers in the chat." in body
+    assert 'Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.' in body
 
 
 def test_mac_promises_the_desktop_icon_only_when_it_is_there():
@@ -210,7 +197,7 @@ def test_mac_promises_the_desktop_icon_only_when_it_is_there():
     body = script("install-mac.sh")
     assert 'bash "$DIR/app/install/make-icon-mac.sh" || true' in body
     check = body[body.index('if [ -d "$HOME/Desktop/CEZ Job Finder.app" ]; then'):body.index("Opening CEZ Job Finder")]
-    assert "double-click" in check and "paste the same line in Terminal again" in check
+    assert "double-click" in check and "click the CEZ Job Finder icon on its left" in check
 
 
 def test_windows_install_puts_venv_on_a_signed_python_before_uv_sync():

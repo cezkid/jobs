@@ -442,7 +442,7 @@ each display heading (>= 48px) >= 0.5x its size clear of the next column.
   fixed + automatic optical size, Literata, Merriweather, Source Serif 4, Newsreader + Inter for small text): Literata
   is Google's e-reading face, drawn for small screen text - x-height 0.51 em (Newsreader 0.43), so 16px bylines,
   crumbs + contents rows read clearly. One file holds weights 400-700, so regular, medium (500), semibold (600) + bold
-  are real cuts. The app window's pages use it too (`app/vscode/media/fonts`, wider Latin: `app/docs/app-window.md`).
+  are real cuts. The side tab's pages use it too (`app/vscode/media/fonts`, wider Latin: `app/docs/app-window.md`).
   OFL, from google/fonts (`app/web/fonts/Literata/`, source TTFs + OFL); `assets.py --only fonts`
   builds `docs/fonts/literata.woff2` (weight axis 400-700, optical size fixed at 18 - body + small text's own setting:
   36 KB; the full 7-72 axis cost 77 KB, 79 KB the italic - past the 100 KB first load; headlines lose a little display

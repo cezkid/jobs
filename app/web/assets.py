@@ -53,7 +53,7 @@ LITERATA_FILES = {"Literata[opsz,wght].ttf": ("literata.woff2", {"wght": (400, 7
 # 18 KB; the full axis cost 77 KB (past the 100 KB first load), a 600-700 range 30 KB, opsz 36-72 32 KB
 LITERATA_DISPLAY = ("Literata[opsz,wght].ttf", "literata-display.woff2", {"wght": 700, "opsz": 60})
 DISPLAY_FEATURES = ["kern", "liga", "lnum"]  # a headline sets no fractions, old-style or table figures
-# the window's copy (Today, welcome, Guides - app/vscode/media/fonts, also read by app/window/pages.css): same face +
+# the side tab's copy (Today, setup form - app/vscode/media/fonts): same face +
 # optical size as the site, so site and app read as one; read off the computer, so no first-load budget: italic keeps
 # every weight (Guides set bold italic) and Latin reaches past Western Europe (company names, people's names)
 APP_FONTS = ROOT / "app" / "vscode" / "media" / "fonts"

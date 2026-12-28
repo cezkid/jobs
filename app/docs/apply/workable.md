@@ -68,18 +68,9 @@ the following page" - a page after Submit: unmeasured. Consent / attestation lin
 
 No captcha frame at load (0 of 4). Submit button: unmeasured (controls only). Never clicked.
 
-Cookie dialog (window, 2 tenants, 2026-10-06): `[data-ui=cookie-consent]` `role=dialog` `aria-modal` covers the
+Cookie dialog (2 tenants, 2026-10-06, in a VS Code tab): `[data-ui=cookie-consent]` `role=dialog` `aria-modal` covers the
 whole form on load - a click at a list's middle meets it (3 of 3). Likely what "a plain click times out (covered)"
-above is; Chrome unmeasured. Typing focused by script still fills. `vscode-browser.md` "Workable - route 2".
-Offered there from the owner's yes 2026-10-06 (plan-k8n.8) to 2026-10-07: `fill --in-window`, off by default.
-Pulled 2026-10-07 (owner, plan-k8n.34): Submit failed 2 of 2 in the window, 2026-10-07 - owner's real application
-(1 job), filled 7/8 + read back, resume uploaded (file name shown) though the filler said ASK; Submit -> "Something
-went wrong" twice (2nd after Workable's own resume autofill), no confirmation email. Same job in Job Finder's Chrome:
-Submit went through after a "verify you are human" check (1 of 1). Points at the window, not the form or answers.
-`fill --in-window` now refused in one line (`window.REFUSED`); Chrome only. Likely why: the window's debugger
-stayed on the form - a session for each cross-site frame (Turnstile) under the tab's was never let go (measured on
-the local form 3 of 3, fixed in window extension 0.26.0: 0 left, 3 of 3); `vscode-browser.md` "Workable Submit in
-the window". Back in the window only after a real Submit there passes.
+above is; Chrome unmeasured. Typing focused by script still fills.
 
 ## Pages
 
@@ -134,7 +125,7 @@ went wrong. We are working on this, please try again later." (upload failed), "P
 different file." (type it doesn't take).
 
 Live 2026-10-07: owner's real application (job 685) - upload took, file name shown in the box, yet
-the filler said ASK in the window AND in Job Finder's Chrome. Cause = read-back miss, both paths:
+the filler said ASK. Cause = read-back miss:
 the 2026-10-06 script reading put `data-ui="resume"` on a wrapper; live it sits on the file input
 (no text) -> words always empty -> ASK on every upload. Live box measured w/ writes blocked (1
 tenant, throwaway Chrome, canary 0): input > `div[data-role=dropzone]` > label + dropzone ("*

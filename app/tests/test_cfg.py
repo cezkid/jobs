@@ -10,8 +10,8 @@ import cfg
 
 # modules whose import-time paths name the user's files; any other loaded app module is checked too
 PATH_MODULES = ("about", "ai", "apply.answers", "apply.browser", "apply.lab", "autorun", "daily", "doctor", "jobs",
-                "launch", "look", "resume.facts", "resume.feedback", "resume.gaps", "resume.import_pdf",
-                "resume.typeface", "sent", "status", "today", "update", "vscode_ext", "workspace")
+                "launch", "resume.facts", "resume.feedback", "resume.gaps", "resume.import_pdf",
+                "resume.typeface", "sent", "status", "today", "update", "vscode_ext")
 
 
 def test_every_profile_loads_with_defaults():

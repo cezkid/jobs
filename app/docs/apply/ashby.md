@@ -173,7 +173,6 @@ out, and the Yes / No again, let it through. With the first report (Preferred Fi
   `SAVE_START_MS` 1 s for one to start - a debounced save too - then `SAVE_WAIT_MS` 8 s for it to
   come back). Error status or GraphQL `errors` -> FAIL "Ashby didn't keep this answer"; no reply in
   time -> FAIL "hasn't said it kept". Blocked (`apply-form try`) or none fired -> result as filled.
-  `--in-window` (window.Page has no per-request events): unwaited, as before.
 - Cost: one save's round trip per box. Test: `ashby-saves.html` (save 300 ms after the box is left).
 - Still drops at Submit after this -> the next suspect is the save's own reply; keep its body then.
 

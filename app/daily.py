@@ -50,8 +50,7 @@ def check(config: dict, send: Sender | None) -> None:
 
 
 def refresh_today(config: dict) -> None:
-    """Today page rebuilt after each check => a VS Code window left open for days shows this
-    morning's jobs (the formatted view reloads when the file changes). Jobs were found either
+    """Today page rebuilt after each check, so a side tab left open for days shows this morning's jobs. Jobs were found either
     way: a page that fails to write is logged, never reported as a failed check."""
     try:
         today.write(config)
@@ -194,7 +193,7 @@ def main() -> None:
             return senders(cfg.defaults())
 
     ok = guarded(work, ways)
-    # every 2 hours, window open or not: a Job Finder Chrome left with no window gets its watcher
+    # every 2 hours: a Job Finder Chrome left with no window gets its watcher
     import launch
     launch.watch_chrome()
     if not ok:

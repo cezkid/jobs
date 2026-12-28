@@ -111,7 +111,7 @@ resume:
 
 Name must match folder + font's own name. Shipped family: `app/resume/fonts/`. Add a family: its
 `.ttf` files in `.data/fonts/<name>/` - regular + bold minimum, semibold used when present.
-Never under `app/`: update swaps that folder whole, added family gone next launch.
+Never under `app/`: update swaps that folder whole, added family gone at the next update.
 `typeface.check()` runs before first compile, names what a folder lacks. Typst gets that one
 folder, no system fonts - but still carries fonts of its own and draws any character the family
 lacks in one of them, silently (measured 2026-10-01: ✓ -> NewCMMath; ị Ạ Ơ μ ⁹ ★, Greek,

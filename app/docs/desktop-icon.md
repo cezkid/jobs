@@ -1,6 +1,6 @@
 # Desktop icon
 
-What the user double-clicks to open Job Finder. Art = `app/install/icon.svg` (master, 64 px up)
+What the user double-clicks to show Job Finder's side tab in VS Code. Art = `app/install/icon.svg` (master, 64 px up)
 + `icon-32.svg`, `icon-16.svg` (hand-tuned on whole pixels: master blurs there).
 
 - "Blackbird on ink" (owner pick 2026-10-04: bird picked from 8 site concepts, tile kept from
@@ -51,7 +51,7 @@ What the user double-clicks to open Job Finder. Art = `app/install/icon.svg` (ma
   re-signed (else `codesign -v` calls the Info.plist invalid). Measured 2026-10-03.
 - Existing app edited in place (rm + recreate moves the icon on the Desktop); recreated only when
   missing or opening another folder.
-- Launch (`ensure_mac_icon`): old `.command` icon or applet w/ a different `applet.icns` => maker
+- After each update (`ensure_mac_icon`): old `.command` icon or applet w/ a different `applet.icns` => maker
   runs once.
 - Dock + app switcher show VS Code's own icon once it's open: Microsoft-signed app, its icon
   can't be changed by us. Only the Desktop icon carries the brand.
@@ -61,17 +61,17 @@ What the user double-clicks to open Job Finder. Art = `app/install/icon.svg` (ma
 - Windows: installer's Desktop shortcut -> `start-windows.bat` (kept: Smart App Control work hooks
   it; uvw/pythonw fail silently when SAC blocks Python), `IconLocation` = `app\install\icon.ico`,
   `WindowStyle` 7 = console minimized to the taskbar during update + launch, never over the screen.
-- Launch (`ensure_windows_icon`): shortcuts made before 2026-10-03 (VS Code's icon, console in
+- After each update (`ensure_windows_icon`): shortcuts made before 2026-10-03 (VS Code's icon, console in
   front) re-pointed by hidden powershell, only when shortcut's target = this install's
   `start-windows.bat`; missing shortcut never recreated. Old name `Job Finder.lnk` (before
   2026-09-26) re-pointed too + renamed to `CEZ Job Finder.lnk`; when that name already opens this
   install, the old one is deleted (one icon). One aimed at another copy stays as is. Script ran
   without error => `.data/desktop-icon-refreshed` holds it; a changed script runs once more; a
-  failed run is retried next launch. A moved install skips the shortcut (its target is the old place).
+  failed run is retried after the next update. A moved install skips the shortcut (its target is the old place).
 - Taskbar + running window show VS Code's icon (its AppUserModelID `Microsoft.VisualStudioCode`):
   only the Desktop shortcut carries the brand, as on Mac.
 - Morning notification (Windows): toast names + pictures the app whose AppUserModelID it carries.
-  Launch (`ensure_start_shortcut`) writes Start Menu `CEZ Job Finder.lnk` (-> `start-windows.bat`,
+  `ensure_start_shortcut` writes Start Menu `CEZ Job Finder.lnk` (-> `start-windows.bat`,
   brand icon, `System.AppUserModel.ID` = `CEZ.JobFinder`) as bytes from Python (`app/shortcut.py`,
   [MS-SHLLINK] + [MS-PROPSTORE]): WScript.Shell can't set the id, IPropertyStore needs Add-Type C#
   (unsigned temp DLL - Smart App Control / Constrained Language Mode). Rewritten when bytes differ

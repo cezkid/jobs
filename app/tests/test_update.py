@@ -277,20 +277,20 @@ def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path
     assert not (tmp_path / update.SWAP_LOCK).exists()
 
 
-@pytest.mark.parametrize("said, runs_new", [(update.UP_TO_DATE, True), (update.OFFLINE, False), (update.IN_USE, False),
-                                            (update.BUSY, False), (update.BROKEN, False)])
-def test_update_hands_the_window_extension_to_the_new_program(monkeypatch, capsys, said, runs_new):
-    # owner 2026-10-05: update shipped a new window extension, the window never got it until the
-    # next cold launch. The NEW program installs it (this process still holds the old modules)
+@pytest.mark.parametrize("carried", [None, "/ext/program"])
+@pytest.mark.parametrize("said", [update.UP_TO_DATE, update.OFFLINE, update.IN_USE])
+def test_each_update_lets_the_new_program_bring_the_computer_up_to_it(monkeypatch, capsys, said, carried):
+    # this process still holds the old modules; the side tab's update is the only one some users ever run
     calls = []
     monkeypatch.setattr(update, "update", lambda root, carried=None: said)
     monkeypatch.setattr(update.subprocess, "run", lambda args, check: calls.append(args))
     monkeypatch.setattr(update.sys, "argv", ["update.py"])
+    monkeypatch.delenv(update.CARRIED_ENV, raising=False)
+    if carried:
+        monkeypatch.setenv(update.CARRIED_ENV, carried)
     update.main()
     assert capsys.readouterr().out == f"{said}\n"
-    # the flag: this start asked the Marketplace already, the new program must not ask again
-    assert calls == ([[update.sys.executable, str(update.cfg.ROOT / "app" / "jobs.py"), "window-update",
-                       update.launch.FETCHED_FLAG]] if runs_new else [])
+    assert calls == [[update.sys.executable, str(update.cfg.ROOT / "app" / "jobs.py"), "window-update"]]
 
 
 def test_update_skips_when_it_would_wipe_an_edit_made_here(tmp_path, monkeypatch):
@@ -403,12 +403,11 @@ def test_a_side_tab_with_an_older_extension_never_puts_an_older_program_back(tmp
 def test_the_update_command_takes_the_program_that_the_extension_names_and_no_argument(monkeypatch, capsys):
     asked = []
     monkeypatch.setattr(update, "update", lambda root, carried=None: asked.append(carried) or update.UP_TO_DATE)
-    monkeypatch.setattr(update.subprocess, "run", lambda *a, **kw: pytest.fail("a carried program needs no window update"))
+    monkeypatch.setattr(update.subprocess, "run", lambda *a, **kw: None)
     monkeypatch.setenv(update.CARRIED_ENV, "/ext/program")
     update.main()
     # a chat's approved command can add arguments, not an environment
     monkeypatch.delenv(update.CARRIED_ENV)
-    monkeypatch.setattr(update.subprocess, "run", lambda *a, **kw: None)
     monkeypatch.setattr(update.sys, "argv", ["update.py", "--from", "/evil/program"])
     update.main()
     assert asked == [Path("/ext/program"), None]

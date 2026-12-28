@@ -192,8 +192,8 @@ def ids_on_page(page) -> list[str]:
     return page.eval_on_selector_all(
         # the Apply with LinkedIn frame carries a name too (JSON, 2026-10-03): boxes only
         "#application-form input[name], #application-form select[name], #application-form textarea[name]",
-        f"(es, skip) => [...new Set(es.filter(e => e.type !== 'hidden' && !/baseTemplate/.test(e.name)"
-        f" && !skip.includes(e.name)).map(e => e.name))]", sorted(SKIP))
+        "(es, skip) => [...new Set(es.filter(e => e.type !== 'hidden' && !/baseTemplate/.test(e.name)"
+        " && !skip.includes(e.name)).map(e => e.name))]", sorted(SKIP))
 
 
 def boxes(page, name: str):

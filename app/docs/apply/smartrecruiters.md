@@ -91,8 +91,7 @@ Per box (`apply-form try`, tenants A, B, E, 2026-10-03, all blocked):
 Bot checks: DataDome + Cloudflare challenge scripts load on every form; no captcha shown on page 1
 (4 of 4).
 Headless Chrome (`lab` measure, 2026-10-06): DataDome Device Check (`geo.captcha-delivery.com`
-interstitial) in place of the form, 2 of 2 - measure headed. Job Finder window tab: same device check, 2 of
-2, form never drawn (`vscode-browser.md`, SmartRecruiters - route 2).
+interstitial) in place of the form, 2 of 2 - measure headed.
 
 ## Closed posting (2026-10-06)
 

@@ -21,7 +21,6 @@ const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
 const AI_WORDS = ["claude", "chatgpt", "copilot"];
 const AI_EXTENSIONS = { claude: "anthropic.claude-code", chatgpt: "openai.chatgpt", copilot: "" };
-const PDF_VIEWER = "tomoki1207.pdf";
 // never copied over: the user's own files + what the program makes itself
 const PRIVATE = ["My Resume", "My Jobs", "My Settings", ".data", ".venv"];
 // what marks a Job Finder folder: .venv alone is made by any Python project
@@ -59,7 +58,7 @@ const SAY = {
   folderReady: (dir) => `CEZ Job Finder goes to ${dir}.`,
   programCopied: "CEZ Job Finder is on this computer.",
   programReplaced: (folder) => `CEZ Job Finder is on this computer. Your files with the same names are kept in ${folder}.`,
-  programKept: "CEZ Job Finder is already on this computer. Its next start brings it up to date.",
+  programKept: "CEZ Job Finder is already on this computer. The next task you start from the side tab brings it up to date.",
   filesKept: (folder) => `Your files that had the same names as CEZ Job Finder's files are kept in ${folder}.`,
   environmentReady: "CEZ Job Finder is ready to run.",
   extensionsReady: "Your AI's chat is in VS Code.",
@@ -79,7 +78,7 @@ const FAIL = {
   uvChecked: "The uv download did not match its check code, so it was not used. Try again later.",
   uvInstall: "Could not install uv. Try again.",
   program: "Could not copy CEZ Job Finder to its folder. Try again.",
-  otherWindow: "Another CEZ Job Finder window is setting it up now. Wait for it to finish, then try again.",
+  otherWindow: "Another VS Code window is setting it up now. Wait for it to finish, then try again.",
   ready: "Could not get CEZ Job Finder ready. Try again.",
   chat: "Could not add your AI's chat to VS Code. Check your internet, then try again. If VS Code asks whether you trust the chat's publisher, setup needs a yes.",
 };
@@ -635,8 +634,7 @@ async function prepareEnvironment(ctx) {
   return SAY.environmentReady;
 }
 
-// step 6: the AI's chat, and a PDF viewer where this VS Code has none, by VS Code itself into the profile of this window. No PDF viewer =>
-// a resume opens in the computer's own app, so only the chat stops setup
+// step 6: the AI's chat, by VS Code itself into the profile of this window
 async function addExtensions(ctx) {
   const chat = AI_EXTENSIONS[ctx.ai];
   try {
@@ -644,7 +642,6 @@ async function addExtensions(ctx) {
   } catch {
     throw new SetupError(FAIL.chat);
   }
-  if (ctx.needsPdfViewer) await Promise.resolve().then(() => ctx.addExtension(PDF_VIEWER)).catch(() => {});
   return SAY.extensionsReady;
 }
 
@@ -685,8 +682,7 @@ function keptFiles(ctx) {
 
 // opts: ai, programDir (<extension folder>/program), programDigest (of that folder), fs, exec(command, args, {cwd, env, timeout,
 // windowsVerbatimArguments}) => Promise<{code, stdout}>, download(url, {timeout}) => Promise<Buffer>,
-// addExtension(id) => Promise (rejects when VS Code cannot add it), needsPdfViewer,
-// say(line), env, home, platform, arch, codeBin (folder of VS Code's own `code`, or null).
+// addExtension(id) => Promise (rejects when VS Code cannot add it), say(line), env, home, platform, arch, codeBin (folder of VS Code's own `code`, or null).
 // Returns {ok: true, folder} or {ok: false, line, step}; a failed step stops the ones after it.
 async function setUp(opts) {
   const say = opts.say || (() => {});

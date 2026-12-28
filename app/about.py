@@ -251,7 +251,7 @@ def page(config: dict, notes: dict, today: date) -> str:
     out += ["## Kept outside this folder", "",
             "- Your chats live in your AI account (Claude, ChatGPT or GitHub Copilot) - delete them there.",
             "- Claude also keeps a copy of each chat on this computer for its chat history, 30 days by default.",
-            "- Sign-ins to sites opened in the Job Finder window stay in the window's own storage.", ""]
+            "- Sign-ins to job and company pages opened in VS Code stay in VS Code's own storage.", ""]
     return "\n".join(out)
 
 

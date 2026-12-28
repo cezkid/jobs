@@ -6,9 +6,6 @@
 const path = require("path");
 const setup = require("./setup");
 
-const VIEW_TYPE = "cezJobFinder.today";
-// first page before setup (START HERE.md): welcome + the setup form + one button putting the answers in their AI's chat (welcome below)
-const WELCOME_TYPE = "cezJobFinder.start";
 const DATA = path.join(".data", "today.json");
 const VERSION = 1;
 // files a button may open: the user's own folders + our guides, nothing above the Job Finder folder
@@ -47,19 +44,11 @@ const QUIET = new Set(["closed"]);
 const REMOVE_ITEMS = [{ id: "closed", label: "Remove - no longer accepting applications" },
   { id: "not_sending", label: "Remove - not interested" }];
 const hasRemoveMenu = (sectionId) => sectionId === "waiting" || isBest(sectionId);
-// Literata = the install site's face (one look from site to window; the resume keeps Caladea), shipped in
+// Literata = the install site's face (the resume keeps Caladea), shipped in
 // the vsix (OFL, media/fonts/OFL-literata.txt; built by app/web/assets.py): the webview may load only from
 // there. Variable: each file holds weights 400-700, so 500 + 600 are real cuts
 const FONT_DIR = ["media", "fonts"];
 const FONTS = { normal: "literata.woff2", italic: "literata-italic.woff2" };
-// window look (app/look.py, .data/look): word -> switch label + status line once switched.
-// Clicked here => extension runs `jobs.py look WORD`; never through the chat
-const LOOKS = [
-  { word: "auto", label: "Match my computer", done: "Look matches your computer" },
-  { word: "light", label: "Light", done: "Light look on" },
-  { word: "dark", label: "Dark", done: "Dark look on" },
-];
-const LOOK_FILE = path.join(".data", "look");
 // one click records where a job stands, never through the chat (owner 2026-10-04): say.json id ->
 // status set; the status line then offers Undo for UNDO_MS. The user's click = their own record
 const STATUS_SET = {
@@ -69,17 +58,6 @@ const STATUS_SET = {
   not_sending: { state: "not_sending", done: "removed - not interested" },
 };
 const UNDO_MS = 10000;
-
-// file text -> word; missing or unknown = auto (as app/look.py reads it)
-function lookOf(text) {
-  const word = typeof text === "string" ? text.trim().toLowerCase() : "";
-  return LOOKS.some((l) => l.word === word) ? word : "auto";
-}
-
-function lookDone(word) {
-  const found = LOOKS.find((l) => l.word === word);
-  return found ? found.done : null;
-}
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -142,58 +120,6 @@ async function openLink(url, { hasBrowser, inWindow, external }) {
   }
   await external(url);
   return "external";
-}
-
-// a job's page from Today or the Jobs panel: one pane beside the page, like a mail reader (owner
-// 2026-10-13). The next job's page takes its place; the pane closed => the page gets its full
-// width back (VS Code drops an empty group). Replaced only while untouched: a page clicked into may
-// hold a half-filled form => kept, the next opens beside it (VS Code's own preview-tab rule).
-// show(url, open): open() = the page beside. deps: tabs() = every tab now (VS Code keeps one object
-// per tab), active() = the focused tab, close(tab), back() = focus to where the click came from,
-// wait(ms). Clicks taken one at a time (two at once would both close the same page)
-const PANE_POLLS = 40;
-const PANE_POLL_MS = 50;
-// a page grabs focus as it loads, after the open returns (#v: up to ~0.5 s) => focus put back
-// while it settles, never counted as the user's
-const PANE_SETTLE_POLLS = 12;
-
-function readingPane({ tabs, active, close, back, wait }) {
-  let shown = null;
-  let opening = false;
-  let queue = Promise.resolve();
-  const once = async (url, open) => {
-    const before = new Set(tabs());
-    const old = shown;
-    opening = true;
-    try {
-      await open(url);
-      // the tab can turn up a moment after the command returns (#r: within 0.9 s)
-      let fresh = null;
-      for (let n = 0; !(fresh = tabs().find((t) => !before.has(t))) && n < PANE_POLLS; n++) await wait(PANE_POLL_MS);
-      if (!fresh) return;
-      shown = fresh;
-      // new one first, then the old: the pane never empties (no close + reopen flicker)
-      if (old && tabs().includes(old)) await Promise.resolve().then(() => close(old)).catch(() => {});
-      for (let n = 0; n < PANE_SETTLE_POLLS; n++) {
-        if (n === 0 || active() === fresh) await Promise.resolve().then(back).catch(() => {});
-        await wait(PANE_POLL_MS * 2);
-      }
-    } finally {
-      opening = false;
-    }
-  };
-  return {
-    show(url, open) {
-      const run = queue.then(() => once(url, open));
-      queue = run.catch(() => {});
-      return run;
-    },
-    // the user's focus moved to this tab: the one shown is theirs now, never closed for them
-    touched(tab) {
-      if (!opening && tab && tab === shown) shown = null;
-    },
-    get shown() { return shown; },
-  };
 }
 
 // relative path under one of OPENABLE, `/` between parts, no way out of the folder
@@ -377,7 +303,7 @@ const CLEAR_MS = 8000;
 // status line once it's slower than SLOW_MS (owner 2026-10-03: "takes long time to load")
 const SLOW_MS = 400;
 
-// ready = the chat extension already running (window warm-up, extension.js): "Starting Claude"
+// ready = the chat extension already running: "Starting Claude"
 // only when it really is starting (re-critique 2026-10-04)
 function busyLabel(ai, ready = false) {
   return ai === "claude" && !ready ? "Starting Claude\u2026" : "Opening the chat\u2026";
@@ -569,7 +495,7 @@ async function say({ ai, mode, words, typed = words, platform, exec, copy, statu
   }
 }
 
-// colors = app/window/brand.py tokens (test checks every hex); yellow only on buttons + the last job clicked.
+// colors = the install site's (docs/index.html); yellow only on buttons + the last job clicked.
 // Paper look like the install site (docs/index.html): ink on paper, sections = heading + rule, jobs
 // split by rules - no grey panels, no boxed cards.
 // --edge = every control's border: ink-2, >= 3:1 on paper + desk (WCAG 1.4.11); yellow button's own
@@ -600,16 +526,12 @@ h1, h2, h3 { text-wrap: balance; }
 /* the site's weights (app/docs/site.md): display line bold, headings + bold + labels + controls semibold, quiet
    small lines medium (thin strokes in grey read faint at regular) */
 h2, h3, b, strong { font-weight: 600; }
-.sub, .look, .how, .note, .figures span, .detail, .meta, .later, .hint, .peek, .after-help, .after-or { font-weight: 500; }
+.sub, .how, .note, .figures span, .detail, .meta, .later, .hint, .peek, .after-help, .after-or { font-weight: 500; }
 [tabindex="-1"]:focus { outline: 3px solid var(--text); outline-offset: 4px; }
 .skip { position: absolute; left: -10000px; top: 0; }
 .skip:focus-within { position: static; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
 .sub { color: var(--text-2); margin: 0 0 2px; }
 .top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
-.look { color: var(--text-2); font-size: 0.9rem; margin: 18px 0 0; }
-.look button { font-size: 0.9rem; color: var(--text-2); }
-.look button[aria-pressed="true"] { color: var(--text); font-weight: 700; text-decoration: none;
-  text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .how { color: var(--text-2); font-size: 0.92rem; margin: 10px 0 20px; }
 section { margin: 32px 0 0; }
 section > h2, .fold > summary h2 { font-size: 1.2rem; margin: 0; padding: 0 0 6px; border-bottom: 1px solid var(--text); }
@@ -659,7 +581,7 @@ section > h2, .fold > summary h2 { font-size: 1.2rem; margin: 0; padding: 0 0 6p
 body.vscode-high-contrast .last { outline: 2px solid var(--edge); }
 .list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
 .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-/* Best jobs tabs: stick to the window's top while its list scrolls by; picked one ink + underlined, like Look */
+/* Best jobs tabs: stick to the window's top while its list scrolls by; picked one ink + underlined */
 .tabs { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0;
   padding: 6px 0 0; background: var(--desk); border-bottom: 1px solid var(--line); }
 .tabs button { border: 0; border-radius: 0; background: none; padding: 8px 2px 6px; margin-bottom: -1px;
@@ -706,8 +628,6 @@ body.vscode-high-contrast button { border-color: var(--edge); }
 body.vscode-high-contrast button.go { border-width: 3px; padding: 3px 10px; }
 body.vscode-high-contrast button.quiet { border-style: dashed; }
 body.vscode-high-contrast button.link { border: 0; }
-body.vscode-high-contrast .look button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px;
-  text-decoration-thickness: 2px; }
 .bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0 0;
   padding: 10px 14px; border-radius: 8px; border: 1px solid var(--text); background: var(--desk); color: var(--text); }
 .bar:has(#status:empty) { display: none; }
@@ -733,8 +653,6 @@ body.vscode-high-contrast .look button[aria-pressed="true"] { text-decoration: u
 .steps p { margin: 0; max-width: 62ch; }
 .steps .acts { padding-top: 12px; }
 button.big { font-size: 1.15rem; padding: 10px 24px; }
-.alert { border: 1px solid var(--text); border-radius: 8px; padding: 12px 16px; margin: 20px 0 0; }
-.alert p { margin: 0; }
 `;
 
 // webview URI of each shipped face + the webview's own source (extension.js: asWebviewUri, cspSource)
@@ -953,13 +871,6 @@ function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
       if (to) { to.focus(); to.scrollIntoView({ block: "start" }); }
       return;
     }
-    const lk = e.target.closest("button[data-look]");
-    if (lk) {
-      // marked at once; the window's colors follow when the extension has switched
-      for (const o of doc.querySelectorAll("button[data-look]")) o.setAttribute("aria-pressed", String(o === lk));
-      vscode.postMessage({ look: lk.dataset.look });
-      return;
-    }
     if (e.target.closest("button[data-undo]")) {
       // once: the button goes at once, the extension's line says how it went
       show(state.status, state.until, false);
@@ -999,9 +910,6 @@ function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
       if (d.done && pressed) { state.done = { key: pressed, label: String(d.done) }; save(); }
       mark();
     }
-    if (d.type === "look") {
-      for (const o of doc.querySelectorAll("button[data-look]")) o.setAttribute("aria-pressed", String(o.dataset.look === d.word));
-    }
     // label = the extension's word for it (Claude already running => no "Starting Claude")
     if (d.type === "busy" && d.on && d.label) {
       for (const b of doc.querySelectorAll("button[aria-busy]")) label(b, String(d.label));
@@ -1020,12 +928,10 @@ function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
 const SCRIPT = `(${page})(acquireVsCodeApi(), document, window, ${CLEAR_MS}, ${UNDO_MS});`;
 
 // fonts = { source: webview.cspSource, files: { 400: uri, 700: uri } }; none => Georgia
-// look = auto | light | dark (lookOf), marked on the switch
 // ready = the chat extension already running (busy label says "Opening", not "Starting Claude")
-// restart = start.restartLine when a newer copy of the window extension waits (quiet, never yellow)
-// sideView = drawn in the side bar of another window: light or dark as that window, on the side bar's own
-// background; no look switch, no page title (the view carries it), no words to type in a chat
-function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready = false, restart = null, sideView = false }) {
+// held = why no button works now (start.refusalLine), null when they do. Light or dark as the window, on the side
+// bar's own background; the title is for screen readers only (the view carries it)
+function render(m, { mode, nonce, ai = null, fonts = null, ready = false, held = null }) {
   const h = escapeHtml;
   const btn = (text, action, { cls = "", title = "", busy = "", name = "", key = "", about = "", hides = "" } = {}) =>
     `<button type="button" data-a="${action}"${key ? ` data-k="${h(key)}"` : ""}${busy ? ` data-busy="${h(busy)}"` : ""}`
@@ -1157,9 +1063,9 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
   const empty = m.empty ? `<section aria-label="Nothing new"><ul class="list">${line(m.empty, true)}</ul></section>` : "";
   jumps.push(["s-say", "What you can say"]);
   const asks = m.asks.length ? `<div class="acts">${m.asks.map((b) => say(b, false)).join("")}</div>` : "";
-  // the chat of a side view's window follows Job Finder only when a button of this page starts it
-  const ask = sideView ? `<p class="says">Want something else? Start here, then type it in the chat.</p>
-<div class="acts">${btn(ASK_LABEL, ASK, { busy: busyLabel(ai, ready), key: ":ask" })}</div>` : "";
+  // the window's chat follows Job Finder only when a button of this page starts it
+  const ask = `<p class="says">Want something else? Start here, then type it in the chat.</p>
+<div class="acts">${btn(ASK_LABEL, ASK, { busy: busyLabel(ai, ready), key: ":ask" })}</div>`;
   const examples = m.examples.length
     ? `<p class="says">For example: ${m.examples.map((ex) => ex.map((w) => `<q>${h(w)}</q>`).join(" or ")).join(" · ")}</p>` : "";
   const guides = m.guides.length
@@ -1168,10 +1074,10 @@ function render(m, { mode, nonce, ai = null, fonts = null, look = "auto", ready 
   const skip = `<nav class="skip" aria-label="Jump to">${jumps.map(([id, title], i) =>
     `<button type="button" class="link" data-jump="${h(id)}">${i ? "" : "Skip to "}${h(title)}</button>`).join("")}</nav>`;
   return `${head(nonce, fonts)}
-<body data-day="${h(m.date)}"${sideView ? ' data-side="1"' : ""}>${skip}<main><div class="top"><div><h1>Today</h1><p class="sub">${h(m.date)}</p>${restart ? `<p class="note restart">${h(restart)}</p>` : ""}${tiles}</div></div>
+<body data-day="${h(m.date)}" data-side="1">${skip}<main><div class="top"><div><h1>Today</h1><p class="sub">${h(m.date)}</p>${held ? `<p class="note held">${h(held)}</p>` : ""}${tiles}</div></div>
 <p class="how" id="how">${h(howLine(mode))}</p>
 ${setup}${sections}${todo}${empty}
-<section class="later" aria-labelledby="s-say">${heading("s-say", "What you can say")}${asks}${ask}${examples}${guides}${sideView ? "" : lookSwitch(lookOf(look))}</section>
+<section class="later" aria-labelledby="s-say">${heading("s-say", "What you can say")}${asks}${ask}${examples}${guides}</section>
 ${BAR}</main>
 <script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
@@ -1179,16 +1085,9 @@ ${BAR}</main>
 // status line + its Undo (shown only after a status click), stuck to the window's bottom
 const BAR = `<div class="bar"><p id="status" role="status" aria-live="polite"></p><button type="button" id="undo" data-undo="1" hidden>Undo</button></div>`;
 
-// Match my computer · Light · Dark: one pressed, in ink (not yellow: yellow = something to do)
-// owner 2026-10-04: picked once, so a quiet line at the bottom, not a control in the header
-function lookSwitch(look) {
-  return `<p class="look" role="group" aria-label="Look"><span>Look:</span> ${LOOKS.map((l) =>
-    `<button type="button" class="link" data-look="${l.word}" aria-pressed="${l.word === look}">${escapeHtml(l.label)}</button>`).join(" · ")}</p>`;
-}
-
 // why the dashboard can't show (extension.js decides): plain words, what happens next
 const FALLBACK = {
-  missing: "Today's list isn't made yet. Job Finder makes it when it starts and after each morning check.",
+  missing: "Today's list isn't made yet. Job Finder makes it after each job check and at each click on its Desktop icon.",
   updating: "Today's list is being updated - this takes a few seconds.",
   unreadable: "Today's list couldn't be read. Trying again usually fixes it.",
 };
@@ -1204,18 +1103,11 @@ ${BAR}</main>
 <script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
 
-// one plain line, no button, no script: a page whose folder is not the window's own
-function notice({ nonce, text, fonts = null }) {
-  return `${head(nonce, fonts)}
-<body><main><h1>CEZ Job Finder</h1><p class="sub">${escapeHtml(text)}</p></main></body></html>`;
-}
-
 // fallback buttons' own action numbers (data actions are 0 up)
 const SHOW_PAGE = -1;
 const TRY_AGAIN = -2;
 // welcome page's buttons (fixed: no model behind the page)
 const SHOW_CHAT = -4;
-const ALLOW_HERE = -5;
 const CHOOSE_RESUME = -6;
 // the side view's button for a request of the user's own: Job Finder's chat with no words yet
 const ASK = -10;
@@ -1232,8 +1124,7 @@ function guideAction(rel) {
   return g.action;
 }
 
-// where to sign in, per AI (.data/ai): the chat panel sits on the right for all three
-// (app/workspace.py secondary sidebar; ChatGPT app-window.md #e). Unknown AI => the plain line
+// where to sign in, per AI (.data/ai): each chat's own default place is the right side bar. Unknown AI => the plain line
 const SIGN_IN = {
   claude: "Look at the chat on the right. Asked to sign in? Click Sign in and use your Claude Pro or Max account.",
   chatgpt: "Look at the chat on the right. Asked to sign in? Click Sign in and use your ChatGPT Plus or Pro account.",
@@ -1368,12 +1259,9 @@ body.vscode-high-contrast .after-title .arrow { background: none; border: 2px so
 // saved here, their answers in plain words put in the chat (setup.summary, shown live above the
 // button; say(), as on Today; owner: a bare "set me up" in the box "not clear or intuitive"); the
 // chat asks only what's left.
-// notes = lines the window must say first ({text, allow}: allow => "Allow it here");
 // saved = answers already saved (prefilled); resume = file already picked (its name)
-function welcome({ mode, nonce, ai = null, fonts = null, ready = false, notes = [], platform = "darwin", form = null, saved = {}, resume = "", sideView = false }) {
+function welcome({ mode, nonce, ai = null, fonts = null, ready = false, platform = "darwin", form = null, saved = {}, resume = "" }) {
   const h = escapeHtml;
-  const alerts = notes.map((n) => `<div class="alert" role="note"><p>${h(n.text)}</p>`
-    + (n.allow ? `<div class="acts"><button type="button" data-a="${ALLOW_HERE}">${h(n.allow)}</button></div>` : "") + "</div>").join("");
   const guides = WELCOME_GUIDES.slice(0, 2).map((g) => `<li><button type="button" class="link" data-a="${g.action}">${h(g.title)}</button></li>`).join("");
   const f = form || { sections: [] };
   // the AI-account question sits with signing in; the rest after the resume (it answers some of them)
@@ -1382,9 +1270,9 @@ function welcome({ mode, nonce, ai = null, fonts = null, ready = false, notes = 
   const rest = part(f.sections.map((x) => x.id).filter((id) => id !== "privacy"));
   const none = saved.no_resume === true && !resume;
   return `${head(nonce, fonts, "Welcome", FORM_CSS)}
-<body${sideView ? ' data-side="1"' : ""}><main><h1>Welcome to CEZ Job Finder</h1>
+<body data-side="1"><main><h1>Welcome to CEZ Job Finder</h1>
 <p class="sub">Four short steps, about 3 minutes. Then the chat checks how many jobs match and shows your first jobs. Skip anything you like - the chat asks about it.</p>
-${alerts}<form id="setup" novalidate data-resume="${resume ? "picked" : none ? "none" : ""}"><ol class="steps">
+<form id="setup" novalidate data-resume="${resume ? "picked" : none ? "none" : ""}"><ol class="steps">
 <li><h2>Sign in to your AI</h2><p>${h(SIGN_IN[ai] || SIGN_IN_ANY)}</p>
 <div class="acts"><button type="button" data-a="${SHOW_CHAT}">Show me the chat</button></div>${aiPart}</li>
 <li><h2>Your resume</h2><p>A PDF or Word file. A copy goes in My Resume, on this computer only. With it, you can skip the questions it answers.</p>
@@ -1398,7 +1286,7 @@ ${alerts}<form id="setup" novalidate data-resume="${resume ? "picked" : none ? "
 ${afterStart(platform)}</li>
 </ol></form>
 <section class="later" aria-labelledby="s-after"><h2 id="s-after">After that</h2>
-<p class="note">Next time, open CEZ Job Finder from its icon on ${sideView ? "the left of VS Code" : "your Desktop"}. This page becomes Today: your new jobs each morning, with buttons for what to do next.</p>
+<p class="note">Next time, open CEZ Job Finder from its icon on the left of VS Code. This page becomes Today: your new jobs each morning, with buttons for what to do next.</p>
 <h3>Guides</h3><ul class="guides">${guides}</ul></section>
 ${BAR}</main>
 <script nonce="${nonce}">const cezApi = acquireVsCodeApi();
@@ -1407,10 +1295,10 @@ ${BAR}</main>
 }
 
 module.exports = {
-  VIEW_TYPE, WELCOME_TYPE, AI_NAMES, START_LABELS, startLabel, setupReady, afterStart, SHOW_CHAT, ALLOW_HERE, CHOOSE_RESUME, WELCOME_GUIDES, guideAction, SIGN_IN, SIGN_IN_ANY, setupLine, welcome,
+  AI_NAMES, START_LABELS, startLabel, setupReady, afterStart, SHOW_CHAT, CHOOSE_RESUME, WELCOME_GUIDES, guideAction, SIGN_IN, SIGN_IN_ANY, setupLine, welcome,
   DATA, VERSION, OPENABLE, FONT_DIR, FONTS, fontFaces, BEST_SHOWN, isBest, ROWS_AFTER, CHAT_OPEN, CLAUDE_ID, CLAUDE_TESTED, CLAUDE_NEW_CHAT,
-  escapeHtml, templates, templateFor, cleanUrl, cleanSite, openLink, readingPane, cleanPath, model, claudeTested, sayMode, sayText, sayTitle,
+  escapeHtml, templates, templateFor, cleanUrl, cleanSite, openLink, cleanPath, model, claudeTested, sayMode, sayText, sayTitle,
   howLine, jobOf, readyLine, doneLabel, CLEAR_MS, SLOW_MS, busyLabel, startingLine, say, NOT_STARTED, STILL_OPENING, UPDATING, UPDATING_LINE,
   STATUS_SET, UNDO_MS, statusLine, undoneLine, undoLate, statusFailed, UNDO_FAILED, statusKeeper, without,
-  LOOKS, LOOK_FILE, lookOf, lookDone, lookSwitch, csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, ASK, askLines, fallback, notice, showChat,
+  csp, page, render, FALLBACK, SHOW_PAGE, TRY_AGAIN, ASK, askLines, fallback, showChat,
 };

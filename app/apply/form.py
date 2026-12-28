@@ -12,9 +12,7 @@ reported LATER), the user clicks Next / Continue, then `prepare` again (systems 
 and `fill` again. With `continue_on_apply: true` in search settings (asked once) `fill` presses the
 page's own Next / Continue / Save and Continue itself (a system with `NEXT`), reads the next page and
 fills on, until a page holds something for the user (a blank required or user-only question, an
-answer that didn't take, the page's own error) or the button left is Submit - never pressed. `--in-window` (trial): the window's tab instead of Chrome's; a multi-page form there
-runs in one holder process that stays on the user's tab between runs (apply/window.py hold);
-`let-go` ends it.
+answer that didn't take, the page's own error) or the button left is Submit - never pressed.
 `measure <link>` (developers): a safe look at a live form - apply/lab.py; `try <link> [--next] [--no-upload]`: a
 system's filler on it with synthetic answers - apply/trial.py.
 `survey <links file>` (developers): question kinds on many Ashby + Lever forms, plain reads - apply/survey.py.
@@ -196,16 +194,6 @@ def ai_note(answers: list[dict]) -> str:
     return ""
 
 
-def window_opener(system, step: str):
-    """window.page_at for a system the window fills, else one plain line + the Chrome way."""
-    from apply import window
-    if why := window.REFUSED.get(system.NAME):
-        sys.exit(f"not in the window: {system.NAME} - {why}; run {step} without --in-window")
-    if system.NAME not in window.SYSTEMS:
-        sys.exit(f"in the window: {', '.join(window.SYSTEMS)} only for now - run {step} without --in-window")
-    return window.page_at
-
-
 def copied_from(config: dict, url: str) -> tuple[str, str] | None:
     """(the employer's own posting link, its row's company) for a board's copy on the job list (apply/listing_copy.py)."""
     import store
@@ -232,7 +220,7 @@ def fill_on_forms_ask(config: dict, answers: list[dict]) -> str | None:
             "No -> false (asked on each form as now)")
 
 
-def prepare(slug: str, url: str, in_window: bool = False) -> None:
+def prepare(slug: str, url: str) -> None:
     config = cfg.load()
     master = schema.load(cfg.resume_path(config, "master"))
     folder = job_dir(config, slug)
@@ -261,7 +249,6 @@ def prepare(slug: str, url: str, in_window: bool = False) -> None:
         if found:
             print(f"the posting's Apply leads to {found}")
             url, system = found, systems.for_url(found)
-    opener = window_opener(system, "prepare") if in_window and system is not None else browser.page_at
     if system is None and not (form and form.get("found")):
         system_for(url)  # says why: filled another way, or not supported
     out = folder / tailor.JOB_DATA / questions.FILE
@@ -270,14 +257,9 @@ def prepare(slug: str, url: str, in_window: bool = False) -> None:
     same_form = old and old.get("url") == app_url
     before = old["questions"] if same_form else []
     reads = hasattr(system, "read")
-    if in_window and reads:
-        from apply import window
-        if not window.holding():  # read off the tab the holder keeps
-            return window.forward("prepare", slug, url)
-    flag = " --in-window" if in_window else ""
     schools = master.get("education") or []
     if reads:  # a form read page by page, off the tab the user is on
-        with opener(app_url, match=systems.tab_match(system, url)) as page:
+        with browser.page_at(app_url, match=systems.tab_match(system, url)) as page:
             asked = system.read(page)
     elif system is None:
         asked = readahead.as_questions(form)
@@ -309,7 +291,7 @@ def prepare(slug: str, url: str, in_window: bool = False) -> None:
     print("Write answers into the file (file kind: answer = true only after the user said yes to uploading; a "
           f"question marked '{questions.YOURS}' or 'sensitive': the user's own answer, its source set to "
           f"'{questions.USER_SAID}'; one marked '{questions.SIGN_ON_PAGE}': left blank, the user ticks or signs it "
-          f"there; one the user chooses to type on the page: blank, source '{questions.SIGN_ON_PAGE}'), then: uv run app/jobs.py apply-form {'fill' if system else 'paste'} {slug}{flag if system else ''}")
+          f"there; one the user chooses to type on the page: blank, source '{questions.SIGN_ON_PAGE}'), then: uv run app/jobs.py apply-form {'fill' if system else 'paste'} {slug}")
 
 
 def job_in_us(config: dict, slug: str) -> bool:
@@ -413,7 +395,7 @@ def page_text(page) -> str:
         return ""
 
 
-def fill(slug: str, in_window: bool = False) -> None:
+def fill(slug: str) -> None:
     config = cfg.load()
     folder = job_dir(config, slug)
     saved = folder / tailor.JOB_DATA / questions.FILE
@@ -424,14 +406,7 @@ def fill(slug: str, in_window: bool = False) -> None:
         sys.exit(f"this form can't be filled here - write the answers to paste: uv run app/jobs.py apply-form paste {slug}")
     refuse(data["questions"], job_company(folder))
     system = system_for(data["url"])
-    # trial, off by default (apply/window.py): only systems checked in the window's tab
-    opener = window_opener(system, "fill") if in_window else browser.page_at
     per_page = getattr(system, "PER_PAGE", False)
-    if in_window:
-        from apply import window
-        if per_page and not window.holding():  # the user's own tab, kept by the holder between pages
-            return window.forward("fill", slug)
-    flag = " --in-window" if in_window else ""
     if not per_page and (gaps := questions.missing(data["questions"])):
         sys.exit("required questions still blank: " + "; ".join(a["title"] for a in gaps))
     resume = resume_for(config, folder)
@@ -448,7 +423,7 @@ def fill(slug: str, in_window: bool = False) -> None:
     waiting, moved, sent = [], 0, []
     # a system that reads page by page keeps earlier pages' questions in the file: its own word on the last page
     tells = per_page and hasattr(system, "more_pages")
-    with opener(data["url"], match=match) as page:
+    with browser.page_at(data["url"], match=match) as page:
         # a closed posting never shows its form: say so instead of timing out on it
         if said := closed(page, system, data["url"]):
             sys.exit(f"{said} - nothing filled; ask the user, then status set <job> closed if it is")
@@ -469,7 +444,7 @@ def fill(slug: str, in_window: bool = False) -> None:
             if not going:
                 break
             if why := held(data["questions"], report, shown, extra) or go_on(page, system):
-                print(f"stopped on this page: {why} - once it's sorted: uv run app/jobs.py apply-form fill {slug}{flag}")
+                print(f"stopped on this page: {why} - once it's sorted: uv run app/jobs.py apply-form fill {slug}")
                 break
             moved += 1
             questions.save(saved, data)
@@ -487,14 +462,14 @@ def fill(slug: str, in_window: bool = False) -> None:
         for q in waiting:
             print(line(q))
         print("stopped on this page: the user's to answer - ask them, write the answers into the file, then: "
-              f"uv run app/jobs.py apply-form fill {slug}{flag}")
+              f"uv run app/jobs.py apply-form fill {slug}")
         extra = []
     if more and not going:
         blank = [] if tells else [q["title"] for q in questions.missing(other)]
         print(("more pages follow" if tells else f"{len(other)} question(s) on other pages")
               + " - the user checks this page and clicks Next / Continue "
-              "themselves (never us), then: " + (f"uv run app/jobs.py apply-form prepare {slug} \"{data['url']}\"{flag}, then " if hasattr(system, "read") else "")
-              + f"uv run app/jobs.py apply-form fill {slug}{flag}"
+              "themselves (never us), then: " + (f"uv run app/jobs.py apply-form prepare {slug} \"{data['url']}\", then " if hasattr(system, "read") else "")
+              + f"uv run app/jobs.py apply-form fill {slug}"
               + (f"; still blank there: {'; '.join(blank)}" if blank else ""))
     if extra:
         print(f"  {len(extra)} question(s) on the page not in the answers file - user answers them on screen")
@@ -504,10 +479,8 @@ def fill(slug: str, in_window: bool = False) -> None:
     chosen = (f" {'; '.join(sent)}: the file went to the employer's site when it was put in its box - say so at "
               "handover;" if sent else "")
     click = "Next (this page goes to the employer's site then, at the latest)" if more and getattr(system, "NEXT_SENDS", False) else "Submit"
-    print(f"{'The Job Finder window shows' if in_window else 'Chrome is open on'} the filled form.{passed}{chosen} "
+    print(f"Chrome is open on the filled form.{passed}{chosen} "
           f"Nothing {'more ' if moved or sent else ''}is sent until the user clicks {click}.")
-    if in_window and (note := window.AT_SUBMIT.get(system.NAME)):
-        print(f"note: {note}")
     if not more and not waiting:  # last page filled: the ask goes out now, not once they come back
         status.filled(folder, config)
 
@@ -703,16 +676,8 @@ def main() -> None:
     p = sub.add_parser("prepare", help="read the form's questions, answer what the resume states")
     p.add_argument("slug")
     p.add_argument("url")
-    p.add_argument("--in-window", action="store_true", help="(trial) read a multi-page form off the Job Finder "
-                   "window's tab, as fill --in-window fills it")
     f = sub.add_parser("fill", help="open Chrome and fill the form from the answers file")
     f.add_argument("slug")
-    f.add_argument("--in-window", action="store_true", help="(trial, Greenhouse, Ashby, Lever, JazzHR, BambooHR, Manatal, "
-                   "Breezy, Teamtailor, Oracle, iCIMS + Paylocity, off by default) fill in a tab of the Job Finder window "
-                   "instead of Chrome")
-    sub.add_parser("hold", help="(started by fill / prepare --in-window) stay on a multi-page form's window tab "
-                   "between runs")
-    sub.add_parser("let-go", help="the window's form helper lets go of the tabs it keeps and stops")
     sub.add_parser("chrome-watch", help="(started with Job Finder's Chrome, Mac) quit it once its last window closes")
     t = sub.add_parser("paste", help="a form that can't be filled here: answers to paste -> Application answers.md")
     t.add_argument("slug")
@@ -747,12 +712,9 @@ def main() -> None:
     if args.step == "try":
         from apply import trial
         return trial.trial(args.url, args.next, upload=not args.no_upload, probe=args.upload_errors)
-    if args.step in ("hold", "let-go"):
-        from apply import window
-        return window.hold() if args.step == "hold" else window.let_go_all()
     if args.step == "chrome-watch":
         return browser.watch()
-    {"prepare": lambda: prepare(args.slug, args.url, args.in_window), "fill": lambda: fill(args.slug, args.in_window),
+    {"prepare": lambda: prepare(args.slug, args.url), "fill": lambda: fill(args.slug),
      "paste": lambda: paste(args.slug)}[args.step]()
 
 

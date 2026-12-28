@@ -17,7 +17,7 @@ const HELD_AFTER_MS = 2000;
 const PDF_VIEWER = { packageJSON: { contributes: { customEditors: [{ viewType: "added.pdf", selector: [{ filenamePattern: "*.pdf" }] }] } } };
 const quiet = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : quiet()), apply: () => quiet() });
 const withFallback = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : quiet()) });
-const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [], shown: () => {}, focused: () => {}, providers: {}, editors: {}, ran: [], external: [], watchers: [] };
+const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [], shown: () => {}, focused: () => {}, providers: {}, ran: [], external: [], watchers: [], closed: [] };
 let world = {};
 const fake = withFallback({
   extensions: withFallback({
@@ -30,6 +30,7 @@ const fake = withFallback({
   workspace: withFallback({
     get workspaceFolders() { return world.folders; },
     get isTrusted() { return world.trusted !== false; },
+    onDidGrantWorkspaceTrust: (run) => { seen.trusts = run; return { dispose() {} }; },
     // a test fires the events itself: watcher.created(), watcher.changed()
     createFileSystemWatcher: (pattern) => {
       const watcher = withFallback({
@@ -41,6 +42,7 @@ const fake = withFallback({
       return watcher;
     },
   }),
+  TabInputCustom: class { constructor(viewType) { this.viewType = viewType; } },
   RelativePattern: class { constructor(base, pattern) { Object.assign(this, { base, pattern }); } },
   commands: withFallback({
     registerCommand: (name, run) => { seen.commands[name] = run; return { dispose() {} }; },
@@ -54,9 +56,8 @@ const fake = withFallback({
   Uri: withFallback({ file: (fsPath) => ({ scheme: "file", fsPath }), joinPath: (base, ...parts) => ({ scheme: "file", fsPath: path.join(base.fsPath, ...parts) }) }),
   env: withFallback({ openExternal: (target) => { seen.external.push(target); return Promise.resolve(true); } }),
   window: withFallback({
-    // an awaited fallback never settles: the start page step closes stale tabs through this
-    tabGroups: withFallback({ all: [], close: () => Promise.resolve(true) }),
-    registerCustomEditorProvider: (type, provider) => { seen.editors[type] = provider; return { dispose() {} }; },
+    tabGroups: { get all() { return world.tabs || []; }, close: (tabs) => { seen.closed.push(...tabs); return Promise.resolve(true); } },
+    get state() { return { focused: world.focused !== false }; },
     registerWebviewViewProvider: (id, provider) => { seen.providers[id] = provider; return { dispose() {} }; },
     onDidChangeWindowState: (run) => { seen.focused = run; return { dispose() {} }; },
     createTreeView: (id) => {
@@ -75,7 +76,7 @@ const extension = require("../extension");
 
 function activate(t, state) {
   world = state;
-  Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [], watchers: [] });
+  Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [], watchers: [], closed: [] });
   t.mock.method(start, "showSetupNotice", () => false);
   extension.activate(withFallback({ subscriptions: [], extension: { packageJSON: manifest }, extensionUri: { fsPath: "." }, globalState: { get: () => undefined, update: () => Promise.resolve() } }));
 }
@@ -160,10 +161,9 @@ test("setup ends in the side view of the window that ran it, with the chat and n
   await seen.commands[start.OPEN_COMMAND]();
   assert.strictEqual(context(start.READY_KEY), true, "the view did not change after setup ended");
   assert.deepStrictEqual(seen.ran, [["workbench.extensions.installExtension", "example.chat"], [SHOW_SIDE]]);
-  assert.strictEqual(setUp.mock.calls[0].arguments[0].needsPdfViewer, false, "a second PDF viewer makes VS Code ask which one to use");
 });
 
-test("the activity bar view shows outside a Job Finder folder, on a computer that can run setup", (t) => {
+test("the activity bar view shows in every window of a computer that can run setup", (t) => {
   onThisComputer(t, { value: true });
   activate(t, { retiredListed: false });
   assert.deepStrictEqual([seen.views, context(start.SHOW_ICON_KEY), context(start.READY_KEY)],
@@ -171,9 +171,8 @@ test("the activity bar view shows outside a Job Finder folder, on a computer tha
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "job-finder-"));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   for (const name of [".data", "My Resume"]) fs.mkdirSync(path.join(folder, name));
-  // untrusted: activation starts no program
   activate(t, { retiredListed: false, trusted: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
-  assert.strictEqual(context(start.SHOW_ICON_KEY), false);
+  assert.strictEqual(context(start.SHOW_ICON_KEY), true, "a window on the Job Finder folder has no icon");
   t.mock.method(start, "setupSupported", () => false);
   activate(t, { retiredListed: false });
   assert.strictEqual(context(start.SHOW_ICON_KEY), false, "a Linux or remote window shows the icon");
@@ -354,7 +353,6 @@ test("the manifest shows the home view or the side view, never both, and names t
   assert.deepStrictEqual(keys(start.HOME_VIEW), [...shared, `!${start.READY_KEY}`].sort());
   assert.deepStrictEqual(keys(start.SIDE_VIEW), [...shared, start.READY_KEY].sort());
   assert.strictEqual(all.find((v) => v.id === start.SIDE_VIEW).type, "webview");
-  assert.notStrictEqual(start.SIDE_VIEW, today.VIEW_TYPE);
 });
 
 const BROWSER_OPEN = "workbench.action.browser.open";
@@ -373,9 +371,6 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
   assert.match(view.webview.html, /Job 12/);
-  assert.doesNotMatch(view.webview.html, /data-look=/);
-  // the splash of a Job Finder window that still starts closes on this file
-  assert.ok(!fs.existsSync(path.join(folder, start.READY)), "a side view's draw signalled a ready window");
   const m = today.model(LIST, say);
   const index = (pick) => m.actions.findIndex(pick);
   seen.ran = [];
@@ -418,9 +413,6 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   seen.ran = [];
   await view.click({ action: today.ASK });
   assert.deepStrictEqual(seen.ran.map(([, arg]) => arg.query), [chat.chatWords({ ai: "copilot", root: folder, words: "", skill: false })]);
-  const posted = view.posted.length;
-  await view.click({ look: "dark" });
-  assert.strictEqual(view.posted.length, posted, "the side view changed the Job Finder window's look");
   // the Undo of a status click is this copy's own
   const saved = view.click({ action: index((a) => a.type === "status") });
   assert.strictEqual(extension.swappable(), false, "a copy was replaced under a status click that still had its Undo");
@@ -453,6 +445,67 @@ test("a side view runs no program until a click, with an old list too", async (t
   assert.deepStrictEqual([ran.mock.callCount(), spawned.mock.callCount()], [0, 0]);
   await view.click({ action: today.TRY_AGAIN });
   assert.strictEqual(ran.mock.callCount(), 1, "a click reached no program: this test sees no run at all");
+});
+
+// the Desktop icon opens a folder that VS Code does not know: the view waits for the user's answer about trust
+test("a window whose folder the user trusts shows that folder's own view and takes the icon's request", async (t) => {
+  const { folder, put } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, path.join(folder, "none here"));
+  chatWindowIsLeftClean(t);
+  put(start.SHOW_SIDE.split(path.sep).join("/"), "");
+  freshCopy(t, { retiredListed: false, trusted: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
+  world.trusted = true;
+  seen.trusts();
+  await until(() => seen.ran.some(([name]) => name === SHOW_SIDE));
+  assert.ok(seen.ran.some(([name]) => name === SHOW_SIDE));
+  assert.ok(!fs.existsSync(path.join(folder, start.SHOW_SIDE)));
+});
+
+// the Desktop icon only writes a file: with no window that takes it, a click on the icon shows nothing
+test("the Desktop icon's request shows the side view in one window, once", async (t) => {
+  const { folder, put } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, folder);
+  const file = path.join(folder, start.SHOW_SIDE);
+  const ask = () => put(start.SHOW_SIDE.split(path.sep).join("/"), "");
+  const shows = () => seen.ran.filter(([name]) => name === SHOW_SIDE).length;
+  ask();
+  freshCopy(t, { retiredListed: false });
+  await until(() => shows() > 0);
+  assert.deepStrictEqual([shows(), fs.existsSync(file)], [1, false], "a request from before the window started");
+  const watcher = seen.watchers.find((w) => w.pattern.pattern === path.basename(start.SHOW_SIDE));
+  ask();
+  watcher.created();
+  watcher.changed();
+  await until(() => shows() > 1);
+  assert.deepStrictEqual([shows(), fs.existsSync(file)], [2, false], "one request, one show");
+  // a window behind the others leaves the request to the one in front for a moment
+  world.focused = false;
+  ask();
+  watcher.created();
+  await until(() => !fs.existsSync(file), QUIET_TRIES);
+  assert.ok(fs.existsSync(file), "a window behind the others took the request at once");
+  fs.unlinkSync(file);
+  world.focused = true;
+  // left by a start that failed
+  ask();
+  const old = new Date(Date.now() - 2 * start.SHOW_MAX_AGE_MS);
+  fs.utimesSync(file, old, old);
+  watcher.created();
+  await until(() => !fs.existsSync(file));
+  assert.deepStrictEqual([shows(), fs.existsSync(file)], [2, false]);
+  // not trusted: no side view there, so the request stays for another window
+  ask();
+  freshCopy(t, { retiredListed: false, trusted: false });
+  await until(() => !fs.existsSync(file), QUIET_TRIES);
+  assert.deepStrictEqual([shows(), fs.existsSync(file)], [0, true]);
+});
+
+test("the pages of the window that Job Finder had are closed, the user's own tabs stay", (t) => {
+  onThisComputer(t, { value: true });
+  const tab = (viewType) => ({ input: new fake.TabInputCustom(viewType) });
+  const old = tab(`${start.OLD_PAGES}today`);
+  activate(t, { retiredListed: false, tabs: [{ tabs: [old, tab("pdf.preview"), { input: undefined }] }] });
+  assert.deepStrictEqual(seen.closed, [old]);
 });
 
 const applyIn = (view) => {
@@ -528,27 +581,20 @@ test("a side view brings a newer program in before the words go to the chat", as
   assert.strictEqual(seen.ran.filter(([name]) => name === "workbench.action.chat.open").length, 1);
 });
 
-// the side view alone draws the default folder here: its pages opened as editors run nothing, as any other folder's
-test("a side view does not make a page of its folder, or of another, this window's own", (t) => {
-  const { folder } = jobFinderFolder(t);
+// a developer checkout, or a folder from before the side tab: its own jobs, not those of the default folder
+test("a window on a trusted Job Finder folder shows that folder, any other window the default one", (t) => {
+  const own = jobFinderFolder(t).folder;
   const other = jobFinderFolder(t).folder;
-  onThisComputer(t, { value: true }, folder);
-  activate(t, { retiredListed: false });
-  const pageOf = (dir, type = today.VIEW_TYPE, name = start.TODAY) => {
-    const panel = sideView();
-    panel.onDidChangeViewState = panel.onDidChangeVisibility;
-    seen.editors[type].resolveCustomTextEditor({ uri: { scheme: "file", fsPath: path.join(dir, name) } }, panel);
-    return panel;
-  };
-  for (const panel of [pageOf(other), pageOf(folder), pageOf(folder, today.WELCOME_TYPE, start.START_HERE)]) {
-    assert.ok(panel.webview.html.includes(start.OTHER_FOLDER_LINE) && panel.click === null, panel.webview.html.slice(-300));
+  onThisComputer(t, { value: true }, other);
+  t.mock.method(start, "uvCandidates", () => []);
+  chatWindowIsLeftClean(t);
+  const watched = () => seen.watchers.filter((w) => w.pattern.pattern === start.TODAY).map((w) => w.pattern.base.fsPath);
+  for (const [trusted, folder] of [[true, own], [false, other]]) {
+    freshCopy(t, { retiredListed: false, trusted, folders: [{ uri: { scheme: "file", fsPath: own } }] });
+    seen.watchers = [];
+    seen.providers[start.SIDE_VIEW].resolveWebviewView(sideView());
+    assert.deepStrictEqual([...new Set(watched())], [folder]);
   }
-  // a Linux or remote window has no icon: the default folder there is no side view's
-  t.mock.method(start, "setupSupported", () => false);
-  activate(t, { retiredListed: false });
-  const view = sideView();
-  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
-  assert.ok(view.webview.html.includes(start.OTHER_FOLDER_LINE), "a window with no icon takes the default folder as its own");
 });
 
 const POLL_MS = 20;
@@ -580,13 +626,11 @@ test("a window with the side view takes the requests of its own chat, and no oth
   const opened = () => seen.ran.filter(([name]) => name === BROWSER_OPEN).map(([, link]) => link);
   freshCopy(t, { retiredListed: false });
   await until(() => opened().length > 0, QUIET_TRIES);
-  assert.deepStrictEqual([opened(), seen.watchers.length], [[], 0], "a window where no task ran took a request");
+  assert.deepStrictEqual([opened(), seen.watchers.filter((w) => w.pattern.pattern === start.LINK_GLOB).length], [[], 0], "a window where no task ran took a request");
   process.env[chat.WINDOW_ENV] = String(process.pid);
-  // the browser of the user's other work is never emptied
-  const clear = drop(`${"f".repeat(REQUEST.length)}-${process.pid}.json`, { do: "clear-signins" });
   freshCopy(t, { retiredListed: false });
-  await until(() => opened().length > 0 && !fs.existsSync(clear));
-  assert.deepStrictEqual([opened(), fs.existsSync(mine), fs.existsSync(clear)], [[url], false, false]);
+  await until(() => opened().length > 0);
+  assert.deepStrictEqual([opened(), fs.existsSync(mine)], [[url], false]);
   assert.ok(seen.ran.every(([name]) => name === BROWSER_OPEN), JSON.stringify(seen.ran));
   const watcher = seen.watchers.find((w) => w.pattern.pattern === start.LINK_GLOB);
   assert.ok(watcher && watcher.pattern.base.fsPath === path.join(folder, start.LINK_DIR), "no watcher on the requests");
@@ -630,7 +674,7 @@ test("a resume opens in the computer's app where no extension of the window draw
 
 function freshCopy(t, state) {
   world = state;
-  Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [], watchers: [] });
+  Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [], watchers: [], closed: [] });
   t.mock.method(start, "showSetupNotice", () => false);
   delete require.cache[require.resolve("../extension")];
   const copy = require("../extension");
@@ -638,7 +682,7 @@ function freshCopy(t, state) {
   return copy;
 }
 
-test("the shell may replace a copy only in a window with the side view, and never while setup runs", async (t) => {
+test("the shell may replace a copy only where the icon shows, and never while setup runs", async (t) => {
   onThisComputer(t, { value: false });
   let started;
   t.mock.method(install, "setUp", () => new Promise((ok) => { started = () => ok({ ok: true }); }));
@@ -654,7 +698,7 @@ test("the shell may replace a copy only in a window with the side view, and neve
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   for (const name of [".data", "My Resume"]) fs.mkdirSync(path.join(folder, name));
   const own = freshCopy(t, { retiredListed: false, trusted: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
-  assert.strictEqual(own.swappable(), false, "Job Finder's own window keeps the copy that it started");
+  assert.strictEqual(own.swappable(), true, "a window on the Job Finder folder kept an old copy");
   t.mock.method(start, "setupSupported", () => false);
   assert.strictEqual(freshCopy(t, { retiredListed: false }).swappable(), false, "a window with no icon has no side view to hand over");
   assert.strictEqual(freshCopy(t, { retiredListed: true }).swappable(), false, "a copy that stood down has nothing to hand over");

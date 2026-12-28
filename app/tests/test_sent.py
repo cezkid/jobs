@@ -93,7 +93,7 @@ def test_every_browser_found_on_each_platform(tmp_path):
                 "Library/Application Support/Firefox/Profiles/abc.default/places.sqlite"):
         (tmp_path / rel).parent.mkdir(parents=True)
         (tmp_path / rel).touch()
-    found = {(b, k) for b, _, k in sent.history_files("darwin", tmp_path) if b != "Job Finder window"}
+    found = {(b, k) for b, _, k in sent.history_files("darwin", tmp_path) if b != "Job Finder's own Chrome"}
     assert found == {("Chrome", "chromium"), ("Brave", "chromium"), ("Firefox", "firefox")}
 
 
@@ -102,5 +102,5 @@ def test_a_window_profile_kept_beside_is_still_read(tmp_path, monkeypatch):
     for profile in ("apply-browser", "apply-browser.msedge"):
         (tmp_path / profile / "Default").mkdir(parents=True)
         (tmp_path / profile / "Default" / "History").touch()
-    window = [f.parts[-3] for b, f, _ in sent.history_files("darwin", tmp_path) if b == "Job Finder window"]
+    window = [f.parts[-3] for b, f, _ in sent.history_files("darwin", tmp_path) if b == "Job Finder's own Chrome"]
     assert window == ["apply-browser", "apply-browser.msedge"]

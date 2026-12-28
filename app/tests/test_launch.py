@@ -1,10 +1,8 @@
 import json
 import os
-import re
-import shutil
 import subprocess
 import sys
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path, PureWindowsPath
 from urllib.parse import unquote
 
 import pytest
@@ -23,227 +21,164 @@ DONE = type("Done", (), {"returncode": 0})  # subprocess.run result of a code ca
 
 def test_launch_creates_private_folders_on_fresh_install(tmp_path, monkeypatch):
     # fresh install ships none of them => START HERE.md promised a file list the user never saw
-    monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
     use_private(monkeypatch, tmp_path)
-    monkeypatch.setattr(launch, "has_claude", lambda: False)
-    monkeypatch.setattr(launch, "chosen_ai", lambda: None)
-    monkeypatch.setattr(launch, "write_workspace", lambda choice: None)
-    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: True)
-    monkeypatch.setattr(launch, "ensure_yaml_checker", lambda: None)
-    monkeypatch.setattr(launch.sys, "platform", "darwin")
-    monkeypatch.setattr(launch, "ensure_mac_icon", lambda: None)
-    monkeypatch.setattr(launch, "ensure_profile", lambda: True)
-    monkeypatch.setattr(launch, "code", lambda args, quiet=False: None)
-    monkeypatch.setattr(launch.time, "sleep", lambda s: None)
-    monkeypatch.setattr(launch, "first_page", lambda: launch.START_PAGE)
+    steps = []
+    monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
+    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: steps.append(choice))
+    monkeypatch.setattr(launch, "show_side_tab", lambda: steps.append("side tab"))
+    for name in ("unlink_window_profile", "remove_generated_settings", "remove_retired_extension"):
+        monkeypatch.setattr(launch, name, lambda name=name: steps.append(name))
     launch.main()
     assert sorted(p.name for p in tmp_path.iterdir() if not p.name.startswith(".")) == ["My Jobs", "My Resume", "My Settings"]
     launch.main()  # second launch leaves what is already there alone
+    # each of the three needs VS Code closed, so before the side tab starts it; the older add-on goes once the new one is in
+    assert steps == ["unlink_window_profile", "remove_generated_settings", "claude", "remove_retired_extension", "side tab"] * 2
 
 
-def launch_calls(tmp_path, monkeypatch, running: bool) -> list:
-    calls = []
-    monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
-    use_private(monkeypatch, tmp_path)
-    monkeypatch.setattr(launch, "has_claude", lambda: True)
-    monkeypatch.setattr(launch, "ensure_claude_trust", lambda: None)
-    monkeypatch.setattr(launch, "ensure_chat_sidebar", lambda: None)
-    monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
-    monkeypatch.setattr(launch, "write_workspace", lambda choice: calls.append(("workspace", choice)))
-    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: True)
-    monkeypatch.setattr(launch, "ensure_yaml_checker", lambda: None)
-    monkeypatch.setattr(launch.sys, "platform", "darwin")
-    monkeypatch.setattr(launch, "ensure_mac_icon", lambda: None)
-    monkeypatch.setattr(launch, "ensure_profile", lambda: True)
-    monkeypatch.setattr(launch, "ensure_folder_trusted", lambda: None)
-    monkeypatch.setattr(launch, "ensure_sign_in_sites_trusted", lambda: None)
-    monkeypatch.setattr(launch, "vscode_running", lambda: running)
-    monkeypatch.setattr(launch, "code", lambda args, quiet=False: calls.append(args))
-    monkeypatch.setattr(launch.time, "sleep", lambda s: calls.append(("sleep", s)))
-    monkeypatch.setattr(launch, "first_page", lambda: tmp_path / "Today.md")
-    launch.main()
-    return calls
+class FakeVSCode:
+    """`code` calls and the window that takes the request after the call number `takes_after` (None: no window does)."""
 
+    def __init__(self, tmp_path, monkeypatch, is_open, takes_after):
+        use_private(monkeypatch, tmp_path)
+        cfg.DATA.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("JOBS_DIR", str(launch.cfg.ROOT))
+        monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "vscode"))
+        self.calls, self.takes_after, self.now = [], takes_after, 0.0
+        monkeypatch.setattr(launch, "vscode_running", lambda paths=None: is_open)
+        monkeypatch.setattr(launch, "code", self.code)
+        monkeypatch.setattr(launch.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(launch.time, "sleep", self.sleep)
 
-def ready_after_launch(tmp_path, monkeypatch, running=False, current=True, code=lambda args, quiet=False: 0) -> bool:
-    """main() w/ every machine step stubbed; True = the launcher wrote the splash's ready signal."""
-    for name in ("ensure_claude_trust", "ensure_chat_sidebar", "ensure_yaml_checker", "ensure_mac_icon",
-                 "ensure_folder_trusted", "ensure_sign_in_sites_trusted", "ensure_quiet_vscode",
-                 "ensure_schedule"):
-        monkeypatch.setattr(launch, name, lambda: None)
-    monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
-    use_private(monkeypatch, tmp_path)
-    monkeypatch.setattr(launch, "has_claude", lambda: True)
-    monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
-    monkeypatch.setattr(launch, "write_workspace", lambda choice: None)
-    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: True)
-    monkeypatch.setattr(launch.sys, "platform", "darwin")
-    monkeypatch.setattr(launch, "ensure_profile", lambda: True)
-    monkeypatch.setattr(launch, "vscode_running", lambda: running)
-    monkeypatch.setattr(launch, "window_extension_current", lambda: current)
-    monkeypatch.setattr(launch, "code", code)
-    monkeypatch.setattr(launch, "first_page", lambda: tmp_path / "Today.md")
-    launch.main()
-    return (tmp_path / ".data" / launch.READY_MARKER).exists()
+    @property
+    def request(self):
+        return cfg.DATA / launch.SHOW_SIDE
 
-
-def test_cold_launch_leaves_the_ready_signal_to_the_window(tmp_path, monkeypatch):
-    # a cold start returns as VS Code starts: written here, the loading splash would close seconds
-    # before the window is up => blank screen again
-    assert not ready_after_launch(tmp_path, monkeypatch)
-
-
-def test_launch_with_window_open_signals_ready_after_both_calls(tmp_path, monkeypatch):
-    # extension already started => it writes nothing more; w/o this the splash sits over the open
-    # window until its cap
-    seen = []
-
-    def code(args, quiet=False):
-        seen.append((len(args), (tmp_path / ".data" / launch.READY_MARKER).exists()))
+    def code(self, args):
+        assert self.request.exists(), "a window that starts at once finds no request"
+        self.calls.append(args)
+        if len(self.calls) == self.takes_after:
+            self.request.unlink()
         return 0
-    assert ready_after_launch(tmp_path, monkeypatch, running=True, code=code)
-    assert seen == [(2, False), (3, False)]  # folder, then folder + page: signal only after both
+
+    def sleep(self, seconds):
+        self.now += seconds
 
 
-def test_cold_launch_signals_ready_when_the_window_lacks_this_release(tmp_path, monkeypatch):
-    # install failed or an older copy stayed => nothing in the window writes the signal
-    assert ready_after_launch(tmp_path, monkeypatch, current=False)
+def test_launch_shows_the_side_tab_in_the_window_the_user_has(tmp_path, monkeypatch):
+    fake = FakeVSCode(tmp_path, monkeypatch, is_open=True, takes_after=1)
+    launch.show_side_tab()
+    assert fake.calls == [["--reuse-window"]] and fake.now == 0
 
 
-def test_cold_launch_signals_ready_when_vscode_fails_to_open(tmp_path, monkeypatch):
-    assert ready_after_launch(tmp_path, monkeypatch, code=lambda args, quiet=False: 1)
+def test_launch_opens_a_window_when_none_takes_the_request(tmp_path, monkeypatch):
+    # VS Code open on a profile without the add-on
+    fake = FakeVSCode(tmp_path, monkeypatch, is_open=True, takes_after=2)
+    launch.show_side_tab()
+    # without a name, VS Code gives the new window the profile of the window used last
+    assert fake.calls == [["--reuse-window"], ["--profile", "Default", "--new-window"]]
+    assert launch.SHOW_SIDE_WAIT <= fake.now < launch.SHOW_SIDE_COLD_WAIT
 
 
-@pytest.mark.parametrize("error", [RuntimeError("boom"), SystemExit("VS Code not found"), KeyboardInterrupt()])
-def test_failed_launch_signals_ready_and_still_fails(tmp_path, monkeypatch, error):
-    # VS Code not found is a SystemExit: caught as Exception only, the splash would stay 45 s
-    # over the error the user has to read
-    def code(args, quiet=False):
-        raise error
-    with pytest.raises(type(error)):
-        ready_after_launch(tmp_path, monkeypatch, code=code)
-    assert (tmp_path / ".data" / launch.READY_MARKER).exists()
+@pytest.mark.parametrize("is_open", [True, False])
+def test_launch_that_shows_nothing_says_where_to_click_and_leaves_no_request(tmp_path, monkeypatch, is_open):
+    # a request left behind would open the side tab in a window that starts much later
+    fake = FakeVSCode(tmp_path, monkeypatch, is_open=is_open, takes_after=None)
+    with pytest.raises(SystemExit, match="click its icon on the left of VS Code"):
+        launch.show_side_tab()
+    assert not fake.request.exists()
 
 
-def test_ready_signal_never_written_on_every_exit():
-    # a `finally` would cover the cold start too (see test_cold_launch_leaves_the_ready_signal_to_the_window)
-    source = Path(launch.__file__).read_text(encoding="utf-8")
-    assert not re.search(r"finally:\s*(#[^\n]*\s*)*mark_ready", source)
-    assert source.count("mark_ready()") == 3  # failed launch, no window / old extension, window already open
+def test_a_program_outside_the_default_folder_shows_in_a_window_on_its_own_folder(tmp_path, monkeypatch):
+    # the side tab of any other window shows the default folder's jobs
+    fake = FakeVSCode(tmp_path, monkeypatch, is_open=True, takes_after=1)
+    monkeypatch.setenv("JOBS_DIR", str(tmp_path / "other"))
+    launch.show_side_tab()
+    # never `--reuse-window`: the folder would take the place of the user's project
+    assert fake.calls == [["--profile", "Default", "--new-window", str(cfg.ROOT)]]
 
 
-def test_window_extension_current_reads_the_profiles_copy(monkeypatch):
-    version = vscode_ext.manifest()["version"]
-    monkeypatch.setattr(launch, "installed_version", lambda name: version)
-    assert launch.window_extension_current()
-    monkeypatch.setattr(launch, "installed_version", lambda name: "0.0.1")
-    assert not launch.window_extension_current()
-    monkeypatch.setattr(launch, "installed_version", lambda name: None)
-    assert not launch.window_extension_current()
+@pytest.mark.parametrize("packs, args", [(None, ["--profile", "Default"]), ("{}", ["--profile", "Default"]),
+                                         ('{"de": {}}', []), ("not json", [])])
+def test_the_default_profile_is_named_only_in_an_english_vs_code(tmp_path, monkeypatch, packs, args):
+    # VS Code translates the default profile's name and makes a new profile for a name it does not find
+    monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path))
+    file = launch.vscode_paths().data / "languagepacks.json"
+    file.parent.mkdir(parents=True)
+    if packs is not None:
+        file.write_text(packs, encoding="utf-8")
+    assert launch.default_profile_args() == args
 
 
-def test_cold_launch_opens_folder_once_and_leaves_the_page_to_the_window(tmp_path, monkeypatch):
-    # page named w/ the folder on a cold start opened as plain text; the old fix waited 6 s first.
-    # No vscode://...claude link either: it opens chat as a tab over START HERE
-    calls = launch_calls(tmp_path, monkeypatch, running=False)
-    window = ["--disable-workspace-trust", str(tmp_path)]
-    assert calls == [("workspace", "claude"), window]
-    assert (tmp_path / ".data" / launch.START_MARKER).read_text(encoding="utf-8") == "Today.md\n"
-    assert (tmp_path / ".data" / launch.LAUNCH_STAMP).exists()
+def old_window_storage():
+    return {"theme": "vs", "userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}, {"location": "work", "name": "Work"}],
+            "profileAssociations": {"workspaces": {"file:///jobs": "cez-job-finder", "file:///site": "work"},
+                                    "emptyWindows": {"1": "cez-job-finder"}}}
 
 
-def test_launch_with_window_open_brings_the_page_forward_at_once(tmp_path, monkeypatch):
-    # double-click on the Desktop icon w/ the window open must still show Today, w/o a 6 s wait;
-    # a marker left over would open the page again at the next cold start
-    (tmp_path / ".data").mkdir()
-    (tmp_path / ".data" / launch.START_MARKER).write_text("START HERE.md\n", encoding="utf-8")
-    calls = launch_calls(tmp_path, monkeypatch, running=True)
-    window = ["--disable-workspace-trust", str(tmp_path)]
-    assert calls == [("workspace", "claude"), window, [*window, str(tmp_path / "Today.md")]]
-    assert not (tmp_path / ".data" / launch.START_MARKER).exists()
-    assert (tmp_path / ".data" / launch.LAUNCH_STAMP).exists()
+@pytest.mark.parametrize("is_open", [True, False])
+def test_the_old_windows_folder_opens_in_the_users_own_profile_again(tmp_path, monkeypatch, is_open):
+    paths = launch.VSCodePaths(tmp_path, tmp_path, tmp_path, tmp_path, tmp_path)
+    file = launch.storage_file(paths)
+    file.parent.mkdir(parents=True)
+    file.write_text(json.dumps(old_window_storage()), encoding="utf-8")
+    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: is_open)
+    launch.unlink_window_profile(paths)
+    want = old_window_storage()
+    if not is_open:  # VS Code writes this file over while it runs
+        want["profileAssociations"] = {"workspaces": {"file:///site": "work"}, "emptyWindows": {}}
+    assert json.loads(file.read_text(encoding="utf-8")) == want
+    assert [f.name for f in file.parent.iterdir()] == [file.name]
 
 
-def test_launcher_has_no_fixed_wait_for_the_page():
-    # the 6 s pause before the page came back => every launch slow again
-    assert "sleep" not in Path(launch.__file__).read_text(encoding="utf-8")
-    assert not hasattr(launch, "START_PAGE_DELAY_S")
+@pytest.mark.parametrize("text", [None, "not json", "[]", "{}", '{"profileAssociations": {"workspaces": {"file:///a": "b"}}}'])
+def test_vs_codes_state_without_the_old_window_stays_as_it_is(tmp_path, monkeypatch, text):
+    paths = launch.VSCodePaths(tmp_path, tmp_path, tmp_path, tmp_path, tmp_path)
+    file = launch.storage_file(paths)
+    file.parent.mkdir(parents=True)
+    if text is not None:
+        file.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: False)
+    launch.unlink_window_profile(paths)
+    assert (file.read_text(encoding="utf-8") if file.exists() else None) == text
 
 
-def test_launcher_and_window_rebuild_today_through_one_entry(tmp_path, monkeypatch):
-    # two different rebuilds => job folders filed by one, not the other, or both on today.lock
-    settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("", encoding="utf-8")
-    monkeypatch.setattr(launch.cfg, "load", lambda path: {})
-    import today
-    monkeypatch.setattr(today, "refresh", lambda config, to: (to.write_text("# Today\n", encoding="utf-8"), to)[1])
-    assert launch.first_page(settings, page) == page
-    js = (cfg.APP / "vscode" / "extension.js").read_text(encoding="utf-8")
-    assert '["run", "app/jobs.py", "today", "--refresh"]' in js
+def test_an_old_loading_picture_ends(tmp_path):
+    launch.end_old_splash(tmp_path)
+    assert list(tmp_path.iterdir()) == []  # nothing waits for an answer
+    (tmp_path / "splash-start").write_text("", encoding="utf-8")
+    launch.end_old_splash(tmp_path)
+    assert [p.name for p in tmp_path.iterdir()] == [launch.SPLASH_DONE]
 
 
-def test_first_run_opens_start_here_then_today(tmp_path, monkeypatch):
-    # returning users landed on "type set me up" every launch, weeks after setting up
-    settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    written = []
-
-    def write(config, to):
-        written.append(to)
-        to.write_text("# Today\n", encoding="utf-8")
-        return to
-    monkeypatch.setattr(launch.cfg, "load", lambda path: {})
-    import today
-    monkeypatch.setattr(today, "write", write)
-    assert launch.first_page(settings, page) == launch.START_PAGE and written == []
-    settings.write_text("", encoding="utf-8")
-    # rebuilt at launch => never last week's page
-    assert launch.first_page(settings, page) == page and written == [page]
+def test_the_old_windows_settings_go_with_vs_code_closed_and_the_users_own_stay(tmp_path, monkeypatch):
+    settings, is_open = tmp_path / "settings.json", [True]
+    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: is_open[0])
+    launch.remove_generated_settings(settings)
+    settings.write_text(f"{launch.GENERATED_MARK}\n{{}}", encoding="utf-8")
+    launch.remove_generated_settings(settings)
+    assert settings.exists()  # an open window of the older program reads it
+    is_open[0] = False
+    launch.remove_generated_settings(settings)
+    assert not settings.exists()
+    settings.write_text('{"editor.fontSize": 14}', encoding="utf-8")
+    launch.remove_generated_settings(settings)
+    assert settings.exists()
 
 
-def test_launch_files_job_folders_before_building_today(tmp_path, monkeypatch):
-    # a folder moved by hand, or one a file kept from moving last time, is back in its stage
-    # before the page that points at it is written
-    settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("", encoding="utf-8")
-    calls = []
-    monkeypatch.setattr(launch.cfg, "load", lambda path: {})
-    import status
-    import today
-    monkeypatch.setattr(status, "sort_jobs", lambda config: calls.append("sort"))
-    monkeypatch.setattr(today, "write", lambda config, to: calls.append("today") or to)
-    assert launch.first_page(settings, page) == page and calls == ["sort", "today"]
-
-
-def test_job_folders_that_fail_to_file_never_stop_the_page(tmp_path, monkeypatch):
-    settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("", encoding="utf-8")
-    monkeypatch.setattr(launch.cfg, "load", lambda path: {})
-    import status
-    import today
-    for failure in (OSError("file in use"), SystemExit("another chat is moving job folders")):
-        def broken(config, failure=failure):
-            raise failure
-        monkeypatch.setattr(status, "sort_jobs", broken)
-        monkeypatch.setattr(today, "write", lambda config, to: to)
-        assert launch.first_page(settings, page) == page
-
-
-def test_today_page_that_fails_never_stops_the_launch(tmp_path, monkeypatch):
-    settings, page = tmp_path / "Search settings.yml", tmp_path / "Today.md"
-    settings.write_text("", encoding="utf-8")
-
-    def broken(config, to):
-        raise SystemExit("another chat is updating the Today page - try again in a minute")
-    monkeypatch.setattr(launch.cfg, "load", lambda path: {})
-    import today
-    monkeypatch.setattr(today, "write", broken)
-    assert launch.first_page(settings, page) == launch.START_PAGE  # no page yet => setup steps
-    page.write_text("# Today\n", encoding="utf-8")
-    assert launch.first_page(settings, page) == page  # last page beats setup steps
+def test_each_update_brings_the_computer_up_to_this_program(monkeypatch):
+    # the Desktop icon may never be clicked: `jobs.py update` runs this, from the side tab too
+    steps = []
+    for name in ("end_old_splash", "ensure_toast_wiring", "ensure_windows_icon", "ensure_mac_icon", "ensure_schedule",
+                 "watch_chrome"):
+        monkeypatch.setattr(launch, name, lambda name=name: steps.append(name))
+    monkeypatch.setattr(launch.cfg, "ensure_private_dirs", lambda: None)
+    monkeypatch.setattr(launch.sys, "platform", "win32")
+    launch.keep_up()
+    assert steps == ["end_old_splash", "ensure_toast_wiring", "ensure_windows_icon", "ensure_schedule", "watch_chrome"]
 
 
 def test_start_here_content_still_reachable_from_today():
-    # START HERE trimmed to first-run steps: what it said moved to guides the Today page links
+    # START HERE holds the first steps alone: the rest is in guides the Today page links
     import today
     start = (cfg.ROOT / "START HERE.md").read_text(encoding="utf-8")
     guides = {unquote(link) for _, link in today.GUIDES}
@@ -254,13 +189,13 @@ def test_start_here_content_still_reachable_from_today():
     for said in ("Why is job 3 on my list?", "freehire.me", "Resume details.yml", "Only you - this computer",
                  "Keep your chats out of AI training", "Only the repaired program code is sent"):
         assert said in moved
-    assert "set me up" in start and "## Who sees what" not in start
+    assert "## Who sees what" not in start
 
 
-def test_claude_detected_by_extension_folder(tmp_path):
-    assert not launch.has_claude(tmp_path)
+def test_extension_detected_by_its_folder_without_a_list(tmp_path):
+    assert not launch.has_extension(launch.CLAUDE_EXTENSION, tmp_path)
     (tmp_path / "anthropic.claude-code-2.1.278-win32-x64").mkdir()
-    assert launch.has_claude(tmp_path)
+    assert launch.has_extension(launch.CLAUDE_EXTENSION, tmp_path)
 
 
 def test_toast_escapes_text_and_opens_job_finder():
@@ -278,56 +213,6 @@ def test_toast_switched_off_fails_instead_of_vanishing(monkeypatch):
     monkeypatch.setattr(notify.autorun, "powershell", lambda script: failed)
     with pytest.raises(RuntimeError, match="Settings > System > Notifications"):
         notify.notify("t", "b")
-
-
-def pdf_extension(extensions, name="tomoki1207.pdf-1.2.2", pattern="*.pdf"):
-    folder = extensions / name
-    folder.mkdir(parents=True)
-    (folder / "package.json").write_text(json.dumps(
-        {"contributes": {"customEditors": [{"selector": [{"filenamePattern": pattern}]}]}}),
-        encoding="utf-8")
-
-
-def test_pdf_viewer_detected_whoever_provides_it(tmp_path):
-    # without one, clicking a resume in the file list shows "binary file" instead of the page
-    assert not launch.has_pdf_viewer(tmp_path)
-    (tmp_path / "some.extension-1.0.0").mkdir()
-    (tmp_path / "some.extension-1.0.0" / "package.json").write_text("not json", encoding="utf-8")
-    pdf_extension(tmp_path, "markdown.viewer-2.0.0", "*.md")
-    assert not launch.has_pdf_viewer(tmp_path)
-    pdf_extension(tmp_path, "someone.elses-pdf-viewer-3.0.0")
-    assert launch.has_pdf_viewer(tmp_path)
-
-
-def test_claude_trusts_this_folder_only(tmp_path):
-    # untrusted folder => its permission list ignored, user asked before every step
-    state = tmp_path / ".claude.json"
-    root = tmp_path / "jobs"
-    keys = launch.claude_project_keys(root)
-    launch.ensure_claude_trust(root, state)
-    assert all(json.loads(state.read_text(encoding="utf-8"))["projects"][k] == {"hasTrustDialogAccepted": True} for k in keys)
-    state.write_text(json.dumps({"theme": "dark", "projects": {
-        "/elsewhere": {"hasTrustDialogAccepted": False}, keys[0]: {"lastCost": 1}}}), encoding="utf-8")
-    launch.ensure_claude_trust(root, state)
-    written = json.loads(state.read_text(encoding="utf-8"))
-    assert written["theme"] == "dark" and written["projects"]["/elsewhere"] == {"hasTrustDialogAccepted": False}
-    assert written["projects"][keys[0]] == {"lastCost": 1, "hasTrustDialogAccepted": True}
-    state.write_text("{broken", encoding="utf-8")
-    launch.ensure_claude_trust(root, state)  # a file Claude is mid-way writing stays as it is
-    assert state.read_text(encoding="utf-8") == "{broken"
-
-
-def test_claude_trust_keys_match_claude_lookup():
-    # backslash key or one drive case only => VS Code session untrusted, every step asks
-    win = PureWindowsPath(r"C:\Users\x\jobs")
-    assert launch.claude_project_keys(win) == ["c:/Users/x/jobs", "C:/Users/x/jobs"]
-    assert launch.claude_project_keys(PurePosixPath("/Users/x/jobs")) == ["/Users/x/jobs"]
-
-
-def test_launcher_never_changes_claude_for_other_projects():
-    # auto mode is user-wide only => setting it changed Claude in the user's coding projects too
-    source = (cfg.APP / "launch.py").read_text(encoding="utf-8")
-    assert "defaultMode" not in source and '".claude" / "settings.json"' not in source
 
 
 def test_workspace_lets_the_ai_write_only_job_finder_folders():
@@ -350,35 +235,35 @@ def test_open_runs_outside_claudes_sandbox():
     assert "uv run app/jobs.py open *" in settings["sandbox"]["excludedCommands"]
 
 
-def test_pdf_opens_as_tab_with_viewer_system_viewer_without(tmp_path, monkeypatch):
+def test_a_chat_that_no_window_named_opens_a_text_in_vs_code_and_a_resume_in_its_own_app(tmp_path, monkeypatch, capsys):
     import jobs
-    pdf, page = tmp_path / "Resume.pdf", tmp_path / "Job posting.md"
-    pdf.write_bytes(b"%PDF")
-    page.write_text("x", encoding="utf-8")
-    viewer, tabs = [], []
-    monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
-    monkeypatch.setattr(jobs.webbrowser, "open", viewer.append)
-    monkeypatch.setattr(jobs.subprocess, "run", lambda args, check: tabs.append(args[-1]))
-    monkeypatch.setattr(launch, "has_pdf_viewer", lambda: True)
-    monkeypatch.setattr(launch, "ensure_yaml_checker", lambda: None)
-    jobs.open_for_user(str(pdf))
-    jobs.open_for_user(str(page))
-    assert (viewer, tabs) == ([], [str(pdf.resolve()), str(page.resolve())])
-    monkeypatch.setattr(launch, "has_pdf_viewer", lambda: False)
-    jobs.open_for_user(str(pdf))
-    assert viewer == [pdf.resolve().as_uri()]
+    monkeypatch.delenv(jobs.WINDOW_ENV, raising=False)
+    monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "scratch"))
+    pdf, page, script = tmp_path / "Resume.pdf", tmp_path / "Job posting.md", tmp_path / "start-me.cmd"
+    for file in (pdf, page, script):
+        file.write_bytes(b"x")
+    own_app, tabs = [], []
+    monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
+    monkeypatch.setattr(launch.subprocess, "run", lambda args, **kw: tabs.append(args) or DONE)
+    monkeypatch.setattr(jobs.webbrowser, "open", own_app.append)
+    jobs.open_all([str(pdf), str(page), str(script)])
+    assert own_app == [pdf.resolve().as_uri()]
+    # the owner's VS Code is never reached from a scratch run
+    assert [args[1:3] for args in tabs] == [["--user-data-dir", str(launch.vscode_paths().data)]] * 2
+    assert [args[-2:] for args in tabs] == [["--reuse-window", str(f.resolve())] for f in (page, script)]
+    assert capsys.readouterr().out.splitlines() == [jobs.IN_COMPUTER_APP, jobs.IN_VSCODE, jobs.IN_VSCODE]
 
 
 def test_word_resume_opens_in_the_computers_own_app_never_a_tab(tmp_path, monkeypatch, capsys):
     import jobs
+    monkeypatch.delenv(jobs.WINDOW_ENV, raising=False)
     resume = tmp_path / "Original resume.docx"
     resume.write_bytes(b"PK\x03\x04")
-    viewer, tabs = [], []
-    monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
-    monkeypatch.setattr(jobs.webbrowser, "open", viewer.append)
-    monkeypatch.setattr(jobs.subprocess, "run", lambda args, check: tabs.append(args[-1]))
-    jobs.open_for_user(str(resume))
-    assert (viewer, tabs) == ([resume.resolve().as_uri()], [])
+    own_app = []
+    monkeypatch.setattr(jobs.webbrowser, "open", own_app.append)
+    monkeypatch.setattr(launch, "open_in_vscode", lambda file: pytest.fail("a Word file went to VS Code"))
+    jobs.open_all([str(resume)])
+    assert own_app == [resume.resolve().as_uri()]
     assert "computer's own app" in capsys.readouterr().out
 
 
@@ -393,87 +278,54 @@ def test_vscode_started_on_its_own_hidden_console(monkeypatch):
     assert runs == [0x08000000]
 
 
-def test_yaml_telemetry_answered_once(tmp_path, monkeypatch):
-    # user is asked to decide about Red Hat telemetry on first activation otherwise, mid job search
-    settings = tmp_path / "User" / "settings.json"
-    launch.ensure_yaml_checker(settings)
-    assert launch.TELEMETRY in settings.read_text(encoding="utf-8")
-    launch.ensure_yaml_checker(settings)
-    assert settings.read_text(encoding="utf-8").count("redhat.telemetry.enabled") == 1
-
-
-def test_vscode_settings_keep_comments_and_trailing_commas():
-    # developers' own settings files carry both; a JSON round-trip would silently delete them
-    jsonc = '{\n  // mine\n  "editor.tabSize": 2,\n}\n'
-    merged = launch.add_setting(jsonc, launch.TELEMETRY)
-    assert "// mine" in merged and merged.count("\"editor.tabSize\": 2") == 1
-    assert re.sub(r",(\s*})", r"\1", merged).strip().endswith(launch.TELEMETRY + "\n}")
-    assert launch.add_setting("", launch.TELEMETRY) == "{\n  " + launch.TELEMETRY + "\n}\n"
-    assert launch.add_setting("{}", launch.TELEMETRY) == "{\n  " + launch.TELEMETRY + "\n}"
-    assert json.loads(launch.add_setting('{\n  "a": 1\n}\n', launch.TELEMETRY)) == {"a": 1, "redhat.telemetry.enabled": False}
-
-
 QUIET_LINES = ['"update.showReleaseNotes": false', '"workbench.enableExperiments": false',
                '"telemetry.telemetryLevel": "off"', '"workbench.welcomePage.walkthroughs.openOnInstall": false']
 
 
 # VS Code it installed: Release Notes tab over Today after each update, usage reports to Microsoft
-def test_quiet_settings_added_when_installer_put_vscode_there(tmp_path, monkeypatch):
-    monkeypatch.setattr(launch.sys, "platform", "darwin")
-    marker, settings = tmp_path / "vscode-ours", tmp_path / "User" / "settings.json"
-    marker.touch()
-    launch.ensure_quiet_vscode(settings, marker)
-    text = settings.read_text(encoding="utf-8")
-    assert all(line in text for line in QUIET_LINES) and "menuBarVisibility" not in text
-    launch.ensure_quiet_vscode(settings, marker)
-    assert settings.read_text(encoding="utf-8") == text
 
 
 # a developer's VS Code (owner's own) changed app-wide = their editor stops behaving as they set it
-def test_quiet_settings_never_touch_a_developers_vscode(tmp_path):
-    settings = tmp_path / "settings.json"
-    shutil.copy(FIXTURES / "vscode-dev-settings.jsonc", settings)
-    before = settings.read_bytes()
-    launch.ensure_quiet_vscode(settings, tmp_path / "no-marker")
-    assert settings.read_bytes() == before
-    assert len(launch.settings_keys(before.decode())) >= 20
 
 
 # installs from before the marker: still quiet when only Job Finder ever wrote the file
-@pytest.mark.parametrize("text", [None, "", "{}", '{\n  "redhat.telemetry.enabled": false\n}\n'])
-def test_quiet_settings_on_old_installs_only_job_finder_wrote(tmp_path, text):
-    settings = tmp_path / "settings.json"
-    if text is not None:
-        settings.write_text(text, encoding="utf-8")
-    launch.ensure_quiet_vscode(settings, tmp_path / "no-marker")
-    assert all(line in settings.read_text(encoding="utf-8") for line in QUIET_LINES)
 
 
 # a user's own choice overwritten = their setting flips back at every launch
-def test_quiet_settings_keep_the_users_value_and_comments(tmp_path):
-    marker, settings = tmp_path / "vscode-ours", tmp_path / "settings.json"
-    marker.touch()
-    settings.write_text('{\n  // keep me\n  "telemetry.telemetryLevel": "error",\n}\n', encoding="utf-8")
-    launch.ensure_quiet_vscode(settings, marker)
-    text = settings.read_text(encoding="utf-8")
-    assert "// keep me" in text and text.count("telemetry.telemetryLevel") == 1
-    assert '"telemetry.telemetryLevel": "error"' in text and '"update.showReleaseNotes": false' in text
-    assert launch.settings_keys(text) >= {"telemetry.telemetryLevel", "update.showReleaseNotes"}
 
 
-# full File/Edit/.../Help bar is Windows-only; the key on a Mac is noise in their settings
-@pytest.mark.parametrize("platform, menu", [("win32", True), ("darwin", False), ("linux", False)])
-def test_quiet_menu_bar_only_on_windows(tmp_path, monkeypatch, platform, menu):
-    monkeypatch.setattr(launch.sys, "platform", platform)
-    settings = tmp_path / "settings.json"
-    launch.ensure_quiet_vscode(settings, tmp_path / "no-marker")
-    assert ('"window.menuBarVisibility": "compact"' in settings.read_text(encoding="utf-8")) is menu
-
-
-def test_start_page_leads_with_the_first_step():
+def test_first_steps_page_leads_with_the_icon():
     # users read the whole page and still did not know what to do
     page = (cfg.ROOT / "START HERE.md").read_text(encoding="utf-8")
-    assert page.split("\n## ")[1].startswith("Do this now") and "set me up" in page
+    first = next(line for line in page.splitlines() if line.startswith("1. "))
+    assert first == "1. Open VS Code and click the CEZ Job Finder icon on its left."
+
+
+def test_desktop_icon_makes_today_again_once_set_up(tmp_path, monkeypatch):
+    import today
+    made = []
+    monkeypatch.setattr(today, "refresh", lambda settings: made.append(settings))
+    monkeypatch.setattr(cfg, "load", lambda *a: {"rank": {}})
+    monkeypatch.setattr(cfg, "SETTINGS", tmp_path / "Search settings.yml")
+    launch.refresh_today()
+    assert made == []
+    cfg.SETTINGS.write_text("rank: {}", encoding="utf-8")
+    launch.refresh_today()
+    assert made == [{"rank": {}}]
+
+
+@pytest.mark.parametrize("error", [ValueError("bad settings"), SystemExit("bad settings")])
+def test_a_today_that_fails_never_fails_the_desktop_icon(tmp_path, monkeypatch, capsys, error):
+    # a failed start shows "could not open VS Code", and the side tab is up by then
+    settings = tmp_path / "Search settings.yml"
+    settings.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(cfg, "SETTINGS", settings)
+
+    def fail(*args):
+        raise error
+    monkeypatch.setattr(cfg, "load", fail)
+    launch.refresh_today()
+    assert "Today page not updated" in capsys.readouterr().out
 
 
 def test_old_mac_icon_swapped_for_app_once(tmp_path, monkeypatch):
@@ -510,35 +362,6 @@ def test_mac_icon_is_an_app_not_a_terminal_script():
     assert "make-icon-mac.sh" in installer and ".command\"" not in installer
 
 
-def test_chat_sidebar_shown_again_after_user_closed_it(tmp_path):
-    # VS Code remembers a closed sidebar per folder => next launch showed only START HERE
-    import sqlite3
-    root = tmp_path / "jobs folder"
-    root.mkdir()
-    other, mine = tmp_path / "ws" / "a", tmp_path / "ws" / "b"
-    for folder, target in ((other, tmp_path / "elsewhere"), (mine, root)):
-        folder.mkdir(parents=True)
-        (folder / "workspace.json").write_text(json.dumps({"folder": target.as_uri()}), encoding="utf-8")
-        with sqlite3.connect(folder / "state.vscdb") as db:
-            db.execute("CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)")
-            db.execute("INSERT INTO ItemTable VALUES ('workbench.auxiliaryBar.hidden', 'true')")
-        db.close()
-    launch.ensure_chat_sidebar(root, tmp_path / "ws")
-
-    def hidden(folder):
-        with sqlite3.connect(folder / "state.vscdb") as db:
-            value = db.execute("SELECT value FROM ItemTable WHERE key = ?",
-                               ("workbench.auxiliaryBar.hidden",)).fetchone()[0]
-        db.close()
-        return value
-    assert hidden(mine) == "false"
-    assert hidden(other) == "true"  # another folder's layout left alone
-
-
-def test_chat_sidebar_first_window_left_to_setting(tmp_path):
-    launch.ensure_chat_sidebar(tmp_path, tmp_path / "no-storage-yet")  # nothing to fix, no error
-
-
 def test_mac_notification_says_how_to_open(monkeypatch):
     # click opens Script Editor (notification belongs to osascript) => the text carries the way in
     calls = []
@@ -550,28 +373,6 @@ def test_mac_notification_says_how_to_open(monkeypatch):
     assert args[-3:] == ["3 new jobs", "Engineer; Designer", notify.MAC_SUBTITLE]
     assert "subtitle (item 3 of argv)" in " ".join(args)
     assert "Desktop" in notify.MAC_SUBTITLE and notify.cfg.NAME in notify.MAC_SUBTITLE
-
-
-def test_copilot_window_gets_its_chat_sidebar_without_claude(tmp_path, monkeypatch):
-    # Copilot's chat lives in the same right-hand sidebar => closed once, it must come back too
-    calls = []
-    monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
-    use_private(monkeypatch, tmp_path)
-    monkeypatch.setattr(launch, "has_claude", lambda: False)
-    monkeypatch.setattr(launch, "chosen_ai", lambda: "copilot")
-    monkeypatch.setattr(launch, "write_workspace", lambda choice: calls.append(("workspace", choice)))
-    monkeypatch.setattr(launch, "ensure_claude_trust", lambda: calls.append("trust"))
-    monkeypatch.setattr(launch, "ensure_chat_sidebar", lambda: calls.append("sidebar"))
-    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: True)
-    monkeypatch.setattr(launch, "ensure_yaml_checker", lambda: None)
-    monkeypatch.setattr(launch.sys, "platform", "darwin")
-    monkeypatch.setattr(launch, "ensure_mac_icon", lambda: None)
-    monkeypatch.setattr(launch, "ensure_profile", lambda: True)
-    monkeypatch.setattr(launch, "code", lambda args, quiet=False: calls.append("code"))
-    monkeypatch.setattr(launch.time, "sleep", lambda s: None)
-    monkeypatch.setattr(launch, "first_page", lambda: launch.START_PAGE)
-    launch.main()
-    assert calls[:3] == [("workspace", "copilot"), "sidebar", "code"] and "trust" not in calls
 
 
 def test_windows_shortcut_refresh_only_touches_this_installs_shortcut():
@@ -720,18 +521,15 @@ def test_scratch_vscode_keeps_every_path_and_call_off_the_owners(tmp_path, monke
     monkeypatch.setenv(launch.SCRATCH_ENV, str(scratch))
     paths = launch.vscode_paths()
     assert all(p.is_relative_to(scratch.resolve()) for p in paths)
-    assert launch.vscode_settings() == paths.settings
     runs = []
     monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
     monkeypatch.setattr(launch.subprocess, "run", lambda args, **kw: runs.append(args) or DONE)
-    launch.code(["--install-extension", launch.PDF_EXTENSION])
+    launch.code(["--install-extension", launch.CLAUDE_EXTENSION])
     assert runs == [["/bin/code", "--user-data-dir", str(paths.data), "--extensions-dir", str(paths.extensions),
                      "--shared-data-dir", str(paths.shared),
-                     "--install-extension", launch.PDF_EXTENSION]]
-    launch.ensure_claude_trust(tmp_path / "jobs")
-    assert paths.claude_state.exists()
+                     "--install-extension", launch.CLAUDE_EXTENSION]]
     (paths.extensions / "anthropic.claude-code-2.0.0").mkdir(parents=True)
-    assert launch.has_claude()
+    assert launch.has_extension(launch.CLAUDE_EXTENSION)
 
 
 def test_without_scratch_paths_follow_the_home_folder(tmp_path, monkeypatch):
@@ -740,22 +538,9 @@ def test_without_scratch_paths_follow_the_home_folder(tmp_path, monkeypatch):
         monkeypatch.setenv(name, str(tmp_path))
     monkeypatch.setattr(launch.sys, "platform", "darwin")
     paths = launch.vscode_paths()
-    assert paths.claude_state == tmp_path / ".claude.json" and paths.extensions == tmp_path / ".vscode" / "extensions"
-    assert paths.settings == tmp_path / "Library" / "Application Support" / "Code" / "User" / "settings.json"
+    assert paths.extensions == tmp_path / ".vscode" / "extensions"
+    assert paths.data == tmp_path / "Library" / "Application Support" / "Code"
     assert launch.scratch_args() == []
-
-
-def test_open_for_user_lands_in_the_scratch_vscode(tmp_path, monkeypatch):
-    # jobs.py open during a live look put the file in the owner's window
-    import jobs
-    page = tmp_path / "Job posting.md"
-    page.write_text("x", encoding="utf-8")
-    monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "scratch"))
-    runs = []
-    monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
-    monkeypatch.setattr(jobs.subprocess, "run", lambda args, check: runs.append(args))
-    jobs.open_for_user(str(page))
-    assert runs[0][1:3] == ["--user-data-dir", str(launch.vscode_paths().data)] and runs[0][-1] == str(page.resolve())
 
 
 def test_test_guard_stops_real_code_calls():
@@ -768,18 +553,6 @@ def test_test_guard_stops_real_code_calls():
     assert not conftest.reaches_real_vscode(["bash", "-c", "code --list-extensions"])
 
 
-def test_open_names_job_finders_folder_with_the_file(tmp_path, monkeypatch):
-    # code -r <file> alone landed in whichever VS Code window was used last
-    import jobs
-    page = tmp_path / "Job posting.md"
-    page.write_text("x", encoding="utf-8")
-    runs = []
-    monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
-    monkeypatch.setattr(jobs.subprocess, "run", lambda args, check: runs.append(args))
-    jobs.open_for_user(str(page))
-    assert runs[0][-2:] == [str(cfg.ROOT), str(page.resolve())] and "-r" not in runs[0]
-
-
 # a loaded window claims late; stays under jobs.SHOW_CLAIM_WAIT
 LATE_CLAIM_S = 0.5
 # a window that never answers: no answer wait is needed
@@ -788,14 +561,13 @@ POSTING = "https://boards.greenhouse.io/acme/jobs/123?gh_src=a%20b"
 
 
 class FakeWindow:
-    """Job Finder's window as jobs.py sees it: claims each request by renaming it, as extension.js does."""
+    """The window of a chat as jobs.py sees it: claims each request by renaming it, as extension.js does."""
 
-    def __init__(self, root, clear_answer=None, show_answer=None, claim_after_s=0.0):
+    def __init__(self, root, show_answer=None, claim_after_s=0.0):
         import jobs
         self.claim_after_s, self.error = claim_after_s, None
         self.show_answer = show_answer
-        self.dir, self.opened, self.asked, self.cleared, self.done = root / jobs.LINK_DIR, [], [], 0, None
-        self.clear_answer = {"ok": True} if clear_answer is None else clear_answer
+        self.dir, self.opened, self.asked, self.done = root / jobs.LINK_DIR, [], [], None
 
     def watch(self):
         try:
@@ -815,13 +587,7 @@ class FakeWindow:
                     continue
                 req = json.loads(jobs.retry_busy(lambda: taken.read_text(encoding="utf-8")))
                 jobs.retry_busy(taken.unlink)
-                if req.get("do") == "clear-signins":
-                    self.cleared += 1
-                    if self.clear_answer != "silent":
-                        temp = request.with_suffix(".done.tmp")
-                        temp.write_text(json.dumps(self.clear_answer), encoding="utf-8")
-                        jobs.retry_busy(lambda: temp.rename(request.with_suffix(".done")))
-                elif req.get("do") == "show-files":
+                if req.get("do") == "show-files":
                     self.opened.append(req["files"])
                     if self.show_answer != "silent":
                         temp = request.with_suffix(".done.tmp")
@@ -848,11 +614,17 @@ class FakeWindow:
             raise self.error
 
 
-def link_setup(tmp_path, monkeypatch, running=True):
+CHAT_WINDOW = "4711"
+
+
+def link_setup(tmp_path, monkeypatch, window=CHAT_WINDOW):
     # the fake extension watches tmp_path's .data
     import jobs
     use_private(monkeypatch, tmp_path)
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: running)
+    if window:
+        monkeypatch.setenv(jobs.WINDOW_ENV, window)
+    else:
+        monkeypatch.delenv(jobs.WINDOW_ENV, raising=False)
     # a claim under suite load can pass the 2 s link wait; a window that claims costs no time
     monkeypatch.setattr(jobs, "LINK_WAIT", jobs.SHOW_CLAIM_WAIT)
     browser = []
@@ -863,26 +635,28 @@ def link_setup(tmp_path, monkeypatch, running=True):
 def test_open_link_lands_in_the_window_never_also_the_browser(tmp_path, monkeypatch, capsys):
     # owner 2026-10-04: "open browser within vscode instead of another window"
     jobs, browser = link_setup(tmp_path, monkeypatch)
-    with FakeWindow(tmp_path) as window:
-        jobs.open_for_user(POSTING, wait=5)
+    with FakeWindow(tmp_path, claim_after_s=LATE_CLAIM_S) as window:
+        jobs.open_all([POSTING])
     assert window.opened == [POSTING] and browser == []  # same string: a rebuilt link 404s
-    assert capsys.readouterr().out == f"{jobs.IN_WINDOW}\n"
+    assert capsys.readouterr().out == f"{jobs.IN_THIS_WINDOW}\n"
     assert list((tmp_path / jobs.LINK_DIR).iterdir()) == []
 
 
 def test_open_link_nobody_takes_opens_the_browser_once(tmp_path, monkeypatch, capsys):
-    # VS Code open on another folder, or a window w/o its browser: the link still opens, once,
-    # and a late claim finds nothing (taken back) => never a second tab later
+    # the window is gone, or VS Code has no browser: the link still opens, once, and a late claim
+    # finds nothing (taken back) => never a second tab later
     jobs, browser = link_setup(tmp_path, monkeypatch)
-    jobs.open_for_user(POSTING, wait=0)
+    monkeypatch.setattr(jobs, "LINK_WAIT", 0)
+    jobs.open_all([POSTING])
     assert browser == [POSTING] and capsys.readouterr().out == f"{jobs.IN_BROWSER}\n"
     assert list((tmp_path / jobs.LINK_DIR).iterdir()) == []
 
 
-def test_open_link_with_vscode_closed_goes_straight_to_the_browser(tmp_path, monkeypatch, capsys):
-    jobs, browser = link_setup(tmp_path, monkeypatch, running=False)
-    jobs.open_for_user(POSTING, wait=5)
-    assert browser == [POSTING] and capsys.readouterr().out == f"{jobs.IN_BROWSER}\n"
+def test_open_link_from_a_chat_that_no_window_named_goes_to_the_browser(tmp_path, monkeypatch, capsys):
+    jobs, browser = link_setup(tmp_path, monkeypatch, window=None)
+    with FakeWindow(tmp_path) as window:
+        jobs.open_all([POSTING])
+    assert browser == [POSTING] and window.opened == [] and capsys.readouterr().out == f"{jobs.IN_BROWSER}\n"
     assert not (tmp_path / jobs.LINK_DIR).exists()
 
 
@@ -893,7 +667,7 @@ def test_open_two_links_at_once_both_reach_the_window(tmp_path, monkeypatch):
     links = [POSTING, "https://jobs.ashbyhq.com/acme/9f1c"]
     results = {}
     with FakeWindow(tmp_path) as window:
-        senders = [threading.Thread(target=lambda u=u: results.__setitem__(u, jobs.send_to_window(u, tmp_path, wait=5)))
+        senders = [threading.Thread(target=lambda u=u: results.__setitem__(u, jobs.send_to_window(u, tmp_path, CHAT_WINDOW, wait=5)))
                    for u in links]
         for s in senders:
             s.start()
@@ -902,114 +676,54 @@ def test_open_two_links_at_once_both_reach_the_window(tmp_path, monkeypatch):
     assert results == {u: True for u in links} and sorted(window.opened) == sorted(links) and browser == []
 
 
-def test_open_resume_and_posting_shows_the_posting_last(tmp_path, monkeypatch):
-    # owner 2026-11-05: the posting "opened but then closed" - the resume opened after it covered
-    # its tab (and VS Code covered the browser); one call, any order => the link last (#w)
+def resume_and_posting(tmp_path, monkeypatch):
     jobs, browser = link_setup(tmp_path, monkeypatch)
     resume = tmp_path / "My Jobs" / "1 To apply" / "12 - Acme - Engineer" / "First_Last_Resume.pdf"
     resume.parent.mkdir(parents=True)
     resume.write_bytes(b"%PDF-1.4")
-    shown = []
-    monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
-    monkeypatch.setattr(jobs, "opens_as_tab", lambda path: True)
-    monkeypatch.setattr(jobs.subprocess, "run", lambda args, check: shown.append(args[-1]))
-    monkeypatch.setattr(jobs, "send_to_window", lambda url, root, wait: shown.append(url) or True)
+    monkeypatch.setattr(launch, "code", lambda *a, **k: pytest.fail("a chat's own window shows the file, no code call"))
     monkeypatch.setattr(jobs.sys, "argv", ["jobs.py", "open", POSTING, str(resume)])
-    jobs.main()
-    assert shown == [str(resume.resolve()), POSTING] and browser == []
+    return jobs, browser, resume
 
 
-def resume_and_posting(tmp_path, monkeypatch, version="0.38.0"):
-    jobs, browser = link_setup(tmp_path, monkeypatch)
-    resume = tmp_path / "My Jobs" / "1 To apply" / "12 - Acme - Engineer" / "First_Last_Resume.pdf"
-    resume.parent.mkdir(parents=True)
-    resume.write_bytes(b"%PDF-1.4")
-    (tmp_path / ".data").mkdir(exist_ok=True)
-    if version:
-        (tmp_path / ".data" / launch.RUNNING_RECORD).write_text(json.dumps({"version": version, "pid": os.getpid()}), encoding="utf-8")
-    by_code = []
-    monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
-    monkeypatch.setattr(jobs, "opens_as_tab", lambda path: True)
-    monkeypatch.setattr(jobs.subprocess, "run", lambda args, check: by_code.append(args[-1]))
-    monkeypatch.setattr(jobs.sys, "argv", ["jobs.py", "open", POSTING, str(resume)])
-    return jobs, browser, resume, by_code
-
-
-def test_open_resume_and_posting_waits_for_the_resume_tab_before_the_page(tmp_path, monkeypatch, capsys):
-    # owner 2026-11-23: "browser windows don't open anymore" - the posting's tab was there, behind
-    # the resume: `code <file>` returns before its tab exists, the link reached the window first
-    # (#x, 3 of 3). The window shows the files and answers; the link goes only after that answer
-    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch)
-    with FakeWindow(tmp_path) as window:
-        jobs.main()
-    assert window.opened == [[str(resume.resolve())], POSTING] and by_code == [] and browser == []
-    assert capsys.readouterr().out == f"{jobs.IN_WINDOW}\n"
-
-
-def test_open_resume_and_posting_outside_still_shows_the_resume_first(tmp_path, monkeypatch):
-    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch)
-    monkeypatch.setattr(jobs.sys, "argv", ["jobs.py", "open", "--outside", str(resume), POSTING])
-    with FakeWindow(tmp_path) as window:
-        jobs.main()
-    assert window.opened == [[str(resume.resolve())]] and by_code == [] and browser == [POSTING]
-
-
-@pytest.mark.parametrize("version, answer", [("0.37.0", None), (None, None), ("0.38.0", "silent"), ("0.38.0", {"ok": False, "shown": []})])
-def test_open_resume_and_posting_falls_back_to_code_when_the_window_cannot_show_files(tmp_path, monkeypatch, version, answer):
-    # a window still on the extension from before (takes the request, shows nothing), one that
-    # never answers, or one that couldn't open the file: the resume still opens, once, then the page
-    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch, version)
+@pytest.mark.parametrize("answer", ["silent", {"ok": False, "shown": []}])
+def test_a_window_that_does_not_show_the_resume_leaves_it_to_the_computers_app_then_the_page(tmp_path, monkeypatch, answer):
+    jobs, browser, resume = resume_and_posting(tmp_path, monkeypatch)
     if answer == "silent":
         monkeypatch.setattr(jobs, "SHOW_WAIT", SILENT_WINDOW_WAIT_S)
     with FakeWindow(tmp_path, show_answer=answer) as window:
         jobs.main()
-    assert by_code == [str(resume.resolve())] and window.opened[-1] == POSTING and browser == []
-    assert window.opened[:-1] == ([] if version != "0.38.0" else [[str(resume.resolve())]])
-    assert list((tmp_path / jobs.LINK_DIR).iterdir()) == []
+    assert browser == [resume.resolve().as_uri()] and window.opened == [[str(resume.resolve())], POSTING]
 
 
-def test_window_that_claims_late_still_shows_the_files(tmp_path, monkeypatch):
-    # under suite load a claim came past a cut 0.3 s claim wait: the files then opened by `code`
-    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch)
-    with FakeWindow(tmp_path, claim_after_s=LATE_CLAIM_S) as window:
-        assert jobs.show_in_window([str(resume)])
-    assert window.opened == [[str(resume.resolve())]] and by_code == []
-
-
-def test_one_file_or_one_link_opens_as_before(tmp_path, monkeypatch):
-    # nothing to order => no request for files, no wait on the window
-    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch)
+def test_open_resume_and_posting_outside_shows_the_resume_first(tmp_path, monkeypatch):
+    jobs, browser, resume = resume_and_posting(tmp_path, monkeypatch)
+    monkeypatch.setattr(jobs.sys, "argv", ["jobs.py", "open", "--outside", POSTING, str(resume)])
     with FakeWindow(tmp_path) as window:
-        jobs.open_all([str(resume)])
-        jobs.open_all([POSTING])
-    assert by_code == [str(resume.resolve())] and window.opened == [POSTING]
-
-
-CHAT_WINDOW = "4711"
+        jobs.main()
+    assert browser == [resume.resolve().as_uri(), POSTING] and window.opened == []
 
 
 def test_open_from_a_side_tab_chat_goes_to_that_window_and_never_runs_code(tmp_path, monkeypatch, capsys):
-    # the chat of the user's own VS Code window asked: `code <file>` would open or raise Job Finder's window
-    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch, version=None)
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: pytest.fail("asked for Job Finder's own window"))
-    monkeypatch.setenv(jobs.WINDOW_ENV, CHAT_WINDOW)
+    # owner 2026-11-23: the posting's tab was there, behind the resume. The window shows the files and
+    # answers; the link goes only after that answer (app-window.md #x)
+    jobs, browser, resume = resume_and_posting(tmp_path, monkeypatch)
     with FakeWindow(tmp_path) as window:
         jobs.main()
-    assert window.opened == [[str(resume.resolve())], POSTING] and by_code == [] and browser == []
+    assert window.opened == [[str(resume.resolve())], POSTING] and browser == []
     assert all(name.endswith(f"-{CHAT_WINDOW}.json") for name in window.asked) and len(window.asked) == 2
     assert capsys.readouterr().out == f"{jobs.IN_THIS_WINDOW}\n" * 2
 
 
 def test_open_from_a_side_tab_chat_falls_back_to_the_computers_own_apps(tmp_path, monkeypatch, capsys):
     # no PDF viewer in the user's profile, a Word file, a folder, or the window is gone
-    jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch)
-    monkeypatch.setenv(jobs.WINDOW_ENV, CHAT_WINDOW)
+    jobs, browser, resume = resume_and_posting(tmp_path, monkeypatch)
     word, folder, script = resume.with_suffix(".docx"), resume.parent, resume.with_suffix(".cmd")
     word.write_bytes(b"PK")
     script.write_bytes(b"calc")
     with FakeWindow(tmp_path, show_answer={"ok": False, "shown": []}) as window:
         jobs.open_all([str(resume), str(word), str(folder), str(script), POSTING])
-    assert window.opened == [[str(resume.resolve()), str(script.resolve())], POSTING] and by_code == []
+    assert window.opened == [[str(resume.resolve()), str(script.resolve())], POSTING]
     assert browser == [p.resolve().as_uri() for p in (resume, word, folder)]
     assert capsys.readouterr().out.splitlines() == [*[jobs.IN_COMPUTER_APP] * 3, jobs.NOT_SHOWN.format(str(script)), jobs.IN_THIS_WINDOW]
     monkeypatch.setattr(jobs, "LINK_WAIT", 0)
@@ -1020,7 +734,6 @@ def test_open_from_a_side_tab_chat_falls_back_to_the_computers_own_apps(tmp_path
 
 def test_open_from_a_side_tab_chat_still_refuses_other_programs(tmp_path, monkeypatch):
     jobs, browser = link_setup(tmp_path, monkeypatch)
-    monkeypatch.setenv(jobs.WINDOW_ENV, CHAT_WINDOW)
     for bad in ("vscode://anthropic.claude-code/open", "file:///etc/passwd", "My Jobs/no such file.md"):
         with pytest.raises(SystemExit, match="not opened: "):
             jobs.open_all([bad])
@@ -1049,7 +762,7 @@ def test_open_refuses_what_is_not_a_file_or_web_link(tmp_path, monkeypatch):
     for bad in ("javascript:alert(1)", "vscode://anthropic.claude-code/open", "file:///etc/passwd", "mailto:a@b.example",
                 "ftp://example.com/x", "https://", "My Jobs/no such file.md"):
         with pytest.raises(SystemExit) as stop:
-            jobs.open_for_user(bad, wait=5)
+            jobs.open_all([bad])
         assert str(stop.value).startswith("not opened: "), bad
     assert browser == [] and not (tmp_path / jobs.LINK_DIR).exists()
 
@@ -1077,7 +790,7 @@ def test_open_link_leftovers_cleared_and_busy_file_retried(tmp_path, monkeypatch
     new.write_text("{}", encoding="utf-8")
     long_ago = time.time() - jobs.LINK_MAX_AGE - 5
     os.utime(old, (long_ago, long_ago))
-    assert not jobs.send_to_window(POSTING, tmp_path, wait=0)
+    assert not jobs.send_to_window(POSTING, tmp_path, CHAT_WINDOW, wait=0)
     assert sorted(folder.iterdir()) == [new]
     monkeypatch.setattr(jobs.time, "sleep", lambda s: None)
     calls = []
@@ -1093,42 +806,6 @@ def test_open_link_leftovers_cleared_and_busy_file_retried(tmp_path, monkeypatch
     assert len(calls) == 4  # gone = an answer, never retried
 
 
-def test_clear_signins_runs_in_the_window_and_says_so_only_once_done(tmp_path, monkeypatch, capsys):
-    # removing the app: the window's sign-ins live outside the folder, only the window can empty
-    # them (app-window.md #s, #t) => the AI runs it, never the palette
-    jobs, browser = link_setup(tmp_path, monkeypatch)
-    monkeypatch.setattr(jobs.sys, "argv", ["jobs.py", "clear-signins"])
-    with FakeWindow(tmp_path) as window:
-        jobs.main()
-    assert window.cleared == 1 and window.opened == [] and browser == []
-    assert capsys.readouterr().out == f"{jobs.CLEARED}\n"
-    assert list((tmp_path / jobs.LINK_DIR).iterdir()) == []
-
-
-@pytest.mark.parametrize("running, answer, said", [
-    (False, None, "not cleared: the Job Finder window isn't open"),
-    (True, "silent", "not sure it cleared"),
-    (True, {"error": "command 'workbench.action.browser.clearWorkspaceStorage' not found"},
-     "not cleared: VS Code's clear failed (command 'workbench.action.browser.clearWorkspaceStorage' not found)"),
-    (True, ["ok"], "not cleared: VS Code's clear failed (no reason given)"),
-])
-def test_clear_signins_never_claims_a_clear_that_did_not_happen(tmp_path, monkeypatch, capsys, running, answer, said):
-    jobs, browser = link_setup(tmp_path, monkeypatch, running=running)
-    with FakeWindow(tmp_path, clear_answer=answer) as window, pytest.raises(SystemExit) as stop:
-        jobs.clear_signins(wait=5, answer_wait=SILENT_WINDOW_WAIT_S if answer == "silent" else jobs.CLEAR_WAIT)
-    assert str(stop.value).startswith(said) and capsys.readouterr().out == "" and browser == []
-    assert window.cleared == int(running)
-    assert not (tmp_path / jobs.LINK_DIR).exists() or list((tmp_path / jobs.LINK_DIR).iterdir()) == []
-
-
-def test_clear_signins_window_without_its_browser_takes_nothing(tmp_path, monkeypatch):
-    # VS Code before 1.109 leaves every request alone (extension.js takeLink) => taken back
-    jobs, _ = link_setup(tmp_path, monkeypatch)
-    with pytest.raises(SystemExit) as stop:
-        jobs.clear_signins(wait=0)
-    assert str(stop.value).startswith("not cleared: ") and list((tmp_path / jobs.LINK_DIR).iterdir()) == []
-
-
 def profile_paths(tmp_path, monkeypatch):
     monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "scratch"))
     return launch.vscode_paths()
@@ -1138,78 +815,6 @@ def write_storage(paths, data):
     target = launch.storage_file(paths)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(data), encoding="utf-8")
-
-
-def test_cold_start_creates_profile_and_opens_folder_in_it(tmp_path, monkeypatch):
-    # without the profile the window ran the user's own extensions + settings, not Job Finder's
-    paths, root = profile_paths(tmp_path, monkeypatch), tmp_path / "Your Name" / "jobs"
-    assert launch.ensure_profile(root, paths)
-    storage = json.loads(launch.storage_file(paths).read_text(encoding="utf-8"))
-    assert storage["userDataProfiles"] == [{"location": "cez-job-finder", "name": cfg.NAME, "icon": "briefcase"}]
-    assert storage["profileAssociations"]["workspaces"] == {launch.folder_uri(str(root)): "cez-job-finder"}
-    settings = paths.data / "User" / "profiles" / "cez-job-finder" / "settings.json"
-    assert json.loads(settings.read_text(encoding="utf-8"))["workbench.welcomePage.walkthroughs.openOnInstall"] is False
-    before = launch.storage_file(paths).stat().st_mtime_ns
-    assert launch.ensure_profile(root, paths)  # next launch: nothing to change, nothing written
-    assert launch.storage_file(paths).stat().st_mtime_ns == before
-    assert launch.profile_location(paths) == "cez-job-finder"
-
-
-def test_running_vscode_leaves_its_state_alone(tmp_path, monkeypatch):
-    # VS Code running holds storage.json in memory => a write now is lost or fights it
-    paths = profile_paths(tmp_path, monkeypatch)
-    write_storage(paths, {"theme": "dark"})
-    (paths.data / "code.lock").write_text(str(launch.os.getpid()), encoding="utf-8")
-    before = launch.storage_file(paths).read_bytes()
-    assert not launch.ensure_profile(tmp_path / "jobs", paths)
-    assert launch.storage_file(paths).read_bytes() == before
-    assert not (paths.data / "User" / "profiles").exists()
-    (paths.data / "code.lock").write_text("999999999", encoding="utf-8")  # crashed: stale lock
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-
-
-def test_users_other_profiles_and_folders_kept(tmp_path, monkeypatch):
-    # dropping the user's own profiles or folder links would lose their setup in VS Code
-    paths, root = profile_paths(tmp_path, monkeypatch), tmp_path / "jobs"
-    theirs = {"location": "-5a1b2c", "name": "Work", "icon": "code"}
-    other = launch.folder_uri(str(tmp_path / "work"))
-    write_storage(paths, {"userDataProfiles": [theirs],
-                          "profileAssociations": {"workspaces": {other: "-5a1b2c"}, "emptyWindows": {}},
-                          "windowsState": {"lastActiveWindow": {"folder": other}}})
-    assert launch.ensure_profile(root, paths)
-    storage = json.loads(launch.storage_file(paths).read_text(encoding="utf-8"))
-    assert storage["userDataProfiles"][0] == theirs and len(storage["userDataProfiles"]) == 2
-    assert storage["profileAssociations"] == {"workspaces": {other: "-5a1b2c", launch.folder_uri(str(root)): "cez-job-finder"},
-                                              "emptyWindows": {}}
-    assert storage["windowsState"] == {"lastActiveWindow": {"folder": other}}
-
-
-def test_unreadable_vscode_state_never_overwritten(tmp_path, monkeypatch):
-    # rewriting a file we could not read would wipe every window + profile VS Code remembers
-    paths = profile_paths(tmp_path, monkeypatch)
-    launch.storage_file(paths).parent.mkdir(parents=True)
-    launch.storage_file(paths).write_text("{half", encoding="utf-8")
-    assert not launch.ensure_profile(tmp_path / "jobs", paths)
-    assert launch.storage_file(paths).read_text(encoding="utf-8") == "{half"
-
-
-def test_folder_key_matches_vscode_on_windows_and_mac():
-    # key spelled differently from VS Code's => folder opens in the default profile
-    assert launch.folder_uri("C:\\Home\\Your Name\\jobs", windows=True) == "file:///c%3A/Home/Your%20Name/jobs"
-    assert launch.folder_uri("D:/Jobs \u00d1", windows=True) == "file:///d%3A/Jobs%20%C3%91"
-    assert launch.folder_uri("/Users/Your Name/CEZ Job Finder", windows=False) == "file:///Users/Your%20Name/CEZ%20Job%20Finder"
-    assert launch.same_folder("file:///C:/Home/Your%20Name/jobs", "C:\\Home\\Your Name\\jobs", windows=True)
-
-
-def test_old_spelling_of_folder_key_replaced_not_doubled(tmp_path, monkeypatch):
-    # two keys for one folder => VS Code picks either profile
-    paths = profile_paths(tmp_path, monkeypatch)
-    monkeypatch.setattr(launch.sys, "platform", "win32")
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: False)
-    write_storage(paths, {"profileAssociations": {"workspaces": {"file:///C:/Home/jobs": "__default__profile__"}}})
-    assert launch.ensure_profile(Path("C:\\Home\\jobs"), paths)
-    storage = json.loads(launch.storage_file(paths).read_text(encoding="utf-8"))
-    assert storage["profileAssociations"]["workspaces"] == {"file:///c%3A/Home/jobs": "cez-job-finder"}
 
 
 def listed(ext_dir, *ids):
@@ -1222,70 +827,55 @@ def listed(ext_dir, *ids):
 
 
 def test_extension_in_another_profile_does_not_count(tmp_path, monkeypatch):
-    # shared extensions folder holds every profile's => a PDF viewer from another profile read as
-    # present, never installed into Job Finder's, and resumes showed as binary
-    paths = profile_paths(tmp_path, monkeypatch)
-    viewer = paths.extensions / "tomoki1207.pdf-1.0.0"
-    viewer.mkdir(parents=True)
-    (viewer / "package.json").write_text(json.dumps({"contributes": {"customEditors": [
-        {"selector": [{"filenamePattern": "*.pdf"}]}]}}), encoding="utf-8")
-    (paths.extensions / "extensions.json").write_text(json.dumps(
-        listed(paths.extensions, "tomoki1207.pdf", "anthropic.claude-code")), encoding="utf-8")
-    assert launch.has_pdf_viewer() and launch.has_claude()  # default profile: its own list
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    assert not launch.has_pdf_viewer() and not launch.has_claude()  # new profile: nothing in it yet
-    own = paths.data / "User" / "profiles" / "cez-job-finder" / "extensions.json"
-    own.write_text(json.dumps(listed(paths.extensions, "anthropic.claude-code")), encoding="utf-8")
-    assert launch.has_claude() and not launch.has_pdf_viewer()
+    # the extensions folder holds every profile's: a chat from another one would read as present here
     import ai
+    paths = profile_paths(tmp_path, monkeypatch)
+    paths.extensions.mkdir(parents=True, exist_ok=True)
+    (paths.extensions / "extensions.json").write_text("[]", encoding="utf-8")
+    write_storage(paths, {"userDataProfiles": [{"location": "cez-job-finder", "name": cfg.NAME}]})
+    own = listing(paths, True)
+    own.parent.mkdir(parents=True)
+    own.write_text(json.dumps(listed(paths.extensions, "anthropic.claude-code")), encoding="utf-8")
+    assert not launch.has_extension(launch.CLAUDE_EXTENSION)
+    # which AI the user has is read from every profile: an older install kept its chat in its own one
     assert ai.current(tmp_path / "no-choice") == "claude"
 
 
-def profile_extension(paths, ident, version="1.0.0", manifest=None):
-    """List `ident` in Job Finder's profile w/ its package.json, as VS Code leaves it."""
+def list_extension(paths, ident, version="1.0.0", manifest=None):
+    """List `ident` in the default profile w/ its package.json, as VS Code leaves it."""
     folder = paths.extensions / f"{ident}-{version}"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "package.json").write_text(json.dumps({"version": version, **(manifest or {})}), encoding="utf-8")
-    own = paths.data / "User" / "profiles" / "cez-job-finder" / "extensions.json"
+    own = listing(paths, False)
     entries = json.loads(own.read_text(encoding="utf-8")) if own.exists() else []
     entries = [e for e in entries if e["identifier"]["id"] != ident]
     entries.append({"identifier": {"id": ident}, "version": version, "relativeLocation": folder.name})
     own.write_text(json.dumps(entries), encoding="utf-8")
 
 
-PDF_MANIFEST = {"contributes": {"customEditors": [{"selector": [{"filenamePattern": "*.pdf"}]}]}}
-
-
 @pytest.mark.parametrize("choice, ai_ext", [("claude", "anthropic.claude-code"), ("chatgpt", "openai.chatgpt"),
                                             ("copilot", None)])
-def test_one_install_call_for_only_what_the_profile_lacks(tmp_path, monkeypatch, choice, ai_ext):
-    # one call per extension = ~3 s each at every launch (one batched call: 3.0 s for all four);
+def test_one_install_call_for_only_what_vs_code_lacks(tmp_path, monkeypatch, choice, ai_ext):
+    # one call per extension = ~3 s each at every launch (one batched call: 3.0 s);
     # one already listed reinstalled = slower launch for nothing; Copilot's chat is built in
     import vscode_ext
     paths = profile_paths(tmp_path, monkeypatch)
     monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
-    use_private(monkeypatch, tmp_path)  # INSTALLED_RECORD lands in a throwaway .data
-    record = tmp_path / ".data" / launch.INSTALLED_RECORD
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
+    monkeypatch.setattr(launch, "developer_checkout", lambda: True)
     calls = []
     monkeypatch.setattr(launch, "code", lambda args, quiet=False, timeout=None: calls.append(args) or 0)
     assert launch.ensure_extensions(choice)
-    assert not record.exists()  # not listed yet => the running window is told nothing
     ours, version = vscode_ext.extension_id(), vscode_ext.manifest()["version"]
     vsix = str(tmp_path / "vsix" / f"{ours}-{version}.vsix")
-    wanted = [*([ai_ext] if ai_ext else []), launch.PDF_EXTENSION, launch.YAML_EXTENSION, vsix]
+    wanted = [*([ai_ext] if ai_ext else []), vsix]
     assert calls == [[*(a for ext in wanted for a in ("--install-extension", ext)), "--force"]]
     assert Path(vsix).exists()
     if ai_ext:
-        profile_extension(paths, ai_ext)
-    profile_extension(paths, launch.PDF_EXTENSION, manifest=PDF_MANIFEST)
-    profile_extension(paths, launch.YAML_EXTENSION)
-    profile_extension(paths, ours, version)
+        list_extension(paths, ai_ext)
+    list_extension(paths, ours, version)
     calls.clear()
     assert launch.ensure_extensions(choice) and calls == []  # all listed => no code call at all
-    # this release's copy in the profile => the open window learns of it (Today's restart line)
-    assert record.read_text(encoding="utf-8") == f"{version}\n"
-    profile_extension(paths, ours, "0.0.1")  # last release's copy => this one, nothing else
+    list_extension(paths, ours, "0.0.1")  # last release's copy => this one, nothing else
     assert launch.ensure_extensions(choice) and calls == [["--install-extension", vsix, "--force"]]
 
 
@@ -1294,20 +884,18 @@ def test_installed_folder_names_the_window_extension_by_id_and_never_builds(tmp_
     paths = profile_paths(tmp_path, monkeypatch)
     monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
     monkeypatch.setattr(launch.cfg, "ROOT", tmp_path)
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
     ours = vscode_ext.extension_id()
-    assert (ours, f"{launch.cfg.NAME}'s window") in launch.missing_extensions(None)
+    assert (ours, f"{launch.cfg.NAME}'s side tab") in launch.missing_extensions(None)
     assert not (tmp_path / "vsix").exists()
-    profile_extension(paths, ours, "0.0.1")  # any listed version stays: `jobs.py update` moves it on
+    list_extension(paths, ours, "0.0.1")  # any listed version stays: `jobs.py update` moves it on
     assert ours not in [ext for ext, _ in launch.missing_extensions(None)]
 
 
 def test_developer_checkout_installs_its_built_vsix_not_the_id(tmp_path, monkeypatch):
     # a checkout's own edits would be replaced by the Marketplace copy (by_id)
-    paths = profile_paths(tmp_path, monkeypatch)
+    profile_paths(tmp_path, monkeypatch)
     monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
     monkeypatch.setattr(launch, "developer_checkout", lambda: True)
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
     args = [ext for ext, _ in launch.missing_extensions(None)]
     assert str(tmp_path / "vsix") in " ".join(args) and vscode_ext.extension_id() not in args
 
@@ -1330,27 +918,6 @@ def test_install_by_id_runs_the_newest_install_and_never_raises(monkeypatch):
     assert launch.install_newest_window_extension() is False
 
 
-def test_window_update_installs_by_id_outside_a_checkout_only(monkeypatch):
-    # by_id: the newest Marketplace build first, then the rest as before
-    steps = []
-    monkeypatch.setattr(launch, "profile_location", lambda *a, **k: "x")
-    monkeypatch.setattr(launch, "code_command", lambda args: ["code"])
-    monkeypatch.setattr(launch, "chosen_ai", lambda: None)
-    monkeypatch.setattr(launch, "window_behind", lambda *a, **k: False)
-    monkeypatch.setattr(launch, "install_newest_window_extension", lambda: steps.append("id"))
-    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: steps.append("rest"))
-    monkeypatch.setattr(launch, "developer_checkout", lambda: False)
-    launch.window_update()
-    assert steps == ["id", "rest"]
-    steps.clear()
-    launch.window_update(fetch=False)  # update.main asked the Marketplace in this start already
-    assert steps == ["rest"]
-    steps.clear()
-    monkeypatch.setattr(launch, "developer_checkout", lambda: True)
-    launch.window_update()
-    assert steps == ["rest"]
-
-
 def test_quiet_code_call_holds_no_pipe_so_its_time_limit_holds(monkeypatch):
     # measured 2026-12-22 on Windows: with pipes, a 2 s limit returned after 8.1 s, because the
     # process that code.cmd starts keeps the pipes open after cmd.exe is killed
@@ -1365,37 +932,9 @@ def test_quiet_code_call_holds_no_pipe_so_its_time_limit_holds(monkeypatch):
     assert seen["stdout"] is None and seen["stderr"] is None
 
 
-def test_users_own_pdf_viewer_in_the_profile_kept(tmp_path, monkeypatch):
-    # two viewers claiming .pdf => VS Code asks which editor on every single click
-    paths = profile_paths(tmp_path, monkeypatch)
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    profile_extension(paths, "someone.elses-pdf-viewer", manifest=PDF_MANIFEST)
-    assert launch.PDF_EXTENSION not in [ext for ext, _ in launch.missing_extensions(None)]
-
-
-def test_every_code_call_lands_in_job_finders_profile_once_made(tmp_path, monkeypatch):
-    # w/o --profile, installs went to the default profile (reinstalled at every launch, never
-    # seen by the window) and an opened file could land in a default-profile window
-    import jobs
-    paths = profile_paths(tmp_path, monkeypatch)
-    monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
-    scratch = ["/bin/code", "--user-data-dir", str(paths.data), "--extensions-dir", str(paths.extensions),
-               "--shared-data-dir", str(paths.shared)]
-    assert launch.code_command(["x"]) == [*scratch, "x"]  # not made yet: an unknown name fails the call
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    assert launch.code_command(["x"]) == [*scratch, "--profile", "CEZ Job Finder", "x"]
-    runs = []
-    monkeypatch.setattr(launch.subprocess, "run", lambda args, **kw: runs.append(args) or type("R", (), {"returncode": 0}))
-    launch.code(["--install-extension", launch.YAML_EXTENSION])
-    page = tmp_path / "Job posting.md"
-    page.write_text("x", encoding="utf-8")
-    jobs.open_for_user(str(page))
-    assert [r[7:9] for r in runs] == [["--profile", "CEZ Job Finder"]] * 2
-
-
 def test_code_calls_built_in_one_place():
-    # a call site building its own command skipped --profile => installed into or opened in the
-    # default profile; every call site named here so a new one is a deliberate choice
+    # a call site building its own command skips the scratch folders => a test or a live look drives the
+    # owner's VS Code; every call site named here so a new one is a deliberate choice
     import ast
     sites = {}
     for name in "jobs.py", "ai.py", "launch.py":
@@ -1407,10 +946,8 @@ def test_code_calls_built_in_one_place():
                     sites.setdefault(name, set()).add(func.name)
                 if callee == "shutil.which" and ast.unparse(call.args[0]) in ("'code'", '"code"'):
                     sites.setdefault(name, set()).add(f"which:{func.name}")
-    assert sites == {"jobs.py": {"open_for_user"},
-                     "launch.py": {"which:code_command", "code", "uninstall_from",
-                                   "ensure_extensions", "install_newest_window_extension", "open_window",
-                                   "window_update"}}
+    assert sites == {"launch.py": {"which:code_command", "code", "uninstall_from", "open_in_vscode",
+                                   "ensure_extensions", "install_newest_window_extension", "ask_for_side_tab"}}
 
 
 def as_cmd(monkeypatch):
@@ -1442,116 +979,27 @@ def test_a_cmd_start_is_only_for_windows(monkeypatch):
     assert launch.cmd_line(["/bin/code.cmd", 'a"b&c']) == ["/bin/code.cmd", 'a"b&c']
 
 
-def test_window_setup_says_what_it_does_and_falls_back_while_vscode_runs(tmp_path, monkeypatch, capsys):
+def test_window_setup_says_what_it_does_and_a_failed_install_stops_it(tmp_path, monkeypatch, capsys):
     # installer terminal is the only place an install failure shows (launcher output goes nowhere)
     import vscode_ext
-    paths = profile_paths(tmp_path, monkeypatch)
+    profile_paths(tmp_path, monkeypatch)
     monkeypatch.setattr(vscode_ext, "OUT", tmp_path / "vsix")
     monkeypatch.setattr(vscode_ext, "program_files", lambda: {})  # subprocess.run is stubbed below: no git archive
     monkeypatch.setattr(launch.cfg, "ensure_private_dirs", lambda: None)
     monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: True)
     monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
     runs = []
     result = type("R", (), {"returncode": 0})
     monkeypatch.setattr(launch.subprocess, "run", lambda args, **kw: runs.append(args) or result)
-    launch.window_setup()  # VS Code open => default profile, as installers did before
+    launch.window_setup()
     out = capsys.readouterr().out
-    assert "next time it starts" in out and "the Claude chat panel" in out and "VS Code is ready." in out
-    assert "--profile" not in runs[0] and "anthropic.claude-code" in runs[0]
-    for jargon in "profile", "extension", "vsix", "yaml":
+    assert "the Claude chat panel" in out and "side tab" in out and "VS Code is ready." in out
+    assert len(runs) == 1 and "--profile" not in runs[0] and "anthropic.claude-code" in runs[0]
+    for jargon in "profile", "extension", "vsix":
         assert jargon not in out.lower(), jargon
     result.returncode = 1
-    with pytest.raises(SystemExit):  # installer then installs the AI panel the old way
+    with pytest.raises(SystemExit):  # the installer then installs the AI panel alone
         launch.window_setup()
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: False)
-    monkeypatch.setattr(launch, "PROFILE_MIGRATED", tmp_path / "profile-migrated")
-    result.returncode = 0
-    runs.clear()
-    launch.window_setup()
-    assert "own space" in capsys.readouterr().out and runs[0][7:9] == ["--profile", "CEZ Job Finder"]
-
-
-def state_db(path, rows):
-    """VS Code's state.vscdb, same table as VS Code makes it."""
-    import sqlite3
-    path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path)
-    with db:
-        db.execute(launch.ITEM_TABLE)
-        db.executemany("INSERT INTO ItemTable (key, value) VALUES (?, ?)", rows)
-    db.close()
-
-
-def state_rows(path):
-    import sqlite3
-    db = sqlite3.connect(path)
-    try:
-        return dict(db.execute("SELECT key, value FROM ItemTable").fetchall())
-    finally:
-        db.close()
-
-
-MODEL = "chat.currentLanguageModel.panel"
-
-
-def test_model_pick_zoom_and_text_size_follow_into_the_profile_once(tmp_path, monkeypatch):
-    # new profile starts on Copilot's automatic model (fails tailored resumes) and at default zoom
-    paths, marker = profile_paths(tmp_path, monkeypatch), tmp_path / "data" / "profile-migrated"
-    state_db(paths.global_storage / "state.vscdb", [(MODEL, "copilot/claude-sonnet"), (f"{MODEL}.isDefault", "false"),
-                                                     ("sync.enable", "true"), ("other.key", "x")])
-    paths.settings.write_text('{\n  // mine\n  "window.zoomLevel": 1.5,\n  "editor.fontSize": 16,\n  "editor.tabSize": 8,\n}\n',
-                              encoding="utf-8")
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    launch.migrate_profile(paths, marker)
-    profile = paths.data / "User" / "profiles" / "cez-job-finder"
-    assert state_rows(profile / "globalStorage" / "state.vscdb") == {MODEL: "copilot/claude-sonnet", f"{MODEL}.isDefault": "false"}
-    settings = launch.settings_values((profile / "settings.json").read_text(encoding="utf-8"))
-    assert settings["window.zoomLevel"] == 1.5 and settings["editor.fontSize"] == 16 and "editor.tabSize" not in settings
-    assert marker.read_text(encoding="utf-8") == "model: copied\n"
-    # run once: a pick changed later in the default profile never overwrites the profile's
-    state_db(paths.global_storage / "state.vscdb", [(MODEL, "copilot/gpt-auto")])
-    launch.migrate_profile(paths, marker)
-    assert state_rows(profile / "globalStorage" / "state.vscdb")[MODEL] == "copilot/claude-sonnet"
-
-
-def test_pick_already_made_in_the_profile_kept(tmp_path, monkeypatch):
-    # the user's choice inside Job Finder overwritten by an older one from their other work
-    paths = profile_paths(tmp_path, monkeypatch)
-    state_db(paths.global_storage / "state.vscdb", [(MODEL, "copilot/gpt-auto")])
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    own = paths.data / "User" / "profiles" / "cez-job-finder" / "globalStorage" / "state.vscdb"
-    state_db(own, [(MODEL, "copilot/claude-sonnet")])
-    settings = paths.data / "User" / "profiles" / "cez-job-finder" / "settings.json"
-    settings.write_text('{"editor.fontSize": 20}', encoding="utf-8")
-    paths.settings.write_text('{"editor.fontSize": 12}', encoding="utf-8")
-    launch.migrate_profile(paths, tmp_path / "marker")
-    assert state_rows(own)[MODEL] == "copilot/claude-sonnet"
-    assert launch.settings_values(settings.read_text(encoding="utf-8")) == {"editor.fontSize": 20}
-
-
-def test_nothing_to_copy_or_unreadable_state_is_no_error(tmp_path, monkeypatch):
-    # a launch that stops on a broken VS Code state file never opens the window at all
-    paths, marker = profile_paths(tmp_path, monkeypatch), tmp_path / "marker"
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    launch.migrate_profile(paths, marker)  # fresh VS Code: no state db, no settings
-    assert marker.read_text(encoding="utf-8") == "model: not copied\n"
-    marker.unlink()
-    paths.global_storage.joinpath("state.vscdb").write_bytes(b"not a database")
-    launch.migrate_profile(paths, marker)
-    assert marker.read_text(encoding="utf-8") == "model: not copied\n"
-    assert not (paths.data / "User" / "profiles" / "cez-job-finder" / "globalStorage").exists()
-
-
-def test_running_vscode_profile_state_untouched(tmp_path, monkeypatch):
-    # VS Code running holds the state db open => our write lost or the user's pick clobbered
-    paths, marker = profile_paths(tmp_path, monkeypatch), tmp_path / "marker"
-    state_db(paths.global_storage / "state.vscdb", [(MODEL, "copilot/claude-sonnet"), ("sync.enable", "true")])
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    (paths.data / "code.lock").write_text(str(launch.os.getpid()), encoding="utf-8")
-    launch.migrate_profile(paths, marker)
-    assert not marker.exists() and not (paths.data / "User" / "profiles" / "cez-job-finder" / "globalStorage").exists()
-    assert not paths.settings.exists()
 
 
 def test_ai_found_from_its_extension_is_written_down(tmp_path, monkeypatch):
@@ -1562,145 +1010,6 @@ def test_ai_found_from_its_extension_is_written_down(tmp_path, monkeypatch):
     monkeypatch.setattr(ai, "current", lambda: "claude")
     assert launch.chosen_ai() == "claude"
     assert choice.read_text(encoding="utf-8").strip() == "claude"
-
-
-def test_profile_waiting_on_a_cold_start_is_flagged_for_the_window(tmp_path):
-    # VS Code left open => no profile, and nothing told the user to quit it once
-    flag = tmp_path / "profile-pending"
-    launch.mark_profile_pending(flag)
-    assert "quit VS Code" in flag.read_text(encoding="utf-8")
-
-
-def views_state(paths):
-    return paths.data / "User" / "profiles" / "cez-job-finder" / "globalStorage" / "state.vscdb"
-
-
-def test_outline_and_timeline_hidden_under_the_file_list_once(tmp_path, monkeypatch):
-    # Outline + Timeline under the file list made the window read as a code editor
-    paths = profile_paths(tmp_path, monkeypatch)
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    launch.hide_side_views(paths)
-    views = json.loads(state_rows(views_state(paths))[launch.VIEWS_KEY])
-    assert views == [{"id": "outline", "isHidden": True}, {"id": "timeline", "isHidden": True}]
-    assert "workbench.explorer.fileView" not in str(views)  # file list never hidden
-    # user shows Outline again later => next cold start leaves it shown
-    state_db(views_state(paths), [(launch.VIEWS_KEY, '[{"id":"outline","isHidden":false}]')])
-    launch.hide_side_views(paths)
-    assert json.loads(state_rows(views_state(paths))[launch.VIEWS_KEY]) == [{"id": "outline", "isHidden": False}]
-
-
-def test_hiding_views_keeps_what_vscode_wrote(tmp_path, monkeypatch):
-    # rewriting VS Code's own list lost the file list's place or another view the user hid
-    paths = profile_paths(tmp_path, monkeypatch)
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    written = [{"id": "workbench.explorer.fileView", "isHidden": False, "order": 0},
-               {"id": "outline", "isHidden": False, "order": 2}, "npm"]
-    state_db(views_state(paths), [(launch.VIEWS_KEY, json.dumps(written)), (MODEL, "copilot/claude-sonnet")])
-    launch.hide_side_views(paths)
-    rows = state_rows(views_state(paths))
-    assert json.loads(rows[launch.VIEWS_KEY]) == [written[0], "npm", {"id": "outline", "isHidden": True, "order": 2},
-                                                  {"id": "timeline", "isHidden": True}]
-    assert rows[MODEL] == "copilot/claude-sonnet"
-
-
-def test_jobs_panel_placed_above_the_file_list_once(tmp_path, monkeypatch):
-    # an extension's view lands under the file list + Outline, out of sight; moved by the user => stays
-    paths = profile_paths(tmp_path, monkeypatch)
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    launch.hide_side_views(paths)
-    launch.place_jobs_view(paths)
-    views = json.loads(state_rows(views_state(paths))[launch.VIEWS_KEY])
-    assert views[-1] == {"id": "cezJobFinder.jobs", "isHidden": False, "order": -1}
-    assert {"id": "outline", "isHidden": True} in views  # the other step's change kept
-    moved = [{"id": "cezJobFinder.jobs", "isHidden": True, "order": 3}]
-    state_db(views_state(paths), [(launch.VIEWS_KEY, json.dumps(moved))])
-    launch.place_jobs_view(paths)
-    assert json.loads(state_rows(views_state(paths))[launch.VIEWS_KEY]) == moved
-    # id the extension contributes (package.json) = the one placed
-    assert launch.JOBS_VIEW == vscode_ext.manifest()["contributes"]["views"]["explorer"][0]["id"]
-
-
-def test_hiding_views_never_touches_a_running_or_unreadable_state(tmp_path, monkeypatch):
-    # VS Code running holds the db open; a value it wrote we can't read must never be replaced
-    paths = profile_paths(tmp_path, monkeypatch)
-    launch.hide_side_views(paths)  # no profile yet: nothing, no error
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    state_db(views_state(paths), [(launch.VIEWS_KEY, "not json")])
-    launch.hide_side_views(paths)
-    assert state_rows(views_state(paths)) == {launch.VIEWS_KEY: "not json"}
-    views_state(paths).unlink()
-    (paths.data / "code.lock").write_text(str(launch.os.getpid()), encoding="utf-8")
-    launch.hide_side_views(paths)
-    assert not views_state(paths).exists()
-    views_state(paths).write_bytes(b"not a database")
-    (paths.data / "code.lock").unlink()
-    launch.hide_side_views(paths)  # broken db: launch carries on
-
-
-def trust_list(state):
-    return json.loads(state_rows(state)[launch.TRUST_KEY])["uriTrustInfo"]
-
-
-def shared_state(paths):
-    return paths.shared / "sharedStorage" / "state.vscdb"
-
-
-def test_folder_trusted_so_a_dock_open_still_runs_the_ai_panel(tmp_path, monkeypatch):
-    # opened from the Dock / recent folders => Restricted Mode: Claude + PDF viewer never ran
-    paths = profile_paths(tmp_path, monkeypatch)
-    root = tmp_path / "jobs"
-    launch.ensure_folder_trusted(root, paths)
-    # VS Code never started: default db, VS Code moves it to its shared store on first read
-    default = paths.global_storage / "state.vscdb"
-    assert trust_list(default) == [{"uri": launch.trust_uri(root), "trusted": True}]
-    launch.ensure_folder_trusted(root, paths)  # once only
-    assert len(trust_list(default)) == 1
-    # VS Code already moved the key into the shared store => written there, other folders kept
-    other = {"uri": {"$mid": 1, "path": "/Users/Your Name/code", "scheme": "file"}, "trusted": True}
-    state_db(shared_state(paths), [(launch.MIGRATED_KEY, json.dumps([launch.TRUST_KEY])),
-                                   (launch.TRUST_KEY, json.dumps({"uriTrustInfo": [other]}))])
-    launch.ensure_folder_trusted(root, paths)
-    assert trust_list(shared_state(paths)) == [other, {"uri": launch.trust_uri(root), "trusted": True}]
-
-
-def test_trust_written_where_vscode_reads_it(tmp_path, monkeypatch):
-    # written to the default db after VS Code moved the key => ignored, folder stayed untrusted
-    paths = profile_paths(tmp_path, monkeypatch)
-    root = tmp_path / "jobs"
-    state_db(shared_state(paths), [(launch.MIGRATED_KEY, json.dumps([launch.TRUST_KEY]))])
-    launch.ensure_folder_trusted(root, paths)
-    assert trust_list(shared_state(paths))[0]["uri"] == launch.trust_uri(root)
-    assert not (paths.global_storage / "state.vscdb").exists()
-    # shared store there but key not moved yet => default db, so the folders it holds move together
-    shared_state(paths).unlink()
-    state_db(shared_state(paths), [(launch.MIGRATED_KEY, "[]")])
-    launch.ensure_folder_trusted(root, paths)
-    assert launch.TRUST_KEY not in state_rows(shared_state(paths))
-    assert trust_list(paths.global_storage / "state.vscdb")[0]["uri"] == launch.trust_uri(root)
-
-
-def test_trust_never_touches_a_running_or_unreadable_store(tmp_path, monkeypatch):
-    # VS Code running writes its own copy back on quit; a value we can't read must never be replaced
-    paths = profile_paths(tmp_path, monkeypatch)
-    root = tmp_path / "jobs"
-    state_db(shared_state(paths), [(launch.TRUST_KEY, "not json")])
-    launch.ensure_folder_trusted(root, paths)
-    assert state_rows(shared_state(paths)) == {launch.TRUST_KEY: "not json"}
-    shared_state(paths).unlink()
-    paths.data.mkdir(parents=True, exist_ok=True)
-    (paths.data / "code.lock").write_text(str(launch.os.getpid()), encoding="utf-8")
-    launch.ensure_folder_trusted(root, paths)
-    assert not (paths.global_storage / "state.vscdb").exists()
-    (paths.data / "code.lock").unlink()
-    shared_state(paths).write_bytes(b"not a database")
-    launch.ensure_folder_trusted(root, paths)  # broken store: launch carries on
-
-
-def test_trust_uri_matches_vscode_on_windows():
-    # backslash path never matched the open folder => untrusted on Windows
-    assert launch.trust_uri("C:\\Users\\Your Name\\jobs", windows=True) == {
-        "$mid": 1, "path": "/C:/Users/Your Name/jobs", "scheme": "file"}
-    assert launch.trust_uri("/Users/Your Name/jobs/", windows=False)["path"] == "/Users/Your Name/jobs"
 
 
 def test_start_shortcut_reads_back_target_icon_and_app_id():
@@ -1760,155 +1069,7 @@ def test_toast_first_under_our_name_is_not_read_as_switched_off():
     assert "$n.Setting" not in script
 
 
-def test_ai_still_found_when_the_new_profile_has_no_extensions_yet(tmp_path, monkeypatch):
-    # first cold start into the CEZ profile: its list is empty, the user's Claude lives in the
-    # default profile => no AI found, none installed, window without its chat
-    import ai
-    monkeypatch.setenv(launch.SCRATCH_ENV, str(tmp_path / "s"))
-    paths = launch.vscode_paths()
-    paths.extensions.mkdir(parents=True)
-    (paths.extensions / "extensions.json").write_text(
-        '[{"identifier": {"id": "anthropic.claude-code"}, "version": "2.1.289", '
-        '"relativeLocation": "anthropic.claude-code-2.1.289"}]', encoding="utf-8")
-    (paths.extensions / "anthropic.claude-code-2.1.289").mkdir()
-    monkeypatch.setattr(launch, "profile_location", lambda p=None: "cez-job-finder")
-    assert ai.current(tmp_path / "no-choice-file") == "claude"
-
-
-def behind_setup(tmp_path, monkeypatch, installed="0.25.1"):
-    import vscode_ext
-    paths = profile_paths(tmp_path, monkeypatch)
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: False)  # profile made at a cold start
-    assert launch.ensure_profile(tmp_path / "jobs", paths)
-    if installed:
-        profile_extension(paths, vscode_ext.extension_id(), installed)
-    data = tmp_path / ".data"
-    data.mkdir()
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: True)
-    return paths, data
-
-
-def running_record(data, version, pid=None):
-    record = {"version": version, "pid": os.getpid() if pid is None else pid, "at": "2026-10-05T12:00:00Z"}
-    (data / launch.RUNNING_RECORD).write_text(json.dumps(record), encoding="utf-8")
-
-
-@pytest.mark.parametrize("running, alive, expected", [
-    ("0.25.0", True, True),   # update installed 0.25.1 while the window ran 0.25.0 (owner 2026-10-05)
-    ("0.24.9", True, True),
-    ("0.25.1", True, False),  # restarted since
-    ("0.26.0", True, False),
-    ("0.25.0", False, False),  # window closed (Mac: VS Code stays up) => the next one loads 0.25.1
-    ("x", True, False),
-])
-def test_window_behind_compares_the_running_window_with_the_installed_copy(tmp_path, monkeypatch, running, alive, expected):
-    paths, data = behind_setup(tmp_path, monkeypatch)
-    running_record(data, running)
-    monkeypatch.setattr(launch, "process_alive", lambda pid: alive)
-    assert launch.window_behind(data, paths) is expected
-
-
-def test_window_behind_says_no_when_it_cant_tell(tmp_path, monkeypatch):
-    # a wrong "restart" line costs more than a missing one
-    paths, data = behind_setup(tmp_path, monkeypatch)
-    running_record(data, "0.25.0")
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: False)
-    assert not launch.window_behind(data, paths)  # VS Code not running
-    monkeypatch.setattr(launch, "vscode_running", lambda paths=None: True)
-    (data / launch.RUNNING_RECORD).write_text("{half", encoding="utf-8")
-    assert not launch.window_behind(data, paths)
-    paths, data = behind_setup(tmp_path / "none", monkeypatch, installed=None)
-    running_record(data, "0.25.0")
-    assert not launch.window_behind(data, paths)  # ours not listed in the profile
-
-
-def test_window_behind_without_a_record_only_when_a_window_came_up_this_run(tmp_path, monkeypatch):
-    # extensions before 0.25 write no record: a window that signalled ready since VS Code started
-    # runs one of them; ready from an earlier run says nothing about this one
-    paths, data = behind_setup(tmp_path, monkeypatch)
-    paths.data.mkdir(parents=True, exist_ok=True)
-    lock, ready = paths.data / "code.lock", data / launch.READY_MARKER
-    lock.write_text(f"{os.getpid()}\n", encoding="utf-8")
-    assert not launch.window_behind(data, paths)  # no ready signal at all
-    ready.write_text("x\n", encoding="utf-8")
-    os.utime(lock, (1000, 1000))
-    os.utime(ready, (2000, 2000))
-    assert launch.window_behind(data, paths)
-    os.utime(ready, (500, 500))
-    assert not launch.window_behind(data, paths)
-
-
-def test_window_update_installs_now_and_says_how_to_finish(tmp_path, monkeypatch, capsys):
-    # owner 2026-10-05: 0.24 shipped, the open window kept running 0.19 and links quietly went to
-    # the browser - nobody said a restart was needed
-    installs = []
-    use_private(monkeypatch, tmp_path)
-    monkeypatch.setattr(launch, "chosen_ai", lambda: "copilot")
-    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: installs.append(choice) or True)
-    monkeypatch.setattr(launch, "code_command", lambda args: ["/bin/code", *args])
-    monkeypatch.setattr(launch, "profile_location", lambda: None)
-    launch.window_update()  # no profile yet => the next launch makes it + installs there
-    assert installs == [] and capsys.readouterr().out == ""
-    monkeypatch.setattr(launch, "profile_location", lambda: "cez-job-finder")
-    monkeypatch.setattr(launch, "window_behind", lambda: False)
-    launch.window_update()
-    assert installs == ["copilot"] and capsys.readouterr().out == ""
-    monkeypatch.setattr(launch, "window_behind", lambda: True)
-    launch.window_update()
-    assert capsys.readouterr().out == launch.RESTART_LINE + "\n"
-
-
-def test_restart_line_plain_words():
-    # closing the window is enough, VS Code left running or not (app-window.md #u): no Quit menu
-    assert "close its window" in launch.RESTART_LINE and "Desktop icon" in launch.RESTART_LINE
-    for line in launch.RESTART_LINE, launch.BEHIND:
-        for jargon in "extension", "profile", "version 0", "reload":
-            assert jargon not in line.lower(), jargon
-
-
-def test_open_link_says_restart_when_the_window_runs_the_old_extension(tmp_path, monkeypatch, capsys):
-    # the old window has no link watcher => the browser, then why + how to finish the update
-    jobs, browser = link_setup(tmp_path, monkeypatch)
-    monkeypatch.setattr(launch, "window_behind", lambda: True)
-    jobs.open_for_user(POSTING, wait=0)
-    assert browser == [POSTING]
-    assert capsys.readouterr().out == f"{jobs.IN_BROWSER}\n{launch.BEHIND}. {launch.RESTART_LINE}\n"
-    jobs.open_for_user(POSTING, outside=True, wait=0)  # asked for the browser => nothing to explain
-    assert capsys.readouterr().out == f"{jobs.IN_BROWSER}\n"
-
-
-def test_sign_in_sites_trusted_so_no_open_website_box(tmp_path, monkeypatch):
-    # VS Code's "Do you want Code to open the external website?" box stopped people at sign-in
-    paths = profile_paths(tmp_path, monkeypatch)
-    default = paths.global_storage / "state.vscdb"
-    launch.ensure_sign_in_sites_trusted(paths)
-    assert json.loads(state_rows(default)[launch.LINK_TRUST_KEY]) == list(launch.SIGN_IN_SITES)
-    launch.ensure_sign_in_sites_trusted(paths)  # once: nothing added twice
-    assert json.loads(state_rows(default)[launch.LINK_TRUST_KEY]) == list(launch.SIGN_IN_SITES)
-    # key moved to the shared store => written there, their own entries kept first
-    state_db(shared_state(paths), [(launch.MIGRATED_KEY, json.dumps([launch.LINK_TRUST_KEY])),
-                                   (launch.LINK_TRUST_KEY, json.dumps(["https://example.org", "https://claude.ai"]))])
-    launch.ensure_sign_in_sites_trusted(paths)
-    got = json.loads(state_rows(shared_state(paths))[launch.LINK_TRUST_KEY])
-    assert got[:2] == ["https://example.org", "https://claude.ai"] and set(got) == {"https://example.org", *launch.SIGN_IN_SITES}
-    # only AI sign-in sites + this app's site: never a wildcard for everything
-    assert all(s.startswith("https://") and s != "https://*" and "*" not in s.split("//")[1][1:] for s in launch.SIGN_IN_SITES)
-
-
-def test_sign_in_sites_never_touch_a_running_or_unreadable_store(tmp_path, monkeypatch):
-    paths = profile_paths(tmp_path, monkeypatch)
-    state_db(shared_state(paths), [(launch.MIGRATED_KEY, json.dumps([launch.LINK_TRUST_KEY])),
-                                   (launch.LINK_TRUST_KEY, "not json")])
-    launch.ensure_sign_in_sites_trusted(paths)
-    assert state_rows(shared_state(paths))[launch.LINK_TRUST_KEY] == "not json"
-    shared_state(paths).unlink()
-    paths.data.mkdir(parents=True, exist_ok=True)
-    (paths.data / "code.lock").write_text(str(launch.os.getpid()), encoding="utf-8")
-    launch.ensure_sign_in_sites_trusted(paths)
-    assert not (paths.global_storage / "state.vscdb").exists()
-
-
-def test_window_start_and_job_check_give_a_windowless_chrome_its_watcher(monkeypatch):
+def test_update_and_job_check_give_a_windowless_chrome_its_watcher(monkeypatch):
     # a Chrome left with no window before this start has no watcher until a tab is handed out:
     # the user's own Chrome could not open meanwhile (2026-11-23)
     import inspect
@@ -1918,10 +1079,10 @@ def test_window_start_and_job_check_give_a_windowless_chrome_its_watcher(monkeyp
     monkeypatch.setattr(browser, "start_watch", lambda: started.append(True))
     launch.watch_chrome()
     assert started == [True]
-    # a watcher that can't start never stops the window from opening
+    # a watcher that can't start never stops the rest
     monkeypatch.setattr(browser, "start_watch", lambda: 1 / 0)
     launch.watch_chrome()
-    assert "watch_chrome()" in inspect.getsource(launch.open_window)
+    assert "watch_chrome()" in inspect.getsource(launch.keep_up)
     assert "launch.watch_chrome()" in inspect.getsource(daily.main)
 
 
@@ -2093,7 +1254,6 @@ def retired_setup(tmp_path, monkeypatch, own, default):
     monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
     monkeypatch.setattr(launch.subprocess, "run", lambda command, **kw: calls.append(command) or type("R", (), {"returncode": 0}))
     monkeypatch.setattr(launch, "missing_extensions", lambda choice: [])
-    monkeypatch.setattr(launch, "record_window_installed", lambda: None)
     return calls
 
 
@@ -2106,25 +1266,8 @@ def test_retired_add_on_leaves_a_profile_that_lists_the_current_one(tmp_path, mo
     # both in one window: the second fails to start, "command already registered" (app-window.md #aa)
     current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
     calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
-    assert launch.ensure_extensions(None) is True
+    launch.remove_retired_extension()
     assert [c[-4:] for c in calls] == [["--profile", cfg.NAME, "--uninstall-extension", retired]]
-
-
-def test_retired_add_on_leaves_only_after_the_install_that_adds_the_current_one(tmp_path, monkeypatch):
-    # uninstall first => the install then fails (offline) and the window has no add-on at all
-    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
-    calls = retired_setup(tmp_path, monkeypatch, own=[retired], default=[])
-    paths = launch.vscode_paths()
-    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [(current, "the window")])
-
-    def install(args, quiet=False, timeout=None):
-        calls.append(["install", *args])
-        listing(paths, True).write_text(json.dumps([{"identifier": {"id": name}, "relativeLocation": f"{name}-0.50.0"}
-                                                    for name in (retired, current)]), encoding="utf-8")
-        return 0
-    monkeypatch.setattr(launch, "code", install)
-    assert launch.ensure_extensions(None) is True
-    assert [c[0] if c[0] == "install" else c[-2] for c in calls] == ["install", "--uninstall-extension"]
 
 
 def test_a_profile_name_cmd_cannot_carry_is_left_alone(tmp_path, monkeypatch):
@@ -2153,38 +1296,11 @@ def test_retired_add_on_stays_where_the_current_one_is_absent(tmp_path, monkeypa
     # an install by id that did not land (offline, no listing) leaves the window its only add-on
     current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
     calls = retired_setup(tmp_path, monkeypatch, own=[retired], default=[retired])
-    assert launch.ensure_extensions(None) is True
+    launch.remove_retired_extension()
     assert calls == []
     calls = retired_setup(tmp_path, monkeypatch, own=[current], default=[retired])
-    launch.ensure_extensions(None)
+    launch.remove_retired_extension()
     assert calls == []
-
-
-def test_retired_add_on_gets_one_removal_try_for_each_start(tmp_path, monkeypatch):
-    # update, then launch, call this in one start: a call that hangs costs its time limit one time only
-    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
-    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
-    limits, run = [], launch.subprocess.run
-    monkeypatch.setattr(launch.subprocess, "run", lambda command, **kw: limits.append(kw["timeout"]) or run(command, **kw))
-    launch.ensure_extensions(None)
-    launch.ensure_extensions(None)
-    assert len(calls) == 1
-    (cfg.DATA / launch.LAUNCH_STAMP).write_text("the next start", encoding="utf-8")
-    launch.ensure_extensions(None)
-    launch.ensure_extensions(None)
-    assert len(calls) == 2
-    # the retired id left the list: the record of the try goes too
-    listing(launch.vscode_paths(), True).write_text(json.dumps([{"identifier": {"id": current}, "relativeLocation": f"{current}-0.50.0"}]),
-                                                    encoding="utf-8")
-    launch.ensure_extensions(None)
-    assert len(calls) == 2 and not (cfg.DATA / launch.RETIRED_REMOVAL_TRIED).exists()
-    assert limits == [launch.RETIRED_REMOVAL_TIMEOUT, launch.RETIRED_REMOVAL_TIMEOUT] != [launch.UNINSTALL_TIMEOUT] * 2
-
-
-def test_a_try_record_that_cannot_be_deleted_does_not_stop_the_start(tmp_path, monkeypatch):
-    retired_setup(tmp_path, monkeypatch, own=[vscode_ext.extension_id()], default=[])
-    (cfg.DATA / launch.RETIRED_REMOVAL_TRIED).mkdir(parents=True)  # unlink of a folder raises on every system
-    assert launch.ensure_extensions(None) is True
 
 
 def test_a_list_entry_with_an_absolute_path_names_its_folder(tmp_path):
@@ -2208,7 +1324,7 @@ def test_retired_add_on_stays_beside_a_current_one_that_cannot_start(tmp_path, m
         manifest.parent.rmdir()
     else:
         manifest.write_text("{ not json", encoding="utf-8")
-    assert launch.ensure_extensions(None) is True
+    launch.remove_retired_extension()
     assert calls == [] and launch.retired_extension_holders() == []
 
 
@@ -2218,31 +1334,15 @@ def vs_code_runs(paths):
     return lock
 
 
-def test_retired_add_on_stays_while_the_job_finder_window_is_open(tmp_path, monkeypatch):
-    # the uninstall call restarts the extension host of an open window (app-window.md #aa)
-    current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
-    calls = retired_setup(tmp_path, monkeypatch, own=[retired, current], default=[])
-    vs_code_runs(launch.vscode_paths())
-    cfg.DATA.mkdir(parents=True, exist_ok=True)
-    running = cfg.DATA / launch.RUNNING_RECORD
-    running.write_text(json.dumps({"version": "0.50.0", "pid": os.getpid()}), encoding="utf-8")
-    launch.ensure_extensions(None)
-    assert calls == []
-    # the window closed, VS Code runs on (a Mac, or another VS Code window): the open window used no try
-    running.unlink()
-    launch.ensure_extensions(None)
-    assert [c[-4:] for c in calls] == [["--profile", cfg.NAME, "--uninstall-extension", retired]]
-
-
-def test_retired_add_on_stays_in_another_list_while_vs_code_runs(tmp_path, monkeypatch):
-    # a window may be open on the default list, and nothing here can tell
+def test_retired_add_on_stays_while_vs_code_runs(tmp_path, monkeypatch):
+    # the uninstall call restarts the extensions of an open window, and a chat there stops (app-window.md #aa)
     current, retired = vscode_ext.extension_id(), launch.RETIRED_EXTENSION_ID
     calls = retired_setup(tmp_path, monkeypatch, own=[], default=[retired, current])
     lock = vs_code_runs(launch.vscode_paths())
-    launch.ensure_extensions(None)
+    launch.remove_retired_extension()
     assert calls == []
     lock.unlink()
-    launch.ensure_extensions(None)
+    launch.remove_retired_extension()
     assert len(calls) == 1 and "--profile" not in calls[0]
 
 

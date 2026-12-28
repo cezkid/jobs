@@ -117,13 +117,6 @@ def use_private(monkeypatch, root: Path) -> None:
 
 
 @pytest.fixture(autouse=True)
-def no_real_workspace_file(monkeypatch, tmp_path):
-    # VS Code reloads the open window on each write of the checkout's .vscode/settings.json (tailor writes it)
-    import workspace
-    monkeypatch.setattr(workspace, "SETTINGS_FILE", tmp_path / ".vscode" / "settings.json")
-
-
-@pytest.fixture(autouse=True)
 def no_chrome_watch(monkeypatch):
     # every page_at starts a watcher process that may quit a Job Finder Chrome: never from a test
     # (its own tests call REAL_START_WATCH)
@@ -162,21 +155,11 @@ def pytest_addoption(parser):
                      help="--app, --site or both: the parts this branch changed since main (affected.parts)")
 
 
-# parallel (pyproject: --dist loadgroup): a file's tests share a worker, so its module browser starts once - but
-# test_apply_in_window alone ran ~270 s, the whole run's floor: its tests go round 2 workers. Measured 2026-10-09,
-# 6-core Mac, full suite: 1 worker 16:41; 8 workers 6:00; 8 + split in 3 7:34 (CPU-bound: each worker runs a
-# Chrome, 3 s page waits ran out); 6 workers 5:33; 6 + split in 2 4:49
-SPLIT = {"test_apply_in_window.py": 2}
-
-
+# parallel (pyproject: --dist loadgroup): a file's tests share a worker, so its module browser starts once.
+# More workers run slower: each runs a Chrome, and page waits ran out (measured 2026-10-09: 8 workers 6:00, 6 workers 5:33)
 def xdist_groups(items):
-    seen = {}
     for item in items:
-        name = item.path.name
-        if name in SPLIT:
-            seen[name] = seen.get(name, -1) + 1
-            name = f"{name}#{seen[name] % SPLIT[name]}"
-        item.add_marker(pytest.mark.xdist_group(name))
+        item.add_marker(pytest.mark.xdist_group(item.path.name))
 
 
 @pytest.hookimpl(tryfirst=True)  # before xdist's own, which reads the groups

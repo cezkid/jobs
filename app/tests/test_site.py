@@ -583,7 +583,7 @@ def test_home_ledger_names_the_same_recipients_as_privacy_in_order():
 # every file a claim rests on (app/web/claims.yml) + the pages: enough for a scratch copy
 CLAIM_FILES = ("docs/index.html", "docs/privacy.html", "docs/terms.html", "app/web/claims.yml", "AGENTS.md", "START HERE.md",
                "app/vscode/say.json", "app/vscode/today.js", "app/vscode/setup-form.json", "app/install/install-mac.sh", "app/install/install-windows.ps1",
-               "app/alert.py", "app/launch.py", "app/workspace.py", "app/docs/app-window.md", "app/chat_gate.py", "app/jobs.py",
+               "app/alert.py", "app/launch.py", "app/docs/app-window.md", "app/chat_gate.py", "app/jobs.py",
                "app/vscode/extension.js", "app/docs/about-me.md", "app/update.py", "app/vscode/install.js", "app/vscode_ext.py", "app/vscode/start.js", "app/vscode/chat.js", "app/vscode/package.json", "app/vscode/README.md", "app/install/start-mac.sh",
                "app/install/start-windows.bat", "app/cfg.py", "uv.lock", "LICENSE", ".claude/settings.json")
 
@@ -943,7 +943,7 @@ def test_install_step_shows_the_desktop_icon_as_drawn():
     drawn = re.search(r'<svg class="app tile" viewBox="0 0 32 32" aria-hidden="true" focusable="false">(.*?)</svg>', home)
     assert drawn and drawn.group(1) == shapes, "copy app/install/icon-32.svg's shapes into docs/index.html step 3"
     step = home[home.index('<ol class="steps">'):home.index("</ol>", home.index('<ol class="steps">'))]
-    assert "Desktop" in step and "first page" in step and "Type 1" not in step
+    assert "Desktop" in step and "on the left of VS Code" in step and "Type 1" not in step
 
 
 def test_a_new_minor_hiring_system_needs_no_page_change(tmp_path):

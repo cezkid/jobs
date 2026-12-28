@@ -66,18 +66,17 @@ args = sys.argv[1:]
 open(os.environ["{log}"], "a", encoding="utf-8").write(json.dumps(args) + "\\n")
 listing = Path(os.environ["{listing}"])
 entries = json.loads(listing.read_text(encoding="utf-8"))
-for flag, name in zip(args, args[1:]):
-    if flag == "--install-extension" and name == "{window}" and not any(e["identifier"]["id"] == name for e in entries):
-        entries.append(json.loads(os.environ["{entry}"]))
-    if flag == "--uninstall-extension" and "--profile" in args:
-        entries = [e for e in entries if e["identifier"]["id"] != name]
-listing.write_text(json.dumps(entries), encoding="utf-8")
+if "--install-extension" in args and "{window}" in args and not any(e["identifier"]["id"] == "{window}" for e in entries):
+    entries.append(json.loads(os.environ["{entry}"]))
+    listing.write_text(json.dumps(entries), encoding="utf-8")
+if "--reuse-window" in args and entries:
+    Path(os.environ["JOBS_DIR"], ".data", "show-side").unlink()
 """
 
 
 def install_fake_code(bin_dir: Path) -> Path:
-    """A `code` on PATH that appends its arguments, as JSON, one call per line, and keeps the profile's
-    extension list as VS Code does: an install of the window id lists it, an uninstall takes its id out."""
+    """A `code` on PATH that appends its arguments, as JSON, one call per line, keeps the default profile's list of
+    extensions as VS Code does, and shows the side tab when that list names the extension."""
     bin_dir.mkdir()
     recorder = bin_dir / "record.py"
     recorder.write_text(RECORDER.format(log=CODE_LOG_ENV, listing=PROFILE_LIST_ENV, window=WINDOW_ID, entry=NEW_ENTRY_ENV),
@@ -93,7 +92,7 @@ def install_fake_code(bin_dir: Path) -> Path:
 
 def child_env(root: Path, scratch: Path, bin_dir: Path, log: Path, new_entry: dict) -> dict[str, str]:
     env = {**os.environ, "JOBS_VSCODE_DIR": str(scratch), CODE_LOG_ENV: str(log),
-           PROFILE_LIST_ENV: str(scratch / "data" / "User" / "profiles" / PROFILE / "extensions.json"),
+           PROFILE_LIST_ENV: str(scratch / "ext" / "extensions.json"), "JOBS_DIR": str(root),
            NEW_ENTRY_ENV: json.dumps(new_entry), "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"]}
     env.pop("JOBS_PRIVATE_ROOT", None)
     return env
@@ -113,10 +112,6 @@ def code_calls(log: Path) -> list[list[str]]:
 def installs_by_id(log: Path) -> list[list[str]]:
     return [c for c in code_calls(log) if "--install-extension" in c and "--force" in c
             and c[c.index("--install-extension") + 1] == WINDOW_ID]
-
-
-def uninstalls(log: Path) -> list[list[str]]:
-    return [c for c in code_calls(log) if "--uninstall-extension" in c]
 
 
 def listing_entry(folder: Path, version: str, extension: str = WINDOW_ID) -> dict:
@@ -144,8 +139,10 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
     write(old_folder / "package.json", json.dumps({"version": "0.1.0"}))
     profile_list = scratch / "data" / "User" / "profiles" / PROFILE / "extensions.json"
     write(profile_list, json.dumps([listing_entry(old_folder, "0.1.0", RETIRED_ID)]))
-    write(scratch / "data" / "User" / "globalStorage" / "storage.json",
-          json.dumps({"userDataProfiles": [{"name": cfg.NAME, "location": PROFILE}]}))
+    write(scratch / "ext" / "extensions.json", "[]")
+    storage = scratch / "data" / "User" / "globalStorage" / "storage.json"
+    write(storage, json.dumps({"userDataProfiles": [{"name": cfg.NAME, "location": PROFILE}],
+                               "profileAssociations": {"workspaces": {"file:///jobs": PROFILE}}}))
     settings = scratch / "data" / "User" / "settings.json"
     write(settings, json.dumps({"settingsSync.ignoredExtensions": [RETIRED_ID]}))
     settings_before = settings.read_bytes()
@@ -160,8 +157,8 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
     for rel, text in PRIVATE_MARKERS.items():
         assert (root / rel).read_text(encoding="utf-8") == text
 
-    # step 2: the new program, in a child process, installs the window extension by id; the install lists
-    # it beside the old add-on, so the old one leaves that profile after the install call
+    # step 2: the start script goes on with the new program, in child processes: `window-update`, then `launch`
+    # adds the extension by id to the user's own profile and shows the side tab there
     new_folder = scratch / "ext" / f"{WINDOW_ID}-{version}"
     new_files = {**head_files, "app/bridge-next.txt": b"new in this release"}
     lay_out(new_folder / "program", new_files)
@@ -172,19 +169,18 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
     log = tmp_path / "code-calls.jsonl"
     env = child_env(root, scratch, install_fake_code(tmp_path / "bin"), log, listing_entry(new_folder, version))
     run_jobs(root, env, "window-update")
+    run_jobs(root, env, "launch")
     calls = code_calls(log)
-    assert installs_by_id(log), calls
+    assert any("--install-extension" in c and WINDOW_ID in c and "--profile" not in c for c in calls), calls
+    assert "--reuse-window" in calls[-1] and not (root / ".data" / "show-side").exists(), calls
     assert all("--user-data-dir" in c and "--extensions-dir" in c for c in calls)
-    assert [c[-4:] for c in uninstalls(log)] == [["--profile", cfg.NAME, "--uninstall-extension", RETIRED_ID]], calls
-    assert calls.index(installs_by_id(log)[0]) < calls.index(uninstalls(log)[0])
+    assert json.loads(storage.read_text(encoding="utf-8"))["profileAssociations"] == {"workspaces": {}}
 
-    # step 3: the install is the extension at this version; its program is the one in the folder, plus one new
-    # file. The old add-on is already gone from the list, so no second uninstall.
+    # step 3: the install is the extension at this version; its program is the one in the folder, plus one new file
     log.unlink()
     out = run_jobs(root, env, "update")
     assert out.splitlines()[0] == update.UP_TO_DATE, out
     assert installs_by_id(log), code_calls(log)
-    assert not uninstalls(log), code_calls(log)
     assert (root / "app" / "bridge-next.txt").read_bytes() == b"new in this release"
     for rel, text in PRIVATE_MARKERS.items():
         assert (root / rel).read_text(encoding="utf-8") == text

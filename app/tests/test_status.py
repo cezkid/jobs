@@ -312,7 +312,7 @@ def test_one_command_sets_and_reads_each_source(cli, tmp_path, capsys):
     cli()
     out = capsys.readouterr().out
     assert "Applied" in out and "Acme - Engineer" in out
-    assert f"Heard back    " in out and PASTED_URL in out
+    assert "Heard back    " in out and PASTED_URL in out
     with pytest.raises(SystemExit, match="not a status"):
         cli("set", "a", "ghosted")
 

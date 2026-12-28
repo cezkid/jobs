@@ -52,14 +52,12 @@ def refuse_reason(out_dir: Path) -> str | None:
 @contextlib.contextmanager
 def rooted(root: Path):
     """Point Job Finder's folders at one case's mini root; put them back after."""
-    import workspace
-    saved = cfg.PRIVATE, cfg.DATA, cfg.SETTINGS, workspace.SETTINGS_FILE
+    saved = cfg.PRIVATE, cfg.DATA, cfg.SETTINGS
     cfg.PRIVATE, cfg.DATA, cfg.SETTINGS = root, root / ".data", root / "My Settings" / "Search settings.yml"
-    workspace.SETTINGS_FILE = root / ".vscode" / "settings.json"
     try:
         yield cfg.defaults()
     finally:
-        cfg.PRIVATE, cfg.DATA, cfg.SETTINGS, workspace.SETTINGS_FILE = saved
+        cfg.PRIVATE, cfg.DATA, cfg.SETTINGS = saved
 
 
 def check_line(out_dir: Path, case: str) -> str:

@@ -22,7 +22,7 @@ import pymupdf
 import cfg
 
 DIR = Path(__file__).resolve().parent / "fonts"
-# fonts user adds: update replaces app/ whole => folder beside Caladea gone next launch
+# fonts user adds: update replaces app/ whole => folder beside Caladea gone at the next update
 USER_DIR = cfg.DATA / "fonts"
 # the family that ships; what renders unless the user's settings name another
 DEFAULT = "Caladea"
