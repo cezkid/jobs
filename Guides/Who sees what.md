@@ -22,7 +22,7 @@ me?" to see it all on one page.
 | What you type on a Dover application (name, email, phone, answers) and your resume's file name | PostHog, Dover's analytics company, as you type - before you click Apply; Dover's page records every visit |
 | Your visit to a Jobvite application (what the requests hold isn't measured; nothing you type is in their address) | Google, through the employer's Analytics tag, as the page loads and as you fill boxes; on some forms also LinkedIn and Google's reCAPTCHA, as the page loads |
 | Which companies are on your job list (just their names on the job search, nothing about you) | freehire.me, at each job check (every 2 hours through the day), to find each company's website and whether it's a staffing firm |
-| Which add-on to fetch: the name of the CEZ Job Finder add-on, plus what VS Code sends with every add-on request (nothing about your resume, search or jobs) | The Visual Studio Marketplace (Microsoft), each time CEZ Job Finder starts, at most once an hour while VS Code shows the Job Finder icon, and when VS Code checks add-ons on its own schedule |
+| Which add-on to fetch: the name of the CEZ Job Finder add-on, plus what VS Code sends with every add-on request (nothing about your resume, search or jobs) | The Visual Studio Marketplace (Microsoft), each time CEZ Job Finder starts, and when VS Code checks add-ons on its own schedule |
 | A download of the program `uv` (nothing about you), only when your computer has none | GitHub, one time, when the add-on sets CEZ Job Finder up |
 | A follow-up email you send | The person you send it to, from your own email |
 
@@ -40,8 +40,8 @@ your computer as you can open them, including saved form answers and the email a
 
 **Updates:** each time it starts, CEZ Job Finder asks the Visual Studio Marketplace (Microsoft) for the newest
 CEZ Job Finder add-on. The program comes inside the add-on.
-While VS Code shows the Job Finder icon, the add-on also asks for its own newest version, at most once an hour.
-VS Code installs it when your VS Code update settings allow, and the Job Finder side bar changes to it by itself.
+When VS Code installs a newer add-on, the Job Finder side bar of an open VS Code window changes to it by
+itself. Nothing restarts.
 The installer scripts download the program from GitHub once, at install time.
 
 **Settings Sync:** if you turned it on in VS Code, VS Code can install the add-on on your other

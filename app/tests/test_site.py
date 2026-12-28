@@ -584,7 +584,7 @@ def test_home_ledger_names_the_same_recipients_as_privacy_in_order():
 CLAIM_FILES = ("docs/index.html", "docs/privacy.html", "docs/terms.html", "app/web/claims.yml", "AGENTS.md", "START HERE.md",
                "app/vscode/say.json", "app/vscode/today.js", "app/vscode/setup-form.json", "app/install/install-mac.sh", "app/install/install-windows.ps1",
                "app/alert.py", "app/launch.py", "app/workspace.py", "app/docs/app-window.md", "app/jobs.py",
-               "app/vscode/extension.js", "app/vscode/selfupdate.js", "app/docs/about-me.md", "app/update.py", "app/vscode/install.js", "app/vscode_ext.py", "app/vscode/start.js", "app/vscode/package.json", "app/vscode/README.md", "app/install/start-mac.sh",
+               "app/vscode/extension.js", "app/docs/about-me.md", "app/update.py", "app/vscode/install.js", "app/vscode_ext.py", "app/vscode/start.js", "app/vscode/package.json", "app/vscode/README.md", "app/install/start-mac.sh",
                "app/install/start-windows.bat", "app/cfg.py", "uv.lock", "LICENSE", ".claude/settings.json")
 
 

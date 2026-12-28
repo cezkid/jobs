@@ -178,6 +178,8 @@ function startWindow(dir) {
 }
 
 async function runSetupCommand(context, { askToOpen = true } = {}) {
+  // a click on this copy's notice after a newer copy took its place: that copy has the command now
+  if (released) return vscode.commands.executeCommand(start.SETUP_COMMAND).then(undefined, () => {});
   const action = start.setupAction({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted,
     defaultStartable: defaultFolderIsStartable() });
   if (action === "unsupported") {
@@ -346,10 +348,10 @@ function deactivate() {
   return Promise.all([...keepers].map((k) => k.saved()));
 }
 
-// The shell (shell.js) puts a newer copy of the extension in this one's place, in a window that is not
-// Job Finder's own: there a chat, a pane and a half-filled form hang on this copy, and it stays.
+// The shell (shell.js) puts a newer copy of the extension in this one's place only in a window that is not
+// Job Finder's own, and only while nothing hangs on this copy: a setup, a task on its way, a click with its Undo.
 function swappable() {
-  return sideFolder !== null && !settingUp && !released;
+  return sideFolder !== null && !released && !settingUp && !saying && gone.size === 0;
 }
 
 const sideViews = new Set();
@@ -358,7 +360,7 @@ const RELEASE_WAIT_MS = 3000;
 const RELEASE_POLL_MS = 20;
 
 // VS Code closes a side view when its `when` key turns false, and opens it again through the provider
-// registered by then (measured 1.151.1). This copy's keys stay as they are from here on.
+// registered by then (measured 1.151.1, 2026-12-28). Resolves true when this copy holds no view, else it stays at work.
 async function release() {
   released = true;
   await deactivate();
@@ -366,6 +368,10 @@ async function release() {
   for (const end = Date.now() + RELEASE_WAIT_MS; sideViews.size && Date.now() < end;) {
     await new Promise((ok) => setTimeout(ok, RELEASE_POLL_MS));
   }
+  if (sideViews.size === 0) return true;
+  released = false;
+  setIconViewKeys();
+  return false;
 }
 
 function mtime(file) {

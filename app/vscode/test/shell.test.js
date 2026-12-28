@@ -10,8 +10,10 @@ const manifest = require("../package.json");
 
 const ID = "cez.job-finder";
 const HOUR_MS = 60 * 60 * 1000;
-const seen = { ran: [], watchers: [], focused: () => {} };
-let world = {};
+const SECOND_MS = 1000;
+const TURNS = 50;
+const HALF = 21;
+const seen = { errors: [], watchers: [], focused: () => {} };
 const fake = {
   Uri: { file: (fsPath) => ({ scheme: "file", fsPath }) },
   RelativePattern: class { constructor(base, pattern) { Object.assign(this, { base, pattern }); } },
@@ -23,13 +25,28 @@ const fake = {
       seen.watchers.push(watcher);
       return watcher;
     },
-    getConfiguration: (section) => ({ get: (key) => world.settings[`${section}.${key}`] }),
   },
-  window: { onDidChangeWindowState: (run) => { seen.focused = run; return { dispose() {} }; } },
-  commands: { executeCommand: (name, ...args) => { seen.ran.push([name, ...args]); return Promise.resolve(world.onCommand && world.onCommand(name, ...args)); } },
+  window: {
+    onDidChangeWindowState: (run) => { seen.focused = run; return { dispose() {} }; },
+    showErrorMessage: (text) => { seen.errors.push(text); },
+  },
 };
+// VS Code gives its API to the folder that it started, once: a copy must get it from the shell
+let apiGiven = false;
 const load = Module._load;
-Module._load = function (request, ...rest) { return request === "vscode" ? fake : load.call(this, request, ...rest); };
+Module._load = function (request, ...rest) {
+  if (request !== "vscode") return load.call(this, request, ...rest);
+  assert.ok(!apiGiven, "a copy asked Node for `vscode`");
+  apiGiven = true;
+  return fake;
+};
+
+// as VS Code's own: a child object cannot read its private fields
+class Extension {
+  #active = true;
+  constructor(folder, version) { Object.assign(this, { id: ID, extensionPath: folder, packageJSON: { version } }); }
+  get isActive() { return this.#active; }
+}
 
 // a copy of the extension as the shell meets it: an entry file that needs `vscode`, a module and a data file of its own folder
 const COPY = `
@@ -37,59 +54,80 @@ const vscode = require("vscode");
 const helper = require("./helper");
 const data = require("./data.json");
 const log = globalThis.shellTestLog;
+let absent = 0;
+for (const name of ["./absent.json", "./absent.json"]) { try { require(name); } catch { absent += 1; } }
 function activate(context) {
   if (data.breaksOnStart) throw new Error("this copy does not start");
-  log.push(["activate", data.name, context.extension.packageJSON.version, context.extensionPath, context.extensionUri.fsPath,
-    context.extension.id, typeof context.globalState.get, vscode === globalThis.shellTestVscode, helper.double(21)]);
+  log.push(["activate", data.name, context.extension.packageJSON.version, context.extensionPath, context.extensionUri.fsPath, context.extension.id,
+    context.extension.isActive, typeof context.globalState.get, vscode === globalThis.shellTestVscode, helper.double(${HALF}), absent]);
   context.subscriptions.push({ dispose: () => log.push(["disposed", data.name]) });
+  if (data.startsLate) return Promise.reject(new Error("this copy does not finish its start"));
 }
 module.exports = {
   activate,
-  deactivate: () => { log.push(["deactivate", data.name]); return "saved"; },
+  deactivate: async () => { log.push(["deactivate", data.name]); },
   swappable: () => globalThis.shellTestSwappable !== false,
-  release: async () => { log.push(["release", data.name]); if (data.breaksOnRelease) throw new Error("release fails"); },
+  release: async () => { log.push(["release", data.name]); if (data.breaksOnRelease) throw new Error("release fails"); return data.keepsItsView !== true; },
 };
 `;
+const NO_HAND_OVER = COPY.replace("swappable:", "mayStay:");
+const started = (version, folder) => ["activate", `copy ${version}`, version, folder, folder, ID, true, "function", true, HALF + HALF, [1, 1].length];
 
-function putCopy(extensionsDir, version, data = {}, main = selfupdate.SHELL_MAIN, entry = COPY) {
+function putCopy(extensionsDir, version, data = {}, { main = selfupdate.SHELL_MAIN, entry = COPY, more = {} } = {}) {
   const folder = path.join(extensionsDir, `${ID}-${version}`);
   fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify({ name: "job-finder", publisher: "cez", version, main }));
+  fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify({ name: "job-finder", publisher: "cez", version, main, ...more }));
   fs.writeFileSync(path.join(folder, "extension.js"), entry);
   fs.writeFileSync(path.join(folder, "helper.js"), "module.exports = { double: (n) => n * 2 };");
   fs.writeFileSync(path.join(folder, "data.json"), JSON.stringify({ name: `copy ${version}`, ...data }));
   return folder;
 }
 
-function list(extensionsDir, version, metadata = { pinned: false }) {
-  fs.writeFileSync(path.join(extensionsDir, "extensions.json"),
-    JSON.stringify([{ identifier: { id: ID }, version, relativeLocation: `${ID}-${version}`, metadata }]));
+// each write gets a time of its own, as two installs do
+let writes = 0;
+function list(extensionsDir, version, location = `${ID}-${version}`) {
+  const file = path.join(extensionsDir, selfupdate.MANIFEST);
+  fs.writeFileSync(file, JSON.stringify([{ identifier: { id: ID }, version, relativeLocation: location, metadata: { pinned: false } }]));
+  writes += 1;
+  const at = new Date(Date.now() + writes * SECOND_MS);
+  fs.utimesSync(file, at, at);
 }
 
-// a window that started copy `version`, alone in the list of the default profile
-function startShell(t, { version = "1.0.0", settings = {}, lastCheck } = {}) {
+// a window that started copy `version`; listed = what the list beside the copies names then, null for no list
+function startShell(t, { version = "1.0.0", data = {}, copy = {}, listed = [version] } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "shell-test-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const extensionsDir = path.join(home, "extensions");
-  const folder = putCopy(extensionsDir, version);
-  list(extensionsDir, version);
-  world = { settings: { "extensions.autoUpdate": true, "extensions.autoUpdateDelay": 12, ...settings } };
-  Object.assign(seen, { ran: [], watchers: [], focused: () => {} });
+  const folder = putCopy(extensionsDir, version, data, copy);
+  if (listed) list(extensionsDir, ...listed);
+  Object.assign(seen, { errors: [], watchers: [], focused: () => {} });
   globalThis.shellTestLog = [];
   globalThis.shellTestVscode = fake;
   globalThis.shellTestSwappable = true;
+  apiGiven = false;
   delete require.cache[require.resolve("../shell")];
   const shell = require("../shell");
-  const stored = { [selfupdate.LAST_CHECK_KEY]: lastCheck };
   const context = Object.freeze({
-    subscriptions: [], extensionPath: folder, extensionUri: fake.Uri.file(folder),
-    globalStorageUri: fake.Uri.file(path.join(home, "User", "globalStorage", ID)),
-    extension: Object.freeze({ id: ID, packageJSON: { version }, extensionPath: folder }),
-    globalState: { get: (key) => stored[key], update: (key, value) => { stored[key] = value; return Promise.resolve(); } },
+    subscriptions: [], extensionPath: folder, extensionUri: fake.Uri.file(folder), extension: new Extension(folder, version),
+    globalState: { get: () => undefined, update: () => Promise.resolve() },
   });
   shell.activate(context);
   t.after(() => context.subscriptions.forEach((one) => one.dispose()));
-  return { shell, context, extensionsDir, folder, stored, log: globalThis.shellTestLog };
+  const next = (newer, ...rest) => {
+    const at = putCopy(extensionsDir, newer, ...rest);
+    list(extensionsDir, newer);
+    return at;
+  };
+  return { shell, context, extensionsDir, folder, next, log: globalThis.shellTestLog, at: () => shell.internals.runningNow().version };
+}
+
+const turn = () => new Promise((ok) => setImmediate(ok));
+async function idle() {
+  for (let n = 0; n < TURNS; n += 1) await turn();
+}
+async function until(holds, what) {
+  for (let n = 0; n < TURNS && !holds(); n += 1) await turn();
+  assert.ok(holds(), what);
 }
 
 test("the manifest starts the extension through the shell", () => {
@@ -97,168 +135,154 @@ test("the manifest starts the extension through the shell", () => {
   assert.ok(fs.existsSync(path.join(__dirname, "..", manifest.main)));
 });
 
-test("the shell starts the copy that VS Code started, with VS Code's own API and context", (t) => {
+test("the shell starts the copy that VS Code started, with VS Code's own API and context, and ends it with the window", async (t) => {
   const { log, folder, shell } = startShell(t);
-  assert.deepEqual(log, [["activate", "copy 1.0.0", "1.0.0", folder, folder, ID, "function", true, 42]]);
-  assert.equal(shell.deactivate(), "saved");
+  assert.deepEqual(log, [started("1.0.0", folder)]);
+  log.length = 0;
+  await shell.deactivate();
+  assert.deepEqual(log, [["deactivate", "copy 1.0.0"], ["disposed", "copy 1.0.0"]]);
 });
 
-test("a newer copy in the profile's list takes the place of the one at work, with no restart", async (t) => {
-  const { log, extensionsDir, shell, context } = startShell(t);
-  const newer = putCopy(extensionsDir, "1.0.1");
-  list(extensionsDir, "1.0.1");
+test("a newer copy that the list names takes the place of the one at work, with no restart", async (t) => {
+  const { log, next, shell, context, at } = startShell(t);
+  const newer = next("1.0.1");
   log.length = 0;
   assert.equal(await shell.internals.bringIn(context), true);
-  assert.deepEqual(log, [["release", "copy 1.0.0"], ["disposed", "copy 1.0.0"],
-    ["activate", "copy 1.0.1", "1.0.1", newer, newer, ID, "function", true, 42]]);
-  assert.equal(shell.internals.runningNow().version, "1.0.1");
+  assert.deepEqual(log, [["release", "copy 1.0.0"], ["disposed", "copy 1.0.0"], started("1.0.1", newer)]);
+  assert.equal(at(), "1.0.1");
   // nothing newer is left: a second look changes nothing
   log.length = 0;
   assert.equal(await shell.internals.bringIn(context), false);
   assert.deepEqual(log, []);
 });
 
-test("the shell follows the list: a change of it, and the window coming back to the front", async (t) => {
-  const { log, extensionsDir } = startShell(t);
+test("the shell follows the list: a change of it, a new list file, and the window coming back to the front", async (t) => {
+  const { extensionsDir, next, context, at } = startShell(t);
   const [watcher] = seen.watchers;
-  assert.equal(watcher.pattern.base.fsPath, extensionsDir);
-  assert.equal(watcher.pattern.pattern, "extensions.json");
-  putCopy(extensionsDir, "1.0.1");
+  assert.deepEqual([watcher.pattern.base.fsPath, watcher.pattern.pattern], [extensionsDir, selfupdate.MANIFEST]);
+  for (const [version, look] of [["1.0.1", () => watcher.changed()], ["1.0.2", () => watcher.created()], ["1.0.3", () => seen.focused({ focused: true })]]) {
+    next(version);
+    look();
+    await until(() => at() === version, version);
+  }
+  next("1.0.4");
+  seen.focused({ focused: false });
+  await idle();
+  assert.equal(at(), "1.0.3", "a window that went to the back changed its copy");
+  context.subscriptions.forEach((one) => one.dispose());
+  assert.equal(watcher.disposed, true);
+});
+
+test("a copy that had to stay is asked again each hour, and an unchanged list is not read again before", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const { extensionsDir, shell, context, at } = startShell(t);
   list(extensionsDir, "1.0.1");
-  watcher.changed();
-  await new Promise((ok) => setTimeout(ok, 50));
-  assert.equal(log.at(-1)[1], "copy 1.0.1");
-  putCopy(extensionsDir, "1.0.2");
+  assert.equal(await shell.internals.bringIn(context), false, "the list names a copy that is not there");
+  putCopy(extensionsDir, "1.0.1");
+  assert.equal(await shell.internals.bringIn(context), false);
+  t.mock.timers.tick(HOUR_MS);
+  await until(() => at() === "1.0.1");
+  context.subscriptions.forEach((one) => one.dispose());
   list(extensionsDir, "1.0.2");
-  globalThis.shellTestSwappable = true;
-  seen.focused({ focused: true });
-  await new Promise((ok) => setTimeout(ok, 50));
-  assert.equal(log.at(-1)[1], "copy 1.0.2");
+  putCopy(extensionsDir, "1.0.2");
+  t.mock.timers.tick(HOUR_MS);
+  await idle();
+  assert.equal(at(), "1.0.1", "a window that closed still looked");
+});
+
+test("a window whose list does not name the copy that it started follows nothing", async (t) => {
+  // another profile's version, a developer checkout with no list, one version in another folder
+  for (const listed of [["0.9.0"], null, ["1.0.0", `${ID}-1.0.0-win32-x64`]]) {
+    const { next, shell, context, log } = startShell(t, { listed });
+    assert.equal(seen.watchers.length, 0, String(listed));
+    next("1.0.1");
+    log.length = 0;
+    assert.equal(await shell.internals.bringIn(context), false);
+    seen.focused({ focused: true });
+    await idle();
+    assert.deepEqual(log, [], String(listed));
+  }
 });
 
 test("a copy that must stay is not replaced", async (t) => {
-  const { log, extensionsDir, shell, context } = startShell(t);
-  putCopy(extensionsDir, "1.0.1");
-  list(extensionsDir, "1.0.1");
+  const { log, next, shell, context, at } = startShell(t);
+  next("1.0.1");
   globalThis.shellTestSwappable = false;
   log.length = 0;
   assert.equal(await shell.internals.bringIn(context), false);
   assert.deepEqual(log, []);
-  assert.equal(shell.internals.runningNow().version, "1.0.0");
+  globalThis.shellTestSwappable = true;
+  assert.equal(await shell.internals.bringIn(context), true);
+  assert.equal(at(), "1.0.1");
+  const old = startShell(t, { copy: { entry: NO_HAND_OVER } });
+  old.next("1.0.1");
+  assert.equal(await old.shell.internals.bringIn(old.context), false, "a copy with no hand-over of its own was replaced");
 });
 
-test("a newer copy that cannot be read or has no shell leaves the copy at work untouched", async (t) => {
-  for (const [version, main, entry] of [["1.0.1", "./extension.js", COPY], ["1.0.2", selfupdate.SHELL_MAIN, "this is not ( javascript"]]) {
-    const { log, extensionsDir, shell, context } = startShell(t);
-    putCopy(extensionsDir, version, {}, main, entry);
-    list(extensionsDir, version);
-    log.length = 0;
-    assert.equal(await shell.internals.bringIn(context), false);
-    assert.deepEqual(log, [], version);
-    assert.equal(shell.internals.runningNow().version, "1.0.0");
-  }
+test("a newer copy that cannot be read, has no shell or changes what the window keeps leaves the copy at work untouched", async (t) => {
+  const { log, extensionsDir, next, shell, context, at } = startShell(t);
+  log.length = 0;
+  list(extensionsDir, "1.0.1");
+  assert.equal(await shell.internals.bringIn(context), false);
+  next("1.0.2", {}, { main: "./extension.js" });
+  assert.equal(await shell.internals.bringIn(context), false);
+  next("1.0.3", {}, { more: { contributes: { commands: [{ command: "new.one" }] } } });
+  assert.equal(await shell.internals.bringIn(context), false);
+  next("1.0.4", {}, { entry: "this is not a program (" });
+  assert.equal(await shell.internals.bringIn(context), false);
+  assert.deepEqual([log, at(), seen.errors], [[], "1.0.0", []]);
+  next("1.0.5");
+  assert.equal(await shell.internals.bringIn(context), true);
 });
 
 test("a newer copy that does not start gives the place back, and is not tried again in this window", async (t) => {
-  const { log, extensionsDir, shell, context, folder } = startShell(t);
-  putCopy(extensionsDir, "1.0.1", { breaksOnStart: true });
-  list(extensionsDir, "1.0.1");
+  const { log, folder, extensionsDir, next, shell, context, at } = startShell(t);
+  next("1.0.1", { breaksOnStart: true });
   log.length = 0;
   assert.equal(await shell.internals.bringIn(context), false);
-  assert.deepEqual(log, [["release", "copy 1.0.0"], ["disposed", "copy 1.0.0"],
-    ["activate", "copy 1.0.0", "1.0.0", folder, folder, ID, "function", true, 42]]);
+  assert.deepEqual(log, [["release", "copy 1.0.0"], ["disposed", "copy 1.0.0"], started("1.0.0", folder)]);
   log.length = 0;
+  list(extensionsDir, "1.0.1");
+  assert.equal(await shell.internals.bringIn(context), false);
+  assert.deepEqual(log, []);
+  // a start in steps that fails counts too, and what that copy registered goes with it
+  const late = next("1.0.2", { startsLate: true });
+  assert.equal(await shell.internals.bringIn(context), false);
+  assert.deepEqual(log, [["release", "copy 1.0.0"], ["disposed", "copy 1.0.0"], started("1.0.2", late), ["disposed", "copy 1.0.2"], started("1.0.0", folder)]);
+  assert.deepEqual([at(), seen.errors], ["1.0.0", []]);
+});
+
+test("a copy whose side view does not close, or whose release fails, stays at work", async (t) => {
+  for (const data of [{ keepsItsView: true }, { breaksOnRelease: true }]) {
+    const { log, next, shell, context, at } = startShell(t, { data });
+    next("1.0.1");
+    log.length = 0;
+    assert.equal(await shell.internals.bringIn(context), false);
+    assert.deepEqual([log, at(), seen.errors], [[["release", "copy 1.0.0"]], "1.0.0", []], JSON.stringify(data));
+  }
+  // a view that stays open is not asked to close at each look
+  const { log, extensionsDir, next, shell, context } = startShell(t, { data: { keepsItsView: true } });
+  next("1.0.1");
+  await shell.internals.bringIn(context);
+  log.length = 0;
+  list(extensionsDir, "1.0.1");
   assert.equal(await shell.internals.bringIn(context), false);
   assert.deepEqual(log, []);
 });
 
-test("a copy whose release fails is still replaced", async (t) => {
-  const { log, extensionsDir, shell, context, folder } = startShell(t);
-  fs.writeFileSync(path.join(folder, "data.json"), JSON.stringify({ name: "copy 1.0.0", breaksOnRelease: true }));
-  const first = putCopy(extensionsDir, "1.0.1", { breaksOnRelease: true });
-  list(extensionsDir, "1.0.1");
-  assert.equal(await shell.internals.bringIn(context), true);
-  putCopy(extensionsDir, "1.0.2");
-  list(extensionsDir, "1.0.2");
+test("two looks at one time make one hand-over", async (t) => {
+  const { log, next, shell, context } = startShell(t);
+  next("1.0.1");
   log.length = 0;
-  assert.equal(await shell.internals.bringIn(context), true, first);
-  assert.deepEqual(log.map((line) => line.slice(0, 2)), [["release", "copy 1.0.1"], ["disposed", "copy 1.0.1"], ["activate", "copy 1.0.2"]]);
+  assert.deepEqual(await Promise.all([shell.internals.bringIn(context), shell.internals.bringIn(context)]), [true, false]);
+  assert.equal(log.filter(([what]) => what === "release").length, 1);
 });
 
-const NOW = Date.parse("2026-12-28T12:00:00Z");
-
-function withMarketplace(t, shell, newest) {
-  const asked = [];
-  shell.internals.fetchNewest = (id) => { asked.push(id); return Promise.resolve(newest); };
-  t.mock.method(Date, "now", () => NOW);
-  return asked;
-}
-
-test("a version past VS Code's release delay is installed by VS Code and brought in", async (t) => {
-  const { log, extensionsDir, shell, context, stored } = startShell(t);
-  const asked = withMarketplace(t, shell, { version: "1.0.1", lastUpdated: NOW - 12 * HOUR_MS });
-  world.onCommand = (name, id) => {
-    assert.deepEqual([name, id], [selfupdate.INSTALL_COMMAND, ID]);
-    putCopy(extensionsDir, "1.0.1");
-    list(extensionsDir, "1.0.1");
-  };
-  assert.equal(await shell.internals.check(context), true);
-  assert.deepEqual(asked, [ID]);
-  assert.deepEqual(seen.ran, [[selfupdate.INSTALL_COMMAND, ID]]);
-  assert.equal(log.at(-1)[1], "copy 1.0.1");
-  assert.equal(stored[selfupdate.LAST_CHECK_KEY], NOW);
-  // the next look in the same check period asks nobody
-  assert.equal(await shell.internals.check(context), false);
-  assert.deepEqual(asked, [ID]);
-});
-
-test("a version inside VS Code's release delay is not installed", async (t) => {
-  const { shell, context } = startShell(t);
-  const asked = withMarketplace(t, shell, { version: "1.0.1", lastUpdated: NOW - 12 * HOUR_MS + 1 });
-  assert.equal(await shell.internals.check(context), false);
-  assert.deepEqual(asked, [ID]);
-  assert.deepEqual(seen.ran, []);
-});
-
-test("with the delay set to none, a version installs as soon as it is out", async (t) => {
-  const { shell, context } = startShell(t, { settings: { "extensions.autoUpdateDelay": 0 } });
-  withMarketplace(t, shell, { version: "1.0.1", lastUpdated: NOW });
-  await shell.internals.check(context);
-  assert.deepEqual(seen.ran, [[selfupdate.INSTALL_COMMAND, ID]]);
-});
-
-test("automatic updates switched off, a pinned version or a copy that must stay: the Marketplace is not asked", async (t) => {
-  for (const [settings, metadata, swappable] of [[{ "extensions.autoUpdate": false }, { pinned: false }, true],
-    [{ "extensions.autoUpdate": "onlySelectedExtensions" }, { pinned: false }, true], [{}, { pinned: true }, true], [{}, { pinned: false }, false]]) {
-    const { shell, context, extensionsDir } = startShell(t, { settings });
-    list(extensionsDir, "1.0.0", metadata);
-    globalThis.shellTestSwappable = swappable;
-    const asked = withMarketplace(t, shell, { version: "1.0.1", lastUpdated: 0 });
-    assert.equal(await shell.internals.check(context), false);
-    assert.deepEqual(asked, []);
-    assert.deepEqual(seen.ran, []);
-    t.mock.restoreAll();
-  }
-});
-
-test("the Marketplace is not asked again inside the check period, also after a restart of the window", async (t) => {
-  const { shell, context } = startShell(t, { lastCheck: NOW - selfupdate.CHECK_EVERY_MS + 1 });
-  const asked = withMarketplace(t, shell, { version: "1.0.1", lastUpdated: 0 });
-  assert.equal(await shell.internals.check(context), false);
-  assert.deepEqual(asked, []);
-});
-
-test("no answer from the Marketplace, or a failed install, changes nothing", async (t) => {
-  const { shell, context, log } = startShell(t);
-  withMarketplace(t, shell, null);
-  log.length = 0;
-  assert.equal(await shell.internals.check(context), false);
-  assert.deepEqual(seen.ran, []);
-  const again = startShell(t);
-  withMarketplace(t, again.shell, { version: "1.0.1", lastUpdated: 0 });
-  world.onCommand = () => { throw new Error("install failed"); };
-  again.log.length = 0;
-  assert.equal(await again.shell.internals.check(again.context), false);
-  assert.deepEqual(again.log, []);
-  assert.equal(again.shell.internals.runningNow().version, "1.0.0");
+test("a window that lost both copies says so", async (t) => {
+  const { folder, next, shell, context } = startShell(t);
+  next("1.0.1", { breaksOnStart: true });
+  fs.rmSync(path.join(folder, "extension.js"));
+  assert.equal(await shell.internals.bringIn(context), false);
+  assert.equal(seen.errors.length, 1);
+  assert.match(seen.errors[0], /open it again/);
 });
