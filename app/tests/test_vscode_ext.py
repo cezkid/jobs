@@ -185,7 +185,7 @@ def test_extension_never_reads_files_from_the_program_folder():
         # + resume import's own record of the file it just read (setup.SOURCE)
         # + the build's file list beside the program folder (setup's copy, a click)
         reads = ["file", "path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
-                 "path.join(root", "path.join(root", "taken", "reqFile"] if name == "extension.js" else (
+                 "path.join(root", "path.join(root", "file", "reqFile"] if name == "extension.js" else (
                      ["path.join(path.dirname(programDir"] if name == "install.js" else [])
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")

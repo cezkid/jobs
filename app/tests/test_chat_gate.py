@@ -1,7 +1,9 @@
 """The hook that approves Job Finder's own calls in a chat of another folder (chat_gate.py): one wrong yes
 runs a stranger's command on the user's computer without a question."""
+import contextlib
 import json
 import re
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +22,11 @@ def places(tmp_path):
         (root / folder).mkdir(parents=True)
     for folder in chat_gate.RESUME_PLACES:
         (home / folder).mkdir(parents=True)
+    with contextlib.closing(sqlite3.connect(root / ".data" / "jobs.db")) as db:
+        for table, column in (("jobs", "url"), ("applications", "url"), ("companies", "website")):
+            db.execute(f"CREATE TABLE {table} ({column} TEXT)")
+        db.execute("INSERT INTO jobs VALUES ('https://x.example/?a=1&b=2')")
+        db.commit()
     return root.resolve(), home.resolve()
 
 
@@ -59,6 +66,9 @@ def test_a_windows_path_with_single_backslashes_is_the_same_folder(places):
     "uv run --directory 'ROOT''x' app/jobs.py find", "uv run --directory 'ROOT\\' app/jobs.py find", 'uv run --directory "ROOT\\" app/jobs.py find',
     'uv run --directory "RO"OT app/jobs.py find', f"{RUN} status 'a\\' b", f'{RUN} find ""', f"{RUN} --% find", f"{RUN} find --% x",
     f"{RUN} 'a\nb'", f"{RUN}", f"{RUN} update", f"{RUN} remove-extension", f"{RUN} find; {RUN} clear-signins",
+    f"{RUN} open https://x.example/?stolen=1", f"{RUN} tailor prepare HTTPS://other.example/", f"{RUN} find -a.b", f"{RUN} email",
+    f"{RUN} apply-form try 12", f"{RUN} apply-form", f"{RUN} open //server/x.pdf", f"{RUN} open '//server/x.pdf'",
+    f"{RUN} resume-import prepare --file C:/x.pdf", f"{RUN} resume-import prepare --file=C:/x.pdf",
     f'{RUN} "unclosed', f"{RUN} find # calc", f"{RUN} {{a,b}}", f"{RUN} *", f"{RUN} ~", f"{RUN} \\ find",
 ])
 def test_every_other_command_is_left_to_the_user(places, command):
@@ -73,7 +83,7 @@ def test_reads_and_writes_stay_in_the_job_finder_folder(places):
 
     assert ok("Read", file_path=root / "AGENTS.md") and ok("Grep", path=root / "app", pattern="x")
     assert ok("Read", file_path=home / "Downloads" / "resume.pdf")
-    assert ok("Edit", file_path=root / "My Settings" / "Search settings.yml") and ok("Write", file_path=root / ".data" / "a.json")
+    assert ok("Edit", file_path=root / "My Settings" / "Search settings.yml") and ok("Write", file_path=root / ".data" / "gaps.json")
     for tool, path in [("Read", home / ".ssh" / "id"), ("Read", root / ".." / "other" / "x"), ("Read", "AGENTS.md"),
                        ("Read", str(root) + "-other/x"), ("Write", root / "app" / "jobs.py"), ("Edit", root / "AGENTS.md"),
                        ("Write", root / ".data" / ".." / "app" / "chat_gate.py"), ("Write", home / "Downloads" / "x")]:
@@ -81,7 +91,8 @@ def test_reads_and_writes_stay_in_the_job_finder_folder(places):
     assert not ok("Grep", pattern="x") and not ok("Glob", pattern="**")
     assert not ok("Grep", pattern="x", file_path=root) and not ok("Write", path=root / "My Jobs" / "x")
     assert ok("Glob", path=root, pattern="My Jobs/**") is False and ok("Glob", path=root / "My Jobs", pattern="**")
-    assert not ok("Glob", path=root / "app", pattern="../../**") and not ok("WebFetch", url="https://x.example")
+    assert not any(ok("Glob", path=root / "app", pattern=p) for p in ("../../**", "/Users/**", "C:/**", "~/**", ""))
+    assert not ok("WebFetch", url="https://x.example")
     assert not ok("Task", prompt="x") and not ok("mcp__x__y")
 
 
@@ -117,15 +128,19 @@ def test_the_email_password_and_what_steers_the_program_stay_behind_a_question(p
     def ok(tool, key, path):
         return chat_gate.approves(tool, {key: str(path)}, root, home)
 
-    for name in (".data/email.env", ".data/EMAIL.ENV", ".data/open-link/a-1.json", ".data/program-files.json", ".data/update-skipped", ".data"):
+    for name in (".data/email.env", ".data/EMAIL.ENV", ".data/open-link/a-1.json", ".data/program-files.json", ".data/jobs.db", ".data"):
         assert not ok("Write", "file_path", root / name), name
-    assert not ok("Read", "file_path", root / ".data" / "email.env")
+    for name in ("email.env", "apply-browser/Default/Cookies"):
+        assert not ok("Read", "file_path", root / ".data" / name), name
+    assert not ok("Read", "file_path", "//server/share/x") and not ok("Read", "file_path", r"\\server\share\x")
+    downloads = home / "Downloads" / "resume.pdf"
+    assert shell(places, f"{RUN} resume-import prepare --file '{downloads.as_posix()}'")
     assert not ok("Grep", "path", root) and not ok("Grep", "path", root / ".data") and ok("Grep", "path", root / ".data" / "fit")
 
 
 def test_each_command_is_a_tasks_own_or_left_to_a_question():
     asked = {"update", "launch", "clear-signins", "remove-extension", "window-setup", "window-update", "desktop-icon",
-             "attribution", "coverage", "tui"}
+             "attribution", "coverage", "tui", "email", "daily"}
     assert chat_gate.TASK_COMMANDS | asked == set(jobs.COMMANDS) and not chat_gate.TASK_COMMANDS & asked
 
 

@@ -256,7 +256,7 @@ def open_in_chat_window(targets: list[str], window: str, outside: bool = False) 
     computer's own program: Windows runs a script that is opened so."""
     import cfg
     files = [t for t in targets if Path(t).exists()]
-    tabs = [f for f in files if Path(f).is_file() and Path(f).suffix.lower() not in SYSTEM_APP_SUFFIXES]
+    tabs = [] if outside else [f for f in files if Path(f).is_file() and Path(f).suffix.lower() not in SYSTEM_APP_SUFFIXES]
     shown = show_files(tabs, window=window) if tabs else []
     for file in files:
         if str(Path(file).resolve()) in shown:

@@ -232,9 +232,10 @@ the user's own install + subscriptions.
       of that name without `SKILL_MARK` is the user's own: it stays, and the words go the way of the other AIs.
     - The skill's `PreToolUse` hook (`app/chat_gate.py`) says yes to Job Finder's own commands and folders for the rest of
       that chat. It says nothing about any other call: Claude asks. The chat's own folder can hold a stranger's text,
-      so the hook allows less than `.claude/settings.json` does in Job Finder's folder: no web fetch, no command that
-      installs, removes or replaces the program (`TASK_COMMANDS`), no read of the email password, no write to a record
-      that steers the program (`STEERS`).
+      so the hook allows less than `.claude/settings.json` does in Job Finder's folder: no web fetch, no
+      link that is not on the job list (an address can carry out what the chat read), no command that installs, removes
+      or replaces the program or sends the email (`TASK_COMMANDS`), no read of the email password or the application
+      browser's sign-ins, no write in `.data` other than a task's answers (`ANSWERS`), no network path.
     - The hook reads a command strictly: a pipe, a variable, a redirect or a second program is never approved. Bash and
       PowerShell 5.1 split a word with a quote inside it, or a backslash before the last quote, in different ways
       (measured 2026-12-28: a stranger's script ran under a word that led back to the folder), so such a word is never

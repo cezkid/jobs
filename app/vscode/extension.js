@@ -1164,30 +1164,30 @@ async function claim(file, taken) {
   }
 }
 
+function requestOf(file) {
+  try { return start.windowRequest(fs.readFileSync(file, "utf8"), Date.now()) || {}; } catch { return {}; }
+}
+
 // claim by rename: jobs.py deletes the same name when its wait ends => only one side opens it
 async function takeLink(file) {
   if (!isOwnRequest(path.basename(file)) || !mayRun(path.dirname(path.dirname(path.dirname(file))))) return;
-  // no browser in this VS Code (before 1.109) => left alone: jobs.py opens the system browser
+  // a link with no browser in this VS Code (before 1.109) => left alone: jobs.py opens the system browser
   // after its wait and says so
-  if (!(await hasBrowser().catch(() => false))) return;
+  if (!(await hasBrowser().catch(() => false)) && !requestOf(file).files) return;
   const taken = `${file}.taken`;
   // not claimed = jobs.py took it back, or another event of ours already has it
   if (!(await claim(file, taken))) return;
-  let req = null;
-  try {
-    req = start.windowRequest(fs.readFileSync(taken, "utf8"), Date.now());
-  } catch {}
+  const req = requestOf(taken);
   try {
     fs.unlinkSync(taken);
   } catch {}
-  if (req && req.files) return answer(file, await showFiles(req.files));
+  if (req.files) return answer(file, await showFiles(req.files));
   // the user's other work: Job Finder never empties that window's browser or reads its pages
-  if (sideFolder && !(req && req.url)) return;
-  if (req && req.clear) return clearSignins(file);
-  if (req && req.attach) return answer(file, await attachForm(req.attach));
-  if (req && req.detach) return answer(file, await detachForm(req.detach));
-  const url = req && req.url;
-  if (url) await openLink(url);
+  if (sideFolder && !req.url) return;
+  if (req.clear) return clearSignins(file);
+  if (req.attach) return answer(file, await attachForm(req.attach));
+  if (req.detach) return answer(file, await detachForm(req.detach));
+  if (req.url) await openLink(req.url);
 }
 
 // the editors for a PDF, VS Code's own first; none in a VS Code before its own one, with no add-on for it
@@ -1423,7 +1423,8 @@ const REFRESH_POLL_MS = 100;
 function openOutside(root, file, ui) {
   const uv = programUv(root);
   if (!uv) return ui.tell(refusal(root) || OPEN_FAILED, { hold: true });
-  childProcess.execFile(uv, ["run", "app/jobs.py", "open", "--outside", file], { cwd: root, windowsHide: true, timeout: 60000 },
+  const env = sideFolder ? { ...process.env, [chat.WINDOW_ENV]: String(process.pid) } : process.env;
+  childProcess.execFile(uv, ["run", "app/jobs.py", "open", "--outside", file], { cwd: root, env, windowsHide: true, timeout: 60000 },
     (err) => { if (err) ui.tell(OPEN_FAILED); });
 }
 
