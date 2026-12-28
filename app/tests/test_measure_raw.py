@@ -4,7 +4,6 @@ scrubs to no tenant / host part; raw's tenant lines reach tenants.txt. No live p
 import json
 import re
 import sys
-from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest

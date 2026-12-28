@@ -21,7 +21,6 @@ import argparse
 import re
 import sys
 import unicodedata
-from datetime import date
 
 import yaml
 

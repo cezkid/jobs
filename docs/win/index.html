@@ -97,9 +97,6 @@ try {
         # -UseBasicParsing: Dec 2025 update (CVE-2025-54100) asks before IE-engine parsing, Enter = cancel
         Invoke-WebRequest -UseBasicParsing "https://update.code.visualstudio.com/latest/win32-$arch-user/stable" -OutFile $setup
         Start-Process $setup -ArgumentList '/VERYSILENT', '/NORESTART', '/MERGETASKS=!runcode' -Wait
-        # VS Code is ours => launcher may quiet its app-wide settings (never a developer's own)
-        New-Item -ItemType Directory -Force (Join-Path $Dir '.data') | Out-Null
-        Set-Content -Path (Join-Path $Dir '.data\vscode-ours') -Value '' -Encoding ascii
         Refresh-Path
     }
     if (-not (Have 'code')) { throw 'Could not install VS Code.' }
@@ -117,12 +114,12 @@ try {
         Move-Item $_.FullName $dest
     }
     Remove-Item $staging -Recurse -Force
-    # private, kept by updates; launcher + `jobs.py ai` read it
+    # private, kept by updates; the side tab + `jobs.py ai` read it
     Set-Content -Path (Join-Path $Dir '.data\ai') -Value $Ai -Encoding ascii
 
     Step 4 'getting CEZ Job Finder ready...'
-    # .venv on python.org's signed Python first: Smart App Control blocked uv's own (os error 4551,
-    # window opened then closed); no signed one to be had => uv sync below makes it the usual way
+    # .venv on python.org's signed Python first: Smart App Control blocked uv's own (os error 4551);
+    # no signed one to be had => uv sync below makes it the usual way
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
     Push-Location $Dir
     uv sync --quiet
@@ -132,8 +129,7 @@ try {
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
 
     Step 5 'adding the AI panel to VS Code...'
-    # Job Finder's own VS Code profile + AI panel, PDF viewer, typo checker, its window (plain lines);
-    # VS Code open => default profile. Fails => AI panel the plain way, as before the profile
+    # AI panel, PDF viewer, Job Finder's side tab (plain lines). Fails => the AI panel alone
     Push-Location $Dir
     uv run app/jobs.py window-setup
     $setupFailed = $LASTEXITCODE
@@ -156,10 +152,10 @@ try {
     Write-Host "`nOpening CEZ Job Finder - keep this window open until it appears." -ForegroundColor Cyan
     if (-not $env:JOBS_NO_LAUNCH) { & $start }
     Write-Host "`nAll set. You can close this window." -ForegroundColor Green
-    Write-Host 'In the CEZ Job Finder window:'
+    Write-Host 'CEZ Job Finder is on the left of VS Code, your AI chat on the right:'
     Write-Host "  1. $SignIn"
-    Write-Host '  2. Fill in its first page, then click the yellow button at the bottom to put your answers in the chat.'
-    Write-Host 'Next time, double-click "CEZ Job Finder" on your Desktop.'
+    Write-Host '  2. Fill in the page on the left, then click its yellow button to put your answers in the chat.'
+    Write-Host 'Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.'
 } catch {
     Write-Host "`nInstall stopped: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host 'Run the same steps again. If it fails twice, send a photo of this window to whoever shared CEZ Job Finder with you.'

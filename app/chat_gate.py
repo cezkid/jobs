@@ -28,7 +28,7 @@ ANSWERS = ("fit", "postings", "gaps.json", "resume-mapped.json")
 TASK_COMMANDS = frozenset({
     "find", "poll", "rank", "probe", "check-settings", "autorun", "resume-import", "resume-tidy",
     "resume-render", "resume-lint", "resume-feedback", "resume-gaps", "resume-fit", "job-fit", "tailor", "letter",
-    "today", "status", "follow-up", "interview", "apply", "about", "answers", "apply-form", "ai", "look", "open", "doctor"})
+    "today", "status", "follow-up", "interview", "apply", "about", "answers", "apply-form", "ai", "open", "doctor"})
 FORM_STEPS = ("prepare", "fill", "let-go")
 # a word is one bare or one quoted piece. PowerShell 5.1 passes a quote inside a word, two quotes in a row and a
 # backslash before the last quote as other words than Bash does: such a word is never read

@@ -47,7 +47,7 @@ home-ai:
     are:
     - '| Resume + postings you work on; interview practice answers; a saved note about you, when it''s used; Today summary (job numbers, titles, companies - Claude, as a chat opens); what browser history shows for jobs not marked sent (`status sent`, when asked); email app password, if they turn on email (typed in chat); files in Downloads / Desktop / Documents it opens to find a resume + pages from links they give it (both w/o asking each time) | this AI chat (Claude, ChatGPT or GitHub Copilot) | User''s own AI account (Copilot: GitHub; may be shared with Microsoft); personal plans may train on it unless switched off |'
     - '| Text + screenshots of pages Claude reads in Chrome (Claude in Chrome tools: Workday applications); titles + addresses of their open Chrome tabs | this AI chat (Claude) | User''s own Claude account, each time Claude reads the page; personal plans may train on it unless switched off |'
-    - '| Text + screenshots of pages Copilot reads in the Job Finder window, or opened from another window''s side bar (VS Code''s browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
+    - '| Text + screenshots of pages Copilot reads in VS Code (its browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
 privacy-freehire:
   page: privacy.html
   text: 'freehire.meYour search words and filters (the city or area you search, remote or on-site, job type), with your IP address; the company names on your job list and which jobs are on it; which job from your list you make a resume for or ask about, or apply to; the title of a posting you pasted. Not your resume.To find jobs, get the whole posting, find the employer’s own posting for a job board’s copy, or see if it’s still open. At each job check (every 2 hours through the day), to find each listed company’s website and whether it’s a staffing firm, and whether each older job on your list is still open.'
@@ -61,7 +61,7 @@ privacy-freehire:
     - '| Companies + jobs on your job list (their listing names + ids, nothing about you) | freehire.me job search | At each job check (morning, then every 2 hours until 22:00), to find each company''s website and whether it''s a staffing firm, each job''s own link when the search sent none, and whether each job the newest search no longer returns is still open |'
 privacy-ai:
   page: privacy.html
-  text: 'Your AI (Claude, ChatGPT or GitHub Copilot)Your resume, the postings you work on and what you tell it, on your own account – a note you saved about yourself only when it’s used. Claude also gets your Today page’s job titles and companies as a chat opens, and the words and screenshots of pages it reads in your Chrome to fill a Workday application, plus the titles and addresses of your open Chrome tabs. GitHub Copilot gets the words and screenshots of pages that it opens in the CEZ Job Finder window, or that you share with it there or in a tab opened from the side bar. When you ask which jobs you sent, your AI gets what your browser history on this computer shows for those jobs. If you turn on email alerts, the app password you type goes through the chat too. Your AI can read files in your Downloads, Desktop and Documents folders (to find your resume) and open web pages you give it, without asking each time; what it reads goes to your AI account.While you chat. Personal plans may train on chats unless you switch it off.'
+  text: 'Your AI (Claude, ChatGPT or GitHub Copilot)Your resume, the postings you work on and what you tell it, on your own account – a note you saved about yourself only when it’s used. Claude also gets your Today page’s job titles and companies as a chat opens, and the words and screenshots of pages it reads in your Chrome to fill a Workday application, plus the titles and addresses of your open Chrome tabs. GitHub Copilot gets the words and screenshots of pages that it opens in VS Code, or that you share with it there. When you ask which jobs you sent, your AI gets what your browser history on this computer shows for those jobs. If you turn on email alerts, the app password you type goes through the chat too. Your AI can read files in your Downloads, Desktop and Documents folders (to find your resume) and open web pages you give it, without asking each time; what it reads goes to your AI account.While you chat. Personal plans may train on chats unless you switch it off.'
   why: 'privacy table: what the AI account gets'
   rests_on:
   - file: AGENTS.md
@@ -69,11 +69,11 @@ privacy-ai:
     are:
     - '| Resume + postings you work on; interview practice answers; a saved note about you, when it''s used; Today summary (job numbers, titles, companies - Claude, as a chat opens); what browser history shows for jobs not marked sent (`status sent`, when asked); email app password, if they turn on email (typed in chat); files in Downloads / Desktop / Documents it opens to find a resume + pages from links they give it (both w/o asking each time) | this AI chat (Claude, ChatGPT or GitHub Copilot) | User''s own AI account (Copilot: GitHub; may be shared with Microsoft); personal plans may train on it unless switched off |'
     - '| Text + screenshots of pages Claude reads in Chrome (Claude in Chrome tools: Workday applications); titles + addresses of their open Chrome tabs | this AI chat (Claude) | User''s own Claude account, each time Claude reads the page; personal plans may train on it unless switched off |'
-    - '| Text + screenshots of pages Copilot reads in the Job Finder window, or opened from another window''s side bar (VS Code''s browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
+    - '| Text + screenshots of pages Copilot reads in VS Code (its browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
   - file: .claude/settings.json
     contains: Read(~/Downloads/**)
-  - file: app/workspace.py
-    contains: additionalReadAccessPaths
+  - file: app/chat_gate.py
+    contains: 'RESUME_PLACES = ("Downloads", "Desktop", "Documents")'
 privacy-employers:
   page: privacy.html
   text: 'EmployersWhat you apply with.When you click Save or Submit. Many sites get your resume as soon as it’s chosen; some get other parts as they’re filled (Ashby: each answer as its box is filled, a town or school letter by letter as it’s typed; Breezy: the address you type goes to Google letter by letter, for place suggestions; Rippling: the town you type goes to Google letter by letter, for place suggestions; Teamtailor: a town letter by letter as it’s typed; Zoho Recruit: your email as you leave its box when the form has screening questions, a zip code, city, state or skill letter by letter as it’s typed; Greenhouse: school, degree and discipline as each is typed; Paylocity: your email as you leave its box; UKG: work history, education, skills and links as each is added, after your yes; SmartRecruiters: your resume as soon as it’s chosen, after your yes), or your email (some also name and phone) at their first Continue or Next. At a sign-in or new-account page (Workday, Taleo, UKG) the app types your email for you – never your password – and it goes when you click Sign In or Create Account. If you let the app go on for you (Workday), each page’s answers as it clicks Save and Continue – never Submit. Workday and Taleo keep what you apply with on your account there. Gem keeps your name, email, phone, LinkedIn and town if you click “Apply and save”, to fill its next forms. A Loxo site belongs to a recruiting firm, which may not be the hiring company. Before filling, the app reads the application’s public question list from the hiring site – nothing about you. When the app starts from an employer’s careers page, it reads that posting page once to find where Apply leads. The AI tells you first.'
@@ -163,7 +163,7 @@ home-marketplace:
   - file: AGENTS.md
     rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
     are:
-    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At setup and each start from the Desktop icon (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
   - file: app/launch.py
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
 home-uv:
@@ -185,7 +185,7 @@ privacy-marketplace:
   - file: AGENTS.md
     rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
     are:
-    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At setup and each start from the Desktop icon (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
   - file: app/launch.py
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
 privacy-uv:
@@ -231,52 +231,34 @@ privacy-hiring-analytics:
     - '| Your visit to a Jobvite form (what the requests hold is unmeasured; their address carries nothing you typed) | Google Analytics, a tag on the employer''s Jobvite page; LinkedIn''s apply widget and Google''s reCAPTCHA, on some | Google, as the page loads and as you fill boxes; LinkedIn and Google''s reCAPTCHA, as the page loads |'
 vscode-usage-data:
   page: privacy.html
-  text: 'VS Code (Microsoft) sends usage data by default. The app turns that off on a VS Code it takes to be there for it alone: one whose settings are empty, or one an older install script of ours put there. On any other: Settings, search “telemetry”.'
-  why: 'launch.vscode_is_ours: the install scripts'' mark, or a settings file holding nothing but what Job Finder writes'
+  text: 'VS Code (Microsoft) sends usage data by default. To turn it off: Settings, search “telemetry”.'
+  why: VS Code's own default; Job Finder writes no VS Code setting
   rests_on:
-  - file: app/launch.py
-    contains: '"telemetry.telemetryLevel": ''"off"'''
-  - file: app/launch.py
-    contains: 'return keys is not None and keys <= own'
-  - file: app/install/install-mac.sh
-    contains: .data/vscode-ours
-  - file: app/install/install-windows.ps1
-    contains: vscode-ours
+  - file: app/docs/app-window.md
+    contains: 'no setting written'
 privacy-delete:
   page: privacy.html
-  text: 'Ask the chat to turn off the daily check, clear the sign-ins from pages you opened in the app’s window and remove the CEZ Job Finder add-on from VS Code. VS Code keeps the sign-ins outside the folder. Then delete the CEZ Job Finder folder.'
-  why: window sign-ins live in VS Code's storage for the folder, not in it (probe s); the chat clears them w/ jobs.py clear-signins, the extension running VS Code's own clear (probe t)
-  rests_on: &window-signins
-  - file: app/workspace.py
-    contains: '"workbench.browser.dataStorage": "workspace",'
-  - file: app/docs/app-window.md
-    contains: 'Clear (Workspace): 0 errors, next `/whoami` sent no cookie; after a restart still none.'
-  - file: app/jobs.py
-    contains: '"clear-signins": (None,'
-  - file: app/vscode/extension.js
-    contains: const CLEAR_STORAGE = "workbench.action.browser.clearWorkspaceStorage";
+  text: 'Ask the chat to turn off the daily check and remove the CEZ Job Finder add-on from VS Code. Then delete the CEZ Job Finder folder.'
+  why: remove-extension takes the add-on and the Claude skill out; the sign-ins stay (privacy-delete-side)
+  rests_on: &remove-steps
   - file: AGENTS.md
-    contains: '`uv run app/jobs.py autorun off`, then `uv run app/jobs.py clear-signins`'
-  - file: AGENTS.md
-    contains: remove-extension
+    contains: '`uv run app/jobs.py autorun off`, then `uv run app/jobs.py remove-extension`'
   - file: app/jobs.py
     contains: '"remove-extension": (None,'
   - file: app/launch.py
     contains: '"--uninstall-extension"'
-  - file: app/docs/app-window.md
-    contains: '"cleared", exit 0, 1.1 s => next `/whoami` sent no cookie, 0 cookie rows left.'
 home-remove:
   page: index.html
-  text: 'Ask the chat to turn off the daily check, clear the sign-ins from pages opened in the app’s window and remove the CEZ Job Finder add-on from VS Code. VS Code keeps the sign-ins outside the folder. Then delete the CEZ Job Finder folder. More'
+  text: 'Ask the chat to turn off the daily check and remove the CEZ Job Finder add-on from VS Code. Then delete the CEZ Job Finder folder. VS Code keeps the sign-ins from job pages: how to clear them.'
   why: same as privacy-delete, short
-  rests_on: *window-signins
+  rests_on: *remove-steps
 privacy-delete-side:
   page: privacy.html
-  text: 'Opened a job or company from the side bar of another VS Code window? VS Code keeps those sign-ins outside the Job Finder window, and the step above leaves them. To clear them, press Ctrl+Shift+P (on a Mac, Cmd+Shift+P) and run Browser: Clear Storage (Global) from VS Code’s Command Palette. This signs you out of every page in VS Code’s browser. If you set VS Code to keep browser data for each folder, run Browser: Clear Storage (Workspace) in that window.'
-  why: side view links are tabs of that window, outside the storage clear-signins empties; command read in VS Code's bundle
+  text: 'VS Code keeps the sign-ins from job and company pages you opened in it, outside the folder. To clear them, press Ctrl+Shift+P (on a Mac, Cmd+Shift+P) and run Browser: Clear Storage (Global) from VS Code’s Command Palette. This signs you out of every page in VS Code’s browser. If you set VS Code to keep browser data for each folder, run Browser: Clear Storage (Workspace) in that window.'
+  why: links are tabs of VS Code's own browser, its storage shared by all windows by default; command read in VS Code's bundle
   rests_on:
   - file: app/vscode/extension.js
-    contains: 'openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)'
+    contains: 'inWindow: (link) => vscode.commands.executeCommand(BROWSER_OPEN, link)'
   - file: app/docs/app-window.md
     contains: 'The palette command "Browser: Clear Storage (Global)" removes them'
 privacy-stays:
@@ -297,7 +279,7 @@ privacy-claude-copies:
     contains: 30 days by default (`cleanupPeriodDays`
 privacy-claude-skill:
   page: privacy.html
-  text: 'With Claude, a button in the side bar of another VS Code window puts a small skill named job-finder in Claude’s folder in your home folder. It says where your CEZ Job Finder folder is, and nothing about you. In a chat that calls it, Claude runs CEZ Job Finder’s own commands for a task, reads that folder and your Downloads, Desktop and Documents folders, and writes in your private CEZ Job Finder folders without a question. The first step above removes it. Folder already gone? Delete job-finder in the skills folder of Claude’s folder.'
+  text: 'With Claude, a button in the app puts a small skill named job-finder in Claude’s folder in your home folder. It says where your CEZ Job Finder folder is, and nothing about you. In a chat that calls it, Claude runs CEZ Job Finder’s own commands for a task, reads that folder and your Downloads, Desktop and Documents folders, and writes in your private CEZ Job Finder folders without a question. The first step above removes it. Folder already gone? Delete job-finder in the skills folder of Claude’s folder.'
   why: the one file the extension writes outside Job Finder's folder for a chat of another window; remove-extension deletes it
   rests_on:
   - file: app/vscode/chat.js
@@ -310,11 +292,9 @@ privacy-claude-skill:
     contains: 'RESUME_PLACES = ("Downloads", "Desktop", "Documents")'
 privacy-delete-later:
   page: privacy.html
-  text: 'Folder already gone? Paste %APPDATA%\Code\User\workspaceStorage into File Explorer’s address bar (Mac: ~/Library/Application Support/Code/User/workspaceStorage into Finder’s Go to Folder, Shift-Cmd-G). Delete the folder in it whose workspace.json names your CEZ Job Finder folder.'
-  why: where VS Code keeps the window's sign-ins - the app's own VS Code data paths + the measured layout (probe s)
+  text: 'Used the app when it still had a window of its own? VS Code keeps that window’s sign-ins apart. Paste %APPDATA%\Code\User\workspaceStorage into File Explorer’s address bar (Mac: ~/Library/Application Support/Code/User/workspaceStorage into Finder’s Go to Folder, Shift-Cmd-G). Delete the folder in it whose workspace.json names your CEZ Job Finder folder.'
+  why: where VS Code keeps the sign-ins of the window from before the side tab - VS Code's data paths + the measured layout (probe s)
   rests_on:
-  - file: app/workspace.py
-    contains: '"workbench.browser.dataStorage": "workspace",'
   - file: app/launch.py
     contains: data = Path(os.environ.get("APPDATA", home)) / "Code"
   - file: app/launch.py
@@ -402,7 +382,7 @@ terms-ai-writes:
     contains: No other program writes resume content.
 terms-install:
   page: terms.html
-  text: 'You install VS Code (Microsoft) yourself. Setup then adds what CEZ Job Finder needs: uv (Astral), Python and its packages, and add-ons for VS Code (your AI’s chat unless it is Copilot, a PDF viewer, a file checker), each under its maker’s license.'
+  text: 'You install VS Code (Microsoft) yourself. Setup then adds what CEZ Job Finder needs: uv (Astral), Python and its packages, and add-ons for VS Code (your AI’s chat unless it is Copilot, a PDF viewer if it has none), each under its maker’s license.'
   why: setup from the extension - uv, uv sync, window-setup's add-ons; VS Code is there before it
   rests_on: &setup-adds
   - file: app/vscode/install.js
@@ -420,16 +400,14 @@ terms-install:
   - file: app/launch.py
     contains: PDF_EXTENSION =
   - file: app/launch.py
-    contains: YAML_EXTENSION =
-  - file: app/launch.py
     contains: def ensure_start_shortcut(
 first-start:
   page: index.html
-  text: 'CEZ Job Finder opens: sign in to your AI, then fill in its first page'
+  text: 'CEZ Job Finder opens on the left: sign in to your AI, then fill in its short form'
   why: hero step 4 - setup ends with its side view shown; the view's first page is the setup form
   rests_on:
   - file: app/vscode/extension.js
-    contains: 'if (shows) await showSideView();'
+    contains: 'if (!shows) return;'
   - file: app/vscode/today.js
     contains: <h2>Sign in to your AI</h2>
   - file: app/vscode/setup-form.json
@@ -454,21 +432,12 @@ home-phone:
     contains: 'const SETUP_BUTTON = "Set up";'
 home-setup:
   page: index.html
-  text: It gets the programs uv and Python if your computer needs them, puts the app in a folder named jobs in your home folder, adds your AI’s chat to VS Code (Copilot’s is already there), and puts an icon on your Desktop, on Windows also in the Start menu. That icon opens a window of its own, with a PDF viewer, a file checker and a few VS Code settings. All the code is public.
+  text: 'It gets the programs uv and Python if your computer needs them, puts the app in a folder named jobs in your home folder, adds your AI’s chat to VS Code (Copilot’s is already there), and puts an icon on your Desktop, on Windows also in the Start menu. That icon shows the app on the left of VS Code. A VS Code that can’t show a PDF gets a PDF viewer. All the code is public.'
   why: setup's steps (install.js setUp), as the Marketplace page lists them
   rests_on: *setup-adds
-close-first:
-  page: index.html
-  text: If it asks you to close VS Code, do that.
-  why: setup runs in an open VS Code, so the first window asks for one full close (profile-pending)
-  rests_on:
-  - file: app/vscode/start.js
-    contains: 'other: "One more step: close every VS Code window (File > Exit), then open CEZ Job Finder again.",'
-  - file: app/launch.py
-    contains: mark_profile_pending()
 desktop-icon:
   page: index.html
-  text: Open it from then on with CEZ Job Finder on your Desktop.
+  text: 'Open it from then on with its icon on the left of VS Code, or CEZ Job Finder on your Desktop.'
   why: setup puts the icon on the Desktop and says so
   rests_on: &desktop-icon
   - file: app/vscode/install.js
@@ -481,7 +450,7 @@ first-window:
   why: setup ends with its side view shown; chat in the right-hand sidebar
   rests_on:
   - file: app/vscode/extension.js
-    contains: 'if (shows) await showSideView();'
+    contains: 'if (!shows) return;'
   - file: START HERE.md
     contains: the chat on the right
 set-me-up:
@@ -497,7 +466,7 @@ set-me-up:
     contains: '"id": "work"'
 next-time:
   page: index.html
-  text: Next time, double-click CEZ Job Finder on your Desktop.
+  text: 'Next time, click its icon on the left of VS Code, or double-click CEZ Job Finder on your Desktop.'
   why: the Desktop icon opens it from then on
   rests_on: *desktop-icon
 home-need:

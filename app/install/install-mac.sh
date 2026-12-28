@@ -91,8 +91,6 @@ if ! have code; then
     mkdir -p "$HOME/Applications"
     unzip -q "$tmp/vscode.zip" -d "$HOME/Applications"
     VSCODE_APP="$HOME/Applications/Visual Studio Code.app"
-    # VS Code is ours => launcher may quiet its app-wide settings (never a developer's own)
-    mkdir -p "$DIR/.data" && : >"$DIR/.data/vscode-ours"
   fi
   mkdir -p "$BIN"
   ln -sf "$VSCODE_APP/Contents/Resources/app/bin/code" "$BIN/code"
@@ -112,14 +110,13 @@ for entry in "$staging"/jobs-main/* "$staging"/jobs-main/.[!.]*; do
   mv "$entry" "$DIR/"
 done
 rm -rf "$staging"
-echo "$ai" >"$DIR/.data/ai"  # private, kept by updates; launcher + `jobs.py ai` read it
+echo "$ai" >"$DIR/.data/ai"  # private, kept by updates; the side tab + `jobs.py ai` read it
 
 step 4 "getting CEZ Job Finder ready..."
 (cd "$DIR" && uv sync --quiet) || fail "could not get CEZ Job Finder ready."
 
 step 5 "adding the AI panel to VS Code..."
-# Job Finder's own VS Code profile + AI panel, PDF viewer, typo checker, its window (plain lines);
-# VS Code open => default profile. Fails => AI panel the plain way, as before the profile
+# AI panel, PDF viewer, Job Finder's side tab (plain lines). Fails => the AI panel alone
 if ! (cd "$DIR" && uv run app/jobs.py window-setup); then
   if [ -n "$ai_extension" ]; then
     code --install-extension "$ai_extension" --force >/dev/null 2>&1 || fail "could not add the AI panel to VS Code."
@@ -129,16 +126,16 @@ fi
 bash "$DIR/app/install/make-icon-mac.sh" || true
 # Desktop folder needs the Mac's OK for Terminal: "Don't Allow" => no icon, so never promise one
 if [ -d "$HOME/Desktop/CEZ Job Finder.app" ]; then
-  next_time='Next time, double-click "CEZ Job Finder" on your Desktop.'
+  next_time='Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.'
 else
-  next_time="Your Mac didn't let the installer put an icon on your Desktop. To open CEZ Job Finder next time, paste the same line in Terminal again - your files are kept."
+  next_time="Next time, open VS Code and click the CEZ Job Finder icon on its left. Your Mac didn't let the installer put an icon on your Desktop."
 fi
 
 # "Done" only once the window is on its way: closing this window earlier stopped the start
 printf '\n\033[1mOpening CEZ Job Finder - keep this window open until it appears.\033[0m\n'
 [ -n "${JOBS_NO_LAUNCH:-}" ] || bash "$DIR/app/install/start-mac.sh" || true
 printf '\n\033[1mAll set. You can close this window.\033[0m\n'
-echo "In the CEZ Job Finder window:"
+echo "CEZ Job Finder is on the left of VS Code, your AI chat on the right:"
 echo "  1. $sign_in"
-echo "  2. Fill in its first page, then click the yellow button at the bottom to put your answers in the chat."
+echo "  2. Fill in the page on the left, then click its yellow button to put your answers in the chat."
 echo "$next_time"

@@ -73,11 +73,11 @@ def test_agents_md_names_the_three_ais_and_their_fallbacks():
     for ai in ("Claude Code", "Codex (ChatGPT)", "GitHub Copilot"):
         assert ai in read_by
     assert "Cursor" not in read_by and "Gemini" not in read_by
-    for words in ("drag it onto My Resume in the file list", "reply with the number", "Nova",
+    for words in ("shows the folder, ask them to drag it in", "reply with the number", "Nova",
                   "can't run programs"):
         assert words in " ".join(text.split())
     setup = (cfg.ROOT / "app/skills/job-setup.md").read_text(encoding="utf-8")
-    assert "drag it onto My Resume in the file list" in setup and "drag into chat" not in setup
+    assert "open the My Resume folder for them, they drag it in" in " ".join(setup.split()) and "drag into chat" not in setup
 
 
 # AGENTS.md #User = not technical: words a user never reads (exceptions: the user's own file name,

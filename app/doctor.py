@@ -34,7 +34,7 @@ class Env:
     autorun_on: Callable[[], bool] = lambda: __import__("autorun").is_on()
     schedule_elsewhere: Callable[[], Path | None] = lambda: __import__("autorun").elsewhere()
     scheduled_program: Callable[[], str | None] = lambda: scheduled_program()
-    window_behind: Callable[[], bool] = lambda: __import__("launch").window_behind()
+    add_on_listed: Callable[[], bool] = lambda: add_on_listed()
     retired_add_on_listed: Callable[[], bool] = lambda: bool(__import__("launch").retired_extension_holders())
     ai_extension: Callable[[str], bool] = lambda name: ai_extension_installed(name)
     settings_path: Callable[[], Path] = lambda: cfg.SETTINGS
@@ -54,6 +54,11 @@ def windows_program(run: Callable[[str], object] | None = None) -> str | None:
     if getattr(result, "returncode", 1):
         return None
     return (getattr(result, "stdout", "") or "").strip().strip('"')
+
+
+def add_on_listed() -> bool:
+    import launch
+    return any(name != launch.RETIRED_EXTENSION_ID for _, name in launch.window_extension_holders())
 
 
 def chosen_font_name() -> str:
@@ -145,18 +150,18 @@ def schedule_program(env: Env) -> Result:
 
 
 def window_extension(env: Env) -> Result:
-    name = "Job Finder window"
+    name = "Job Finder in VS Code"
     if env.retired_add_on_listed():
-        # both ids in one list: the new add-on stands down, and window_behind stays true at every restart
+        # both ids in one list: the new add-on stands down
         return Result(name, False, "VS Code still holds the older Job Finder add-on beside the new one, so the new one stays off.",
-                      "Tell the user to close the Job Finder window, then open CEZ Job Finder from the Desktop icon: that start "
+                      "Tell the user to close every VS Code window, then open CEZ Job Finder from the Desktop icon: that start "
                       "takes the older add-on out. Still here after that: run `uv run app/jobs.py remove-extension`; if it says "
                       "it is not sure, they remove both CEZ Job Finder add-ons in VS Code's Extensions list. Then the Desktop "
                       "icon again: that start adds the new add-on.")
-    if env.window_behind():
-        return Result(name, False, "The open window still runs the version from before the update.",
-                      "Tell the user to close the Job Finder window and open it again from the Desktop icon.")
-    return Result(name, True, "The window is up to date.")
+    if not env.add_on_listed():
+        return Result(name, False, "The Job Finder add-on is not in VS Code, so its icon on the left is missing.",
+                      "Tell the user to open CEZ Job Finder from the Desktop icon: that start adds it.")
+    return Result(name, True, "One add-on, the current one.")
 
 
 def updates(env: Env) -> Result:
@@ -169,7 +174,7 @@ def updates(env: Env) -> Result:
         files = []
     if files:
         return Result(name, False, "Updates are paused: program files were changed on this computer and an update would replace them.",
-                      "Send the fix to the maintainer (Framework defects), or with the user's yes undo the change; the next start then updates.",
+                      "Send the fix to the maintainer (Framework defects), or with the user's yes undo the change; the next update then goes through.",
                       ", ".join(files))
     if env.copy_is_unusable():
         return Result(name, False, "The copy of the program that VS Code downloaded is damaged, so this computer stays on the version it has.",
@@ -187,8 +192,8 @@ def chosen_ai(env: Env) -> Result:
         return Result(name, False, "No AI is recorded for this program.",
                       "Ask the user which AI they chat with (Claude, ChatGPT or GitHub Copilot) and save it with the ai command.")
     if not env.ai_extension(word):
-        return Result(name, False, f"{ai.NAMES[word]} is chosen but its chat add-on is not installed in the window.",
-                      "Run the window setup step to add it, then tell the user to reopen the window.")
+        return Result(name, False, f"{ai.NAMES[word]} is chosen but its chat add-on is not in VS Code.",
+                      "Run `uv run app/jobs.py window-setup` to add it.")
     return Result(name, True, f"{ai.NAMES[word]}.")
 
 

@@ -20,9 +20,9 @@ def test_sandboxed_leaves_out_live_loopback_and_desktop_tests():
     assert "test_live_companies_endpoint_has_a_website" not in got
     assert "test_older_word_file_read_on_a_mac" not in got
     assert "Restricted Mode" not in got
-    # the rest of those files still runs: the offline companies tests, the window-not-open case
+    # the rest of those files still runs: the offline companies tests, the refusal of a form over several pages
     assert "test_link_none_without_a_website" in got
-    assert "Job Finder window isn't open" in got
+    assert "test_in_window_multipage_ukg_refused_plainly" in got
 
 
 def test_sandboxed_browser_test_skips_instead_of_starting_chrome():

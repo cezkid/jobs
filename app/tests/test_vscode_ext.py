@@ -25,7 +25,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     with zipfile.ZipFile(path) as z:
         own = sorted(n for n in z.namelist() if not n.startswith(vscode_ext.PROGRAM_DIR + "/"))
         assert own == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
-                       "extension/chat.js", "extension/extension.js", "extension/install.js", "extension/jobs.js", "extension/media/activity.svg",
+                       "extension/chat.js", "extension/extension.js", "extension/install.js", "extension/media/activity.svg",
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
                        "extension/program-digest.json", "extension/program-files.json",
@@ -177,36 +177,19 @@ def test_extension_never_reads_files_from_the_program_folder():
         uses = re.findall(r"[^\n]*extensionUri[^\n]*", source)
         assert all("joinPath(context.extensionUri, ...today.FONT_DIR)" in u
                    or "context.extensionUri.fsPath, start.PROGRAM_FOLDER)" in u for u in uses), uses
-        # files read: launcher's start-page marker, the dashboard's data, the look, which AI, a
-        # link jobs.py hands over (taken = renamed in start.LINK_DIR) - all under .data/, never app/;
-        # the skill this extension wrote for Claude (file = chat.skillFile);
-        # the welcome page's saved answers (setup.ANSWERS); a scratch probe driver's request (reqFile,
-        # JOBS_VSCODE_PROBE_HOLD's folder)
-        # + resume import's own record of the file it just read (setup.SOURCE)
-        # + the build's file list beside the program folder (setup's copy, a click)
-        reads = ["file", "path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
-                 "path.join(root", "path.join(root", "file", "reqFile"] if name == "extension.js" else (
+        # every read is of .data/ or the skill this extension wrote for Claude, never of app/; install.js reads
+        # the build's file list beside the program folder
+        reads = ["file", "path.join(root", "path.join(root", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
+                 "file"] if name == "extension.js" else (
                      ["path.join(path.dirname(programDir"] if name == "install.js" else [])
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
-    assert 'MARKER = path.join(".data", ' in starts and 'AI_FILE = path.join(".data", ' in starts
+    assert 'SHOW_SIDE = path.join(".data", ' in starts and 'AI_FILE = path.join(".data", ' in starts
     assert 'LINK_DIR = path.join(".data", ' in starts
     setups = (vscode_ext.SOURCE / "setup.js").read_text(encoding="utf-8")
     assert 'ANSWERS = path.join(".data", ' in setups and 'SOURCE = path.join(".data", ' in setups
     todays = (vscode_ext.SOURCE / "today.js").read_text(encoding="utf-8")
-    assert 'DATA = path.join(".data", ' in todays and 'LOOK_FILE = path.join(".data", ' in todays
-
-
-def test_extension_probe_runs_only_when_a_measurement_asks():
-    # probe quits the window => on a user's computer it would close Job Finder at every start
-    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    body = source.split("function activate(context) {", 1)[1].split("\n}\n", 1)[0]
-    # only the stand-down beside the retired add-on and the dashboard's registration run before it
-    assert body.lstrip().startswith("if (vscode.extensions.getExtension(start.RETIRED_EXTENSION_ID)) return;\n"
-                                    "  context.subscriptions.push(vscode.window.registerCustomEditorProvider(today.VIEW_TYPE")
-    assert "const out = process.env[PROBE_ENV];" in body
-    assert body.index("if (!out) return;") < body.index("PROBE_EDITOR_ENV") < body.index("probe(context, out, opened, warmed)")
-    assert body.count("probe(") == 1
+    assert 'DATA = path.join(".data", ' in todays
 
 
 ACTIVATE_WITH_FAKE_VSCODE = """
@@ -217,7 +200,7 @@ const quiet = () => new Proxy(function () {}, {get: (t, k) => (k === Symbol.toPr
 const withFallback = (o) => new Proxy(o, {get: (t, k) => (k in t ? t[k] : quiet())});
 const fake = withFallback({
   extensions: withFallback({getExtension: (id) => (retired === 'yes' && id === retiredId ? {id} : undefined)}),
-  window: withFallback({registerCustomEditorProvider: (type) => { seen.registered.push(type); return {dispose() {}}; }}),
+  window: withFallback({tabGroups: {all: []}, registerWebviewViewProvider: (type) => { seen.registered.push(type); return {dispose() {}}; }}),
   workspace: withFallback({workspaceFolders: undefined}),
   commands: withFallback({executeCommand: (c) => { seen.executed.push(c); return Promise.resolve(); }}),
 });
@@ -231,7 +214,7 @@ console.log(JSON.stringify(seen));
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 @pytest.mark.parametrize("retired_listed", [True, False])
-def test_window_stands_down_beside_the_retired_add_on_and_runs_without_it(retired_listed):
+def test_extension_stands_down_beside_the_retired_add_on_and_runs_without_it(retired_listed):
     # both register the same pages and commands => the one that starts second fails
     run = subprocess.run(["node", "-e", ACTIVATE_WITH_FAKE_VSCODE, str(vscode_ext.SOURCE / "extension.js"),
                           launch.RETIRED_EXTENSION_ID, "yes" if retired_listed else "no"],
@@ -245,27 +228,14 @@ def test_window_stands_down_beside_the_retired_add_on_and_runs_without_it(retire
         assert seen["registered"] and "error" not in seen, seen
 
 
-def test_open_link_watcher_starts_with_every_window_not_only_a_measured_one():
-    # registered after the probe's return => `jobs.py open` links never reach a user's window
+def test_the_desktop_icon_and_the_extension_name_the_same_request():
+    # names out of step => the icon writes a request no window takes
+    starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
+    assert f'SHOW_SIDE = path.join(".data", "{launch.SHOW_SIDE}")' in starts
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    body = source.split("function activate(context) {", 1)[1].split("\n}\n", 1)[0]
-    assert body.count("startProgramWork(context);") == 1 and body.index("startProgramWork(context);") < body.index("if (!out) return;")
-    assert "watchLinks(context, programRoot());" in source.split("function startProgramWork(context) {", 1)[1].split("\n}\n", 1)[0]
     watch = source.split("function watchLinks(context, root) {", 1)[1].split("\n}\n", 1)[0]
     assert "path.join(root, start.LINK_DIR)" in watch and "start.LINK_GLOB" in watch
-
-
-def test_update_records_and_restart_line_alike_on_both_sides():
-    # names out of step => Today never says restart, or jobs.py reads a record nobody writes
-    import launch
-    starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
-    assert f'RUNNING = path.join(".data", "{launch.RUNNING_RECORD}")' in starts
-    assert f'INSTALLED = path.join(".data", "{launch.INSTALLED_RECORD}")' in starts
-    assert f"const RESTART_LINE = {json.dumps(launch.RESTART_LINE)};" in starts
-    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    body = source.split("function activate(context) {", 1)[1].split("\n}\n", 1)[0]
-    assert body.index("noteRunning(context);") < body.index("if (!out) return;")
-    # never reloads the window itself: a chat mid-answer would be cut off
+    # never reloads the window: a chat mid-answer would be cut off
     assert "workbench.action.reloadWindow" not in source
 
 
@@ -286,7 +256,7 @@ def test_program_behind_names_and_gate_alike_on_both_sides():
     # one try, through the gate, never in a developer folder, no error page
     assert "programUv(root)" in body and "start.programBehind" in body
     assert 'hasGit: fs.existsSync(path.join(root, ".git"))' in body
-    assert source.count("updateProgramWhenBehind(") == 3
+    assert source.count("updateProgramWhenBehind(") == 2
 
 
 def test_program_behind_digest_of_the_build_is_what_the_swap_records(tmp_path):
@@ -345,7 +315,6 @@ def test_open_link_folder_and_names_alike_on_both_sides():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 def test_extension_logic_node_tests_pass():
-    # start page logic broken => window opens on the wrong page, or Today rebuilt twice at once
     run = subprocess.run(["node", "--test", *map(str, sorted((vscode_ext.SOURCE / "test").glob("*.test.js")))],
                          capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert run.returncode == 0, run.stdout + run.stderr
@@ -360,39 +329,11 @@ def test_extension_has_no_link_handler():
     assert "uriHandler" not in json.dumps(pkg)
 
 
-def test_extension_starts_with_the_folder_not_everywhere():
-    # onStartupFinished alone = ~1 s later page on a profile's first start (app-window.md #p); `*`
-    # would run it in every folder while it still lives in the default profile
-    events = vscode_ext.manifest()["activationEvents"]
-    assert "workspaceContains:app/jobs.py" in events and "onStartupFinished" in events
-    assert "*" not in events and (vscode_ext.SOURCE.parent / "jobs.py").exists()
-
-
-def test_extension_signals_ready_on_every_way_the_page_comes_up():
-    # start page step (shown or failed) + Today restored w/ the window; a missed one = splash up to its cap
-    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    assert len(re.findall(r"finally \{\s*markReady\(root\);", source)) == 2
-    assert 'READY = path.join(".data", "window-ready")' in (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
-    import launch
-    assert launch.READY_MARKER == "window-ready"
-
-
-def test_today_dashboard_takes_today_md_only_in_job_finder_folder():
-    # names out of step => Today.md opens as the plain page; association w/o the extension => same, by VS Code
-    import workspace
+def test_extension_starts_after_vs_code_did_and_has_one_page():
     pkg = vscode_ext.manifest()
-    editors = {e["selector"][0]["filenamePattern"]: e for e in pkg["contributes"]["customEditors"]}
-    source = (vscode_ext.SOURCE / "today.js").read_text(encoding="utf-8")
-    # Today.md => the dashboard; START HERE.md => the welcome page (Set me up button)
-    views = {"Today.md": re.search(r'\bVIEW_TYPE = "([^"]+)"', source)[1],
-             "START HERE.md": re.search(r'\bWELCOME_TYPE = "([^"]+)"', source)[1]}
-    assert set(editors) == set(views)
-    for name, view in views.items():
-        editor = editors[name]
-        assert editor["viewType"] == view == workspace.COMMON["workbench.editorAssociations"][name]
-        assert f"onCustomEditor:{view}" in pkg["activationEvents"]
-        # option: other folders' files of that name open as usual; only the workspace association picks it
-        assert editor["priority"] == "option" and editor["selector"] == [{"filenamePattern": name}]
+    assert pkg["activationEvents"] == ["onStartupFinished"]
+    # a page in a tab, or a row in the file list, is a second place for the same jobs
+    assert "customEditors" not in pkg["contributes"] and "explorer" not in pkg["contributes"]["views"]
 
 
 def test_vsix_carries_literata_and_its_licence(tmp_path):
@@ -420,12 +361,15 @@ def test_vsix_carries_literata_and_its_licence(tmp_path):
         assert all(ord(c) in font.getBestCmap() for c in "łŁčřşğőệ€")
 
 
+# the install site's highlighter on paper (docs/index.html), light and dark
+BRAND_COLORS = {"#000000", "#1c1c1e", "#2c2c2e", "#3a3a3a", "#48484a", "#bdbdbd", "#c8c8c8", "#f2cf00", "#f2f2f2", "#f3f3f1", "#ffe433", "#ffffff"}
+
+
 def test_dashboard_colors_are_brand_tokens():
     # a color picked by hand drifts from the window + pages: two yellows, one failing contrast
-    from window import brand
     source = (vscode_ext.SOURCE / "today.js").read_text(encoding="utf-8")
     used = {h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", source)}
-    assert used and used <= {v.lower() for v in brand.TOKENS.values()}
+    assert used and used <= BRAND_COLORS
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
@@ -606,7 +550,7 @@ def test_untrusted_folder_starts_no_child_process():
 
 def test_setup_runs_from_a_click_and_starts_no_other_window():
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
+    run = source[source.index("async function runSetupCommand"):source.index("function showSideView")]
     repair = "showInformationMessage(start.repairNotice(dir), { modal: true }, start.SETUP_BUTTON)"
     assert run.index("install.isJobFinderFolder(fs, dir)") < run.index(repair) < run.index("install.setUp(")
     assert "start.setupPicks(dir)" in run
@@ -617,43 +561,20 @@ def test_setup_runs_from_a_click_and_starts_no_other_window():
     assert "supported: setupIsSupported()" in source[source.index("function offerSetup"):source.index("// runs only from a click")]
 
 
-def test_a_page_of_another_folder_starts_nothing_and_writes_nothing():
-    # Today.md / START HERE.md map by file name in every folder: the page's folder must be the window's own
+def test_every_click_asks_the_gate_first():
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    for name, handler in (("showToday", "drawToday("), ("showWelcome", "drawWelcome(")):
-        body = source[source.index(f"function {name}("):]
-        body = body[:body.index("\n}\n")]
-        assert "showOtherFolder(root, panel, fonts)" in body
-        assert body.index("showOtherFolder(root, panel, fonts)") < body.index(handler)
-    # the dashboard's handler starts from the page (behind showOtherFolder) or from the side view, whose
-    # folder is this computer's default one and never a page's or a workspace's
-    side = source[source.index("function showSide("):source.index("function drawToday(")]
-    assert "const root = defaultFolder();" in side and "document" not in side and "sideView: true" in side
-    page = source[source.index("function showToday("):source.index("function showSide(")]
-    assert "sideView: false" in page
-    # a window that cannot show the icon has no side view's folder
+    # the folder: this computer's default one, or a trusted Job Finder folder this window holds - never a page's
     assert [line.strip() for line in source.splitlines() if "sideFolder =" in line and "let " not in line] == [
-        "sideFolder = !inFolder && setupIsSupported() ? defaultFolder() : null;"]
-    # a page is the window's own by the window's folder alone; the side view's folder passes the click gate only
-    other = source[source.index("function showOtherFolder"):]
-    other = other[:other.index("\n}\n")]
-    assert "today.notice(" in other and "onDidReceiveMessage" not in other
-    assert "isWindowFolder(root)" in other and "ownFolder(" not in other and "isSideFolder(" not in other
-    gate = source[source.index("function isWindowFolder"):source.index("// the plain line a refused click shows")]
-    assert "fs.realpathSync" in gate and "workspaceFolders" in gate and "own: ownFolder(root)" in gate
-    ready = source[source.index("function markReady"):source.index("async function openPage")]
-    assert "isWindowFolder(root)" in ready and "ownFolder(" not in ready
-    # a look at the side view starts no program: a rebuild runs from a status click or Try again
-    draw = source[source.index("function drawToday("):source.index("// a page of another folder than the window's own")]
-    assert draw.count("refreshToday(") == 1 and draw.index("const retry = () => {") < draw.index("refreshToday(")
-    # every click path that runs a program, writes, or opens a link asks the gate first
-    for name in ("switchLook", "chooseResume"):
-        body = source[source.index(f"function {name}("):]
-        assert "refusal(root)" in body[:body.index("\n}\n")], name
+        "sideFolder = !setupIsSupported() ? null : isOwnWindow ? first.uri.fsPath : defaultFolder();"]
+    activation = source[source.index("function activate"):source.index("// tabs that VS Code brings back")]
+    assert "vscode.workspace.isTrusted" in activation and "start.isJobFinder(" in activation
+    gate = source[source.index("function isSideFolder"):source.index("// the plain line a refused click shows")]
+    assert "fs.realpathSync" in gate and "own: isSideFolder(root)" in gate
+    choose = source[source.index("function chooseResume("):]
+    assert "refusal(root)" in choose[:choose.index("\n}\n")]
     action = source[source.index("async function doAction"):]
     action = action[:action.index("\n}\n")]
-    assert action.index('action.type === "posting" || action.type === "company"') < action.index("openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)")
-    assert action.index("refusal(root)") < action.index("openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)")
+    assert action.index('action.type === "posting" || action.type === "company"') < action.index("refusal(root)") < action.index("openLink(url)")
     take = source[source.index("async function takeLink"):]
     assert "!mayRun(" in take[:take.index("\n}\n")]
 
@@ -670,51 +591,42 @@ def test_a_side_view_task_passes_the_gate_first_and_starts_no_window():
     assert "!mayRun(sideFolder)" in ready[:ready.index("\n}\n")]
 
 
-def test_uv_folder_goes_on_the_path_of_a_trusted_job_finder_window():
+def test_uv_folder_goes_on_the_path_of_a_trusted_window():
     # the first window after setup belongs to a VS Code that started before ~/.local/bin held uv
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    fn = source[source.index("function putUvOnPath"):source.index("function startProgramWork")]
+    fn = source[source.index("function putUvOnPath"):]
+    fn = fn[:fn.index("\n}\n")]
     assert "persistent = false" in fn and "collection.clear()" in fn and 'collection.append("PATH"' in fn and "prepend" not in fn
     assert "process.env.PATH = [process.env.PATH, dir]" in fn
-    body = source[source.index("function startProgramWork"):]
-    assert body.index("programRoot()") < body.index("putUvOnPath(context)") < body.index("watchLinks(context, programRoot())")
+    ready = source[source.index("function readySideWindow"):]
+    ready = ready[:ready.index("\n}\n")]
+    assert ready.index("!mayRun(sideFolder)") < ready.index("putUvOnPath(context)") < ready.index("watchLinks(context, sideFolder)")
 
 
 def test_links_are_gated_like_programs():
     # the manifest says an untrusted folder opens no links: the code must hold that
     declared = vscode_ext.manifest()["capabilities"]["untrustedWorkspaces"]["description"]
-    assert "opens no links" in declared
+    assert "opens no link" in declared
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     assert source.count("function takeLink") == 1
 
 
-def test_untrusted_folder_starts_no_watcher_before_trust():
-    # link + pane watchers start only through startProgramWork, which waits for trust
+def test_requests_of_a_chat_are_watched_in_one_place():
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    assert len(re.findall(r"^ +watchLinks[(]context, (?:programRoot[(][)]|sideFolder)[)];", source, re.M)) == 2
-    assert len(re.findall(r"^ +watchPane[(]context[)];", source, re.M)) == 1
-    body = source[source.index("function startProgramWork"):]
-    assert body.index("programRoot()") < body.index("watchLinks(context, programRoot())") < body.index("watchPane(context)")
-    assert "onDidGrantWorkspaceTrust" in source
+    assert source.count("watchLinks(") == 2  # its definition + readySideWindow, behind the gate
 
 
-def test_extension_is_inert_outside_a_job_finder_folder():
-    # onStartupFinished starts it in every folder: before the check only the editors, the commands and the
-    # icon's view register, at most one notice shows, and no program starts without a click
+def test_activation_starts_no_program():
+    # onStartupFinished starts it in every window: a program runs only once the view shows, or on a click
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source[source.index("function activate"):]
-    before = body[:body.index("if (!inFolder) return;")]
-    assert before.count("registerCustomEditorProvider") == 2
-    for call in ("showJobs(", "startProgramWork(", "noteRunning(", "openStartPage(", "watchLinks(", "watchPane(",
-                 "setupExec", "execFile", "spawn", "showInformationMessage", "install."):
-        assert call not in before
-    assert before.count("offerSetup(context, inFolder)") == 1
-    assert "setContext" in before and "cezJobFinder.inFolder" in before
-    jobs = [v for v in vscode_ext.manifest()["contributes"]["views"]["explorer"] if v["id"] == "cezJobFinder.jobs"][0]
-    assert jobs["when"] == "cezJobFinder.inFolder"
+    body = body[:body.index("\n}\n")]
+    for call in ("setupExec", "execFile", "spawn", "showInformationMessage", "install.", "refreshToday(", "updateProgramWhenBehind("):
+        assert call not in body
+    assert body.count("offerSetup(context)") == 1
 
 
-def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check():
+def test_setup_command_is_in_the_manifest_and_registered_in_every_window():
     pkg = vscode_ext.manifest()
     command = [c for c in pkg["contributes"]["commands"] if c["command"] == "cezJobFinder.setup"]
     assert command and command[0]["title"] == "CEZ Job Finder: Set up"
@@ -722,13 +634,13 @@ def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check
     assert "cezJobFinder.setup" not in hidden
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source[source.index("function activate"):]
-    assert body.index("offerSetup(context, inFolder);") < body.index("if (!inFolder) return;")
+    assert body.index("offerSetup(context);") < body.index("if (!sideFolder) return;")
     offer = source[source.index("function offerSetup"):source.index("// runs only from a click")]
     assert offer.index("registerCommand(start.SETUP_COMMAND") < offer.index("start.showSetupNotice(")
     # the notice shows once, behind the trust check; starting anything is left to the click handler
     assert "context.globalState.update(start.SETUP_ASKED, true)" in offer and "trusted: vscode.workspace.isTrusted" in offer
     assert "setupExec" not in offer and "install.setUp" not in offer and "execFile" not in offer
-    run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
+    run = source[source.index("async function runSetupCommand"):source.index("function showSideView")]
     assert run.index('action === "hold"') < run.index("showQuickPick") < run.index("install.setUp(")
     assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage([result.line, ...kept]" in run
 

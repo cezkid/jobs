@@ -167,81 +167,6 @@ test("links open as a tab in the window, system browser when VS Code has no brow
   }
 });
 
-// owner 2026-10-13: "open similar to how emails open" - one pane beside Today, the next job takes
-// its place; a page the user clicked into (a form maybe half-filled) is never closed for them
-test("job pages: one side pane, next job replaces it unless the user worked in it", async () => {
-  let open = [];
-  let late = 0;
-  let focus = null;
-  const calls = [];
-  const pane = today.readingPane({
-    tabs: () => open,
-    active: () => focus,
-    close: async (tab) => { calls.push(["close", tab.url]); open = open.filter((t) => t !== tab); },
-    back: async () => { calls.push(["back"]); focus = todayTab; },
-    wait: (ms) => new Promise((ok) => setTimeout(ok, ms / 10)),
-  });
-  const todayTab = { url: "Today.md" };
-  const opener = (url) => async () => {
-    calls.push(["open", url]);
-    const tab = { url };
-    if (late) setTimeout(() => open.push(tab), late);
-    else open.push(tab);
-  };
-  const show = (url) => pane.show(url, opener(url));
-  open.push(todayTab);
-  await show("https://a.example/1");
-  assert.equal(pane.shown.url, "https://a.example/1");
-  await show("https://a.example/2");
-  // new one opened before the old closed: the pane never empties
-  assert.deepEqual(calls, [["open", "https://a.example/1"], ["back"], ["open", "https://a.example/2"], ["close", "https://a.example/1"], ["back"]]);
-  assert.deepEqual(open.map((t) => t.url), ["Today.md", "https://a.example/2"]);
-  // user clicks into job 2 => kept when job 3 opens
-  pane.touched(todayTab);
-  assert.equal(pane.shown.url, "https://a.example/2");
-  pane.touched(pane.shown);
-  assert.equal(pane.shown, null);
-  await show("https://a.example/3");
-  assert.deepEqual(open.map((t) => t.url), ["Today.md", "https://a.example/2", "https://a.example/3"]);
-  // user closed the pane themselves => nothing to close, the next one opens alone
-  open = [todayTab];
-  calls.length = 0;
-  await show("https://a.example/4");
-  assert.deepEqual(calls, [["open", "https://a.example/4"], ["back"]]);
-  // page grabs focus as it loads => focus put back, still replaced next time
-  const grab = (url) => async () => {
-    const tab = { url };
-    open.push(tab);
-    setTimeout(() => { focus = tab; pane.touched(tab); }, 5);
-  };
-  await pane.show("https://a.example/g1", grab("https://a.example/g1"));
-  assert.equal(focus, todayTab);
-  await pane.show("https://a.example/g2", grab("https://a.example/g2"));
-  assert.deepEqual(open.map((t) => t.url), ["Today.md", "https://a.example/g2"]);
-  // two clicks at once: one after the other, one page left
-  await Promise.all([show("https://a.example/q1"), show("https://a.example/q2")]);
-  assert.deepEqual(open.map((t) => t.url), ["Today.md", "https://a.example/q2"]);
-  // tab turns up after the command returns => still found + replaced next time
-  late = 120;
-  await show("https://a.example/5");
-  assert.equal(pane.shown.url, "https://a.example/5");
-  assert.deepEqual(open.map((t) => t.url), ["Today.md", "https://a.example/5"]);
-  // focus moving to it while it opens = ours, not the user's
-  late = 0;
-  const touching = today.readingPane({
-    tabs: () => open, active: () => null,
-    close: async (tab) => { open = open.filter((t) => t !== tab); }, back: async () => {}, wait: async () => {},
-  });
-  await touching.show("https://a.example/6", async () => { const t = { url: "https://a.example/6" }; open.push(t); touching.touched(t); });
-  assert.equal(touching.shown.url, "https://a.example/6");
-  // open fails => thrown to the caller (system browser then), nothing closed
-  const failing = today.readingPane({
-    tabs: () => open, active: () => null, close: async () => assert.fail("closed"),
-    back: async () => {}, wait: async () => {},
-  });
-  await assert.rejects(failing.show("https://a.example/7", async () => { throw new Error("no browser"); }));
-});
-
 // a path from the data file opening something outside the user's folders
 test("open buttons only for paths under My Jobs, My Resume, Guides", () => {
   for (const bad of ["../.ssh/id_rsa", "My Jobs/../../x", "/etc/passwd", "C:/Windows/x", "My Jobs\\..\\x", ".data/jobs.db",
@@ -606,7 +531,6 @@ function webview(store, day = "Tuesday, September 29") {
   const jobs = [fakeEl({ "data-job": "12" }), fakeEl({ "data-job": "13" })];
   jobs[0].at = 200; jobs[1].at = 800;
   for (const b of buttons) b.job = jobs[b.dataset.k.startsWith("13:") ? 1 : 0];
-  const looks = today.LOOKS.map((l) => fakeEl({ "data-look": l.word, "aria-pressed": String(l.word === "auto") }, l.label));
   const status = fakeEl();
   const undo = fakeEl({ "data-undo": "1" }, "Undo");
   undo.hidden = true;
@@ -614,8 +538,7 @@ function webview(store, day = "Tuesday, September 29") {
   const doc = {
     body: { dataset: day ? { day } : {} },
     getElementById: (id) => (id === "status" ? status : id === "undo" ? undo : null),
-    querySelectorAll: (sel) => (sel === "button[data-k]" ? buttons : sel === "button[data-look]" ? looks
-      : sel === "[data-job]" ? jobs : buttons.filter((b) => b.getAttribute("aria-busy"))),
+    querySelectorAll: (sel) => (sel === "button[data-k]" ? buttons : sel === "[data-job]" ? jobs : buttons.filter((b) => b.getAttribute("aria-busy"))),
     addEventListener: (type, fn) => { listeners["doc:" + type] = fn; },
   };
   const win = {
@@ -631,7 +554,7 @@ function webview(store, day = "Tuesday, September 29") {
   const vscode = { getState: () => store.state, setState: (s) => { store.state = JSON.parse(JSON.stringify(s)); }, postMessage: (m) => posted.push(m) };
   today.page(vscode, doc, win, today.CLEAR_MS, today.UNDO_MS, () => clock.t);
   return {
-    buttons, jobs, looks, status, undo, posted, win,
+    buttons, jobs, status, undo, posted, win,
     click: (b) => listeners["doc:click"]({ target: b }),
     msg: (data) => listeners["win:message"]({ data }),
     scroll: (y) => { win.scrollY = y; listeners["win:scroll"](); },
@@ -886,46 +809,6 @@ test("control borders >= 3:1 in light + dark, on the page and under a hovered bu
   assert.match(css, /body\.vscode-high-contrast button\.quiet \{ border-style: dashed/);
 });
 
-// a look switch w/o its state read aloud, or yellow when merely chosen, reads as "something to do"
-test("look switch: Match my computer · Light · Dark, current one pressed, ink not yellow, named Look", () => {
-  const m = today.model(RAW, say);
-  for (const look of ["auto", "light", "dark"]) {
-    const page = today.render(m, { mode: "copy", nonce: "abc123", look });
-    const sw = /<p class="look" role="group" aria-label="Look">(.*?)<\/p>/.exec(page);
-    assert.ok(sw, "quiet line at the bottom");
-    assert.ok(page.indexOf('class="look"') > page.indexOf('id="s-say"'), "not in the header: picked once");
-    const buttons = [...sw[1].matchAll(/<button type="button" class="link" data-look="(\w+)" aria-pressed="(true|false)">([^<]+)<\/button>/g)];
-    assert.deepEqual(buttons.map((b) => b[3]), ["Match my computer", "Light", "Dark"]);
-    assert.deepEqual(buttons.filter((b) => b[2] === "true").map((b) => b[1]), [look]);
-    assert.ok(!/class="[^"]*go/.test(sw[0]), "no yellow button class in the switch");
-  }
-  // missing or garbage look file = Match my computer
-  for (const text of [undefined, "", "purple", " DARK\n"]) assert.equal(today.lookOf(text), text === " DARK\n" ? "dark" : "auto");
-  assert.match(today.render(m, { mode: "copy", nonce: "x", look: "purple" }), /data-look="auto" aria-pressed="true"/);
-  // selected = ink underline, no fill: a solid block was the heaviest mark at the top (re-critique P3)
-  const page = today.render(m, { mode: "copy", nonce: "x" });
-  const css = /\.look button\[aria-pressed="true"\] \{([^}]*)\}/.exec(page)[1];
-  assert.match(css, /color: var\(--text\); font-weight: 700; text-decoration: none/);
-  assert.ok(!css.includes("background") && !css.includes("--mark"));
-  assert.deepEqual(today.LOOKS.map((l) => today.lookDone(l.word)), ["Look matches your computer", "Light look on", "Dark look on"]);
-});
-
-// clicking a look must say which one at once (sent to the extension, not the chat) and fall back if it failed
-test("page: look click marks it at once + sends the word; extension's answer wins", () => {
-  const w = webview({});
-  const [auto, , dark] = w.looks;
-  w.click(dark);
-  assert.deepEqual(w.posted, [{ look: "dark" }]);
-  assert.deepEqual(w.looks.map((b) => b.getAttribute("aria-pressed")), ["false", "false", "true"]);
-  w.msg({ type: "status", text: "Dark look on" });
-  assert.equal(w.status.textContent, "Dark look on");
-  // switch failed => the look that holds comes back marked
-  w.msg({ type: "look", word: "auto" });
-  assert.equal(auto.getAttribute("aria-pressed"), "true");
-  assert.equal(dark.getAttribute("aria-pressed"), "false");
-  assert.ok(!w.posted.some((p) => "action" in p), "no chat words sent");
-});
-
 // fake jobs.py for statusKeeper: records each run, fails when told to; slow = each run waits for release()
 function keeper({ fail = [], slow = false } = {}) {
   const runs = [];
@@ -1120,13 +1003,11 @@ test("labels: Apply; more-row named plainly; heading jump target shows focus", (
 });
 
 // newer window extension installed while this one runs => one quiet line under the date, no button
-test("restart line shows under the date only when given, never as a task", () => {
+test("the line about a held page shows under the date only when given, never as a task", () => {
   const m = today.model(RAW, say);
-  const line = "Restart CEZ Job Finder to finish the update: quit VS Code.";
-  const page = today.render(m, { mode: "copy", nonce: "abc123", restart: line });
-  assert.match(page, /<p class="sub">[^<]*<\/p><p class="note restart">Restart CEZ Job Finder to finish the update: quit VS Code\.<\/p>/);
-  assert.doesNotMatch(html(m), /class="note restart"/);
-  assert.doesNotMatch(page, /data-a="[^"]*restart/i);
+  const page = today.render(m, { mode: "copy", nonce: "abc123", held: "Job Finder <waits>." });
+  assert.match(page, /<p class="sub">[^<]*<\/p><p class="note held">Job Finder &lt;waits&gt;\.<\/p>/);
+  assert.doesNotMatch(html(m), /class="note held"/);
 });
 
 test("welcome: sign in, resume second, the form, then one button named for what it does in their AI", () => {
@@ -1150,7 +1031,7 @@ test("welcome: sign in, resume second, the form, then one button named for what 
     assert.deepStrictEqual([...html.matchAll(/data-after="(\w+)" hidden/g)].map((m) => m[1]), ["send", "words", "copy"]);
     assert.ok(html.includes(`script-src 'nonce-${nonce}'`) && !/<script(?![^>]*nonce=)/.test(html));
     assert.strictEqual((html.match(/acquireVsCodeApi\(\)/g) || []).length, 1);
-    assert.ok(html.includes("<title>Welcome</title>") && html.includes("icon on your Desktop"));
+    assert.ok(html.includes("<title>Welcome</title>") && html.includes("icon on the left of VS Code"));
     // training with signing in: before the resume + any question about them
     assert.ok(html.indexOf('name="training"') < html.indexOf(`data-a="${today.CHOOSE_RESUME}"`));
     assert.ok(html.indexOf(`data-a="${today.CHOOSE_RESUME}"`) < html.indexOf('name="work"'));
@@ -1229,13 +1110,8 @@ test("say send: fill, then VS Code's send; send fails => the words stay, said as
   assert.ok(noChat.seen.some(([k]) => k === "copy"));
 });
 
-test("welcome: profile + Restricted Mode lines shown on the page, Allow it here only with the latter", () => {
-  const html = today.welcome({ mode: "new", ai: "claude", nonce: "n",
-    notes: [{ text: "One more step: quit <VS Code>" }, { text: "The AI panel can't run", allow: "Allow it here" }] });
-  assert.ok(html.includes("One more step: quit &lt;VS Code&gt;"));
-  assert.strictEqual((html.match(new RegExp(`data-a="${today.ALLOW_HERE}"`, "g")) || []).length, 1);
-  // fixed actions never collide with Today's model actions (0 up) or its fallback's
-  const fixed = [today.SHOW_PAGE, today.TRY_AGAIN, today.SHOW_CHAT, today.ALLOW_HERE, today.CHOOSE_RESUME,
+test("fixed actions never collide with Today's model actions or the fallback's", () => {
+  const fixed = [today.SHOW_PAGE, today.TRY_AGAIN, today.ASK, today.SHOW_CHAT, today.CHOOSE_RESUME,
     ...today.WELCOME_GUIDES.map((g) => g.action)];
   assert.strictEqual(new Set(fixed).size, fixed.length);
   assert.ok(fixed.every((n) => n < 0));
@@ -1329,33 +1205,22 @@ test("page: Best jobs tab picked shows its panel, kept across redraws, arrows mo
   assert.ok(!b.panels["p-best-all"].hidden, "wraps to All");
 });
 
-test("notice page: one plain line, no button, no script, text escaped", () => {
-  const html = today.notice({ nonce: "n1", text: "This page <b>belongs</b> to another folder." });
-  assert.ok(html.includes("This page &lt;b&gt;belongs&lt;/b&gt; to another folder."));
-  assert.ok(!/<button|<script/i.test(html));
-});
-
 // the side view sits in a window of another folder: a chat the user starts there knows nothing of Job Finder
-test("side view: tasks start in this window's chat, one button starts a free request, no look switch", () => {
+test("side view: tasks start in this window's chat, one button starts a free request", () => {
   const m = today.model(RAW, say);
-  const page = today.render(m, { mode: "new", nonce: "abc123", ai: "claude", sideView: true });
+  const page = today.render(m, { mode: "new", nonce: "abc123", ai: "claude" });
   const apply = page.match(/<button[^>]*class="go"[^>]*>Apply</)[0];
   assert.ok(apply.includes('data-busy="Starting Claude\u2026"') && apply.includes("Opens a new chat with these words typed in"), apply);
   const sent = page.match(/<button[^>]*>I sent it</)[0];
   assert.ok(!sent.includes("data-busy") && sent.includes("Saves it here, no chat"), sent);
-  assert.doesNotMatch(page, /data-look=/);
   assert.ok(page.includes(`data-a="${today.ASK}"`) && page.includes(">Ask Job Finder<") && page.includes("For example:"));
   assert.match(page, /<body [^>]*data-side="1"/);
-  const whole = today.render(m, { mode: "new", nonce: "abc123" });
-  assert.ok(/data-look=/.test(whole) && whole.includes("For example:") && !whole.includes('data-side="1"') && !whole.includes("Ask Job Finder"));
-  assert.doesNotMatch(page + whole, /CEZ Job Finder window|hand it the words/);
+  assert.doesNotMatch(page, /CEZ Job Finder window|hand it the words/);
   assert.match(today.askLines("win32")("new").text, /type your request after the words there, then press Enter/);
   assert.match(today.askLines("win32")("copy").text, /paste \(Ctrl\+V\), add your request/);
 });
 
-test("welcome in the side view: its own background, and the way back is the icon on the left", () => {
-  const side = today.welcome({ mode: "new", nonce: "n1", ai: "claude", sideView: true });
-  assert.ok(side.includes('<body data-side="1">') && side.includes("its icon on the left of VS Code"));
-  const own = today.welcome({ mode: "new", nonce: "n1", ai: "claude" });
-  assert.ok(!own.includes('data-side="1"') && own.includes("its icon on your Desktop"));
+test("welcome: the side bar's own background, and the way back is the icon on the left", () => {
+  const side = today.welcome({ mode: "new", nonce: "n1", ai: "claude" });
+  assert.ok(side.includes('<body data-side="1">') && side.includes("its icon on the left of VS Code") && !side.includes("Desktop"));
 });

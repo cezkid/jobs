@@ -117,13 +117,6 @@ def use_private(monkeypatch, root: Path) -> None:
 
 
 @pytest.fixture(autouse=True)
-def no_real_workspace_file(monkeypatch, tmp_path):
-    # VS Code reloads the open window on each write of the checkout's .vscode/settings.json (tailor writes it)
-    import workspace
-    monkeypatch.setattr(workspace, "SETTINGS_FILE", tmp_path / ".vscode" / "settings.json")
-
-
-@pytest.fixture(autouse=True)
 def no_chrome_watch(monkeypatch):
     # every page_at starts a watcher process that may quit a Job Finder Chrome: never from a test
     # (its own tests call REAL_START_WATCH)

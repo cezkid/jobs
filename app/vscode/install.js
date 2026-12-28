@@ -59,7 +59,7 @@ const SAY = {
   folderReady: (dir) => `CEZ Job Finder goes to ${dir}.`,
   programCopied: "CEZ Job Finder is on this computer.",
   programReplaced: (folder) => `CEZ Job Finder is on this computer. Your files with the same names are kept in ${folder}.`,
-  programKept: "CEZ Job Finder is already on this computer. Its next start brings it up to date.",
+  programKept: "CEZ Job Finder is already on this computer. The next task you start from the side tab brings it up to date.",
   filesKept: (folder) => `Your files that had the same names as CEZ Job Finder's files are kept in ${folder}.`,
   environmentReady: "CEZ Job Finder is ready to run.",
   extensionsReady: "Your AI's chat is in VS Code.",
@@ -79,7 +79,7 @@ const FAIL = {
   uvChecked: "The uv download did not match its check code, so it was not used. Try again later.",
   uvInstall: "Could not install uv. Try again.",
   program: "Could not copy CEZ Job Finder to its folder. Try again.",
-  otherWindow: "Another CEZ Job Finder window is setting it up now. Wait for it to finish, then try again.",
+  otherWindow: "Another VS Code window is setting it up now. Wait for it to finish, then try again.",
   ready: "Could not get CEZ Job Finder ready. Try again.",
   chat: "Could not add your AI's chat to VS Code. Check your internet, then try again. If VS Code asks whether you trust the chat's publisher, setup needs a yes.",
 };

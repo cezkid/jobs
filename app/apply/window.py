@@ -1049,30 +1049,8 @@ def page_at(url: str, match=None, before_load=None):
 
 
 def attach() -> tuple[CDP, str]:
-    """A new tab in the window, our debugger on it -> (its CDP, the session to let go of)."""
-    import cfg
-    import jobs
-    import launch
-    if jobs.chat_window():
-        sys.exit(f"not filled: this chat is in another window than Job Finder's - {FALLBACK}")
-    if not launch.vscode_running():
-        sys.exit(f"not filled: the Job Finder window isn't open - open CEZ Job Finder, or {FALLBACK}")
-    # extension from before an update => no link watcher or debugger hand-off: say so, not a timeout
-    if launch.window_behind():
-        sys.exit(f"not filled: {launch.BEHIND} - {FALLBACK}. {launch.RESTART_LINE}")
-    with holding_page() as (local, seen):
-        if not jobs.send_request({"url": local}, cfg.PRIVATE) or not seen.wait(OPEN_WAIT):
-            sys.exit(f"not filled: the Job Finder window didn't open a tab for the form - {FALLBACK}")
-        answer = ask({"do": ATTACH, "url": local}, ATTACH_WAIT)
-        if not isinstance(answer, dict) or answer.get("ok") is not True:
-            error = answer.get("error") if isinstance(answer, dict) else None
-            sys.exit(f"not filled: {WHY.get(error, 'the window could not reach the tab')} - {FALLBACK}")
-        session, proxy = answer["session"], answer.get("proxy") or {}
-        try:
-            return CDP(proxy["host"], int(proxy["port"]), proxy["path"]), session
-        except (KeyError, ValueError, TypeError, OSError, Closed):
-            let_go(session)
-            sys.exit(f"not filled: the window's debugger didn't let us in - {FALLBACK}")
+    """No VS Code window hands over a tab of its browser: the form opens in Job Finder's own Chrome."""
+    sys.exit(f"not filled: VS Code has no window for the form - {FALLBACK}")
 
 
 # --- the holder: a multi-page form in the window (plan-k8n.13 F2 = (c), owner 2026-10-07) ---

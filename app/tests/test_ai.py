@@ -51,7 +51,7 @@ def test_command_prints_and_saves(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["jobs.py", "ai", "copilot"])
     jobs.main()
     out = capsys.readouterr().out
-    assert "GitHub Copilot" in out and "reopen CEZ Job Finder" in out
+    assert "GitHub Copilot" in out and "buttons use its chat" in out
     assert saved.read_text(encoding="utf-8") == "copilot\n"
     monkeypatch.setattr("sys.argv", ["jobs.py", "ai"])
     jobs.main()

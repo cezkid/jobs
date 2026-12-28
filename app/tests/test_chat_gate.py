@@ -65,7 +65,7 @@ def test_a_windows_path_with_single_backslashes_is_the_same_folder(places):
     """uv run --directory 'C:/x/e vil" "x.py" "/../..ROOT' app/jobs.py find""", 'uv run --directory "ROOT"" ""x.py" app/jobs.py find',
     "uv run --directory 'ROOT''x' app/jobs.py find", "uv run --directory 'ROOT\\' app/jobs.py find", 'uv run --directory "ROOT\\" app/jobs.py find',
     'uv run --directory "RO"OT app/jobs.py find', f"{RUN} status 'a\\' b", f'{RUN} find ""', f"{RUN} --% find", f"{RUN} find --% x",
-    f"{RUN} 'a\nb'", f"{RUN}", f"{RUN} update", f"{RUN} remove-extension", f"{RUN} find; {RUN} clear-signins",
+    f"{RUN} 'a\nb'", f"{RUN}", f"{RUN} update", f"{RUN} remove-extension", f"{RUN} find; {RUN} update",
     f"{RUN} open https://x.example/?stolen=1", f"{RUN} tailor prepare HTTPS://other.example/", f"{RUN} find -a.b", f"{RUN} email",
     f"{RUN} apply-form try 12", f"{RUN} apply-form", f"{RUN} open //server/x.pdf", f"{RUN} open '//server/x.pdf'",
     f"{RUN} resume-import prepare --file C:/x.pdf", f"{RUN} resume-import prepare --file=C:/x.pdf",
@@ -139,7 +139,7 @@ def test_the_email_password_and_what_steers_the_program_stay_behind_a_question(p
 
 
 def test_each_command_is_a_tasks_own_or_left_to_a_question():
-    asked = {"update", "launch", "clear-signins", "remove-extension", "window-setup", "window-update", "desktop-icon",
+    asked = {"update", "launch", "remove-extension", "window-setup", "window-update", "desktop-icon",
              "attribution", "coverage", "tui", "email", "daily"}
     assert chat_gate.TASK_COMMANDS | asked == set(jobs.COMMANDS) and not chat_gate.TASK_COMMANDS & asked
 

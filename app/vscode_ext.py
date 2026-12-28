@@ -29,7 +29,7 @@ LIST_FILE = "extension/program-files.json"
 PROGRAM_MANIFEST = "app/vscode/package.json"
 VERSION_LINE = re.compile(r'("version"\s*:\s*")[^"]*(")')
 # Literata + its licence (OFL asks the licence travel w/ the fonts): the Today + welcome pages' typeface
-SHIPPED = ("package.json", "shell.js", "selfupdate.js", "extension.js", "start.js", "today.js", "jobs.js", "chat.js", "setup.js", "install.js", "say.json", "setup-form.json",
+SHIPPED = ("package.json", "shell.js", "selfupdate.js", "extension.js", "start.js", "today.js", "chat.js", "setup.js", "install.js", "say.json", "setup-form.json",
            "media/fonts/literata.woff2", "media/fonts/literata-italic.woff2", "media/fonts/OFL-literata.txt",
            "README.md", "LICENSE.txt", "media/icon.png", "media/activity.svg")
 

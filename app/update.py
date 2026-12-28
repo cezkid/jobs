@@ -14,16 +14,15 @@ import vscode_ext
 
 # gitignored => never in the program folder; swap must never touch them either
 PRIVATE = {*cfg.PRIVATE_DIRS, ".data", ".venv"}
-# user's own files inside program folder => carried into new copy: Claude's "don't ask again"
-# answers; this user's VS Code settings (app/workspace.py) - gone from an open window, VS Code's
-# own chat comes back over Claude/ChatGPT, or Copilot's shuts mid-chat
+# user's own files inside program folder => carried into new copy: Claude's "don't ask again" answers, their
+# VS Code settings for this folder
 KEEP = (Path(".claude") / "settings.local.json", Path(".vscode") / "settings.json")
 OFFLINE = "Could not check for updates; continuing."
 IN_USE = "Could not update now (a program file is open); continuing with this version."
 UP_TO_DATE = "Up to date."
 BROKEN = "Could not update now (the downloaded copy cannot be used); continuing with this version."
 KEPT = ("Update skipped: {n} program {files} changed on this computer would be replaced ({first}). "
-        "Send the change to the maintainer, or ask your AI to undo it, and the next start updates.")
+        "Send the change to the maintainer, or ask your AI to undo it, and the next update goes through.")
 # each shipped file's hash as last swapped in: a file differing from it AND from the new copy = an edit made
 # here that the swap would wipe (2026-10-29: a Today feature built + tested in an install vanished at the next
 # start; AGENTS.md "leave fix local" lost the same way). Runtime files (not in the program) never count
@@ -34,7 +33,7 @@ SKIPPED = Path(".data") / "update-skipped"
 SKIPPED_DIGEST = "digest: "
 # digest of the file set as last swapped in: the window extension compares it with the one it carries
 DIGEST = Path(".data") / "program-digest"
-# The start script and an open window can both update. One swap runs at a time.
+# The start script and a side tab can both update. One swap runs at a time.
 SWAP_LOCK = Path(".data") / "update.lock"
 SWAP_LOCK_WAIT_S = 120
 BUSY = "Another update is running; continuing."
@@ -252,10 +251,8 @@ def main() -> None:
     carried = Path(named) if named else None
     said = update(cfg.ROOT, carried)
     print(said)
-    if said == UP_TO_DATE and carried is None:
-        # new window extension into the profile now, by the NEW program (this process still holds
-        # the old modules); an open window on the old one gets a plain restart line
-        subprocess.run([sys.executable, str(cfg.ROOT / "app" / "jobs.py"), "window-update", launch.FETCHED_FLAG], check=False)
+    # by the NEW program: this process still holds the old modules
+    subprocess.run([sys.executable, str(cfg.ROOT / "app" / "jobs.py"), "window-update"], check=False)
 
 
 if __name__ == "__main__":

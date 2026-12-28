@@ -36,42 +36,16 @@
   },
   "main": "./shell.js",
   "activationEvents": [
-    "onStartupFinished",
-    "workspaceContains:app/jobs.py",
-    "onCustomEditor:cezJobFinder.today",
-    "onCustomEditor:cezJobFinder.start",
-    "onView:cezJobFinder.jobs"
+    "onStartupFinished"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In a folder that is not trusted, the window shows its pages but starts no program, opens no links and attaches to no browser tab."
+      "description": "In a folder that is not trusted, CEZ Job Finder shows no page, starts no program and opens no link."
     },
     "virtualWorkspaces": false
   },
   "contributes": {
-    "customEditors": [
-      {
-        "viewType": "cezJobFinder.today",
-        "displayName": "Today",
-        "selector": [
-          {
-            "filenamePattern": "Today.md"
-          }
-        ],
-        "priority": "option"
-      },
-      {
-        "viewType": "cezJobFinder.start",
-        "displayName": "Welcome",
-        "selector": [
-          {
-            "filenamePattern": "START HERE.md"
-          }
-        ],
-        "priority": "option"
-      }
-    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -94,14 +68,6 @@
           "type": "webview",
           "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
         }
-      ],
-      "explorer": [
-        {
-          "id": "cezJobFinder.jobs",
-          "name": "Jobs",
-          "when": "cezJobFinder.inFolder",
-          "contextualTitle": "Jobs"
-        }
       ]
     },
     "viewsWelcome": [
@@ -118,10 +84,6 @@
       {
         "command": "cezJobFinder.setup",
         "title": "CEZ Job Finder: Set up"
-      },
-      {
-        "command": "cezJobFinder.jobs.run",
-        "title": "Run a Jobs panel row"
       }
     ],
     "menus": {
@@ -133,10 +95,6 @@
         {
           "command": "cezJobFinder.setup",
           "when": "cezJobFinder.setupReady"
-        },
-        {
-          "command": "cezJobFinder.jobs.run",
-          "when": "false"
         }
       ]
     }

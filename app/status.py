@@ -561,12 +561,12 @@ def when(day: str | None, now: str) -> str:
 
 def rebuild_today(config: dict) -> None:
     """A status recorded from a chat shows on Today at once - the page's own buttons rebuild it
-    too. Never stops the record: a page that can't be written now is rebuilt at next launch."""
+    too. Never stops the record: a page that can't be written now is rebuilt at the next job check."""
     import today  # today imports status
     try:
         today.write(config)
     except (Exception, SystemExit):
-        print("Today page: updates at next start")
+        print("Today page: updates at the next job check")
 
 
 # status progress: how the search is going. Small numbers => floors: a verdict needs p < 0.05 AND
@@ -822,7 +822,7 @@ def main() -> None:
             print("\n".join(f"      {day}  {what}" for day, what in history(conn, job["key"])))
         # moved folder => old paths in the chat are stale; this line is the one to use
         if d := folder_of(conn, jobs_dir, job["key"]):
-            print(f"folder: {d}" + "".join(f" - not moved now ({why}); moves at next launch or status sort"
+            print(f"folder: {d}" + "".join(f" - not moved now ({why}); moves at the next status click or status sort"
                                            for _, why in stuck))
         if args.step == "set" and row and row["state"] == "interview":
             print("offer: interview practice (job-interview skill)")

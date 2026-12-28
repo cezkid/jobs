@@ -1029,10 +1029,8 @@ def test_the_browser_named_at_setup_is_opened_first(monkeypatch, capsys):
 
 def test_settings_check_asks_for_the_browser_once_and_only_with_a_choice(tmp_path, monkeypatch, capsys):
     import jobs
-    import launch
     config = {"application_browser": None}
     monkeypatch.setattr(browser.cfg, "load", lambda: config)
-    monkeypatch.setattr(launch, "write_workspace", lambda ai: None)
     monkeypatch.setattr(browser, "installed", lambda: ["brave", "edge"])
     jobs.check_settings()
     assert "ask once: which browser" in (said := capsys.readouterr().out) and "brave, edge" in said
