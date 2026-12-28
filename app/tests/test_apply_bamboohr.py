@@ -1,11 +1,11 @@
 """BambooHR: link shapes, saved form definitions (anonymised, app/tests/fixtures/bamboohr) -> questions, each widget rule,
-the hand-built form filled in the window as through Playwright."""
+the hand-built form filled in a headless Chrome."""
 import json
 from pathlib import Path
 
 import httpx
 import pytest
-from test_apply_in_window import BAMBOOHR_PATH, both, playwright_chrome, site, tab  # noqa: F401 - fixtures
+from test_apply_fill import BAMBOOHR_PATH, form_page, playwright_chrome, site  # noqa: F401 - fixtures
 
 from apply import form as fill_form  # form() below is a tenant's questions
 from apply import questions, systems
@@ -315,7 +315,7 @@ def test_files_only_the_resume_or_letter_and_only_after_yes():
     assert bamboohr.fill(object(), letter, None).startswith("ASK cover letter box")
 
 
-# --- in the window: the same fill through window.Page as through Playwright ---
+# --- the whole form, filled in a headless Chrome ---
 
 def asked(id, title, kind, answer, key=None, options=(), native=None):
     return questions.question(id, title, kind, True, options, key, native) | {"answer": answer}
@@ -323,7 +323,7 @@ def asked(id, title, kind, answer, key=None, options=(), native=None):
 
 # the hand-built form's questions (fixtures/dom/bamboohr-form.html), each kind answered once: boxes by id, by
 # name + by label, Fabric lists, the employer's radios + Veteran Status's, the resume (the cover letter left)
-WINDOW_ANSWERS = [
+FORM_ANSWERS = [
     asked("firstName", "First Name", "text", "Ada", key="first_name"),
     asked("lastName", "Last Name", "text", "Lovelace", key="last_name"),
     asked("email", "Email", "email", "ada@example.com", key="email"),
@@ -346,41 +346,37 @@ WINDOW_ANSWERS = [
           options=["Yes", "No"], native="bamboohr:yes_no"),
     asked("veteranStatusId", "Veteran Status", "choice", "Not a Veteran", options=bamboohr.VETERAN_OPTIONS)]
 # each box's value or tick, each Fabric list's shown pick, each upload block's words - read off the page
-WINDOW_SHOWN = ("es => es.map(e => e.type === 'radio' ? e.checked : e.value)"
+FORM_SHOWN = ("es => es.map(e => e.type === 'radio' ? e.checked : e.value)"
                 ".concat([...document.querySelectorAll('.fab-SelectToggle__content, [data-fabric-component=FileUploadList]')]"
                 ".map(e => e.innerText.trim()))")
-WINDOW_BOXES = "form input:not([type=file]):not([name=nickname_hpcsaf]), form textarea:not([aria-hidden])"
+FORM_BOXES = "form input:not([type=file]):not([name=nickname_hpcsaf]), form textarea:not([aria-hidden])"
 
 
-def test_in_window_fills_bamboohr_as_playwright_does(tab, site, playwright_chrome, tmp_path, monkeypatch):
-    # bamboohr.fill + holds + form.fill_page through each: same report, same page after, every answer read
+def test_fills_bamboohr(site, playwright_chrome, tmp_path, monkeypatch):
+    # bamboohr.fill + holds + form.fill_page: every answer read
     # back, a second fill changes nothing (plan-k8n.10)
     monkeypatch.setattr(fill_form, "SETTLE_MS", 300)
     monkeypatch.setattr(bamboohr, "ERROR_WAIT_MS", 500)
     resume = tmp_path / "Ada_Lovelace_Resume.pdf"
     resume.write_bytes(b"%PDF-1.4\n%%EOF\n")
-    answered = [q for q in WINDOW_ANSWERS if q["answer"] is not None]
+    answered = [q for q in FORM_ANSWERS if q["answer"] is not None]
     again = [q for q in answered if q["kind"] != "file"]
-    reports, pages = {}, {}
-    with both(tab, playwright_chrome, site.replace("/acme/jobs/1", BAMBOOHR_PATH)) as tabs:
-        for name, page in tabs.items():
-            assert fill_form.closed(page, bamboohr) is None
-            bamboohr.recover(page, LINK)  # the form is up: no button clicked
-            report, extra = fill_form.fill_page(page, bamboohr, WINDOW_ANSWERS, str(resume), None)
-            reports[name] = dict(report)
-            assert extra == []
-            once = page.eval_on_selector_all(WINDOW_BOXES, WINDOW_SHOWN)
-            assert [bamboohr.fill(page, q, None) for q in again] == ["ok"] * len(again)
-            page.wait_for_timeout(300)
-            assert page.eval_on_selector_all(WINDOW_BOXES, WINDOW_SHOWN) == once
-            pages[name] = once
-            assert [q["id"] for q in answered if not bamboohr.holds(page, q)] == []
-    assert reports["window"] == reports["playwright"]
-    assert reports["window"] == {q["id"]: "ok" for q in answered}
-    assert pages["window"] == pages["playwright"]
+    with form_page(playwright_chrome, site.replace("/acme/jobs/1", BAMBOOHR_PATH)) as page:
+        assert fill_form.closed(page, bamboohr) is None
+        bamboohr.recover(page, LINK)  # the form is up: no button clicked
+        report, extra = fill_form.fill_page(page, bamboohr, FORM_ANSWERS, str(resume), None)
+        done = dict(report)
+        assert extra == []
+        once = page.eval_on_selector_all(FORM_BOXES, FORM_SHOWN)
+        assert [bamboohr.fill(page, q, None) for q in again] == ["ok"] * len(again)
+        page.wait_for_timeout(300)
+        assert page.eval_on_selector_all(FORM_BOXES, FORM_SHOWN) == once
+        shown = once
+        assert [q["id"] for q in answered if not bamboohr.holds(page, q)] == []
+    assert done == {q["id"]: "ok" for q in answered}
     # what shows, empty boxes + clear ticks left out: contact, address, the date, pay, profile, references,
     # both employer answers, No, Not a Veteran, State + Country, the resume in its block (not the letter's), education
-    assert [v for v in pages["window"] if v not in ("", False)] == [
+    assert [v for v in shown if v not in ("", False)] == [
         "Ada", "Lovelace", "ada@example.com", "555-0100", "1 Main St", "Austin", "78701", "11/02/2026", "90000",
         "https://www.linkedin.com/in/example", "On request.", "90000-100000", "Their own words.", True, True,
         "New York", "United States", resume.name, "Bachelor's Degree"]

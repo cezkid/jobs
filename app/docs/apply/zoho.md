@@ -120,4 +120,4 @@ skills boxes search as typed (`SEARCHED_AS_TYPED`); AGENTS.md privacy table has 
 - Submit and its answer (never pressed); the EEO survey; a closed posting live; a `layout_rules` box
   shown live; Zoho's other data centres (`.eu`, `.in` ...); a tenant whose phone list is not +1; a
   year-only date in a table row (month left -None-); Experience rows with a real resume (synthetic
-  jobs only, D); `--in-window` (not offered).
+  jobs only, D).

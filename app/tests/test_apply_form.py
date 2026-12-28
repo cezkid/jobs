@@ -1469,6 +1469,8 @@ def test_resume_goes_in_the_resume_box_only():
 
     class Page:
         locator = lambda self, selector: Box()
+        on = remove_listener = lambda self, event, f: None
+        wait_for_timeout = lambda self, ms: None
     letter = {"id": "f1", "title": "Cover Letter", "kind": "file", "answer": True,
               "key": questions.key_from_title("Cover Letter", "file")}
     assert letter["key"] == "cover_letter"

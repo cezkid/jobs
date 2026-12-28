@@ -112,5 +112,5 @@ None public. Questions come after the applicant is verified - behind Continue, u
 
 - A, B, G: Apply opens nothing while blocked (2026-10-03); A + B carry a privacy document.
 - C, D, E, F, H: start box opens, 4 of 4 boxes filled by `try` (2026-10-03).
-- Window A, B, C (3 more employers, `vscode-browser.md` ADP - route 2): Apply opens nothing while
+- 3 more employers: Apply opens nothing while
   blocked (2026-10-07).

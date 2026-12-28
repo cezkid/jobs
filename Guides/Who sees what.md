@@ -10,7 +10,7 @@ me?" to see it all on one page.
 | Sign-ins, and the list of pages you visited, for job or company pages you open in VS Code | Only you - this computer, kept by VS Code, by default together for all its windows, outside this folder. The website itself sees your visit, as in any browser |
 | What you're searching for (not your resume) | freehire.me, to find jobs |
 | Which job from your list you make a resume for or ask about (not your resume) | freehire.me, to get the whole posting, what its application asks, or if it's still open |
-| Your resume + jobs you ask about, what you say in interview practice, a note about you when it's used, and the jobs on your Today page when a Claude chat opens | Your own AI chat account (Claude, ChatGPT or GitHub Copilot - Copilot's may be shared with Microsoft) |
+| Your resume + jobs you ask about, what you say in interview practice, a note about you when it's used, and the jobs on your Today page when a Claude chat opens in the Job Finder folder | Your own AI chat account (Claude, ChatGPT or GitHub Copilot - Copilot's may be shared with Microsoft) |
 | The email app password, if you turn on the morning email (you type it in the chat; it's then kept on this computer) | Your own AI chat account |
 | Files in your Downloads, Desktop and Documents folders the AI opens to find your resume, and web pages you give it | Your own AI chat account - it can open them without asking each time |
 | Which of your jobs your browser history shows you applied to, when you ask "which did I send?" (read on this computer; only the answer goes to the chat) | Your own AI chat account |

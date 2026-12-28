@@ -39,7 +39,7 @@ COMMANDS = {
     "apply": ("apply.profile", "application answers -> script the Chrome extension runs on a Workday form (fallback: apply-form fills Workday)"),
     "about": ("about", "what Job Finder knows about the user + their notes beyond the resume: show | list | read KIND | add KIND WORDS | forget KIND N"),
     "answers": ("apply.answers", "the user's saved answers from application forms: list | forget N"),
-    "apply-form": ("apply.form", "fill a job application in Chrome (Workday too), stops before Submit: prepare | fill (--in-window: trial, Greenhouse, Ashby, Lever, JazzHR, BambooHR, Manatal, Breezy, Teamtailor, Oracle, iCIMS, Paylocity; a multi-page form: one helper keeps its tab, let-go ends it); measure | try LINK, workday-fixture FILE (developers)"),
+    "apply-form": ("apply.form", "fill a job application in Chrome (Workday too), stops before Submit: prepare | fill; measure | try LINK, workday-fixture FILE (developers)"),
     "attribution": ("attribution", "Claude credit on fixes sent upstream: status | off | on | strip FILE | hook"),
     "ai": ("ai", "which AI the user chats with: prints it; ai claude | chatgpt | copilot saves it"),
     "update": ("update", "get latest Job Finder program; never touches My folders"),
@@ -60,8 +60,7 @@ def run_module(module: str, args: list[str]) -> None:
 
 
 # a request to a window's extension (app/vscode/start.js LINK_DIR): one file each, renamed in under *.json;
-# whoever renames or deletes it first acts on it, so never twice. No other local way in: code's CLI server
-# is remote-only, vscode:// asks the user
+# whoever renames or deletes it first acts on it, so never twice
 LINK_DIR = Path(".data") / "open-link"
 # set by the extension for what its window's chat starts (app/vscode/chat.js WINDOW_ENV): the window's id.
 # It goes in the request's name, and only that window looks for it

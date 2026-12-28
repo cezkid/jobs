@@ -124,5 +124,4 @@ endpoints (the definition) answered throughout.
 ## Not measured
 
 Submit (never clicked; Turnstile blocked); a real closed posting; a hidden employer question (0 of
-167); `max_selections` set (0); `is_notifiable_source` (0); the window route (`--in-window`) - Chrome
-only.
+167); `max_selections` set (0); `is_notifiable_source` (0).

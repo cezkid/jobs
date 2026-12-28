@@ -277,7 +277,7 @@ How `jobs.py open` gets there:
   or not answered in time, or a file that a tab cannot show: the computer's own app.
 - Workday stays in Chrome (Claude in Chrome); the other fillers keep Job Finder's own Chrome profile.
 
-## Copilot's chat - pinned settings + what a dropped file becomes
+## Copilot's chat - what a dropped file becomes
 
 Read 2026-10-06 in the VS Code docs + source (microsoft/vscode `a4a3dff`, main - stable can lag a
 week; VS Code 1.140). Not measured on screen.
@@ -348,6 +348,9 @@ never opens, and `code` still exits 0. Use `mktemp -d /tmp/jfv.XXXX`.
 - The skill's `allowed-tools` line: Claude drops it after the first answer (#af).
 - Rules for Codex (`~/.codex/rules`): a command that PowerShell wraps does not match them (#af).
 - Links in the user's own browser: the owner wants the page inside VS Code (2026-12-27).
+- An application form filled in a VS Code tab: Workable's Submit failed 2 of 2 there and went through in Chrome (1 of
+  1, the same job, 2026-10-07), SmartRecruiters drew a device check in place of the form (2 of 2), and the tab is held
+  through VS Code's debugger, which shows its own bars in the user's window. Forms are filled in Job Finder's Chrome.
 - Links in a pane beside the page: it splits the editor area of a window that holds the user's other work.
 - Simple Browser (`simpleBrowser.show`) for job links: an iframe, so sites that refuse framing stay blank.
 - The list made again when the view shows: a look at a panel would run a program.

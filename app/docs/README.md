@@ -1,6 +1,6 @@
 # Job Finder docs
 
-**Users**, plain words, in the file list:
+**Users**, plain words:
 
 - [START HERE](../../START%20HERE.md) - where the icon is + the first steps.
 - [What you can ask](../../Guides/What%20you%20can%20ask.md) - what to say, where jobs come from, how the resume is made.
@@ -41,7 +41,6 @@ before changing it: each records what was measured and rejected, so a retired ru
 | Applying | [apply/workday.md](apply/workday.md) | Workday forms, filled in Job Finder's Chrome (the Chrome extension as fallback) |
 | Applying | [apply/ashby.md](apply/ashby.md) | Ashby forms, filled in Job Finder's own Chrome |
 | Applying | [apply/greenhouse.md](apply/greenhouse.md) | Greenhouse forms, filled in Job Finder's own Chrome; resume goes out as soon as chosen |
-| Applying | [apply/vscode-browser.md](apply/vscode-browser.md) | Filling a form in a VS Code tab - two routes measured (local form + one Greenhouse posting), costs, recommendation |
 | Applying | [apply/ukg.md](apply/ukg.md) | UKG Pro Recruiting forms: sign-in first, resume sections saved as added |
 | Applying | [apply/lever.md](apply/lever.md) | Lever forms, filled in Job Finder's own Chrome; resume goes out as soon as chosen (Lever reads it to fill the form) |
 | Applying | [apply/workable.md](apply/workable.md) | Workable forms, filled in Job Finder's own Chrome; resume goes out as soon as chosen |

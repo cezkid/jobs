@@ -14,15 +14,15 @@ def pytest_run(*args: str) -> str:
 
 def test_sandboxed_leaves_out_live_loopback_and_desktop_tests():
     got = pytest_run("--sandboxed", "--collect-only", "-q", "app/tests/test_gates_live.py",
-                     "app/tests/test_companies.py", "app/tests/test_word.py", "app/tests/test_apply_in_window.py")
+                     "app/tests/test_companies.py", "app/tests/test_word.py", "app/tests/test_apply_fill.py")
     assert "--sandboxed:" in got
     assert "test_gates_live.py::" not in got
     assert "test_live_companies_endpoint_has_a_website" not in got
     assert "test_older_word_file_read_on_a_mac" not in got
     assert "Restricted Mode" not in got
-    # the rest of those files still runs: the offline companies tests, the refusal of a form over several pages
+    # the rest of those files still runs: the offline companies tests, the handover after a fill
     assert "test_link_none_without_a_website" in got
-    assert "test_in_window_multipage_ukg_refused_plainly" in got
+    assert "test_fill_opens_chrome_and_hands_over_before_submit" in got
 
 
 def test_sandboxed_browser_test_skips_instead_of_starting_chrome():

@@ -23,8 +23,8 @@ window started it: the usual case) -> root = this file's folder:
 
 ## User = not technical
 
-User opens VS Code through "CEZ Job Finder" desktop shortcut (or the icon on the left of any other
-VS Code window), chats w/ you in AI panel. You run everything: never ask them to type a command,
+User clicks the CEZ Job Finder icon on the left of VS Code (its Desktop icon opens the same side tab),
+chats w/ you in AI panel. You run everything: never ask them to type a command,
 edit a file, open a terminal or install anything.
 
 - No jargon in chat: not config, yml, json, slug, params, facet, pytest, repo, commit, branch,
@@ -79,8 +79,8 @@ edit a file, open a terminal or install anything.
   apps can't run programs on their computer, so they can't run CEZ Job Finder. The three that
   can: Claude, ChatGPT, GitHub Copilot Pro ($10 a month, several AIs in one plan; its free tier can't
   make tailored resumes - never offer it).
-  Switch: `uv run app/jobs.py ai <claude|chatgpt|copilot>`, then they close + reopen CEZ Job
-  Finder.
+  Switch: `uv run app/jobs.py ai <claude|chatgpt|copilot>`: the buttons use its chat from
+  then on.
 - Jobs under their lowest pay are hidden on every list unless few came in that week (then the
   closest come back, marked); no-pay-listed stays unless they choose. Changing it = narrowing:
   `rank --pay-floor N` counts first. `app/docs/jobs/pay-filter.md`.
@@ -291,17 +291,17 @@ when asked, at setup, and before any step sending something new off computer.
 | What | Where | Who sees it |
 |---|---|---|
 | Resume, job folders, search settings, saved form answers, notes about you (About me), Today page | `My Resume/`, `My Jobs/`, `My Settings/`, `Today.md` | Private - only this computer |
-| Job list, logs, email password (email optional), What Job Finder knows about you page, welcome page form answers | `.data/` (hidden) | Private - only this computer |
+| Job list, logs, email password (email optional), What Job Finder knows about you page, welcome page form answers | `.data/` | Private - only this computer |
 | Copy of each Claude chat (resume, notes read in it) | Claude Code's chat history, `~/.claude/projects/` (outside the folder) | Private - only this computer; deleted after 30 days |
 | Sign-ins, site data + list of visited pages of job + company pages opened in VS Code | VS Code's browser storage, outside the folder (by default one for all its windows; "Browser: Clear Storage (Global)" empties it) | Private - only this computer; the page's own site sees the visit, as in any browser |
 | The `job-finder` skill: where Job Finder's folder is + what needs no question in a chat that calls it: its own commands for a task, reads of its folder, Downloads, Desktop and Documents (not the email password), writes in your private folders (nothing about you) | `~/.claude/skills/job-finder/` (outside the folder; only with Claude, once a button of the side tab is clicked; `uv run app/jobs.py remove-extension` deletes it) | Private - only this computer; Claude reads it when a button calls it |
-| CEZ Job Finder program | `app/` (hidden) | Public, open source - same for everyone |
+| CEZ Job Finder program | `app/` | Public, open source - same for everyone |
 | The extension's name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At setup and each start from the Desktop icon (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |
 | Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |
 | Search filters (not resume, not work-permit answer) | freehire.me job search | Sent each time jobs are checked |
 | Which listed job you make a resume for, apply to or check on (its listing id, or a copied posting's title and the ids of its closest same-title jobs - nothing about you) | freehire.me job search | Each time you make a resume for it (fetching the posting + its application questions), ask how it fits your resume (fetching the posting), apply to a job board's copy of it (to find the employer's own posting), or ask if it's still open |
 | Resume + answers you paste | that employer's site (Recruitee ...) | That employer, once you click Submit |
-| Resume + postings you work on; interview practice answers; a saved note about you, when it's used; Today summary (job numbers, titles, companies - Claude, as a chat opens); what browser history shows for jobs not marked sent (`status sent`, when asked); email app password, if they turn on email (typed in chat); files in Downloads / Desktop / Documents it opens to find a resume + pages from links they give it (both w/o asking each time) | this AI chat (Claude, ChatGPT or GitHub Copilot) | User's own AI account (Copilot: GitHub; may be shared with Microsoft); personal plans may train on it unless switched off |
+| Resume + postings you work on; interview practice answers; a saved note about you, when it's used; Today summary (job numbers, titles, companies - Claude, as a chat opens in Job Finder's folder); what browser history shows for jobs not marked sent (`status sent`, when asked); email app password, if they turn on email (typed in chat); files in Downloads / Desktop / Documents it opens to find a resume + pages from links they give it (both w/o asking each time) | this AI chat (Claude, ChatGPT or GitHub Copilot) | User's own AI account (Copilot: GitHub; may be shared with Microsoft); personal plans may train on it unless switched off |
 | Text + screenshots of pages Claude reads in Chrome (Claude in Chrome tools: Workday applications); titles + addresses of their open Chrome tabs | this AI chat (Claude) | User's own Claude account, each time Claude reads the page; personal plans may train on it unless switched off |
 | Text + screenshots of pages Copilot reads in VS Code (its browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User's own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |
 | Resume you apply with | that employer's Workday site | That employer, as soon as it's chosen (kept on your account there) - before Submit |
@@ -379,11 +379,11 @@ maintainer or other users - git ignores them, `/report-defect` gates check it.
 - Not set up yet (no `My Settings/Search settings.yml`): whatever their first message says ("hi",
   "help", "what do I do"), start `job-setup`. The side tab shows a welcome page w/ a
   form + a yellow button that puts their answers in the chat ("Set me up with my answers: ...");
-  Claude's new chats get the same line (`today --brief`).
+  Claude's new chats in this folder get the same line (`today --brief`).
 - `Today.md` - generated (`today`): waiting on you, follow up, best to apply next - two lists, remote + near them, each its own order (side tab: one "Best jobs" section, tabs All / Remote / Nearby; `app/docs/jobs/best-next.md`;
   same lists in the brief; email one order), not finished; each item ends w/ the words to say (side tab: a button, from `.data/today.json`;
   in the file: highlighted, user types them) + "Open its resume"; job title opens the posting, company its website (job search's record, cached 30 d, `app/companies.py`), none on record = plain name; employer text inert, no other links from it. Rebuilt after each job check, each status click + at a start from the Desktop icon (every 2 hours, 08:00-22:00 by default; only the day's first sends the email / pop-up).
-  Private, gitignored; never edit by hand. A new Claude chat gets it in a few lines (`today
+  Private, gitignored; never edit by hand. A new Claude chat in this folder gets it in a few lines (`today
   --brief`, session-start hook in `.claude/settings.json`) => a plain "hi" gets what's next;
   no resume text. Other AIs have no hook - they keep the page.
 - `Guides/` - plain-words guides (`What you can ask.md`, `Who sees
@@ -402,7 +402,7 @@ maintainer or other users - git ignores them, `/report-defect` gates check it.
   (`1 To apply` ... `4 Closed`, `app/docs/jobs/job-folders.md`): `First_Last_Resume.pdf`,
   `Job posting.md`, `Check before sending.md`, `.data/` (AI task + answer files).
 - `.data/` - `jobs.db`, `daily.log`, `email.env`, `ai` (claude | chatgpt | copilot), `setup-form.json` (welcome page form answers, read by `job-setup` #0), `today.json` (Today as data for the side tab), `resume-source.json` (text the last import handed the AI), `fit/<job>/` (fit read: task, answer, result), `What Job Finder knows about you.md` (`about show`), `show-side`
-  (Desktop icon -> extension: show the side tab, then deleted), `open-link/` (`jobs.py open` -> the window of that chat), `program-files.json` (each shipped file's hash as last updated: an update that would wipe an edit made here skips, `update-skipped` lists it; also names an older program a window must not bring back), `replaced-<time>/` (their files that had a program file's name, moved aside by setup - never deleted), `program-new/` (setup's copy in progress; its `.complete-<name>` file = copy is whole, `<name>` = folder for their replaced files), `program-new.lock/` (setup's own lock, `app/vscode/install.js`: folder holding a file named by its window's process number; holds while that process lives, up to setup's step time limit), `*.lock` files (one writer at a time, `app/locks.py`; one left by a stopped command holds nothing), `retired-removal-tried` (launch stamp of the start that last tried to take the older add-on out), `vscode/` (vsix a developer checkout builds), `program-digest` (sha256 of the program file set last swapped in from the extension), `resume-index.yml`, AI task files for import,
+  (Desktop icon -> extension: show the side tab, then deleted), `open-link/` (`jobs.py open` -> the window of that chat), `program-files.json` (each shipped file's hash as last updated: an update that would wipe an edit made here skips, `update-skipped` lists it; also names an older program a window must not bring back), `replaced-<time>/` (their files that had a program file's name, moved aside by setup - never deleted), `program-new/` (setup's copy in progress; its `.complete-<name>` file = copy is whole, `<name>` = folder for their replaced files), `program-new.lock/` (setup's own lock, `app/vscode/install.js`: folder holding a file named by its window's process number; holds while that process lives, up to setup's step time limit), `*.lock` files (one writer at a time, `app/locks.py`; one left by a stopped command holds nothing), `retired-removal-tried` (left by an older program), `vscode/` (vsix a developer checkout builds), `program-digest` (sha256 of the program file set last swapped in from the extension), `resume-index.yml`, AI task files for import,
   pasted postings + `resume-gaps`.
 - `app/` - all code: `jobs.py` single entry, `launch.py` (Desktop icon: shows the side tab; `keep_up` after each update), `vscode/` (the
   extension: setup form + Today in the side tab, setup steps in `install.js`, its entry `shell.js` runs the newest installed copy, plain JS; packed by `vscode_ext.py` w/ the program inside), `update.py`
@@ -465,7 +465,7 @@ about list`). Rules + basis: `app/docs/about-me.md`.
   say first an open tab may go along with their next message). Never read the page into chat.
 - "Forget ..." -> `about read <kind>`, `about forget <kind> <n>`; say the chat where it was said
   still holds it in their AI account.
-- Facts about them go here, never into your own memory (Claude's is off in `.claude/settings.json`).
+- Facts about them go here, never into your own memory (Claude's is off in this folder only).
 
 ## Resume details = user's own file
 

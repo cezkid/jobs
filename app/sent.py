@@ -132,7 +132,7 @@ def verdict(job: dict, visits: list[Visit]) -> tuple[str, str]:
 
 
 def history_files(platform: str = sys.platform, home: Path = Path.home()) -> list[tuple[str, Path, str]]:
-    """(browser, file, kind) for every history on this computer, Job Finder's window included."""
+    """(browser, file, kind) for every history on this computer, Job Finder's own Chrome included."""
     key = "linux" if platform.startswith("linux") else platform
     expand = lambda p: Path(str(p).replace("~", str(home), 1))  # noqa: E731
     out = [("Job Finder's own Chrome", f, "chromium") for f in sorted(cfg.DATA.glob("apply-browser*/*/History"))]

@@ -449,10 +449,7 @@ def refused(request) -> bool:
 def saved(page, fill_box) -> str:
     """fill_box() -> its result, returned once the save(s) it fired came back: two saves in flight at
     once lost answers that still showed filled (ashby.md "Saves, one box at a time"). No save within
-    SAVE_START_MS = nothing to wait for (an answer already chosen is never clicked again). Job Finder's
-    window (`--in-window` trial) hears no requests per box: filled as before, unwaited."""
-    if not hasattr(page, "on"):
-        return fill_box()
+    SAVE_START_MS = nothing to wait for (an answer already chosen is never clicked again)."""
     started, back = [], []
     listeners = {"request": lambda r: is_save(r) and started.append(r),
                  "requestfinished": lambda r: is_save(r) and back.append(r),

@@ -44,7 +44,7 @@ const QUIET = new Set(["closed"]);
 const REMOVE_ITEMS = [{ id: "closed", label: "Remove - no longer accepting applications" },
   { id: "not_sending", label: "Remove - not interested" }];
 const hasRemoveMenu = (sectionId) => sectionId === "waiting" || isBest(sectionId);
-// Literata = the install site's face (one look from site to window; the resume keeps Caladea), shipped in
+// Literata = the install site's face (the resume keeps Caladea), shipped in
 // the vsix (OFL, media/fonts/OFL-literata.txt; built by app/web/assets.py): the webview may load only from
 // there. Variable: each file holds weights 400-700, so 500 + 600 are real cuts
 const FONT_DIR = ["media", "fonts"];
@@ -303,7 +303,7 @@ const CLEAR_MS = 8000;
 // status line once it's slower than SLOW_MS (owner 2026-10-03: "takes long time to load")
 const SLOW_MS = 400;
 
-// ready = the chat extension already running (window warm-up, extension.js): "Starting Claude"
+// ready = the chat extension already running: "Starting Claude"
 // only when it really is starting (re-critique 2026-10-04)
 function busyLabel(ai, ready = false) {
   return ai === "claude" && !ready ? "Starting Claude\u2026" : "Opening the chat\u2026";
@@ -581,7 +581,7 @@ section > h2, .fold > summary h2 { font-size: 1.2rem; margin: 0; padding: 0 0 6p
 body.vscode-high-contrast .last { outline: 2px solid var(--edge); }
 .list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
 .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-/* Best jobs tabs: stick to the window's top while its list scrolls by; picked one ink + underlined, like Look */
+/* Best jobs tabs: stick to the window's top while its list scrolls by; picked one ink + underlined */
 .tabs { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 0 22px; margin: 0;
   padding: 6px 0 0; background: var(--desk); border-bottom: 1px solid var(--line); }
 .tabs button { border: 0; border-radius: 0; background: none; padding: 8px 2px 6px; margin-bottom: -1px;
@@ -653,8 +653,6 @@ body.vscode-high-contrast button.link { border: 0; }
 .steps p { margin: 0; max-width: 62ch; }
 .steps .acts { padding-top: 12px; }
 button.big { font-size: 1.15rem; padding: 10px 24px; }
-.alert { border: 1px solid var(--text); border-radius: 8px; padding: 12px 16px; margin: 20px 0 0; }
-.alert p { margin: 0; }
 `;
 
 // webview URI of each shipped face + the webview's own source (extension.js: asWebviewUri, cspSource)
@@ -1089,7 +1087,7 @@ const BAR = `<div class="bar"><p id="status" role="status" aria-live="polite"></
 
 // why the dashboard can't show (extension.js decides): plain words, what happens next
 const FALLBACK = {
-  missing: "Today's list isn't made yet. Job Finder makes it when it starts and after each morning check.",
+  missing: "Today's list isn't made yet. Job Finder makes it after each job check and at each click on its Desktop icon.",
   updating: "Today's list is being updated - this takes a few seconds.",
   unreadable: "Today's list couldn't be read. Trying again usually fixes it.",
 };
@@ -1126,7 +1124,7 @@ function guideAction(rel) {
   return g.action;
 }
 
-// where to sign in, per AI (.data/ai): VS Code puts the chat on the right. Unknown AI => the plain line
+// where to sign in, per AI (.data/ai): each chat's own default place is the right side bar. Unknown AI => the plain line
 const SIGN_IN = {
   claude: "Look at the chat on the right. Asked to sign in? Click Sign in and use your Claude Pro or Max account.",
   chatgpt: "Look at the chat on the right. Asked to sign in? Click Sign in and use your ChatGPT Plus or Pro account.",

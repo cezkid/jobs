@@ -13,7 +13,7 @@ LAUNCHD_LABEL = "me.jobs.daily"
 PLIST = Path.home() / "Library/LaunchAgents" / f"{LAUNCHD_LABEL}.plist"
 RUN_LIMIT_MIN = 5
 LOG_TAIL_LINES = 12
-# times the installed schedule runs at ("08:00 10:00 ..."), or "off": a launch finding it differs
+# times the installed schedule runs at ("08:00 10:00 ..."), or "off": an update that finds it differs
 # from the settings' times re-installs it (ensure_current) => installs from before the day checks
 # get them without a word from the user
 STAMP = cfg.DATA / "schedule"
@@ -133,7 +133,7 @@ def write_stamp(text: str) -> None:
 
 
 def ensure_current() -> None:
-    """At launch: the schedule on this computer runs at the settings' times. Off stays off; no
+    """After each update: the schedule on this computer runs at the settings' times. Off stays off; no
     stamp = installed before it existed => asked once (Windows: one hidden powershell). One
     schedule per computer: a schedule another Job Finder folder runs is that folder's - only
     `autorun on` here moves it (a scratch copy's launch took the owner's on 2026-11-05: two days

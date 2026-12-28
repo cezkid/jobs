@@ -18,9 +18,8 @@ DEFAULTS = APP / "defaults.yml"
 PROFILES = APP / "profiles"
 SETTINGS = PRIVATE / "My Settings" / "Search settings.yml"
 # user's own folders: made by setup and each start, so nothing that names them finds them missing
-# before anything is saved - user sees what is private on day one
 PRIVATE_DIRS = ("My Resume", "My Jobs", "My Settings")
-# hidden from user in VS Code: db, log, email password, AI task files
+# db, log, email password, AI task files
 DATA = PRIVATE / ".data"
 EMAIL_ENV = DATA / "email.env"
 DAILY_LOG = DATA / "daily.log"
