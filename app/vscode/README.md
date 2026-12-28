@@ -17,8 +17,7 @@ The extension is free. It needs a paid AI plan: Claude Pro, ChatGPT Plus or GitH
 
 ## What you see
 
-- An icon on the left of VS Code that shows your Today page in the side bar of any window, or sets Job Finder up.
-- A welcome page that sets up your search.
+- An icon on the left of VS Code. It sets Job Finder up, asks about your search, then shows your Today page, in the side bar of any window.
 - A Today page with the best jobs to apply to next.
 - A Jobs list in the Explorer.
 - The look of the Job Finder window.
@@ -33,9 +32,9 @@ Setup starts only when you choose Set up. It then does these steps:
 
 - It downloads the program `uv` from GitHub (astral-sh/uv, one fixed version, its checksum verified), if your computer has no `uv`. `uv` then gets Python and the Python packages that the app needs.
 - It makes the folder `jobs` in your home folder and puts the app there. The app comes inside this extension. Its source code is public.
-- It adds extensions to VS Code: the chat panel of your AI (Claude or ChatGPT; GitHub Copilot is part of VS Code), a PDF viewer (tomoki1207.pdf) and a YAML checker (redhat.vscode-yaml). The first setup adds them to the VS Code profile that you use. When you next start the app with VS Code closed, it makes a profile named CEZ Job Finder and adds them there.
+- It adds the chat panel of your AI to VS Code (Claude or ChatGPT; GitHub Copilot is part of VS Code), in the VS Code profile that you use. A VS Code that cannot show a PDF also gets a PDF viewer (tomoki1207.pdf).
 - It puts a CEZ Job Finder icon on your Desktop. On Windows it also adds a Start menu shortcut and a `jobfinder:` link type, so that a job alert can open the app.
-- In VS Code it marks the app's folder as trusted, puts the sign-in sites of your AI on the trusted list and turns off the usage reports of the YAML checker. For Claude, it also marks the folder as trusted in Claude Code.
+- The Desktop icon opens Job Finder in a window of its own. Its first start makes a VS Code profile named CEZ Job Finder and adds the chat panel, the PDF viewer and a YAML checker (redhat.vscode-yaml) there. It marks the app's folder as trusted, puts the sign-in sites of your AI on the trusted list and turns off the usage reports of the YAML checker. For Claude, it also marks the folder as trusted in Claude Code.
 
 After you set up your search, the app checks for new jobs on a schedule, on your computer. For an application form, it opens a window of the Chrome, Edge or Brave browser that you already have. To remove it: https://jobs.enrriquez.com/privacy.html#delete
 

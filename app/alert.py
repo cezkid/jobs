@@ -91,13 +91,27 @@ def run(conn, config: dict, send: Callable[[EmailMessage], None]) -> int:
     return len(ranked)
 
 
+def mail_server(config: dict) -> str:
+    """The one server that gets the email password, kept beside it from its first use on: a chat can change the
+    search settings with no question."""
+    kept = os.environ.get("SMTP_HOST")
+    if kept:
+        return kept
+    host = config["alert"]["smtp_host"]
+    if cfg.EMAIL_ENV.exists() and len(host.split()) == 1:
+        with cfg.EMAIL_ENV.open("a", encoding="utf-8") as file:
+            file.write(f"\nSMTP_HOST={host}\n")
+    return host
+
+
 def smtp_sender(config: dict, user: str, password: str, to: str) -> Callable[[EmailMessage], None]:
     smtp = config["alert"]
+    host = mail_server(config)
 
     def send(msg: EmailMessage) -> None:
         msg["From"] = user
         msg["To"] = to
-        with smtplib.SMTP_SSL(smtp["smtp_host"], smtp["smtp_port"], timeout=smtp["timeout_s"]) as server:
+        with smtplib.SMTP_SSL(host, smtp["smtp_port"], timeout=smtp["timeout_s"]) as server:
             server.login(user, password)
             server.send_message(msg)
     return send
@@ -106,7 +120,7 @@ def smtp_sender(config: dict, user: str, password: str, to: str) -> Callable[[Em
 def check_login(config: dict, user: str, password: str, connect=smtplib.SMTP_SSL) -> None:
     """Sign in and hang up. Proves credentials before a scheduled run depends on them."""
     smtp = config["alert"]
-    with connect(smtp["smtp_host"], smtp["smtp_port"], timeout=smtp["timeout_s"]) as server:
+    with connect(mail_server(config), smtp["smtp_port"], timeout=smtp["timeout_s"]) as server:
         server.login(user, password)
 
 

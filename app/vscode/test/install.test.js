@@ -70,10 +70,12 @@ function opts(s, extra = {}) {
   writeList(s);
   const f = fakes(extra.fakes);
   const lines = [];
+  const added = [];
   return {
-    f, lines,
+    f, lines, added,
     o: { ai: "claude", programDir: s.programDir, fs, exec: f.exec, download: async () => { throw new Error("no internet"); },
-      say: (l) => lines.push(l), env: { PATH: "/bin" }, home: s.home, platform: "win32", arch: "x64", ...extra.o },
+      addExtension: async (id) => { added.push(id); if ((extra.refuse || []).includes(id)) throw new Error("no internet"); },
+      needsPdfViewer: true, say: (l) => lines.push(l), env: { PATH: "/bin" }, home: s.home, platform: "win32", arch: "x64", ...extra.o },
   };
 }
 
@@ -206,7 +208,7 @@ test("program: copied into a new folder, never a private entry, .data/ai written
   const { o } = opts(s);
   const ctx = { ...o, dir: s.dir, ai: "chatgpt" };
   assert.strictEqual(install.layProgram(ctx), install.SAY.programCopied);
-  assert.deepStrictEqual(Object.keys(walk(s.dir)).sort(), [path.join(".data", "ai"), path.join("app", "jobs.py"), "pyproject.toml"].sort());
+  assert.deepStrictEqual(Object.keys(walk(s.dir)).sort(), [path.join(".data", "ai"), install.SETUP_RUNS, path.join("app", "jobs.py"), "pyproject.toml"].sort());
   assert.strictEqual(fs.readFileSync(path.join(s.dir, ".data", "ai"), "utf8").trim(), "chatgpt");
 });
 
@@ -234,27 +236,27 @@ test("an existing install: private folders and its program stay byte for byte, o
 
 test("steps run in order on Windows, each says one line", async () => {
   const s = scratch();
-  const { o, f, lines } = opts(s);
+  const { o, f, lines, added } = opts(s);
   const got = await install.setUp(o);
   assert.deepStrictEqual(got, { ok: true, folder: s.dir });
+  // no start script: setup ends in the window that it started in
   assert.deepStrictEqual(f.calls.map((c) => c.label), [
-    "uv --version", "powershell -NoProfile", "uv sync", "powershell -NoProfile", "uv run window-setup", "uv run desktop-icon", "cmd start-windows.bat",
+    "uv --version", "powershell -NoProfile", "uv sync", "powershell -NoProfile", "uv run desktop-icon",
   ]);
-  assert.deepStrictEqual(f.calls.filter((c) => c.args[0] === "run").map((c) => c.args[2]), ["window-setup", "desktop-icon"]);
+  assert.deepStrictEqual(added, ["anthropic.claude-code", "tomoki1207.pdf"]);
+  for (const name of [".data", "My Resume", "My Jobs", "My Settings"]) assert.ok(fs.existsSync(path.join(s.dir, name)), name);
   assert.ok(f.calls[2].options.cwd === s.dir && f.calls[2].command === "uv");
-  assert.ok(f.calls.at(-1).args[3].includes("start-windows.bat"));
-  assert.deepStrictEqual(install.STEP_NAMES, ["uv", "program", "environment", "window", "icon", "start"]);
+  assert.deepStrictEqual(install.STEP_NAMES, ["uv", "program", "environment", "extensions", "icon"]);
   assert.strictEqual(lines.length, 1 + install.STEP_NAMES.length);
   assert.ok(fs.existsSync(path.join(s.dir, "app", "jobs.py")));
 });
 
-test("steps run in order on a Mac: no venv script, uv sync only, bash start script", async () => {
+test("steps run in order on a Mac: no venv script, uv sync only", async () => {
   const s = scratch();
   const { o, f } = opts(s, { o: { platform: "darwin", arch: "arm64" } });
   assert.strictEqual((await install.setUp(o)).ok, true);
-  assert.deepStrictEqual(f.calls.map((c) => c.command), ["uv", "uv", "uv", "uv", "bash"]);
-  assert.deepStrictEqual(f.calls.slice(0, -1).map((c) => c.label), ["uv --version", "uv sync", "uv run window-setup", "uv run desktop-icon"]);
-  assert.ok(f.calls.at(-1).args[0].endsWith("start-mac.sh"));
+  assert.deepStrictEqual(f.calls.map((c) => c.command), ["uv", "uv", "uv"]);
+  assert.deepStrictEqual(f.calls.map((c) => c.label), ["uv --version", "uv sync", "uv run desktop-icon"]);
   assert.ok(f.calls[0].options.env.PATH.includes("/opt/homebrew/bin"));
 });
 
@@ -268,35 +270,45 @@ test("a failed step gives its plain sentence and the steps after it do not run",
     assert.strictEqual(lines.length, 3);
     assert.ok(!BANNED_WORDS.test(line), line);
   }
-  const s = scratch();
-  const { o, f } = opts(s, { fakes: { fail: ["cmd start-windows.bat"] } });
-  const got = await install.setUp(o);
-  assert.deepStrictEqual(got, { ok: false, step: "start", line: install.FAIL.start });
-  assert.ok(f.calls.at(-1).label === "cmd start-windows.bat");
 });
 
-test("window setup that fails falls back to the AI panel; both failing stops the steps after", async () => {
+test("a setup that stopped leaves a folder that is not set up, and the next one ends it", async () => {
   const s = scratch();
-  const first = opts(s, { fakes: { fail: ["uv run window-setup", "cmd code.cmd"] }, o: { codeBin: "C:\\VS Code\\bin" } });
-  const got = await install.setUp(first.o);
-  assert.deepStrictEqual(got, { ok: false, step: "window", line: install.FAIL.window });
-  assert.ok(first.f.calls.some((c) => c.label === "cmd code.cmd" && c.args[3].includes('"anthropic.claude-code"') && c.args[3].startsWith('""C:\\VS Code\\bin')));
-  const unknown = opts(scratch(), { fakes: { fail: ["uv run window-setup"] } });
-  assert.deepStrictEqual(await install.setUp(unknown.o), { ok: false, step: "window", line: install.FAIL.window });
-  assert.ok(!unknown.f.calls.some((c) => c.label === "cmd code.cmd"), "no bare code.cmd is ever started");
-  assert.ok(!first.f.calls.some((c) => c.label === "cmd start-windows.bat"));
-  const copilot = opts(scratch(), { o: { ai: "copilot" }, fakes: { fail: ["uv run window-setup"] } });
+  const refused = opts(s, { refuse: ["anthropic.claude-code"] });
+  // the start script of a real program
+  const script = path.join(s.programDir, install.START_SCRIPT.win32);
+  fs.mkdirSync(path.dirname(script), { recursive: true });
+  fs.writeFileSync(script, "");
+  writeList(s);
+  assert.strictEqual((await install.setUp({ ...refused.o, programDigest: "abc" })).ok, false);
+  assert.ok(fs.existsSync(path.join(s.dir, install.START_SCRIPT.win32)));
+  assert.strictEqual(install.isStartable(fs, s.dir, "win32"), false, "Set up went away though setup did not end");
+  assert.strictEqual(fs.readFileSync(path.join(s.dir, install.PROGRAM_DIGEST), "utf8"), "abc", "the first task updates a program that is new");
+  assert.strictEqual((await install.setUp(opts(s).o)).ok, true);
+  assert.strictEqual(install.isStartable(fs, s.dir, "win32"), true);
+});
+
+test("no chat add-on stops setup with a plain line; no PDF viewer does not; Copilot's chat is part of VS Code", async () => {
+  const chat = opts(scratch(), { refuse: ["anthropic.claude-code"] });
+  assert.deepStrictEqual(await install.setUp(chat.o), { ok: false, step: "extensions", line: install.FAIL.chat });
+  assert.ok(!chat.f.calls.some((c) => c.label === "uv run desktop-icon"));
+  const viewer = opts(scratch(), { refuse: ["tomoki1207.pdf"], o: { ai: "chatgpt" } });
+  assert.strictEqual((await install.setUp(viewer.o)).ok, true);
+  assert.deepStrictEqual(viewer.added, ["openai.chatgpt", "tomoki1207.pdf"]);
+  const copilot = opts(scratch(), { o: { ai: "copilot" } });
   assert.strictEqual((await install.setUp(copilot.o)).ok, true);
-  assert.ok(!copilot.f.calls.some((c) => c.label === "cmd code.cmd"));
+  assert.deepStrictEqual(copilot.added, ["tomoki1207.pdf"]);
+  const hasViewer = opts(scratch(), { o: { needsPdfViewer: false } });
+  assert.strictEqual((await install.setUp(hasViewer.o)).ok, true);
+  assert.deepStrictEqual(hasViewer.added, ["anthropic.claude-code"]);
 });
 
-test("a refused Desktop icon says so and the start still runs", async () => {
+test("a refused Desktop icon says so and does not stop setup", async () => {
   const s = scratch();
   const { o, f, lines } = opts(s, { fakes: { fail: ["uv run desktop-icon"] } });
   const got = await install.setUp(o);
   assert.strictEqual(got.ok, true);
   assert.ok(lines.includes(install.SAY.iconSkipped));
-  assert.ok(f.calls.some((c) => c.label === "cmd start-windows.bat"));
 });
 
 test("no step quits or installs VS Code, runs a remote script or reaches outside the folders", async () => {
@@ -574,7 +586,7 @@ test("program: a live lock from another window stops setup with its own line, an
   assert.throws(() => lay(s), { message: install.FAIL.otherWindow });
   assert.deepStrictEqual(await install.setUp(opts(s).o), { ok: false, step: "program", line: install.FAIL.otherWindow });
   assert.ok(!fs.existsSync(path.join(s.dir, "app")));
-  assert.deepStrictEqual(fs.readdirSync(path.join(s.dir, ".data")), ["program-new.lock"]);
+  assert.deepStrictEqual(fs.readdirSync(path.join(s.dir, ".data")), ["program-new.lock", "setup-running"]);
   fs.rmSync(path.join(lockOf(s), String(process.ppid)));
   holdLock(s, DEAD_PID);
   assert.equal(lay(s).line, install.SAY.programCopied);
@@ -610,7 +622,7 @@ test("program: the lock is never at its path without the file of its owner", () 
   lay(s, { fs: { ...fs, mkdirSync: look(fs.mkdirSync), renameSync: look(fs.renameSync) } });
   assert.ok(seen.length > 0);
   assert.deepStrictEqual(seen.filter((names) => !names.includes(String(process.pid))), []);
-  assert.deepStrictEqual(fs.readdirSync(path.join(s.dir, ".data")), ["ai"]);
+  assert.deepStrictEqual(fs.readdirSync(path.join(s.dir, ".data")), ["ai", "setup-running"]);
 });
 
 test("program: a window that judged a lock dead leaves the lock that another window put there since", () => {
@@ -695,6 +707,7 @@ test("program: a program entry that cannot move back keeps the user's file aside
   const [first] = keptFolders(s);
   assert.equal(ctx.replaced, path.join(s.dir, ".data", first));
   assert.deepStrictEqual(walk(s.dir), {
+    [install.SETUP_RUNS]: "",
     "pyproject.toml": "[project]\n",
     [path.join(".data", first, "pyproject.toml")]: "my project",
     [path.join(".data", "program-new", "app", "jobs.py")]: "# program\n",
@@ -708,6 +721,7 @@ test("program: a program entry that cannot move back keeps the user's file aside
     "pyproject.toml": "[project]\n",
     [path.join("app", "jobs.py")]: "# program\n",
     [path.join(".data", "ai")]: "claude\n",
+    [install.SETUP_RUNS]: "",
     [path.join(".data", first, "pyproject.toml")]: "my project",
     [path.join(".data", second, "pyproject.toml")]: "[project]\n",
   });
@@ -760,7 +774,7 @@ test("program: only the files that the build lists are copied, and a build with 
   fs.writeFileSync(path.join(s.programDir, "stray.txt"), "stray");
   fs.writeFileSync(path.join(s.programDir, "app", "stray.pyc"), "stray");
   assert.equal(install.layProgram({ ...o, dir: s.dir, ai: "claude" }), install.SAY.programCopied);
-  assert.deepStrictEqual(Object.keys(walk(s.dir)).sort(), [path.join(".data", "ai"), path.join("app", "jobs.py"), "pyproject.toml"].sort());
+  assert.deepStrictEqual(Object.keys(walk(s.dir)).sort(), [path.join(".data", "ai"), install.SETUP_RUNS, path.join("app", "jobs.py"), "pyproject.toml"].sort());
   const bare = scratch();
   const unlisted = opts(bare).o;
   fs.rmSync(path.join(bare.root, "program-files.json"));
@@ -841,7 +855,7 @@ test("program: a resumed setup places no staged file that the build does not lis
   fs.writeFileSync(path.join(stagingOf(s), "app", "stale.py"), "stale");
   fs.writeFileSync(path.join(stagingOf(s), "stale.txt"), "stale");
   assert.equal(lay(s).line, install.SAY.programCopied);
-  assert.deepStrictEqual(Object.keys(walk(s.dir)).sort(), [path.join(".data", "ai"), path.join("app", "jobs.py"), "pyproject.toml"].sort());
+  assert.deepStrictEqual(Object.keys(walk(s.dir)).sort(), [path.join(".data", "ai"), install.SETUP_RUNS, path.join("app", "jobs.py"), "pyproject.toml"].sort());
 });
 
 test("program: a resumed setup places a new entry that is in neither the staging folder nor the folder", () => {

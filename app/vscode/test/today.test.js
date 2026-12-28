@@ -1352,3 +1352,10 @@ test("side view: tasks start in this window's chat, one button starts a free req
   assert.match(today.askLines("win32")("new").text, /type your request after the words there, then press Enter/);
   assert.match(today.askLines("win32")("copy").text, /paste \(Ctrl\+V\), add your request/);
 });
+
+test("welcome in the side view: its own background, and the way back is the icon on the left", () => {
+  const side = today.welcome({ mode: "new", nonce: "n1", ai: "claude", sideView: true });
+  assert.ok(side.includes('<body data-side="1">') && side.includes("its icon on the left of VS Code"));
+  const own = today.welcome({ mode: "new", nonce: "n1", ai: "claude" });
+  assert.ok(!own.includes('data-side="1"') && own.includes("its icon on your Desktop"));
+});

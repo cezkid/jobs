@@ -378,7 +378,7 @@ maintainer or other users - git ignores them, `/report-defect` gates check it.
 
 ## Layout
 
-- `START HERE.md` - first-run steps only ("type set me up"); in the window it shows as the welcome
+- `START HERE.md` - first-run steps only ("type set me up"); in the window and in the side tab it shows as the welcome
   page (sign in, resume or none, setup form, Start setup button; `app/vscode/today.js` welcome), the file = its words w/o the
   extension. Launcher opens it until search settings exist, then `Today.md`, and hides it from the
   file list. Plain words only.

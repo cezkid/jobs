@@ -86,13 +86,13 @@
         {
           "id": "cezJobFinder.home",
           "name": "CEZ Job Finder",
-          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && !cezJobFinder.hasToday"
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && !cezJobFinder.ready"
         },
         {
           "id": "cezJobFinder.side",
           "name": "Today",
           "type": "webview",
-          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.hasToday"
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
         }
       ],
       "explorer": [
@@ -107,20 +107,13 @@
     "viewsWelcome": [
       {
         "view": "cezJobFinder.home",
-        "contents": "Your jobs, your resume and your AI chat open in their own window.\n[Open CEZ Job Finder](command:cezJobFinder.open)",
-        "when": "cezJobFinder.startable"
-      },
-      {
-        "view": "cezJobFinder.home",
-        "contents": "Find jobs, tailor your resume and fill applications with your AI. Setup takes about a minute.\n[Set up CEZ Job Finder](command:cezJobFinder.setup)",
-        "when": "!cezJobFinder.startable"
+        "contents": "Find jobs, tailor your resume and fill applications with your AI. Setup takes about a minute.\n[Set up CEZ Job Finder](command:cezJobFinder.setup)"
       }
     ],
     "commands": [
       {
         "command": "cezJobFinder.open",
-        "title": "CEZ Job Finder: Open",
-        "icon": "$(empty-window)"
+        "title": "CEZ Job Finder: Open"
       },
       {
         "command": "cezJobFinder.setup",
@@ -135,7 +128,7 @@
       "commandPalette": [
         {
           "command": "cezJobFinder.open",
-          "when": "cezJobFinder.startable && cezJobFinder.showIcon"
+          "when": "cezJobFinder.ready && cezJobFinder.showIcon"
         },
         {
           "command": "cezJobFinder.setup",
@@ -144,13 +137,6 @@
         {
           "command": "cezJobFinder.jobs.run",
           "when": "false"
-        }
-      ],
-      "view/title": [
-        {
-          "command": "cezJobFinder.open",
-          "when": "view == cezJobFinder.side",
-          "group": "navigation"
         }
       ]
     }

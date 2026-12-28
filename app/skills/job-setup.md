@@ -5,7 +5,7 @@ Read `app/docs/jobs/freehire.md` first: geography, null-facet and `q=` rules bel
 
 ## 0. Setup form - read it first
 
-The welcome page (first page before setup): sign in (+ the AI-training question), the resume (a file,
+The welcome page (first page before setup, in the side tab or the Job Finder window): sign in (+ the AI-training question), the resume (a file,
 or "I don't have one yet"), the rest of a short form; its yellow button ("Put my answers in Claude's chat", per AI)
 saves the answers to `.data/setup-form.json`, then puts them in the chat in plain words, starting
 "Set me up with my answers:" (the user sees what they send). Read that file before anything else
@@ -532,8 +532,8 @@ Email too (only if the form or they ask):
   on this computer 30 days); then it's kept in a hidden file here, used only to send their own
   email; they can cancel it any time on that same Google page.
 - Write `.data/email.env` from `app/email.env.example`: `SMTP_USER`, `SMTP_PASSWORD` (spaces
-  removed), `ALERT_TO` if different inbox. Yahoo: also `alert.smtp_host: smtp.mail.yahoo.com`
-  in search settings.
+  removed), `ALERT_TO` if different inbox. Yahoo: `SMTP_HOST=smtp.mail.yahoo.com`. The password
+  goes to the server named in this file only, never to one the search settings name later.
 - Email replaces notification. `email --dry-run` (order above) exits nonzero on bad
   credentials; next scheduled run emails (log tail "emailed").
 
@@ -572,16 +572,15 @@ on application forms for you? You see each one named before you submit." Yes / N
 
 ## 6. Wrap up
 
-Tell them: open "CEZ Job Finder" on Desktop any time and say things like "any new jobs?",
+Tell them: click the Job Finder icon on the left of VS Code any time (or "CEZ Job Finder" on the Desktop) and say things like "any new jobs?",
 "make my resume for job 3", "stop showing jobs from <company>", "change my search" - and ask
 "why?" about anything it does. Same line for everyone: "Worried about bias - your name, age or
 a break? Ask any time." And: "Anything that matters to you in a workplace, or how you like to
 sound - tell me and I can save it as a note. Ask 'what do you know about me?' to see it all."
 One line each, no question: "New jobs come at 8 in the morning as a pop-up (by email, when they
 chose it) - say another time, or 'email me too', to change it"; resume feedback said `Worth a look` on numbers or leadership -> "Say
-'make my resume stronger' and I'll ask for the numbers your lines leave out" (#7). Next launch
-opens the Today page (what's waiting, newest jobs)
-instead of START HERE; `Guides/What you can ask.md` + `Guides/Who sees what.md` repeat this and
+'make my resume stronger' and I'll ask for the numbers your lines leave out" (#7). The page
+they filled in now shows Today (what's waiting, newest jobs); `Guides/What you can ask.md` + `Guides/Who sees what.md` repeat this and
 show what's private.
 
 ## 7. Stronger resume lines - after setup, when they ask

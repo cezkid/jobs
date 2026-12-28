@@ -230,11 +230,10 @@ const OPEN_COMMAND = "cezJobFinder.open";
 // the activity bar icon's views and their context keys, as package.json names them
 const HOME_VIEW = "cezJobFinder.home";
 const SHOW_ICON_KEY = "cezJobFinder.showIcon";
-const STARTABLE_KEY = "cezJobFinder.startable";
-// the side view: Today in the side bar of a window that is not Job Finder's own. Its key is set while the
-// default folder is Job Finder's, with a program and search settings; the home view steps aside then
+// the side view: the setup form, then Today, in the side bar of a window that is not Job Finder's own. Its key is
+// set while the default folder holds a Job Finder that setup finished; the home view steps aside then
 const SIDE_VIEW = "cezJobFinder.side";
-const HAS_TODAY_KEY = "cezJobFinder.hasToday";
+const READY_KEY = "cezJobFinder.ready";
 // this add-on's id in an install made before the Marketplace listing (launch.py RETIRED_EXTENSION_ID).
 // A window that runs that copy holds the same commands and pages: this one registers nothing there
 const RETIRED_EXTENSION_ID = "cez-job-finder.window";
@@ -242,28 +241,23 @@ const SETUP_ASKED = "cez-job-finder.setup-asked";
 const SETUP_NOTICE = "Set up CEZ Job Finder on this computer?";
 const SETUP_BUTTON = "Set up";
 const SETUP_LATER = "Not now";
-const OPEN_BUTTON = "Open CEZ Job Finder";
+const CLICK_ICON_LINE = "CEZ Job Finder is ready: click its icon on the left of VS Code.";
+const READY_HERE_LINE = "CEZ Job Finder is already set up. This is its window.";
 const SETUP_UNSUPPORTED_LINE = "CEZ Job Finder runs on Windows and Mac computers. Open VS Code on your own Windows or Mac computer, not in a remote or Linux window, then run CEZ Job Finder: Set up there.";
-
-// the question before "open": names the folder whose program starts
-function openNotice(dir) {
-  return `CEZ Job Finder is already set up in this folder:\n${dir}\nOpen it from there?`;
-}
 
 // the question before setup into a folder that holds a Job Finder program or files already
 function repairNotice(dir) {
   return `This folder already holds CEZ Job Finder files:\n${dir}\nSet up CEZ Job Finder there? Your private folders stay as they are. A file of yours with the same name as a program file moves to a safe folder, and setup tells you where.`;
 }
 const SETUP_TITLE = "Setting up CEZ Job Finder";
-const OPEN_TITLE = "Opening CEZ Job Finder";
 const SETUP_UNTRUSTED_LINE = "This window is not allowed to run programs, so CEZ Job Finder cannot be set up here. Open a new window (File > New Window), then run CEZ Job Finder: Set up there.";
 const PROGRAM_FOLDER = "program";
 const SETUP_TERMS = "Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html";
 const SETUP_AI_PROMPT = "Which AI do you use?";
 const SETUP_AIS = [
-  { ai: "claude", label: "Claude (Pro or Max)", signIn: "In the chat on the right, click Sign in and use your Claude Pro or Max account." },
-  { ai: "chatgpt", label: "ChatGPT (Plus or Pro)", signIn: "In the chat on the right, click Sign in and use your ChatGPT Plus or Pro account." },
-  { ai: "copilot", label: "GitHub Copilot Pro ($10 a month)", signIn: "In the chat on the right, click Sign in, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account." },
+  { ai: "claude", label: "Claude (Pro or Max)" },
+  { ai: "chatgpt", label: "ChatGPT (Plus or Pro)" },
+  { ai: "copilot", label: "GitHub Copilot Pro ($10 a month)" },
 ];
 
 // setup runs on Windows and Mac, in a window on the user's own computer
@@ -272,17 +266,17 @@ function setupSupported({ platform, remoteName }) {
 }
 
 // the notice: a supported window VS Code trusts (an empty one counts), outside a Job Finder folder,
-// on a computer whose default folder holds no startable program, never shown before in this profile
-function showSetupNotice({ supported, trusted, inFolder, defaultStartable, asked }) {
-  return supported === true && trusted === true && !inFolder && !defaultStartable && !asked;
+// on a computer whose default folder holds no Job Finder that setup finished, never shown before in this profile
+function showSetupNotice({ supported, trusted, inFolder, ready, asked }) {
+  return supported === true && trusted === true && !inFolder && !ready && !asked;
 }
 
 // what the command does: unsupported (one line), hold (folder not trusted: one line, nothing runs),
-// open (the default folder holds a program and its start script: that script) or setup
-function setupAction({ supported, trusted, defaultStartable }) {
+// show (setup ended in the default folder: its side view) or setup
+function setupAction({ supported, trusted, ready }) {
   if (supported !== true) return "unsupported";
   if (trusted !== true) return "hold";
-  return defaultStartable ? "open" : "setup";
+  return ready ? "show" : "setup";
 }
 
 // the AI pick list: the terms line as its title, one item per AI, the folder named in full
@@ -303,11 +297,6 @@ function uvFolderToAdd({ platform, home, envPath, exists }) {
   if (onPath.some((d) => exists(join(d, exe)))) return null;
   if (onPath.some((d) => norm(d.replace(/[\\/]+$/, "")) === norm(dir))) return null;
   return exists(join(dir, exe)) ? dir : null;
-}
-
-function signInLine(ai) {
-  const found = SETUP_AIS.find((a) => a.ai === ai);
-  return found ? found.signIn : null;
 }
 
 // Desktop icon + Dock carry a short PATH => uv's install spots first, PATH last
@@ -361,13 +350,13 @@ function warmUpPlan(ai) {
 module.exports = {
   RUNNING, INSTALLED, RESTART_LINE, runningRecord, versionParts, restartLine,
   PROFILE_PENDING, PROFILE_PENDING_LINE, UNTRUSTED_LINE, UNTRUSTED_BUTTON, UNTRUSTED_COMMAND, OTHER_FOLDER_LINE, mayRunProgram,
-  isOwnFolder, refusalLine, setupSupported, uvFolderToAdd, openNotice, repairNotice, SETUP_UNSUPPORTED_LINE,
+  isOwnFolder, refusalLine, setupSupported, uvFolderToAdd, repairNotice, SETUP_UNSUPPORTED_LINE,
   PROGRAM_DIGEST, UPDATE_SKIPPED, SKIPPED_DIGEST_PREFIX, skippedDigest, skippedFiles, heldBack, programBehind,
   TODAY, START_HERE, MARKER, STAMP, READY, SETTINGS, AI_FILE, STALE_MS, PREVIEW_EDITOR, WARM,
   LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, CLEAR_REQUEST, SHOW_REQUEST, SHOW_MAX_FILES, ATTACH_REQUEST, DETACH_REQUEST,
   isJobFinder, choosePage, needsRefresh, readyFile, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs, pageTabs,
   warmUpPlan,
-  RETIRED_EXTENSION_ID, SETUP_COMMAND, OPEN_COMMAND, HOME_VIEW, SHOW_ICON_KEY, STARTABLE_KEY, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, OPEN_BUTTON, SETUP_TITLE, OPEN_TITLE, SETUP_UNTRUSTED_LINE,
-  PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks, signInLine,
-  SIDE_VIEW, HAS_TODAY_KEY,
+  RETIRED_EXTENSION_ID, SETUP_COMMAND, OPEN_COMMAND, HOME_VIEW, SHOW_ICON_KEY, READY_KEY, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, READY_HERE_LINE, CLICK_ICON_LINE, SETUP_TITLE, SETUP_UNTRUSTED_LINE,
+  PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks,
+  SIDE_VIEW,
 };

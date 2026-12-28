@@ -22,7 +22,9 @@ let world = {};
 const fake = withFallback({
   extensions: withFallback({
     getExtension: (id) => (world.retiredListed && id === start.RETIRED_EXTENSION_ID ? { id }
-      : id === today.CLAUDE_ID && world.claude ? { id, isActive: true, packageJSON: { version: world.claude } } : undefined),
+      : id === today.CLAUDE_ID && world.claude ? { id, isActive: true, packageJSON: { version: world.claude } }
+        : (world.added || []).includes(id) ? { id, isActive: true, packageJSON: { version: today.CLAUDE_TESTED.from.join(".") } } : undefined),
+    onDidChange: () => ({ dispose() {} }),
     get all() { return world.viewers || [PDF_VIEWER]; },
   }),
   workspace: withFallback({
@@ -45,6 +47,7 @@ const fake = withFallback({
     executeCommand: (name, ...args) => {
       if (name === "setContext") seen.contexts.push(args);
       else seen.ran.push([name, ...args]);
+      if (name === "workbench.extensions.installExtension" && !world.refuses) world.added = [...(world.added || []), ...args];
       return Promise.resolve();
     },
   }),
@@ -88,6 +91,7 @@ test("the palette shows the setup entry only where its command is registered", (
 });
 
 function setUpGives(t, result) {
+  t.mock.method(start, "setupSupported", () => true);
   t.mock.method(start, "setupAction", () => "setup");
   t.mock.method(install, "jobsFolder", () => path.join(os.tmpdir(), "no-job-finder-folder-here"));
   t.mock.method(install, "folderCharacterLine", () => null);
@@ -96,7 +100,7 @@ function setUpGives(t, result) {
   t.mock.method(install, "setUp", async () => result);
 }
 
-test("setup says in one message where it kept the user's files and how to sign in, and does not wait for it", async (t) => {
+test("setup says in one message where it kept the user's files, and does not wait for it", async (t) => {
   const kept = install.SAY.filesKept("the kept folder");
   setUpGives(t, { ok: true, replaced: "the kept folder" });
   // the message is never answered: a person reads it later, or never
@@ -106,7 +110,7 @@ test("setup says in one message where it kept the user's files and how to sign i
   const outcome = await Promise.race([seen.commands[start.SETUP_COMMAND](), held]);
   clearTimeout(limit);
   assert.notStrictEqual(outcome, "held", "the setup command waits for an answer to the message");
-  assert.deepStrictEqual([seen.messages, seen.errors], [[[`${kept} ${start.signInLine("claude")}`]], []]);
+  assert.deepStrictEqual([seen.messages, seen.errors], [[[kept]], []]);
 });
 
 test("a setup that fails says in one message what failed and where it kept the user's files", async (t) => {
@@ -129,33 +133,41 @@ function onThisComputer(t, installed, folder = path.join(os.tmpdir(), "no-job-fi
   t.mock.method(install, "childEnv", () => ({}));
 }
 
-test("the open command starts Job Finder with no question, the setup command still asks", async (t) => {
-  onThisComputer(t, { value: true });
-  const started = t.mock.method(install, "start", async () => {});
+const SHOW_SIDE = `${start.SIDE_VIEW}.focus`;
+
+test("the open and the setup command show the side view where setup ended before, with no question", async (t) => {
+  onThisComputer(t, { value: true }, jobFinderFolder(t, { settings: false }).folder);
+  const setUp = t.mock.method(install, "setUp", async () => ({ ok: true }));
   activate(t, { retiredListed: false, answer: () => Promise.resolve() });
-  await seen.commands[start.OPEN_COMMAND]();
-  assert.deepStrictEqual([started.mock.callCount(), seen.messages], [1, []]);
-  await seen.commands[start.SETUP_COMMAND]();
-  assert.deepStrictEqual([started.mock.callCount(), seen.messages.map(([text]) => text)],
-    [1, [start.openNotice(install.jobsFolder())]]);
+  for (const command of [start.OPEN_COMMAND, start.SETUP_COMMAND]) {
+    seen.ran = [];
+    await seen.commands[command]();
+    assert.deepStrictEqual([seen.ran, seen.messages, setUp.mock.callCount()], [[[SHOW_SIDE]], [], 0], command);
+  }
 });
 
-test("the open command runs setup when the program is not on the computer", async (t) => {
+test("setup ends in the side view of the window that ran it, with the chat and no other window", async (t) => {
   const installed = { value: false };
-  onThisComputer(t, installed);
-  const setUp = t.mock.method(install, "setUp", async () => { installed.value = true; return { ok: true }; });
+  onThisComputer(t, installed, jobFinderFolder(t, { settings: false }).folder);
+  const setUp = t.mock.method(install, "setUp", async (opts) => {
+    await opts.addExtension("example.chat");
+    installed.value = true;
+    return { ok: true };
+  });
   activate(t, { retiredListed: false, pick: { ai: "claude" }, answer: () => Promise.resolve() });
-  assert.strictEqual(context(start.STARTABLE_KEY), false);
+  assert.strictEqual(context(start.READY_KEY), false);
+  seen.ran = [];
   await seen.commands[start.OPEN_COMMAND]();
-  assert.strictEqual(setUp.mock.callCount(), 1);
-  assert.strictEqual(context(start.STARTABLE_KEY), true, "the view still offers setup after it ran");
+  assert.strictEqual(context(start.READY_KEY), true, "the view did not change after setup ended");
+  assert.deepStrictEqual(seen.ran, [["workbench.extensions.installExtension", "example.chat"], [SHOW_SIDE]]);
+  assert.strictEqual(setUp.mock.calls[0].arguments[0].needsPdfViewer, false, "a second PDF viewer makes VS Code ask which one to use");
 });
 
 test("the activity bar view shows outside a Job Finder folder, on a computer that can run setup", (t) => {
   onThisComputer(t, { value: true });
   activate(t, { retiredListed: false });
-  assert.deepStrictEqual([seen.views, context(start.SHOW_ICON_KEY), context(start.STARTABLE_KEY)],
-    [[start.HOME_VIEW], true, true]);
+  assert.deepStrictEqual([seen.views, context(start.SHOW_ICON_KEY), context(start.READY_KEY)],
+    [[start.HOME_VIEW], true, false], "a program with no private folders is a setup that did not end");
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "job-finder-"));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   for (const name of [".data", "My Resume"]) fs.mkdirSync(path.join(folder, name));
@@ -172,31 +184,28 @@ test("the manifest names the view, its keys and the open command as the code doe
   const view = Object.values(views).flat().find((v) => v.id === start.HOME_VIEW) || {};
   const keys = (when) => String(when).split(" && ");
   assert.ok(keys(view.when).includes(start.SHOW_ICON_KEY), view.when);
-  const welcome = Object.fromEntries(viewsWelcome.filter((w) => w.view === start.HOME_VIEW).map((w) => [w.when, w.contents]));
-  assert.deepStrictEqual(Object.keys(welcome).sort(), [`!${start.STARTABLE_KEY}`, start.STARTABLE_KEY]);
-  assert.ok(welcome[start.STARTABLE_KEY].includes(`(command:${start.OPEN_COMMAND})`));
-  assert.ok(welcome[`!${start.STARTABLE_KEY}`].includes(`(command:${start.SETUP_COMMAND})`));
+  assert.deepStrictEqual(viewsWelcome.map((w) => [w.view, w.contents.includes(`(command:${start.SETUP_COMMAND})`)]), [[start.HOME_VIEW, true]]);
   assert.ok(commands.some((c) => c.command === start.OPEN_COMMAND));
   const entry = menus.commandPalette.find((m) => m.command === start.OPEN_COMMAND) || {};
-  assert.deepStrictEqual(keys(entry.when).sort(), [start.SHOW_ICON_KEY, start.STARTABLE_KEY].sort());
+  assert.deepStrictEqual(keys(entry.when).sort(), [start.SHOW_ICON_KEY, start.READY_KEY].sort());
 });
 
-test("the view offers Open after setup ran from another window", (t) => {
+test("the side view takes the place of the setup offer after setup ran from another window", (t) => {
   const installed = { value: false };
-  onThisComputer(t, installed);
+  onThisComputer(t, installed, jobFinderFolder(t, { settings: false }).folder);
   activate(t, { retiredListed: false });
-  assert.strictEqual(context(start.STARTABLE_KEY), false);
+  assert.strictEqual(context(start.READY_KEY), false);
   installed.value = true;
   seen.shown();
-  assert.strictEqual(context(start.STARTABLE_KEY), true);
+  assert.strictEqual(context(start.READY_KEY), true);
 });
 
 test("the open command starts nothing in a window that is not trusted", async (t) => {
-  onThisComputer(t, { value: true });
-  const started = t.mock.method(install, "start", async () => {});
+  onThisComputer(t, { value: false });
+  const setUp = t.mock.method(install, "setUp", async () => ({ ok: true }));
   activate(t, { retiredListed: false, trusted: false, answer: () => Promise.resolve() });
   await seen.commands[start.OPEN_COMMAND]();
-  assert.deepStrictEqual([started.mock.callCount(), seen.messages], [0, [[start.SETUP_UNTRUSTED_LINE]]]);
+  assert.deepStrictEqual([setUp.mock.callCount(), seen.messages], [0, [[start.SETUP_UNTRUSTED_LINE]]]);
 });
 
 test("the open command asks before it sets up in a folder that holds Job Finder files", async (t) => {
@@ -214,7 +223,37 @@ test("the view still offers setup after a setup that failed", async (t) => {
   t.mock.method(install, "setUp", async () => ({ ok: false, step: "environment", line: install.FAIL.ready }));
   activate(t, { retiredListed: false, pick: { ai: "claude" }, answer: () => Promise.resolve() });
   await seen.commands[start.OPEN_COMMAND]();
-  assert.deepStrictEqual([seen.errors.length, context(start.STARTABLE_KEY)], [1, false]);
+  assert.deepStrictEqual([seen.errors.length, context(start.READY_KEY)], [1, false]);
+});
+
+test("a chat that VS Code did not add is a failed setup, also where VS Code reports no error", async (t) => {
+  onThisComputer(t, { value: false });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let refused = null;
+  t.mock.method(install, "setUp", async (opts) => {
+    const adding = opts.addExtension("example.chat").catch((e) => { refused = e; });
+    await turns(A_FEW);
+    t.mock.timers.tick(60 * 1000);
+    await adding;
+    return { ok: false, step: "extensions", line: install.FAIL.chat };
+  });
+  activate(t, { retiredListed: false, refuses: true, pick: { ai: "claude" }, answer: () => Promise.resolve() });
+  await seen.commands[start.OPEN_COMMAND]();
+  assert.match(String(refused), /example\.chat/);
+});
+
+test("a task adds the chat that this window has not, then types into it", async (t) => {
+  const { folder } = jobFinderFolder(t, { ai: "claude" });
+  onThisComputer(t, { value: true }, folder);
+  t.mock.method(start, "uvCandidates", () => []);
+  chatWindowIsLeftClean(t);
+  freshCopy(t, { retiredListed: false });
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  seen.ran = [];
+  await applyIn(view);
+  const names = seen.ran.map(([name]) => name);
+  assert.deepStrictEqual(names.slice(0, 2), ["workbench.extensions.installExtension", today.CLAUDE_NEW_CHAT], JSON.stringify(seen.ran));
 });
 
 const say = require("../say.json");
@@ -242,7 +281,7 @@ function jobFinderFolder(t, { settings = true, ai = "copilot" } = {}) {
   };
   put("My Resume/Resume details.yml");
   put(".data/ai", ai);
-  put(".data/today.json", JSON.stringify(LIST));
+  if (settings) put(".data/today.json", JSON.stringify(LIST));
   put("Today.md", "Today");
   put(RESUME);
   put(NOT_A_RESUME);
@@ -265,41 +304,57 @@ function sideView() {
   return view;
 }
 
-test("the icon shows Today itself once the default folder is Job Finder's, with a program and search settings", (t) => {
+test("the side view shows the setup form until the search settings are there, then Today", async (t) => {
   const { folder, put } = jobFinderFolder(t, { settings: false });
   const installed = { value: true };
   onThisComputer(t, installed, folder);
-  activate(t, { retiredListed: false });
-  assert.ok(start.SIDE_VIEW in seen.providers);
-  assert.strictEqual(context(start.HAS_TODAY_KEY), false, "setup's questions are not answered yet");
+  t.mock.method(start, "uvCandidates", () => []);
+  chatWindowIsLeftClean(t);
+  const extensionCopy = freshCopy(t, { retiredListed: false });
+  assert.strictEqual(context(start.READY_KEY), true);
+  const view = sideView();
+  const listeners = new Set();
+  view.webview.onDidReceiveMessage = (run) => { listeners.add(run); return { dispose: () => listeners.delete(run) }; };
+  const click = (msg) => Promise.all([...listeners].map((run) => run(msg)));
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  assert.match(view.webview.html, /Welcome to CEZ Job Finder/);
+  const form = view.webview.html;
+  // the form is drawn once: a look at another view keeps what the user typed
+  view.shown();
+  assert.strictEqual(view.webview.html, form);
+  seen.ran = [];
+  await click({ form: {} });
+  const typed = seen.ran.filter(([name]) => name === "workbench.action.chat.open").map(([, arg]) => arg.query);
+  assert.ok(typed.length === 1 && typed[0].includes(chat.rulesFile(folder)), JSON.stringify(seen.ran));
+  assert.ok(view.posted.some((msg) => msg.type === "started"), JSON.stringify(view.posted));
+  // the chat wrote the settings, and still asks its questions
   put(SETTINGS);
-  // setup ended in the Job Finder window: the user comes back to this one
-  seen.focused({ focused: false });
-  assert.strictEqual(context(start.HAS_TODAY_KEY), false);
-  seen.focused({ focused: true });
-  assert.strictEqual(context(start.HAS_TODAY_KEY), true);
+  view.shown();
+  assert.strictEqual(view.webview.html, form, "a page with no list took the place of the form");
+  assert.strictEqual(extensionCopy.swappable(), false, "a newer copy would empty the form");
+  put(".data/today.json", JSON.stringify(LIST));
+  seen.watchers.find((w) => w.pattern.pattern === start.TODAY).changed();
+  assert.strictEqual(extensionCopy.swappable(), true);
+  assert.match(view.webview.html, /Job 12/);
+  assert.strictEqual(listeners.size, 1, "the form answered a click behind Today");
   installed.value = false;
   seen.shown();
-  assert.strictEqual(context(start.HAS_TODAY_KEY), false, "a folder with no program has no list to trust");
+  assert.strictEqual(context(start.READY_KEY), false, "a folder with no program has no list to trust");
   installed.value = true;
   fs.rmSync(path.join(folder, ".data"), { recursive: true });
   seen.shown();
-  assert.strictEqual(context(start.HAS_TODAY_KEY), false, "a folder that is not Job Finder's got the Today view");
+  assert.strictEqual(context(start.READY_KEY), false, "a folder that is not Job Finder's got the side view");
 });
 
 test("the manifest shows the home view or the side view, never both, and names them as the code does", () => {
-  const { views, commands, menus } = manifest.contributes;
+  const { views } = manifest.contributes;
   const all = Object.values(views).flat();
   const keys = (id) => String((all.find((v) => v.id === id) || {}).when).split(" && ").sort();
   const shared = [start.SHOW_ICON_KEY, "isWorkspaceTrusted"];
-  assert.deepStrictEqual(keys(start.HOME_VIEW), [...shared, `!${start.HAS_TODAY_KEY}`].sort());
-  assert.deepStrictEqual(keys(start.SIDE_VIEW), [...shared, start.HAS_TODAY_KEY].sort());
+  assert.deepStrictEqual(keys(start.HOME_VIEW), [...shared, `!${start.READY_KEY}`].sort());
+  assert.deepStrictEqual(keys(start.SIDE_VIEW), [...shared, start.READY_KEY].sort());
   assert.strictEqual(all.find((v) => v.id === start.SIDE_VIEW).type, "webview");
   assert.notStrictEqual(start.SIDE_VIEW, today.VIEW_TYPE);
-  // the window itself stays one click away from the side view
-  const title = (menus["view/title"] || []).find((m) => m.command === start.OPEN_COMMAND) || {};
-  assert.strictEqual(title.when, `view == ${start.SIDE_VIEW}`);
-  assert.ok(commands.find((c) => c.command === start.OPEN_COMMAND).icon);
 });
 
 const BROWSER_OPEN = "workbench.action.browser.open";
@@ -310,7 +365,6 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   const { folder } = jobFinderFolder(t);
   onThisComputer(t, { value: true }, folder);
   t.mock.method(start, "uvCandidates", () => []);
-  const started = t.mock.method(install, "start", async () => {});
   chatWindowIsLeftClean(t);
   activate(t, { retiredListed: false });
   const commands = [BROWSER_OPEN];
@@ -358,7 +412,6 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   assert.strictEqual(extension.swappable(), true);
   const typed = chat.chatWords({ ai: "copilot", root: folder, words: "apply to job 12", skill: false });
   assert.deepStrictEqual(seen.ran, [["workbench.action.chat.open", { query: typed, isPartialQuery: true }]]);
-  assert.strictEqual(started.mock.callCount(), 0, "a task started the Job Finder window");
   assert.strictEqual(lastLine().text, today.readyLine("fill", "12", process.platform));
   // programs of that chat ask this window for files and links
   assert.strictEqual(process.env[chat.WINDOW_ENV], String(process.pid));
@@ -586,10 +639,10 @@ function freshCopy(t, state) {
 }
 
 test("the shell may replace a copy only in a window with the side view, and never while setup runs", async (t) => {
-  onThisComputer(t, { value: true });
+  onThisComputer(t, { value: false });
   let started;
-  t.mock.method(install, "start", () => new Promise((ok) => { started = ok; }));
-  const copy = freshCopy(t, { retiredListed: false, answer: () => Promise.resolve() });
+  t.mock.method(install, "setUp", () => new Promise((ok) => { started = () => ok({ ok: true }); }));
+  const copy = freshCopy(t, { retiredListed: false, pick: { ai: "claude" }, answer: () => Promise.resolve() });
   assert.strictEqual(copy.swappable(), true);
   const opening = seen.commands[start.OPEN_COMMAND]();
   await new Promise((ok) => setImmediate(ok));
@@ -618,18 +671,18 @@ test("a released copy closes its side view, waits for it, and leaves the view's 
   const closers = [];
   view.onDidDispose = (run) => { closers.push(run); return { dispose() {} }; };
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
-  assert.strictEqual(context(start.HAS_TODAY_KEY), true);
+  assert.strictEqual(context(start.READY_KEY), true);
   let done = null;
   const released = copy.release().then((result) => { done = result; });
   await turns(A_FEW);
-  assert.deepStrictEqual([context(start.HAS_TODAY_KEY), done], [false, null], "the next copy would start beside a view that this one still draws");
+  assert.deepStrictEqual([context(start.READY_KEY), done], [false, null], "the next copy would start beside a view that this one still draws");
   // VS Code closes the view when its key turns false
   closers.forEach((run) => run());
   await released;
   assert.strictEqual(done, true);
   seen.focused({ focused: true });
   seen.shown();
-  assert.strictEqual(context(start.HAS_TODAY_KEY), false, "a released copy opened its own view again");
+  assert.strictEqual(context(start.READY_KEY), false, "a released copy opened its own view again");
   assert.strictEqual(copy.swappable(), false);
   // a click on this copy's setup notice goes to the copy that has the command now
   seen.ran = [];
@@ -650,5 +703,5 @@ test("a copy whose side view does not close stays at work", async (t) => {
     t.mock.timers.tick(A_POLL_MS);
   }
   await turns(A_FEW);
-  assert.deepStrictEqual([done, context(start.HAS_TODAY_KEY), copy.swappable()], [false, true, true]);
+  assert.deepStrictEqual([done, context(start.READY_KEY), copy.swappable()], [false, true, true]);
 });

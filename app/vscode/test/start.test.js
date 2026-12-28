@@ -311,24 +311,24 @@ test("a folder that is no Job Finder folder gets the other-folder line, never th
 
 // the notice is a question, so it never comes in a folder VS Code does not trust, in a Job Finder
 // folder, where setup already ran, or twice
-test("setup notice: once, supported, trusted, outside a Job Finder folder, no startable program yet", () => {
-  const base = { supported: true, trusted: true, inFolder: false, defaultStartable: false, asked: false };
+test("setup notice: once, supported, trusted, outside a Job Finder folder, not set up yet", () => {
+  const base = { supported: true, trusted: true, inFolder: false, ready: false, asked: false };
   assert.equal(start.showSetupNotice(base), true);
   assert.equal(start.showSetupNotice({ ...base, supported: false }), false);
   assert.equal(start.showSetupNotice({ ...base, trusted: false }), false);
   assert.equal(start.showSetupNotice({ ...base, trusted: undefined }), false);
   assert.equal(start.showSetupNotice({ ...base, inFolder: true }), false);
-  assert.equal(start.showSetupNotice({ ...base, defaultStartable: true }), false);
+  assert.equal(start.showSetupNotice({ ...base, ready: true }), false);
   assert.equal(start.showSetupNotice({ ...base, asked: true }), false);
 });
 
-test("setup command: unsupported and untrusted windows say a line, a startable folder opens, else setup", () => {
-  const act = (supported, trusted, defaultStartable) => start.setupAction({ supported, trusted, defaultStartable });
+test("setup command: unsupported and untrusted windows say a line, a ready folder shows its page, else setup", () => {
+  const act = (supported, trusted, ready) => start.setupAction({ supported, trusted, ready });
   assert.equal(act(false, true, false), "unsupported");
   assert.equal(act(false, false, true), "unsupported");
   assert.equal(act(true, false, false), "hold");
   assert.equal(act(true, false, true), "hold");
-  assert.equal(act(true, true, true), "open");
+  assert.equal(act(true, true, true), "show");
   assert.equal(act(true, true, false), "setup");
 });
 
@@ -339,9 +339,8 @@ test("setup is for Windows and Mac on the user's own computer, never a remote wi
   assert.equal(start.setupSupported({ platform: "win32", remoteName: "ssh-remote" }), false);
 });
 
-test("the questions before open and before setup name the folder path in full", () => {
+test("the questions before setup name the folder path in full", () => {
   const dir = "C:\\Program Files (x86)\\A & B\\jobs";
-  assert.ok(start.openNotice(dir).includes(dir));
   assert.ok(start.repairNotice(dir).includes(dir));
   assert.ok(start.setupPicks(dir).placeHolder.includes(dir));
 });
@@ -359,7 +358,7 @@ test("uv's own folder is put on PATH only when uv is not on it yet and sits in ~
   assert.equal(win("C:\\Windows;C:\\USERS\\A\\.local\\bin\\", have("C:\\Users\\a\\.local\\bin\\uv.exe")), null);
 });
 
-test("setup pick list: three AIs, the terms line on top, a sign-in line for each", () => {
+test("setup pick list: three AIs, the terms line on top", () => {
   const picks = start.setupPicks();
   assert.deepStrictEqual(picks.items, [
     { label: "Claude (Pro or Max)", ai: "claude" },
@@ -368,16 +367,12 @@ test("setup pick list: three AIs, the terms line on top, a sign-in line for each
   ]);
   assert.equal(picks.title, "Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html");
   const install = require("../install");
-  for (const { ai } of picks.items) {
-    assert.equal(install.aiWord(ai), ai);
-    assert.ok(start.signInLine(ai).startsWith("In the chat on the right, click Sign in"));
-  }
-  assert.equal(start.signInLine("other"), null);
+  for (const { ai } of picks.items) assert.equal(install.aiWord(ai), ai);
 });
 
 test("setup texts are plain words", () => {
   const jargon = /\b(config|yml|json|slug|params|facet|pytest|repo|commit|branch|PR|API|schema|trust|workspace|extension)\b/i;
-  for (const line of [start.SETUP_NOTICE, start.openNotice("/x"), start.repairNotice("/x"), start.OTHER_FOLDER_LINE, start.SETUP_UNSUPPORTED_LINE, start.SETUP_UNTRUSTED_LINE, start.SETUP_TITLE, start.OPEN_TITLE, ...start.SETUP_AIS.map((a) => a.signIn)]) {
+  for (const line of [start.SETUP_NOTICE, start.READY_HERE_LINE, start.repairNotice("/x"), start.OTHER_FOLDER_LINE, start.SETUP_UNSUPPORTED_LINE, start.SETUP_UNTRUSTED_LINE, start.SETUP_TITLE]) {
     assert.ok(!jargon.test(line), line);
   }
 });

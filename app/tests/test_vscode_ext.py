@@ -538,6 +538,27 @@ def test_a_removed_job_leaves_the_page_at_once_and_undo_puts_it_back(tmp_path):
     assert not failed
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_the_setup_form_fits_a_narrow_side_bar():
+    from playwright.sync_api import sync_playwright
+
+    from apply import browser
+    exe, narrow = browser.chrome(), 270
+    script = (f"const t = require({json.dumps(str(vscode_ext.SOURCE / 'today.js'))});"
+              f"const form = require({json.dumps(str(vscode_ext.SOURCE / 'setup-form.json'))});"
+              "process.stdout.write(t.welcome({ mode: 'new', ai: 'claude', nonce: 'n1', form, sideView: true }));")
+    html = subprocess.run(["node", "-e", script], capture_output=True, encoding="utf-8", check=True).stdout
+    with sync_playwright() as p:
+        chrome = p.chromium.launch(executable_path=exe)
+        page = chrome.new_page(viewport={"width": narrow, "height": 700})
+        page.set_content(html)
+        assert page.locator(".pay").count() == 1
+        wide = page.evaluate("[...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth)"
+                             ".map((e) => e.outerHTML.slice(0, 80))")
+        chrome.close()
+    assert wide == []
+
+
 def test_setup_form_and_job_setup_agree():
     # welcome page form answers feed job-setup (#0): a field or value it doesn't know = asked again,
     # or worse, mapped wrong (work permit)
@@ -579,27 +600,19 @@ def test_untrusted_folder_starts_no_child_process():
         if lines[i] in setup_exec:
             continue  # a setup click: the installer runs it, see the next test for what it may start
         assert any("programUv(" in l for l in lines[max(0, i - 12):i]), f"extension.js:{i + 1} runs a program without programUv"
-    assert source.count("exec: setupExec") == 2 and source.count("setupExec") == 3
+    assert source.count("exec: setupExec") == 1 and source.count("setupExec") == 2
     assert source.count("findUv()") == 2  # its definition + programUv
 
 
-def test_setup_click_starts_a_folders_own_script_only_after_a_modal_question_naming_the_folder():
-    # "open" runs <folder>/app/install/start-*: setupAction chooses it only when the program and that script
-    # exist (node tests), and the user sees the full folder path in a modal question first
+def test_setup_runs_from_a_click_and_starts_no_other_window():
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     run = source[source.index("async function runSetupCommand"):source.index("// Job Finder folder's path when")]
-    ask = "showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON)"
-    assert run.index(ask) < run.index("startWindow(dir)")
-    assert run.count("startWindow(dir)") == 1 and run.index("action === \"open\"") < run.index(ask)
-    # the one place that runs the script
-    assert source.count("install.start(") == 1
-    calls = [line.strip() for line in source.splitlines() if "startWindow(" in line and not line.startswith("function ")]
-    assert calls == ["await startWindow(dir);"], calls
     repair = "showInformationMessage(start.repairNotice(dir), { modal: true }, start.SETUP_BUTTON)"
     assert run.index("install.isJobFinderFolder(fs, dir)") < run.index(repair) < run.index("install.setUp(")
     assert "start.setupPicks(dir)" in run
-    assert "install.isStartable(fs, defaultFolder(), process.platform)" in source
-    assert 'action === "unsupported"' in run and run.index('action === "unsupported"') < run.index('action === "hold"')
+    assert run.index('action === "unsupported"') < run.index('action === "hold"') < run.index('action === "show"')
+    # no code path of the extension starts the program's own window
+    assert "install.start(" not in source and "START_SCRIPT" not in source
     # no notice in a remote or Linux window
     assert "supported: setupIsSupported()" in source[source.index("function offerSetup"):source.index("// runs only from a click")]
 
@@ -607,7 +620,7 @@ def test_setup_click_starts_a_folders_own_script_only_after_a_modal_question_nam
 def test_a_page_of_another_folder_starts_nothing_and_writes_nothing():
     # Today.md / START HERE.md map by file name in every folder: the page's folder must be the window's own
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    for name, handler in (("showToday", "drawToday("), ("showWelcome", "onDidReceiveMessage")):
+    for name, handler in (("showToday", "drawToday("), ("showWelcome", "drawWelcome(")):
         body = source[source.index(f"function {name}("):]
         body = body[:body.index("\n}\n")]
         assert "showOtherFolder(root, panel, fonts)" in body
@@ -720,23 +733,21 @@ def test_setup_command_is_in_the_manifest_and_registered_before_the_folder_check
     assert "SETUP_UNTRUSTED_LINE" in run and "withProgress" in run and "showErrorMessage([result.line, ...kept]" in run
 
 
-def test_activity_bar_icon_shows_outside_job_finder_with_open_or_set_up():
+def test_activity_bar_icon_shows_outside_job_finder_with_set_up_or_its_page():
     pkg = vscode_ext.manifest()
     contributes = pkg["contributes"]
     [container] = contributes["viewsContainers"]["activitybar"]
     view, side = contributes["views"][container["id"]]
     # an untrusted window starts no program, so both views stay out of it; the side view takes the home view's place
     shown = "cezJobFinder.showIcon && isWorkspaceTrusted"
-    assert view["when"] == f"{shown} && !cezJobFinder.hasToday"
-    assert (side["id"], side["type"], side["when"]) == ("cezJobFinder.side", "webview", f"{shown} && cezJobFinder.hasToday")
-    welcome = {w["when"]: w["contents"] for w in contributes["viewsWelcome"] if w["view"] == view["id"]}
-    assert set(welcome) == {"cezJobFinder.startable", "!cezJobFinder.startable"}
-    assert "(command:cezJobFinder.open)" in welcome["cezJobFinder.startable"]
-    assert "(command:cezJobFinder.setup)" in welcome["!cezJobFinder.startable"]
+    assert view["when"] == f"{shown} && !cezJobFinder.ready"
+    assert (side["id"], side["type"], side["when"]) == ("cezJobFinder.side", "webview", f"{shown} && cezJobFinder.ready")
+    [welcome] = contributes["viewsWelcome"]
+    assert welcome["view"] == view["id"] and "(command:cezJobFinder.setup)" in welcome["contents"]
     [command] = [c for c in contributes["commands"] if c["command"] == "cezJobFinder.open"]
     assert command["title"] == "CEZ Job Finder: Open"
     palette = {m["command"]: m["when"] for m in contributes["menus"]["commandPalette"]}
-    assert palette["cezJobFinder.open"] == "cezJobFinder.startable && cezJobFinder.showIcon"
+    assert palette["cezJobFinder.open"] == "cezJobFinder.ready && cezJobFinder.showIcon"
     # VS Code paints the icon as a mask: a second colour would be lost
     icon = ElementTree.fromstring((vscode_ext.SOURCE / container["icon"]).read_text(encoding="ascii"))
     shapes = list(icon)
