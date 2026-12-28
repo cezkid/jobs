@@ -202,7 +202,7 @@ the user's own install + subscriptions.
   folder's path comes from this computer (`install.jobsFolder`; home or `JOBS_DIR`), never from a page or a
   workspace. The click gate (`start.mayRunProgram`) takes that folder as the window's own (`ownFolder`); a page
   of it opened as an editor stays a page of another folder (`isWindowFolder`). The view is light or dark as its
-  window, on the side bar's own background, with no look switch and no words to type in a chat. It redraws when
+  window, on the side bar's own background, with no look switch. It redraws when
   Today.md changes. A look at it starts no program: the list is as old as the last job check or start, and a
   program runs only from a click.
   - Status buttons save in place (`jobs.py status`, as on the page).
@@ -223,15 +223,22 @@ the user's own install + subscriptions.
   - Not measured on screen: the tab's place, the side bar after the click, that menu item.
   - A resume and a guide open as tabs in the window that holds the view. "Folder" shows the job folder in the
     file manager.
-  - A button with a task ("Apply") runs the start script, then writes its words to `.data/say-request.json`
-    (`handOffSay`). The Job Finder window starts or comes to the front, claims the request by rename and puts
-    the words in its chat as its own buttons do (`watchSay`, `takeSay`: after the chat's warm-up, after a chat
-    button of its own ends). Its line shows as a notice that stays. A request lives `start.SAY_MAX_AGE_MS` and
-    its words must match `say.json`, as a button's words must.
-  - The side view says that Job Finder has the words only when the request is gone
-    (`start.SAY_TAKE_WAIT_MS`). If the request stays, it says that the window gets the words when it is ready
-    and what to do if not. An open Job Finder window from before an update holds an add-on with no receiver
-    until it closes (row ab).
+  - A button with a task ("Apply") starts a chat in the window that holds the view, with the words typed in and not
+    sent (`sayOnce`, `chat.chatWords`). "Ask Job Finder" does the same with no words. That chat's folder is the user's
+    other work, so the words carry the way to Job Finder's rules:
+    - Claude: `/job-finder <words>`. A click writes that personal skill (`chat.skillText`, `~/.claude/skills`): it names
+      `AGENTS.md` by its full path. No model starts it (`disable-model-invocation`), so a coding chat never does. A skill
+      of that name without `SKILL_MARK` is the user's own: it stays, and the words go the way of the other AIs.
+    - The skill's `PreToolUse` hook (`app/chat_gate.py`) says yes to Job Finder's own command and folders for the rest of
+      that chat, as `.claude/settings.json` does in Job Finder's folder. It says nothing about any other call: Claude
+      asks. It reads a command strictly: a pipe, a variable, a redirect or a second program is never approved.
+    - ChatGPT, Copilot, a Claude version not measured: the words, then the full path of `AGENTS.md`. These AIs ask the
+      user for each step outside the window's folder as their own settings say.
+    - `AGENTS.md` "Chat in another folder" gives the command and path forms for such a chat.
+  - `jobs.py open` from such a chat answers to the same window: the extension puts its window's id in `JOBS_WINDOW`
+    for the programs that its window starts, and the request's file name carries it. A file that the window does not
+    show (no PDF viewer, a Word file) opens in the computer's own app; `code <file>` never runs, because it can open
+    Job Finder's window.
   - The view's title bar holds the command "CEZ Job Finder: Open".
 - Window extension `app/vscode/` (plain JS, no npm): public on the Marketplace, one version = extension + program.
   Not machine-local and not kept out of Settings Sync, so with Sync on VS Code can install it on the user's other
@@ -533,7 +540,8 @@ How links get there:
 - Today + Jobs panel (plan-29g.1): job title + company => `today.openLink` (`app/vscode/today.js`):
   http(s) only; command present => tab; missing or the open fails => system browser.
 - `jobs.py open "<link>"` (plan-29g.2), how every AI shows a link: window running => one request
-  `.data/open-link/<32 hex>.json` (`{url, t}`, written as `.tmp`, renamed in); extension's watcher
+  `.data/open-link/<32 hex>.json` (`{url, t}`, written as `.tmp`, renamed in; `<32 hex>-<window id>.json` from a
+  chat of a side view's window, which that window alone claims); extension's watcher
   claims it by rename (`.taken`) + opens a tab; jobs.py takes it back after 2 s + opens the system
   browser => whoever moves it first opens it, never twice. Requests over 10 s old deleted unseen,
   both sides. Prints "opened in the Job Finder window" / "opened in your browser" => the AI says
@@ -613,9 +621,14 @@ week; VS Code 1.140). Not measured in the window yet.
 - Browser data `global` (VS Code's default): sign-ins shared w/ every VS Code window + profile, kept
   after uninstall. `workspace` instead.
 - `reuseUrlFilter` on open: re-navigates a matching tab => a half-filled form wiped.
-- Side view's task buttons typed into the chat of the window that holds the view: that chat belongs to another
-  folder. Job Finder's instructions, skills and settings do not load there, and the chat's copy is filed under
-  that folder.
+- Side view's task buttons handed to a Job Finder window: a second window for each task (owner 2026-12-28: "run from
+  vscode side tab not open cez job finder custom window").
+- Job Finder's folder added to the window, or to the AI's extra folders in its settings: a workspace folder shows in the
+  Explorer, search and source control of the user's other work, and an AI setting holds for each chat they start.
+- A Claude plugin or `permissions.allow` lines in `~/.claude/settings.json`: they hold in each chat of each folder. The
+  skill's own hook holds only in a chat that called the skill (#af).
+- The skill's `allowed-tools` line: Claude drops it after the first answer (#af).
+- Rules for Codex (`~/.codex/rules`): a command that PowerShell wraps does not match them (#af).
 - Side view's links in the user's own browser: the owner wants the page inside VS Code (2026-12-27).
 - Side view's links in the reading pane (`LINK_BESIDE`): it splits the editor area of a window that holds the
   user's other work.

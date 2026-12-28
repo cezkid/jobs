@@ -28,8 +28,8 @@ me?" to see it all on one page.
 
 **Removing CEZ Job Finder:** sign-ins from pages opened in its window, and the CEZ Job Finder
 add-on, stay in VS Code after the folder is deleted. Say "Remove CEZ Job Finder" in the chat first:
-it turns off the daily check, clears the sign-ins and removes the add-on from VS Code. Then delete
-the folder. If you deleted the folder first, remove the add-on yourself in VS Code's Extensions list.
+it turns off the daily check, clears the sign-ins and removes the add-on from VS Code, with the small
+`job-finder` skill it gave Claude. Then delete the folder. If you deleted the folder first, remove the add-on yourself in VS Code's Extensions list.
 Sign-ins from pages you opened from the side bar of another VS Code window stay. To clear them, press
 Ctrl+Shift+P (on a Mac, Cmd+Shift+P), type Clear Storage and choose "Browser: Clear Storage
 (Global)". This signs you out of every page in VS Code's browser. If you set VS Code to keep browser
