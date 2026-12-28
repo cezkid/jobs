@@ -17,6 +17,8 @@ window started it) -> root = this file's folder:
 - A skill named here = the file `<root>/app/skills/<name>.md`.
 - The chat's own folder belongs to the user's other work: create, change, run nothing there; its project rules
   don't apply to this task.
+- No Job Finder file list in that window. Need a file from the user: `open "<root>/My Resume"` shows the folder in their
+  file manager, they drag it there. Want them to see a file: `open` it.
 - Save nothing about the user in your own memory (that switch is off only in Job Finder's folder).
 
 ## User = not technical
