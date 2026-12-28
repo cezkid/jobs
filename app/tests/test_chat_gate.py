@@ -1,6 +1,7 @@
 """The hook that approves Job Finder's own calls in a chat of another folder (chat_gate.py): one wrong yes
 runs a stranger's command on the user's computer without a question."""
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -99,3 +100,14 @@ def test_the_folders_are_those_that_the_projects_own_settings_allow():
     assert {f"Edit(/{name}/**)" for name in chat_gate.PRIVATE} == {a for a in allowed if a.startswith("Edit(")}
     assert {f"Read(~/{name}/**)" for name in chat_gate.RESUME_PLACES} == {a for a in allowed if a.startswith("Read(")}
     assert "WebFetch" in allowed and Path(chat_gate.__file__).parent == cfg.APP
+
+
+def test_the_skills_hook_says_nothing_when_the_program_is_not_there(tmp_path):
+    # an update swaps app/ while the chat runs: Claude reads exit code 2 as "blocked"
+    source = (Path(chat_gate.__file__).parent / "vscode" / "chat.js").read_text(encoding="utf-8")
+    code = re.search(r'RUN_IF_THERE = "([^"]+)"', source)[1]
+    root = chat_gate.ROOT
+    call = json.dumps({"tool_name": "Read", "tool_input": {"file_path": str(root / "AGENTS.md")}})
+    for gate, says in ((root / "app" / "chat_gate.py", "allow"), (tmp_path / "gone.py", "")):
+        ran = subprocess.run([sys.executable, "-I", "-c", code, str(gate)], input=call, capture_output=True, text=True, check=False)
+        assert ran.returncode == 0 and says in ran.stdout and bool(ran.stdout) == bool(says), ran.stderr

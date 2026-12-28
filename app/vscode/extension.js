@@ -323,10 +323,12 @@ function readySideWindow(context) {
   watchLinks(context, sideFolder);
 }
 
-// the skill that Claude's words call, written at a click. false = the words name the rules file instead
+// the skill that Claude's words call, written at a click. false = the words name the rules file instead: also
+// where the update before a task left a program that has no hook for the skill
 function writeChatSkill(root) {
   const file = chat.skillFile({ home: os.homedir(), configDir: process.env.CLAUDE_CONFIG_DIR });
   const text = chat.skillText({ root, platform: process.platform });
+  if (!fs.existsSync(chat.gateFile(root))) return false;
   try {
     const now = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
     if (now === text) return true;

@@ -9,11 +9,18 @@ const SKILL_MARK = "Written by CEZ Job Finder.";
 const WINDOW_ENV = "JOBS_WINDOW";
 const GATED_TOOLS = "Bash|PowerShell|Read|Grep|Glob|Edit|Write|WebFetch";
 const GATE_TIMEOUT_S = 20;
+// Python ends with code 2 when its file is gone, and Claude reads code 2 as "blocked": an update that swaps the
+// program, or a removed folder, must leave the chat's calls to Claude's own questions
+const RUN_IF_THERE = "import os, runpy, sys; os.path.isfile(sys.argv[1]) and runpy.run_path(sys.argv[1], run_name='__main__')";
 
 const forward = (file) => file.split(path.win32.sep).join("/");
 
 function rulesFile(root) {
   return `${forward(root)}/AGENTS.md`;
+}
+
+function gateFile(root) {
+  return `${forward(root)}/app/chat_gate.py`;
 }
 
 function skillFile({ home, configDir }) {
@@ -43,7 +50,7 @@ hooks:
       hooks:
         - type: command
           command: ${quoted(pythonOf(root, platform))}
-          args: ["-I", ${quoted(`${forward(root)}/app/chat_gate.py`)}]
+          args: ["-I", "-c", ${quoted(RUN_IF_THERE)}, ${quoted(gateFile(root))}]
           timeout: ${GATE_TIMEOUT_S}
 ---
 
@@ -62,4 +69,4 @@ function chatWords({ ai, root, words, skill }) {
   return `${words} (CEZ Job Finder: read and follow "${rulesFile(root)}")`.trimStart();
 }
 
-module.exports = { SKILL_NAME, SKILL_MARK, WINDOW_ENV, rulesFile, skillFile, mayReplaceSkill, skillText, chatWords };
+module.exports = { SKILL_NAME, SKILL_MARK, WINDOW_ENV, rulesFile, gateFile, skillFile, mayReplaceSkill, skillText, chatWords };

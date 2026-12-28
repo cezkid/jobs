@@ -20,7 +20,7 @@ test("the skill is called by a button only, and its hook lasts for the whole cha
   assert.match(text, /\ndisable-model-invocation: true\n/);
   assert.match(text, /\n {2}PreToolUse:\n/);
   assert.ok(text.includes('command: "C:/Users/Your Name/jobs/.venv/Scripts/python.exe"'));
-  assert.ok(text.includes('args: ["-I", "C:/Users/Your Name/jobs/app/chat_gate.py"]'));
+  assert.match(text, /\n {10}args: \["-I", "-c", ".*", "C:\/Users\/Your Name\/jobs\/app\/chat_gate\.py"\]\n/);
   assert.ok(text.includes('Read "C:/Users/Your Name/jobs/AGENTS.md" in full first'));
   assert.doesNotMatch(text, /allowed-tools/);
   assert.ok(chat.skillText({ root: "/Users/me/jobs", platform: "darwin" }).includes('command: "/Users/me/jobs/.venv/bin/python"'));

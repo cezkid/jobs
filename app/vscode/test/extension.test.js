@@ -419,7 +419,7 @@ function chatWindowIsLeftClean(t, claudeFolder = undefined) {
 }
 
 test("a task for Claude writes the skill at the click, never at a look, and never over the user's own", async (t) => {
-  const { folder } = jobFinderFolder(t, { ai: "claude" });
+  const { folder, put } = jobFinderFolder(t, { ai: "claude" });
   onThisComputer(t, { value: true }, folder);
   t.mock.method(start, "uvCandidates", () => []);
   const claudeFolder = path.join(folder, ".data", "claude");
@@ -432,13 +432,19 @@ test("a task for Claude writes the skill at the click, never at a look, and neve
   const typed = () => seen.ran.filter(([name]) => name === today.CLAUDE_NEW_CHAT).map(([, arg]) => arg);
   seen.ran = [];
   await applyIn(view);
+  // the update before the task can fail, and the program from before the hook stays
+  const wordsAlone = [{ prompt: chat.chatWords({ ai: "claude", root: folder, words: "apply to job 12", skill: false }) }];
+  assert.deepStrictEqual([typed(), fs.existsSync(skill)], [wordsAlone, false]);
+  put("app/chat_gate.py");
+  seen.ran = [];
+  await applyIn(view);
   assert.deepStrictEqual(typed(), [{ prompt: `/${chat.SKILL_NAME} apply to job 12` }]);
   assert.strictEqual(fs.readFileSync(skill, "utf8"), chat.skillText({ root: folder, platform: process.platform }));
   fs.writeFileSync(skill, "my own skill");
   seen.ran = [];
   await applyIn(view);
   assert.strictEqual(fs.readFileSync(skill, "utf8"), "my own skill");
-  assert.deepStrictEqual(typed(), [{ prompt: chat.chatWords({ ai: "claude", root: folder, words: "apply to job 12", skill: false }) }]);
+  assert.deepStrictEqual(typed(), wordsAlone);
 });
 
 test("a side view brings a newer program in before the words go to the chat", async (t) => {
