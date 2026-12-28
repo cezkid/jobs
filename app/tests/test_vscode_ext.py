@@ -29,8 +29,8 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
                        "extension/program-digest.json", "extension/program-files.json",
-                       "extension/say.json", "extension/setup-form.json", "extension/setup.js",
-                       "extension/start.js", "extension/today.js"]
+                       "extension/say.json", "extension/selfupdate.js", "extension/setup-form.json", "extension/setup.js",
+                       "extension/shell.js", "extension/start.js", "extension/today.js"]
         identity = ElementTree.fromstring(z.read("extension.vsixmanifest")).find("v:Metadata/v:Identity", NS)
         ElementTree.fromstring(z.read("[Content_Types].xml"))
         packed = json.loads(z.read("extension/package.json"))
@@ -166,6 +166,11 @@ def test_extension_never_reads_files_from_the_program_folder():
         known = (*vscode_ext.SHIPPED, Path(vscode_ext.DIGEST_FILE).name)
         assert all(Path(r).name in known or f"{Path(r).name}.js" in known for r in local), (
             f"{name}: local require not shipped")
+        if name == "shell.js":
+            # the entry reads the installed copies of the extension itself, in VS Code's extensions folder: a
+            # module of a copy (file), VS Code's list of installed extensions (file), a copy's package file
+            assert re.findall(r"readFile\w*\(([^,)]+)", source) == ["file", "file", "path.join(folder"]
+            continue
         assert "__dirname" not in source and "extensionPath" not in source
         # extension's own folder (installed copy, never app/) only as the Today page's font folder and
         # the program folder that setup copies from (a click, never activation)

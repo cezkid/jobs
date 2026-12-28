@@ -40,6 +40,8 @@ your computer as you can open them, including saved form answers and the email a
 
 **Updates:** each time it starts, CEZ Job Finder asks the Visual Studio Marketplace (Microsoft) for the newest
 CEZ Job Finder add-on. The program comes inside the add-on.
+When VS Code installs a newer add-on, the Job Finder side bar of an open VS Code window changes to it by
+itself. Nothing restarts.
 The installer scripts download the program from GitHub once, at install time.
 
 **Settings Sync:** if you turned it on in VS Code, VS Code can install the add-on on your other

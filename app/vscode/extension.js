@@ -121,6 +121,7 @@ function codeBinFolder() {
 // the icon's views follow the default folder: no program => "Set up"; a program => "Open"; Job Finder's
 // folder with a program and search settings => Today itself. Returns whether the program can start
 function setIconViewKeys() {
+  if (released) return false;
   const startable = defaultFolderIsStartable();
   const folder = defaultFolder();
   const hasToday = startable && start.isJobFinder((rel) => fs.existsSync(path.join(folder, rel))) && fs.existsSync(path.join(folder, start.SETTINGS));
@@ -177,6 +178,8 @@ function startWindow(dir) {
 }
 
 async function runSetupCommand(context, { askToOpen = true } = {}) {
+  // a click on this copy's notice after a newer copy took its place: that copy has the command now
+  if (released) return vscode.commands.executeCommand(start.SETUP_COMMAND).then(undefined, () => {});
   const action = start.setupAction({ supported: setupIsSupported(), trusted: vscode.workspace.isTrusted,
     defaultStartable: defaultFolderIsStartable() });
   if (action === "unsupported") {
@@ -343,6 +346,32 @@ function updateProgramWhenBehind(root) {
 // closing the window: VS Code waits for this, so a job just removed is saved
 function deactivate() {
   return Promise.all([...keepers].map((k) => k.saved()));
+}
+
+// The shell (shell.js) puts a newer copy of the extension in this one's place only in a window that is not
+// Job Finder's own, and only while nothing hangs on this copy: a setup, a task on its way, a click with its Undo.
+function swappable() {
+  return sideFolder !== null && !released && !settingUp && !saying && gone.size === 0;
+}
+
+const sideViews = new Set();
+let released = false;
+const RELEASE_WAIT_MS = 3000;
+const RELEASE_POLL_MS = 20;
+
+// VS Code closes a side view when its `when` key turns false, and opens it again through the provider
+// registered by then (measured 1.151.1, 2026-12-28). Resolves true when this copy holds no view, else it stays at work.
+async function release() {
+  released = true;
+  await deactivate();
+  await vscode.commands.executeCommand("setContext", start.HAS_TODAY_KEY, false);
+  for (const end = Date.now() + RELEASE_WAIT_MS; sideViews.size && Date.now() < end;) {
+    await new Promise((ok) => setTimeout(ok, RELEASE_POLL_MS));
+  }
+  if (sideViews.size === 0) return true;
+  released = false;
+  setIconViewKeys();
+  return false;
 }
 
 function mtime(file) {
@@ -519,6 +548,8 @@ function showToday(document, panel, fontDir) {
 
 // the same dashboard in the side bar of a window that is not Job Finder's own (the icon on the left)
 function showSide(view, fontDir) {
+  sideViews.add(view);
+  view.onDidDispose(() => sideViews.delete(view));
   const root = defaultFolder();
   drawToday(root, view, pageFonts(view, fontDir), { page: vscode.Uri.file(path.join(root, start.TODAY)), sideView: true,
     whenShown: (shown) => view.onDidChangeVisibility(() => {
@@ -1609,4 +1640,4 @@ async function holdFor(dir, root) {
   return log;
 }
 
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, swappable, release };

@@ -307,6 +307,7 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   const { file: request } = start.sayRequestPaths(folder);
   const started = t.mock.method(install, "start", async () => {
     assert.ok(!fs.existsSync(request), "a request written before the start script ends can go stale while it runs");
+    assert.strictEqual(extension.swappable(), false, "a copy was replaced while its task was on the way to the Job Finder window");
   });
   const taken = { value: true };
   t.mock.method(start, "gone", async () => taken.value);
@@ -349,7 +350,9 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   seen.ran = [];
   const apply = index((a) => a.type === "say" && a.words === "apply to job 12");
   const lastLine = () => view.posted.filter((msg) => msg.type === "status").pop();
+  assert.strictEqual(extension.swappable(), true);
   await view.click({ action: apply });
+  assert.strictEqual(extension.swappable(), true);
   assert.deepStrictEqual([JSON.parse(fs.readFileSync(request, "utf8")).words, started.mock.callCount(), started.mock.calls[0].arguments[0].dir],
     ["apply to job 12", 1, folder]);
   assert.deepStrictEqual(seen.ran, [], "a chat of this window got the words");
@@ -362,9 +365,16 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   const posted = view.posted.length;
   await view.click({ look: "dark" });
   assert.strictEqual(view.posted.length, posted, "the side view changed the Job Finder window's look");
+  // the Undo of a status click is this copy's own
+  const saved = view.click({ action: index((a) => a.type === "status") });
+  assert.strictEqual(extension.swappable(), false, "a copy was replaced under a status click that still had its Undo");
+  await saved;
+  assert.strictEqual(extension.swappable(), true);
 });
 
 const A_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const A_POLL_MS = 100;
+const A_WAIT_IN_POLLS = 100;
 
 // a look at the panel is not a yes: the program of the default folder runs on a click only
 test("a side view runs no program until a click, with an old list too", async (t) => {
@@ -487,4 +497,83 @@ test("words from a side view go into the Job Finder window's chat once; a leftov
   watcher.created();
   await settled();
   assert.deepStrictEqual(typed(), [], "words that no button carries reached the chat");
+});
+
+// a copy of its own: one that the shell released never works again, as in a window
+function freshCopy(t, state) {
+  world = state;
+  Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [], watchers: [] });
+  t.mock.method(start, "showSetupNotice", () => false);
+  delete require.cache[require.resolve("../extension")];
+  const copy = require("../extension");
+  copy.activate(withFallback({ subscriptions: [], extension: { packageJSON: manifest }, extensionUri: { fsPath: "." }, globalState: { get: () => undefined, update: () => Promise.resolve() } }));
+  return copy;
+}
+
+test("the shell may replace a copy only in a window with the side view, and never while setup runs", async (t) => {
+  onThisComputer(t, { value: true });
+  let started;
+  t.mock.method(install, "start", () => new Promise((ok) => { started = ok; }));
+  const copy = freshCopy(t, { retiredListed: false, answer: () => Promise.resolve() });
+  assert.strictEqual(copy.swappable(), true);
+  const opening = seen.commands[start.OPEN_COMMAND]();
+  await new Promise((ok) => setImmediate(ok));
+  assert.strictEqual(copy.swappable(), false, "a copy was replaced under a running setup");
+  started();
+  await opening;
+  assert.strictEqual(copy.swappable(), true);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "job-finder-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  for (const name of [".data", "My Resume"]) fs.mkdirSync(path.join(folder, name));
+  const own = freshCopy(t, { retiredListed: false, trusted: false, folders: [{ uri: { scheme: "file", fsPath: folder } }] });
+  assert.strictEqual(own.swappable(), false, "Job Finder's own window keeps the copy that it started");
+  t.mock.method(start, "setupSupported", () => false);
+  assert.strictEqual(freshCopy(t, { retiredListed: false }).swappable(), false, "a window with no icon has no side view to hand over");
+  assert.strictEqual(freshCopy(t, { retiredListed: true }).swappable(), false, "a copy that stood down has nothing to hand over");
+});
+
+const turns = async (count) => { for (let n = 0; n < count; n += 1) await new Promise((ok) => setImmediate(ok)); };
+const A_FEW = 10;
+
+test("a released copy closes its side view, waits for it, and leaves the view's key alone after", async (t) => {
+  const { folder } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, folder);
+  const copy = freshCopy(t, { retiredListed: false });
+  const view = sideView();
+  const closers = [];
+  view.onDidDispose = (run) => { closers.push(run); return { dispose() {} }; };
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  assert.strictEqual(context(start.HAS_TODAY_KEY), true);
+  let done = null;
+  const released = copy.release().then((result) => { done = result; });
+  await turns(A_FEW);
+  assert.deepStrictEqual([context(start.HAS_TODAY_KEY), done], [false, null], "the next copy would start beside a view that this one still draws");
+  // VS Code closes the view when its key turns false
+  closers.forEach((run) => run());
+  await released;
+  assert.strictEqual(done, true);
+  seen.focused({ focused: true });
+  seen.shown();
+  assert.strictEqual(context(start.HAS_TODAY_KEY), false, "a released copy opened its own view again");
+  assert.strictEqual(copy.swappable(), false);
+  // a click on this copy's setup notice goes to the copy that has the command now
+  seen.ran = [];
+  await seen.commands[start.SETUP_COMMAND]();
+  assert.deepStrictEqual(seen.ran, [[start.SETUP_COMMAND]]);
+});
+
+test("a copy whose side view does not close stays at work", async (t) => {
+  const { folder } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, folder);
+  const copy = freshCopy(t, { retiredListed: false });
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(sideView());
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let done = null;
+  copy.release().then((result) => { done = result; });
+  for (let n = 0; done === null && n < A_WAIT_IN_POLLS; n += 1) {
+    await turns(1);
+    t.mock.timers.tick(A_POLL_MS);
+  }
+  await turns(A_FEW);
+  assert.deepStrictEqual([done, context(start.HAS_TODAY_KEY), copy.swappable()], [false, true, true]);
 });
