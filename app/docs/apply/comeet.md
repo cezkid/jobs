@@ -15,10 +15,8 @@ the same page. freehire's `source` is `comeet`, its rows carry `utm_source=freeh
 read 2026-12-11, 10 led to `www.comeet.com`; 20 led to the employer's own site with Comeet's widget in it
 (`<employer>/careers/?job=<job uid>`, `<employer>/careers/co/<place>/<job uid>/<slug>/all`): those are not matched.
 
-Measured 2026-12-27, newest US rows, each link read through `apply_url`: 0 of 50, 3 of 100, 13 of 300 and 87 of
-500 matched. No `comeet.com` or `comeet.co` link failed to match, and no employer had both kinds. The top rows were
-old listings with a new `posted_at` (freehire.md "`posted_at` stamped again"). The first match was row 51, the 17th
-employer: the live test reads one link per employer.
+Measured 2026-12-27 on the newest US rows. With `sort=posted_at`, 0 of the first 50 and 87 of the first 500 rows
+matched. With `sort=created_at`, 41 of the first 50 matched. Each `comeet.com` and `comeet.co` link matched.
 
 ## Where the form comes from
 

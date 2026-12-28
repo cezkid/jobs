@@ -19,19 +19,14 @@ CONTACT = {"email", "name", "first_name", "resume"}
 
 
 def newest(source: str):
-    """Each employer's newest link in the newest US rows, one at a time. An employer on its own careers domain
-    can fill many rows in a row (Comeet: 16 employers filled the newest 50, none matched, 2026-12-27). The job
-    search sends `url` blank: each link is asked as the job check does (freehire.own_link), only as far as read."""
-    r = httpx.get(SEARCH, params={"countries": "us", "source": source, "limit": 100, "sort": "posted_at",
+    """The latest listed US postings' links (freehire.md "`url` blank"); 50, as one employer's batch can fill 10.
+    Sorted by created_at: `posted_at` puts old listings on top (freehire.md "`fake_freshness`")."""
+    r = httpx.get(SEARCH, params={"countries": "us", "source": source, "limit": 50, "sort": "created_at",
                                   "order": "desc"}, timeout=30)
     r.raise_for_status()
     budget = asks.Budget()
-    employers = set()
     with httpx.Client(timeout=30) as client:
         for row in r.json()["data"]:
-            if row["company_slug"] in employers:
-                continue
-            employers.add(row["company_slug"])
             if link := row.get("url") or freehire.own_link(client, BASE, row["public_slug"], budget):
                 yield link
 
@@ -54,9 +49,9 @@ def test_newest_postings_match_and_forms_read(system):
             assert CONTACT & {q["key"] for q in got}, f"no contact box read off {system.NAME} form"
             break
         else:
-            assert hits, f"none of the {seen} newest {source} employers' links matches {system.NAME}"
+            assert hits, f"none of the {seen} newest {source} links matches {system.NAME}"
             pytest.fail(f"every {source} posting tried was closed")
-        print(f"coverage {system.NAME} / {source}: first match at employer {seen} of the newest US rows")
+        print(f"coverage {system.NAME} / {source}: first match at link {seen} of the newest US links")
 
 
 # employer's own careers page w/ the form embedded (?gh_jid=): 10-17 of the newest 50 Greenhouse links
@@ -76,5 +71,5 @@ def test_greenhouse_employer_site_links_read():
         assert CONTACT & {q["key"] for q in got}, "no contact box read off an employer-site Greenhouse form"
         return
     if not seen:
-        pytest.skip("no employer-site link among the newest rows today")
+        pytest.skip("no employer-site link among the newest 50 today")
     pytest.fail("every employer-site Greenhouse posting tried was closed")
