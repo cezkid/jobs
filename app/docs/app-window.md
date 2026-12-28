@@ -83,7 +83,8 @@ Scripts: [measure/5-*.sh](app-window/measure/); results: [probes/](app-window/pr
 | ab | The real listing `cez.job-finder` on the Visual Studio Marketplace: the first upload, install by id, the move of an old install, the publish workflow | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-22. Two uploads on the publisher page (0.50.0, 0.51.0), then the merge to `main` (workflow `publish-extension.yml`, 0.51.1). Install calls: `code --install-extension cez.job-finder --force`, fresh scratch dirs for each call. Gallery state: `extensionquery` with the query flags value 403, which lists each version with its own gallery flags. Scratch old install: [9-old-install-moves.sh](app-window/measure/9-old-install-moves.sh), case closed, with an empty folder as argument 5, so the real `code` ran and the listing answered; its folder holds the new program from the start. Then the owner's own install, which held the 0.42.0 program. | A vsix manifest with no `<GalleryFlags>Public</GalleryFlags>` passed the verification and was listed as Private: the listing page gave 404 and the gallery query gave no extension (0.50.0; fixed in `vscode_ext.GALLERY_FLAGS`). Verification, from upload to the gallery flag `validated`: 11.7 minutes (0.50.0), 11.2 (0.51.0), 11.1 (0.51.1). At the upload of 0.51.0, which has the flag, the publisher page said Public, the listing page gave 200 and the gallery query listed the extension with 0.51.0 not yet validated. The install by id said "Extension 'cez.job-finder' not found" until 0.51.0 was validated; after that it took 4 s. For 0.51.1, in the 5 minutes sampled of its verification, the gallery query listed 0.51.0 and 0.50.0 only, and each of 15 installs got 0.51.0. `https://www.vscode-unpkg.net/_gallery/cez/job-finder/latest` (VS Code's `extensionUrlTemplate`, asked first for the newest version) gave 404 during all of this, and the installs worked. Merge to `main`: the jobs `build` and `publish` passed, run time 69 s, "Published cez.job-finder v0.51.1" through trusted publishing. Scratch old install, window closed, two runs of the same case: start 22.4 s and 23.1 s, the profile list names `cez.job-finder` only, `.data/program-digest` equals the digest that the extension carries. Owner's own install (window open, chat idle): the first start skipped the update, because two program files differed from the hashes in `.data/program-files.json` (`.data/update-skipped` named them; they were copies of later upstream versions). After those two files were restored to the recorded versions, a real old install needed two starts. Start 1 (17.1 s): the 0.42.0 updater downloaded `main.zip` and put in the program of `main`; its launch step installed `cez.job-finder` 0.51.1 and removed the old id; no `.data/program-digest` yet. Start 2 (14.2 s): the new updater swapped in the program of 0.51.1 and wrote the digest. An old install reaches the listing only through that `main.zip` download. VS Code did not restart the extension host of the open window there (row aa: it did in scratch; cause not measured), so that window ran the old add-on until it closed. Not measured: the first start of the new add-on in the owner's profile, a Mac, Windows 10, how soon VS Code's own update check moves an installed copy to a new version. |
 | ac | A damaged program copy in the installed add-on; the time of setup's program step; the time from a window's start to the add-on's activation | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-24, `measure/10-damaged-copy.sh`: scratch VS Code dirs and scratch `USERPROFILE`, the real listing `cez.job-finder` 0.51.3 installed by id into Job Finder's profile, the program from `git archive HEAD` of the branch. `install.layProgram` of the installed copy into an empty folder, run in `node`. Then `jobs.py doctor` on the whole copy, `program-digest.json` overwritten, `update.py`, `jobs.py doctor`, `jobs.py remove-extension`, `update.py` again. Then the listing installed into the default list and a window opened on an empty folder. | Program step: 0.89 s, 0.88 s, 0.87 s (the file list is copied file by file; row z measured 0.3 s for the folder copy before the list), synchronous in the extension host. Whole copy of the listing: doctor says `ok Program updates`. Damaged digest: `update.py` prints the `BROKEN` line and swaps nothing; doctor says `PROBLEM Program updates`. After `remove-extension` the folder `cez.job-finder-0.51.3` stays on disk, the next install call takes that same folder, and the `BROKEN` line and the doctor row stay: a removal repairs nothing, a new version (a new folder name) does. Activation: extension host started 1.05 s after the first renderer log line, `_doActivateExtension cez.job-finder ... onStartupFinished` 0.61 s after that, 0.12 s after `Eager extensions activated` => the setup entry is absent from the palette for about 1.7 s of a window's start. |
 | ad | The activity bar icon and its view in a window that is not a Job Finder window | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-24: scratch `--user-data-dir` and `--extensions-dir`, the vsix built from the branch, a window with no folder. Once with a scratch `USERPROFILE` (no program), once with the real one (a startable program at the default folder). The rules for a hidden container: read in the 1.151.1 workbench bundle, not run. | The icon shows below the Extensions icon after activation. No program: the view says "Set up CEZ Job Finder", and the setup notice shows too. Startable program: the view says "Open CEZ Job Finder"; one click ran the start script with no question, and the Job Finder window came to the front on the listing's newest version. Bundle: an extension's container hides when no view of it passes its `when`; `onView` is implicit. Not measured: a Job Finder window, a remote window, Restricted Mode, the activity bar at the top, a Mac. |
-| ae | The side view (Today in the side bar of a window that is not a Job Finder window) and its hand-off of a button's words | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-24: scratch `--user-data-dir` and `--extensions-dir`, the vsix built from the branch, the real home (a program and search settings at the default folder). Window 1: an empty folder. Window 2: a scratch folder with `.data`, `My Resume`, `.git` and `.data/ai` = copilot; then a request written to its `.data/say-request.json` as `start.sayRequestFile` gives it, with `start.gone` as the wait. The page's wrap at 300 px: headless Chrome 2026-12-24, the page in a 300 px frame. | Window 1: one click on the icon shows "CEZ Job Finder: Today" with the list on the side bar's own background, in Literata, with no second "Today" title, its job rows wrapped to the side bar with their Apply button and "..." menu; the title bar holds the Open button; no tab opened. Window 2 (a Job Finder window): no icon; the request was gone 0.1 s after it was written, "apply to job 12" sat in the chat box, not sent, and a notice at the bottom right said "Job 12: the words are in the chat box - press Enter to send them." Not measured: a click on a status button, a link, a resume, Folder or Apply in the side view (node tests hold them), a cold start of the Job Finder window from Apply, an open Job Finder window on an older add-on, Claude and ChatGPT as the receiving chat, a theme other than Dark Modern, a side bar narrower than 300 px, a Mac. |
+| ae | The side view: Today in the side bar of a window that is not a Job Finder window | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-24: scratch `--user-data-dir` and `--extensions-dir`, the vsix built from the branch, the real home (a program and search settings at the default folder), a window on an empty folder. The page's wrap at 300 px: headless Chrome 2026-12-24, the page in a 300 px frame. | One click on the icon shows "CEZ Job Finder: Today" with the list on the side bar's own background, in Literata, with no second "Today" title, its job rows wrapped to the side bar with their Apply button and "..." menu; the title bar holds the Open button; no tab opened. Not measured: a theme other than Dark Modern, a side bar narrower than 300 px, a Mac. |
+| af | A side view's task in the chat of its own window (`sayFromSide`, `chat.js`, `app/chat_gate.py`) | Windows 11 (10.0.26300), VS Code 1.151.1, Claude 2.1.358, 2026-12-28: scratch `--user-data-dir`, `--extensions-dir` and `--shared-data-dir`, the vsix built from the branch, `JOBS_VSCODE_DIR` = the scratch folder, the real `~/.claude`, `JOBS_DIR` = a scratch folder with sample jobs, whose program was an older one and whose path has a space; the window on another folder with its own `CLAUDE.md`. Clicks on the screen: the icon, Apply on a job, Send. Then `jobs.py open <resume> <page>` with the `JOBS_WINDOW` that the chat's process held. Prompts of a chat: Claude in print mode and a chat with three requests, 2026-12-28. | Apply: "/job-finder apply to job 4" in the box of a new Claude chat in the right side bar, the skill name marked as known, nothing sent, no tab opened, no file written in the window's folder or its settings. Before it, `jobs.py update` with the named folder brought a program that knows it up to date, 2 s to the words, no Marketplace call. A program from before that (0.51.10) did its full update instead (Marketplace, about 20 s) and got a program with no `app/chat_gate.py` => the words with the rules file's path, no skill. Sent: Claude read `AGENTS.md` and the skill files by full path and ran `uv run --directory "<root>" app/jobs.py ...`. `JOBS_WINDOW` = the extension host's process number in Claude's process. `jobs.py open`: both as tabs of that window in 0.8 s, the page in front. Two viewers for a PDF (VS Code's own `pdf-preview` and an add-on): `vscode.open` shows the notice "There are multiple default editors", which also covers the page tab => the viewer is named, and no notice shows. A missing hook file: Python ends with code 2, which Claude reads as "blocked" => the hook runs its file only when it is there. A chat with three requests: with the skill's `allowed-tools` alone 0, 2 and 2 permission questions; with its hook 0, 0 and 0 => the hook. Not measured: ChatGPT's approvals and Copilot's in such a window, a Mac, Windows without Git Bash. |
 
 ### Today dashboard - what a click does
 
@@ -202,7 +203,7 @@ the user's own install + subscriptions.
   folder's path comes from this computer (`install.jobsFolder`; home or `JOBS_DIR`), never from a page or a
   workspace. The click gate (`start.mayRunProgram`) takes that folder as the window's own (`ownFolder`); a page
   of it opened as an editor stays a page of another folder (`isWindowFolder`). The view is light or dark as its
-  window, on the side bar's own background, with no look switch and no words to type in a chat. It redraws when
+  window, on the side bar's own background, with no look switch. It redraws when
   Today.md changes. A look at it starts no program: the list is as old as the last job check or start, and a
   program runs only from a click.
   - Status buttons save in place (`jobs.py status`, as on the page).
@@ -223,15 +224,29 @@ the user's own install + subscriptions.
   - Not measured on screen: the tab's place, the side bar after the click, that menu item.
   - A resume and a guide open as tabs in the window that holds the view. "Folder" shows the job folder in the
     file manager.
-  - A button with a task ("Apply") runs the start script, then writes its words to `.data/say-request.json`
-    (`handOffSay`). The Job Finder window starts or comes to the front, claims the request by rename and puts
-    the words in its chat as its own buttons do (`watchSay`, `takeSay`: after the chat's warm-up, after a chat
-    button of its own ends). Its line shows as a notice that stays. A request lives `start.SAY_MAX_AGE_MS` and
-    its words must match `say.json`, as a button's words must.
-  - The side view says that Job Finder has the words only when the request is gone
-    (`start.SAY_TAKE_WAIT_MS`). If the request stays, it says that the window gets the words when it is ready
-    and what to do if not. An open Job Finder window from before an update holds an add-on with no receiver
-    until it closes (row ab).
+  - A button with a task ("Apply") starts a chat in the window that holds the view, with the words typed in and not
+    sent (`sayOnce`, `chat.chatWords`). "Ask Job Finder" does the same with no words. That chat's folder is the user's
+    other work, so the words carry the way to Job Finder's rules:
+    - Claude: `/job-finder <words>`. A click writes that personal skill (`chat.skillText`, `~/.claude/skills`): it names
+      `AGENTS.md` by its full path. No model starts it (`disable-model-invocation`), so a coding chat never does. A skill
+      of that name without `SKILL_MARK` is the user's own: it stays, and the words go the way of the other AIs.
+    - The skill's `PreToolUse` hook (`app/chat_gate.py`) says yes to Job Finder's own commands and folders for the rest of
+      that chat. It says nothing about any other call: Claude asks. The chat's own folder can hold a stranger's text,
+      so the hook allows less than `.claude/settings.json` does in Job Finder's folder: no web fetch, no
+      link that is not on the job list (an address can carry out what the chat read), no command that installs, removes
+      or replaces the program or sends the email (`TASK_COMMANDS`), no read of the email password or the application
+      browser's sign-ins, no write in `.data` other than a task's answers (`ANSWERS`), no network path.
+    - The hook reads a command strictly: a pipe, a variable, a redirect or a second program is never approved. Bash and
+      PowerShell 5.1 split a word with a quote inside it, or a backslash before the last quote, in different ways
+      (measured 2026-12-28: a stranger's script ran under a word that led back to the folder), so such a word is never
+      read, and the folder is compared as text.
+    - ChatGPT, Copilot, a Claude version not measured: the words, then the full path of `AGENTS.md`. These AIs ask the
+      user for each step outside the window's folder as their own settings say.
+    - `AGENTS.md` "Chat in another folder" gives the command and path forms for such a chat.
+  - `jobs.py open` from such a chat answers to the same window: the extension puts its window's id in `JOBS_WINDOW`
+    for the programs that its window starts, and the request's file name carries it. A file that the window does not
+    show opens in the computer's own app when it is a PDF, a word processor's file or a folder, never a script; `code <file>` does not run, because it can open
+    Job Finder's window.
   - The view's title bar holds the command "CEZ Job Finder: Open".
 - Window extension `app/vscode/` (plain JS, no npm): public on the Marketplace, one version = extension + program.
   Not machine-local and not kept out of Settings Sync, so with Sync on VS Code can install it on the user's other
@@ -390,6 +405,10 @@ shipped, the window kept running 0.19 since the day before, links quietly opened
   digest file, an install from before it - makes the extension run `uv run app/jobs.py update` once
   (`start.programBehind`, behind `programUv`), then rebuild Today. One try per activation; a failure
   shows nothing and the window keeps the program that is there. A `.git` folder never does it.
+- A window with the side view does the same at a task button, before the words go to the chat
+  (`jobs.py update` with the extension's own program folder in `JOBS_CARRIED_PROGRAM`: no download, no install into Job Finder's
+  profile). An extension that carries an older program than the folder has (`update.is_older`) changes nothing;
+  its digest goes into `.data/update-skipped`, so that window does not ask again.
 - `jobs.py update` runs the NEW program's `window-update` (the old process still holds the old
   modules): extensions into Job Finder's profile now, then one plain line when the open window is
   behind. No profile yet => nothing; the next launch makes it + installs there.
@@ -437,7 +456,7 @@ Without this, a fix on the Marketplace reaches such a window only after a click 
   the new copy's provider (measured in a scratch window, 1.151.1, 2026-12-28). The shell looks when the
   list changes, when the window comes to the front, and at a fixed interval (`RETRY_EVERY_MS`).
 - Only where the copy's `swappable()` holds: a window that shows the icon, with no setup running, no task
-  on its way to the Job Finder window and no status click that still has its Undo. Job Finder's own window
+  on its way to the chat and no status click that still has its Undo. Job Finder's own window
   is excluded: its chat hand-off, its pane and an attached form hang on the copy that started.
 - A window keeps the `contributes`, activation events and capabilities of the copy that it started. A newer
   copy that changes one of them (`selfupdate.WINDOW_KEEPS`) waits for a restart of the extensions.
@@ -533,7 +552,8 @@ How links get there:
 - Today + Jobs panel (plan-29g.1): job title + company => `today.openLink` (`app/vscode/today.js`):
   http(s) only; command present => tab; missing or the open fails => system browser.
 - `jobs.py open "<link>"` (plan-29g.2), how every AI shows a link: window running => one request
-  `.data/open-link/<32 hex>.json` (`{url, t}`, written as `.tmp`, renamed in); extension's watcher
+  `.data/open-link/<32 hex>.json` (`{url, t}`, written as `.tmp`, renamed in; `<32 hex>-<window id>.json` from a
+  chat of a side view's window, which that window alone claims); extension's watcher
   claims it by rename (`.taken`) + opens a tab; jobs.py takes it back after 2 s + opens the system
   browser => whoever moves it first opens it, never twice. Requests over 10 s old deleted unseen,
   both sides. Prints "opened in the Job Finder window" / "opened in your browser" => the AI says
@@ -613,9 +633,14 @@ week; VS Code 1.140). Not measured in the window yet.
 - Browser data `global` (VS Code's default): sign-ins shared w/ every VS Code window + profile, kept
   after uninstall. `workspace` instead.
 - `reuseUrlFilter` on open: re-navigates a matching tab => a half-filled form wiped.
-- Side view's task buttons typed into the chat of the window that holds the view: that chat belongs to another
-  folder. Job Finder's instructions, skills and settings do not load there, and the chat's copy is filed under
-  that folder.
+- Side view's task buttons handed to a Job Finder window: a second window for each task (owner 2026-12-28: "run from
+  vscode side tab not open cez job finder custom window").
+- Job Finder's folder added to the window, or to the AI's extra folders in its settings: a workspace folder shows in the
+  Explorer, search and source control of the user's other work, and an AI setting holds for each chat they start.
+- A Claude plugin or `permissions.allow` lines in `~/.claude/settings.json`: they hold in each chat of each folder. The
+  skill's own hook holds only in a chat that called the skill (#af).
+- The skill's `allowed-tools` line: Claude drops it after the first answer (#af).
+- Rules for Codex (`~/.codex/rules`): a command that PowerShell wraps does not match them (#af).
 - Side view's links in the user's own browser: the owner wants the page inside VS Code (2026-12-27).
 - Side view's links in the reading pane (`LINK_BESIDE`): it splits the editor area of a window that holds the
   user's other work.

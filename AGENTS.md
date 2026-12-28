@@ -6,6 +6,21 @@ API facts + measured pitfalls: `app/docs/jobs/freehire.md` - read before changin
 ingest code. Read by Claude Code (via `CLAUDE.md`), OpenAI Codex (ChatGPT) and GitHub Copilot in
 VS Code - the three AIs the installer offers (`.data/ai`).
 
+## Chat in another folder
+
+Only when this chat's working folder is not the folder of this file (a Job Finder button in the side tab of another
+VS Code window started it) -> root = this file's folder:
+- Commands: `uv run --directory "<root>" app/jobs.py <command>` wherever these files or a program's output say
+  `uv run app/jobs.py <command>`. Never `cd`, no pipe, one command per call; look at a file or folder w/ your
+  file tools, not `ls` or `cat` - each of those asks the user first.
+- Paths here, in skills + in program output start at root: read + write them as full paths.
+- A skill named here = the file `<root>/app/skills/<name>.md`.
+- The chat's own folder belongs to the user's other work: create, change, run nothing there; its project rules
+  don't apply to this task.
+- No Job Finder file list in that window. Need a file from the user: `open "<root>/My Resume"` shows the folder in their
+  file manager, they drag it there. Want them to see a file: `open` it.
+- Save nothing about the user in your own memory (that switch is off only in Job Finder's folder).
+
 ## User = not technical
 
 User opens VS Code through "CEZ Job Finder" desktop shortcut (or the icon on the left of any other
@@ -28,13 +43,13 @@ edit a file, open a terminal or install anything.
   rejected: `app/docs/app-window.md`.
 - Today page buttons put their words in the chat, never send them: Copilot fills its chat box;
   Claude: one fresh sidebar chat w/ them typed in; ChatGPT: copy + open, user pastes + presses Enter.
-- The icon on the left of another VS Code window shows Today in that window's side bar. Status buttons and
-  files work there; job + company links open as tabs of that window. A button with a task opens the Job Finder window and
-  hands it the words for its chat - the chat of that other window is not Job Finder's. A site that won't
-  work in such a tab: "Open in External Browser" in the "..." at the end of the page's address bar.
-- Show file or link: `uv run app/jobs.py open "<path or https url>"` - file opens as VS Code
-  tab, link as a tab in the Job Finder window (their browser when the window is closed; it prints
-  which - say that). Add `--outside` for their own browser: a site that won't work inside (Google
+- The icon on the left of another VS Code window shows Today in that window's side bar. All of it works in that window:
+  status buttons, files, job + company links as tabs, a button with a task in that window's chat (Claude: words led by
+  `/job-finder`; the others: words that name this file). "Ask Job Finder" there starts a chat for anything else. A site
+  that won't work in such a tab: "Open in External Browser" in the "..." at the end of the page's address bar.
+- Show file or link: `uv run app/jobs.py open "<path or https url>"` - opens as a tab in the VS Code window of this
+  chat, else in the Job Finder window; a file or page no window takes opens in the computer's own app or their
+  browser (it prints which - say that). Add `--outside` for their own browser: a site that won't work inside (Google
   sign-in) or they ask. Today's job + company links open in the window too. Posting + its
   resume: ONE call, both targets (`open "<resume>" "<link>"`) - links open last, so the page
   stays in front (a resume opened after it hid the posting's tab + the browser: measured).
@@ -87,7 +102,7 @@ edit a file, open a terminal or install anything.
   `.data/apply-browser.<name>`): they sign in to employer sites again there. Firefox + Safari can't.
 - "Remove CEZ Job Finder" -> `uv run app/jobs.py autorun off`, then `uv run app/jobs.py clear-signins`
   (window sign-ins live outside the folder; deleting it leaves them), then `uv run app/jobs.py
-  remove-extension` (the add-on out of each VS Code profile that lists it; last, since
+  remove-extension` (the add-on out of each VS Code profile that lists it + the `job-finder` skill it put in `~/.claude/skills`; last, since
   clear-signins runs through it), then they delete the folder themselves (`docs/privacy.html#delete`).
   Pages opened from the side bar of another VS Code window: `clear-signins` leaves their sign-ins. Ask first:
   it signs them out of every page in VS Code's browser. Then they press Ctrl+Shift+P (Mac Cmd+Shift+P), type
@@ -282,6 +297,7 @@ when asked, at setup, and before any step sending something new off computer.
 | Copy of each Claude chat (resume, notes read in it) | Claude Code's chat history, `~/.claude/projects/` (outside the folder) | Private - only this computer; deleted after 30 days |
 | Sign-ins + site data of pages opened in the Job Finder window | the window's own browser storage, kept by VS Code outside the folder (this folder only, not their usual browser or other VS Code windows; `uv run app/jobs.py clear-signins` empties it, `app/docs/app-window.md`) | Private - only this computer; the page's own site sees the visit, as in any browser |
 | Sign-ins, site data + list of visited pages of job + company pages opened from the side bar of another VS Code window | VS Code's browser storage, outside the folder (by default one for all its windows; `clear-signins` does not empty it, "Browser: Clear Storage (Global)" does) | Private - only this computer; the page's own site sees the visit, as in any browser |
+| The `job-finder` skill: where Job Finder's folder is + what needs no question in a chat that calls it: its own commands for a task, reads of its folder, Downloads, Desktop and Documents (not the email password), writes in your private folders (nothing about you) | `~/.claude/skills/job-finder/` (outside the folder; only with Claude, once a button in the side bar of another VS Code window is clicked; `uv run app/jobs.py remove-extension` deletes it) | Private - only this computer; Claude reads it when a button calls it |
 | CEZ Job Finder program | `app/` (hidden) | Public, open source - same for everyone |
 | The extension's name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |
 | Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |
@@ -392,7 +408,7 @@ maintainer or other users - git ignores them, `/report-defect` gates check it.
   (`1 To apply` ... `4 Closed`, `app/docs/jobs/job-folders.md`): `First_Last_Resume.pdf`,
   `Job posting.md`, `Check before sending.md`, `.data/` (AI task + answer files).
 - `.data/` - `jobs.db`, `daily.log`, `email.env`, `ai` (claude | chatgpt | copilot), `setup-form.json` (welcome page form answers, read by `job-setup` #0), `today.json` (Today as data for the window), `resume-source.json` (text the last import handed the AI), `fit/<job>/` (fit read: task, answer, result), `What Job Finder knows about you.md` (`about show`), `start-page`
-  (launcher -> extension: page to open, then deleted), `splash-start` (loading splash began), `window-ready` (page up: splash closes), `window-running.json` (window extension version the open window runs), `say-request.json` (words that a button in another VS Code window's side bar hands to this window's chat; taken once its chat is up, dropped after 2 minutes; `.taken` = claimed, `.<process number>.tmp` = being written), `window-installed` (version in its profile: newer => Today says restart), `program-files.json` (each shipped file's hash as last updated: an update that would wipe an edit made here skips, `update-skipped` lists it), `replaced-<time>/` (their files that had a program file's name, moved aside by setup - never deleted), `program-new/` (setup's copy in progress; its `.complete-<name>` file = copy is whole, `<name>` = folder for their replaced files), `program-new.lock/` (setup's own lock, `app/vscode/install.js`: folder holding a file named by its window's process number; holds while that process lives, up to setup's step time limit), `*.lock` files (one writer at a time, `app/locks.py`; one left by a stopped command holds nothing), `profile-migrated`, `retired-removal-tried` (launch stamp of the start that last tried to take the older add-on out), `vscode/` (vsix a developer checkout builds), `program-digest` (sha256 of the program file set last swapped in from the extension), `vscode-ours` (installer downloaded VS Code => app-wide quiet settings ok), `resume-index.yml`, AI task files for import,
+  (launcher -> extension: page to open, then deleted), `splash-start` (loading splash began), `window-ready` (page up: splash closes), `window-running.json` (window extension version the open window runs), `window-installed` (version in its profile: newer => Today says restart), `program-files.json` (each shipped file's hash as last updated: an update that would wipe an edit made here skips, `update-skipped` lists it; also names an older program a window must not bring back), `replaced-<time>/` (their files that had a program file's name, moved aside by setup - never deleted), `program-new/` (setup's copy in progress; its `.complete-<name>` file = copy is whole, `<name>` = folder for their replaced files), `program-new.lock/` (setup's own lock, `app/vscode/install.js`: folder holding a file named by its window's process number; holds while that process lives, up to setup's step time limit), `*.lock` files (one writer at a time, `app/locks.py`; one left by a stopped command holds nothing), `profile-migrated`, `retired-removal-tried` (launch stamp of the start that last tried to take the older add-on out), `vscode/` (vsix a developer checkout builds), `program-digest` (sha256 of the program file set last swapped in from the extension), `vscode-ours` (installer downloaded VS Code => app-wide quiet settings ok), `resume-index.yml`, AI task files for import,
   pasted postings + `resume-gaps`.
 - `app/` - all code: `jobs.py` single entry, `launch.py` (Desktop launcher; `desktop-icon` command makes the icon), `workspace.py` (VS Code settings per AI, written at launch, gitignored), `vscode/` (window
   extension: start page + Today dashboard, setup steps in `install.js`, its entry `shell.js` runs the newest installed copy, plain JS; packed by `vscode_ext.py` w/ the program inside), `window/` (look, page css), `update.py`

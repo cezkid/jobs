@@ -166,8 +166,8 @@ def updates(env: Env) -> Result:
     try:
         files = update.kept_files(env.data / update.SKIPPED.name)
     except OSError:
-        pass
-    else:
+        files = []
+    if files:
         return Result(name, False, "Updates are paused: program files were changed on this computer and an update would replace them.",
                       "Send the fix to the maintainer (Framework defects), or with the user's yes undo the change; the next start then updates.",
                       ", ".join(files))

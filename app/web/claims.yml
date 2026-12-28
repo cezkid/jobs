@@ -295,6 +295,19 @@ privacy-claude-copies:
     contains: '| Copy of each Claude chat (resume, notes read in it) | Claude Code''s chat history, `~/.claude/projects/` (outside the folder) | Private - only this computer; deleted after 30 days |'
   - file: app/docs/about-me.md
     contains: 30 days by default (`cleanupPeriodDays`
+privacy-claude-skill:
+  page: privacy.html
+  text: 'With Claude, a button in the side bar of another VS Code window puts a small skill named job-finder in Claude’s folder in your home folder. It says where your CEZ Job Finder folder is, and nothing about you. In a chat that calls it, Claude runs CEZ Job Finder’s own commands for a task, reads that folder and your Downloads, Desktop and Documents folders, and writes in your private CEZ Job Finder folders without a question. The first step above removes it. Folder already gone? Delete job-finder in the skills folder of Claude’s folder.'
+  why: the one file the extension writes outside Job Finder's folder for a chat of another window; remove-extension deletes it
+  rests_on:
+  - file: app/vscode/chat.js
+    contains: 'const SKILL_NAME = "job-finder";'
+  - file: app/launch.py
+    contains: 'def remove_chat_skill() -> bool:'
+  - file: app/jobs.py
+    contains: 'skill_gone = launch.remove_chat_skill()'
+  - file: app/chat_gate.py
+    contains: 'RESUME_PLACES = ("Downloads", "Desktop", "Documents")'
 privacy-delete-later:
   page: privacy.html
   text: 'Folder already gone? Paste %APPDATA%\Code\User\workspaceStorage into File Explorer’s address bar (Mac: ~/Library/Application Support/Code/User/workspaceStorage into Finder’s Go to Folder, Shift-Cmd-G). Delete the folder in it whose workspace.json names your CEZ Job Finder folder.'

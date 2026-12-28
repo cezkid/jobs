@@ -8,16 +8,23 @@ const path = require("node:path");
 const Module = require("node:module");
 const start = require("../start");
 const install = require("../install");
+const today = require("../today");
+const chat = require("../chat");
 const manifest = require("../package.json");
 
 // a setup command that has not ended by now waits for a message nobody answers
 const HELD_AFTER_MS = 2000;
+const PDF_VIEWER = { packageJSON: { contributes: { customEditors: [{ viewType: "added.pdf", selector: [{ filenamePattern: "*.pdf" }] }] } } };
 const quiet = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => "" : quiet()), apply: () => quiet() });
 const withFallback = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : quiet()) });
 const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [], shown: () => {}, focused: () => {}, providers: {}, editors: {}, ran: [], external: [], watchers: [] };
 let world = {};
 const fake = withFallback({
-  extensions: withFallback({ getExtension: (id) => (world.retiredListed && id === start.RETIRED_EXTENSION_ID ? { id } : undefined) }),
+  extensions: withFallback({
+    getExtension: (id) => (world.retiredListed && id === start.RETIRED_EXTENSION_ID ? { id }
+      : id === today.CLAUDE_ID && world.claude ? { id, isActive: true, packageJSON: { version: world.claude } } : undefined),
+    get all() { return world.viewers || [PDF_VIEWER]; },
+  }),
   workspace: withFallback({
     get workspaceFolders() { return world.folders; },
     get isTrusted() { return world.trusted !== false; },
@@ -41,7 +48,7 @@ const fake = withFallback({
       return Promise.resolve();
     },
   }),
-  Uri: withFallback({ file: (fsPath) => ({ scheme: "file", fsPath }) }),
+  Uri: withFallback({ file: (fsPath) => ({ scheme: "file", fsPath }), joinPath: (base, ...parts) => ({ scheme: "file", fsPath: path.join(base.fsPath, ...parts) }) }),
   env: withFallback({ openExternal: (target) => { seen.external.push(target); return Promise.resolve(true); } }),
   window: withFallback({
     // an awaited fallback never settles: the start page step closes stale tabs through this
@@ -210,7 +217,6 @@ test("the view still offers setup after a setup that failed", async (t) => {
   assert.deepStrictEqual([seen.errors.length, context(start.STARTABLE_KEY)], [1, false]);
 });
 
-const today = require("../today");
 const say = require("../say.json");
 
 const RESUME = "My Jobs/1 To apply/12 - Example Co/Your_Name_Resume.pdf";
@@ -300,17 +306,12 @@ const BROWSER_OPEN = "workbench.action.browser.open";
 // what a program run of a test answers
 const ranFine = (file, args, options, done) => { (done || options)(null, "", ""); return { on() {}, kill() {} }; };
 
-test("a side view's clicks: links and files open as tabs of its window, a task goes to the Job Finder window", async (t) => {
+test("a side view's clicks: links and files open as tabs of its window, a task goes into its own chat", async (t) => {
   const { folder } = jobFinderFolder(t);
   onThisComputer(t, { value: true }, folder);
   t.mock.method(start, "uvCandidates", () => []);
-  const { file: request } = start.sayRequestPaths(folder);
-  const started = t.mock.method(install, "start", async () => {
-    assert.ok(!fs.existsSync(request), "a request written before the start script ends can go stale while it runs");
-    assert.strictEqual(extension.swappable(), false, "a copy was replaced while its task was on the way to the Job Finder window");
-  });
-  const taken = { value: true };
-  t.mock.method(start, "gone", async () => taken.value);
+  const started = t.mock.method(install, "start", async () => {});
+  chatWindowIsLeftClean(t);
   activate(t, { retiredListed: false });
   const commands = [BROWSER_OPEN];
   fake.commands.getCommands = async () => commands;
@@ -351,17 +352,19 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   const apply = index((a) => a.type === "say" && a.words === "apply to job 12");
   const lastLine = () => view.posted.filter((msg) => msg.type === "status").pop();
   assert.strictEqual(extension.swappable(), true);
-  await view.click({ action: apply });
+  const applying = view.click({ action: apply });
+  assert.strictEqual(extension.swappable(), false, "a copy was replaced while its task was on the way to the chat");
+  await applying;
   assert.strictEqual(extension.swappable(), true);
-  assert.deepStrictEqual([JSON.parse(fs.readFileSync(request, "utf8")).words, started.mock.callCount(), started.mock.calls[0].arguments[0].dir],
-    ["apply to job 12", 1, folder]);
-  assert.deepStrictEqual(seen.ran, [], "a chat of this window got the words");
-  assert.deepStrictEqual([lastLine().text, lastLine().done], [today.handOffLine(12), today.HAND_OFF_DONE]);
-  // no window took the request: the line must not say that one has the words
-  fs.rmSync(request);
-  taken.value = false;
-  await view.click({ action: apply });
-  assert.deepStrictEqual([lastLine().text, lastLine().done], [today.handOffWaitLine(12), null]);
+  const typed = chat.chatWords({ ai: "copilot", root: folder, words: "apply to job 12", skill: false });
+  assert.deepStrictEqual(seen.ran, [["workbench.action.chat.open", { query: typed, isPartialQuery: true }]]);
+  assert.strictEqual(started.mock.callCount(), 0, "a task started the Job Finder window");
+  assert.strictEqual(lastLine().text, today.readyLine("fill", "12", process.platform));
+  // programs of that chat ask this window for files and links
+  assert.strictEqual(process.env[chat.WINDOW_ENV], String(process.pid));
+  seen.ran = [];
+  await view.click({ action: today.ASK });
+  assert.deepStrictEqual(seen.ran.map(([, arg]) => arg.query), [chat.chatWords({ ai: "copilot", root: folder, words: "", skill: false })]);
   const posted = view.posted.length;
   await view.click({ look: "dark" });
   assert.strictEqual(view.posted.length, posted, "the side view changed the Job Finder window's look");
@@ -399,19 +402,77 @@ test("a side view runs no program until a click, with an old list too", async (t
   assert.strictEqual(ran.mock.callCount(), 1, "a click reached no program: this test sees no run at all");
 });
 
-test("a task button says so when the Job Finder window does not start, and leaves no request", async (t) => {
+const applyIn = (view) => {
+  const m = today.model(LIST, say);
+  return view.click({ action: m.actions.findIndex((a) => a.type === "say" && a.words === "apply to job 12") });
+};
+
+function chatWindowIsLeftClean(t, claudeFolder = undefined) {
+  const before = { [chat.WINDOW_ENV]: process.env[chat.WINDOW_ENV], CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR };
+  if (claudeFolder) process.env.CLAUDE_CONFIG_DIR = claudeFolder;
+  t.after(() => {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+}
+
+test("a task for Claude writes the skill at the click, never at a look, and never over the user's own", async (t) => {
+  const { folder, put } = jobFinderFolder(t, { ai: "claude" });
+  onThisComputer(t, { value: true }, folder);
+  t.mock.method(start, "uvCandidates", () => []);
+  const claudeFolder = path.join(folder, ".data", "claude");
+  chatWindowIsLeftClean(t, claudeFolder);
+  const skill = chat.skillFile({ home: os.homedir(), configDir: claudeFolder });
+  activate(t, { retiredListed: false, claude: today.CLAUDE_TESTED.from.join(".") });
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  assert.ok(!fs.existsSync(skill), "a look at the side view wrote into the user's Claude folder");
+  const typed = () => seen.ran.filter(([name]) => name === today.CLAUDE_NEW_CHAT).map(([, arg]) => arg);
+  seen.ran = [];
+  await applyIn(view);
+  // the update before the task can fail, and the program from before the hook stays
+  const wordsAlone = [{ prompt: chat.chatWords({ ai: "claude", root: folder, words: "apply to job 12", skill: false }) }];
+  assert.deepStrictEqual([typed(), fs.existsSync(skill)], [wordsAlone, false]);
+  put("app/chat_gate.py");
+  seen.ran = [];
+  await applyIn(view);
+  assert.deepStrictEqual(typed(), [{ prompt: `/${chat.SKILL_NAME} apply to job 12` }]);
+  assert.strictEqual(fs.readFileSync(skill, "utf8"), chat.skillText({ root: folder, platform: process.platform }));
+  fs.writeFileSync(skill, "my own skill");
+  seen.ran = [];
+  await applyIn(view);
+  assert.strictEqual(fs.readFileSync(skill, "utf8"), "my own skill");
+  assert.deepStrictEqual(typed(), wordsAlone);
+});
+
+test("a side view brings a newer program in before the words go to the chat", async (t) => {
   const { folder } = jobFinderFolder(t);
   onThisComputer(t, { value: true }, folder);
-  t.mock.method(install, "start", async () => { throw new Error("no start"); });
+  t.mock.method(start, "uvCandidates", () => [process.execPath]);
+  t.mock.method(start, "programBehind", () => true);
+  chatWindowIsLeftClean(t);
+  let updated;
+  const ran = t.mock.method(childProcess, "execFile", (file, args, options, done) => {
+    if (args.includes("update")) updated = done;
+    else done(null, "", "");
+    return { on() {}, kill() {} };
+  });
   activate(t, { retiredListed: false });
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
-  const m = today.model(LIST, say);
-  await view.click({ action: m.actions.findIndex((a) => a.type === "say" && a.words === "apply to job 12") });
-  assert.ok(view.posted.some((msg) => msg.type === "status" && msg.text === install.FAIL.start), JSON.stringify(view.posted));
-  assert.deepStrictEqual(view.posted.filter((msg) => msg.type === "busy").pop(), { type: "busy", on: false, label: undefined });
-  // a request left here would type its words at the next start, with no click in that window
-  assert.ok(!fs.existsSync(start.sayRequestPaths(folder).file));
+  assert.strictEqual(ran.mock.callCount(), 0, "a look at the side view updated the program");
+  seen.ran = [];
+  const applying = applyIn(view);
+  await until(() => updated);
+  const [, args, { env }] = ran.mock.calls[0].arguments;
+  assert.deepStrictEqual([args, env.JOBS_CARRIED_PROGRAM], [["run", "app/jobs.py", "update"], path.join(".", start.PROGRAM_FOLDER)]);
+  assert.deepStrictEqual(seen.ran, [], "the chat got its words while the program was half new");
+  assert.ok(view.posted.some((msg) => msg.type === "status" && msg.text === today.UPDATING_LINE), JSON.stringify(view.posted));
+  updated(null, "", "");
+  await applying;
+  assert.strictEqual(seen.ran.filter(([name]) => name === "workbench.action.chat.open").length, 1);
 });
 
 // the side view alone draws the default folder here: its pages opened as editors run nothing, as any other folder's
@@ -445,61 +506,75 @@ const until = async (done, tries = TRIES) => {
   while (!done() && tries-- > 0) await new Promise((ok) => setTimeout(ok, POLL_MS));
 };
 
-test("words from a side view go into the Job Finder window's chat once; a leftover or other words never", async (t) => {
-  const { folder } = jobFinderFolder(t);
+const REQUEST = "0123456789abcdef0123456789abcdef";
+
+test("a window with the side view takes the requests of its own chat, and no others", async (t) => {
+  const { folder, put } = jobFinderFolder(t);
   onThisComputer(t, { value: true }, folder);
   t.mock.method(start, "uvCandidates", () => []);
-  t.mock.method(start, "uvFolderToAdd", () => null);
-  t.mock.method(start, "programBehind", () => false);
-  const { file, taken } = start.sayRequestPaths(folder);
-  const typed = () => seen.ran.filter(([name]) => name === "workbench.action.chat.open").map(([, arg]) => arg);
-  const ask = (words, at = Date.now()) => {
-    seen.ran = [];
-    fs.writeFileSync(file, start.sayRequestFile(folder, words, at, process.pid).text);
+  chatWindowIsLeftClean(t);
+  fake.commands.getCommands = async () => [BROWSER_OPEN];
+  t.after(() => delete fake.commands.getCommands);
+  const url = "https://jobs.example.com/a?x=1";
+  const drop = (name, request = { url }) => {
+    const rel = path.join(start.LINK_DIR, name).split(path.sep).join("/");
+    put(rel, JSON.stringify({ ...request, t: Date.now() }));
+    return path.join(folder, start.LINK_DIR, name);
   };
-  const settled = async () => {
-    await until(() => !fs.existsSync(file));
-    await until(() => typed().length > 0, QUIET_TRIES);
-    assert.ok(!fs.existsSync(file) && !fs.existsSync(taken), "the request stays for the next start");
-  };
-  const once = [{ query: "apply to job 12", isPartialQuery: true }];
-  // a click started this window: the request can be there before the window is
-  ask("apply to job 12");
-  activate(t, { retiredListed: false, folders: [{ uri: { scheme: "file", fsPath: folder } }], answer: () => Promise.resolve() });
-  await settled();
-  assert.deepStrictEqual(typed(), once);
-  // the user comes from another window: the line stays on screen as a notice
-  assert.deepStrictEqual(seen.messages, [[today.readyLine("fill", "12", process.platform)]]);
-  // the window is open: the file's create and change events both come
-  const watcher = seen.watchers.find((w) => w.pattern.pattern === path.basename(start.SAY_REQUEST));
-  assert.ok(watcher && watcher.pattern.base.fsPath === path.dirname(file), "no watcher on the request of this window's folder");
-  ask("apply to job 12");
-  watcher.created();
-  watcher.changed();
-  await settled();
-  assert.deepStrictEqual(typed(), once, "two events of one request typed two times");
-  // a scanner holds the new file for a moment: the claim tries again
-  ask("apply to job 12");
-  const rename = fs.renameSync;
-  let held = 1;
-  t.mock.method(fs, "renameSync", (from, to) => {
-    if (from === file && held-- > 0) throw Object.assign(new Error("held"), { code: "EBUSY" });
-    return rename(from, to);
-  });
-  watcher.created();
-  await settled();
-  assert.deepStrictEqual(typed(), once, "a file held for a moment lost its words");
-  ask("apply to job 12", Date.now() - start.SAY_MAX_AGE_MS - 1000);
-  watcher.created();
-  await settled();
-  assert.deepStrictEqual(typed(), [], "a leftover request typed its words");
-  ask("delete every file");
-  watcher.created();
-  await settled();
-  assert.deepStrictEqual(typed(), [], "words that no button carries reached the chat");
+  const others = [drop(`${REQUEST}.json`), drop(`${REQUEST}-${process.pid + 1}.json`)];
+  // a chat that an older copy started here: this copy answers it with no click
+  const mine = drop(`${REQUEST}-${process.pid}.json`);
+  const opened = () => seen.ran.filter(([name]) => name === BROWSER_OPEN).map(([, link]) => link);
+  freshCopy(t, { retiredListed: false });
+  await until(() => opened().length > 0, QUIET_TRIES);
+  assert.deepStrictEqual([opened(), seen.watchers.length], [[], 0], "a window where no task ran took a request");
+  process.env[chat.WINDOW_ENV] = String(process.pid);
+  // the browser of the user's other work is never emptied
+  const clear = drop(`${"f".repeat(REQUEST.length)}-${process.pid}.json`, { do: "clear-signins" });
+  freshCopy(t, { retiredListed: false });
+  await until(() => opened().length > 0 && !fs.existsSync(clear));
+  assert.deepStrictEqual([opened(), fs.existsSync(mine), fs.existsSync(clear)], [[url], false, false]);
+  assert.ok(seen.ran.every(([name]) => name === BROWSER_OPEN), JSON.stringify(seen.ran));
+  const watcher = seen.watchers.find((w) => w.pattern.pattern === start.LINK_GLOB);
+  assert.ok(watcher && watcher.pattern.base.fsPath === path.join(folder, start.LINK_DIR), "no watcher on the requests");
+  for (const file of others) watcher.created({ fsPath: file });
+  await until(() => opened().length > 1, QUIET_TRIES);
+  assert.deepStrictEqual([opened().length, others.map((file) => fs.existsSync(file))], [1, [true, true]]);
+  // not trusted: the request stays for jobs.py, which opens the computer's browser
+  drop(`${REQUEST}-${process.pid}.json`);
+  freshCopy(t, { retiredListed: false, trusted: false });
+  await until(() => opened().length > 0, QUIET_TRIES);
+  assert.deepStrictEqual([opened(), fs.existsSync(mine)], [[], true]);
 });
 
-// a copy of its own: one that the shell released never works again, as in a window
+test("a resume opens in VS Code's own viewer where the window has two, with no question", async (t) => {
+  const { folder } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, folder);
+  const own = { packageJSON: { isBuiltin: true, contributes: { customEditors: [{ viewType: "own.pdf", selector: [{ filenamePattern: "*.pdf" }] }] } } };
+  activate(t, { retiredListed: false, viewers: [PDF_VIEWER, own] });
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  seen.ran = [];
+  const m = today.model(LIST, say);
+  await view.click({ action: m.actions.findIndex((a) => a.type === "open" && a.how === "file" && a.path === RESUME) });
+  assert.deepStrictEqual(seen.ran.map(([name, , viewer]) => [name, viewer]), [["vscode.openWith", "own.pdf"]]);
+});
+
+test("a resume opens in the computer's app where no extension of the window draws a PDF", async (t) => {
+  const { folder } = jobFinderFolder(t);
+  onThisComputer(t, { value: true }, folder);
+  t.mock.method(start, "uvCandidates", () => [process.execPath]);
+  const ran = t.mock.method(childProcess, "execFile", ranFine);
+  activate(t, { retiredListed: false, viewers: [] });
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  seen.ran = [];
+  const m = today.model(LIST, say);
+  await view.click({ action: m.actions.findIndex((a) => a.type === "open" && a.how === "file" && a.path === RESUME) });
+  assert.deepStrictEqual(seen.ran, []);
+  assert.deepStrictEqual(ran.mock.calls.map((call) => call.arguments[1].slice(0, 4)), [["run", "app/jobs.py", "open", "--outside"]]);
+});
+
 function freshCopy(t, state) {
   world = state;
   Object.assign(seen, { commands: {}, views: [], contexts: [], messages: [], errors: [], providers: {}, ran: [], external: [], watchers: [] });

@@ -25,7 +25,7 @@ def test_vsix_holds_a_manifest_vscode_accepts(tmp_path):
     with zipfile.ZipFile(path) as z:
         own = sorted(n for n in z.namelist() if not n.startswith(vscode_ext.PROGRAM_DIR + "/"))
         assert own == ["[Content_Types].xml", "extension.vsixmanifest", "extension/LICENSE.txt", "extension/README.md",
-                       "extension/extension.js", "extension/install.js", "extension/jobs.js", "extension/media/activity.svg",
+                       "extension/chat.js", "extension/extension.js", "extension/install.js", "extension/jobs.js", "extension/media/activity.svg",
                        "extension/media/fonts/OFL-literata.txt", "extension/media/fonts/literata-italic.woff2",
                        "extension/media/fonts/literata.woff2", "extension/media/icon.png", "extension/package.json",
                        "extension/program-digest.json", "extension/program-files.json",
@@ -173,19 +173,19 @@ def test_extension_never_reads_files_from_the_program_folder():
             continue
         assert "__dirname" not in source and "extensionPath" not in source
         # extension's own folder (installed copy, never app/) only as the Today page's font folder and
-        # the program folder that setup copies from (a click, never activation)
+        # the program folder that setup and an update take the program from (a click, never activation)
         uses = re.findall(r"[^\n]*extensionUri[^\n]*", source)
         assert all("joinPath(context.extensionUri, ...today.FONT_DIR)" in u
-                   or "path.join(context.extensionUri.fsPath, start.PROGRAM_FOLDER)" in u for u in uses), uses
+                   or "context.extensionUri.fsPath, start.PROGRAM_FOLDER)" in u for u in uses), uses
         # files read: launcher's start-page marker, the dashboard's data, the look, which AI, a
-        # link jobs.py hands over (taken = renamed in start.LINK_DIR), the words a side view hands over
-        # (taken = renamed start.SAY_REQUEST) - all under .data/, never app/;
+        # link jobs.py hands over (taken = renamed in start.LINK_DIR) - all under .data/, never app/;
+        # the skill this extension wrote for Claude (file = chat.skillFile);
         # the welcome page's saved answers (setup.ANSWERS); a scratch probe driver's request (reqFile,
         # JOBS_VSCODE_PROBE_HOLD's folder)
         # + resume import's own record of the file it just read (setup.SOURCE)
         # + the build's file list beside the program folder (setup's copy, a click)
-        reads = ["path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
-                 "path.join(root", "path.join(root", "taken", "taken", "reqFile"] if name == "extension.js" else (
+        reads = ["file", "path.join(root", "path.join(root", "at(start.MARKER", "at(today.DATA", "path.join(root", "path.join(root", "path.join(root",
+                 "path.join(root", "path.join(root", "file", "reqFile"] if name == "extension.js" else (
                      ["path.join(path.dirname(programDir"] if name == "install.js" else [])
         assert re.findall(r"readFile\w*\(([^,)]+)", source) == reads
     starts = (vscode_ext.SOURCE / "start.js").read_text(encoding="utf-8")
@@ -250,8 +250,8 @@ def test_open_link_watcher_starts_with_every_window_not_only_a_measured_one():
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     body = source.split("function activate(context) {", 1)[1].split("\n}\n", 1)[0]
     assert body.count("startProgramWork(context);") == 1 and body.index("startProgramWork(context);") < body.index("if (!out) return;")
-    assert "watchLinks(context);" in source.split("function startProgramWork(context) {", 1)[1].split("\n}\n", 1)[0]
-    watch = source.split("function watchLinks(context) {", 1)[1].split("\n}\n", 1)[0]
+    assert "watchLinks(context, programRoot());" in source.split("function startProgramWork(context) {", 1)[1].split("\n}\n", 1)[0]
+    watch = source.split("function watchLinks(context, root) {", 1)[1].split("\n}\n", 1)[0]
     assert "path.join(root, start.LINK_DIR)" in watch and "start.LINK_GLOB" in watch
 
 
@@ -282,11 +282,11 @@ def test_program_behind_names_and_gate_alike_on_both_sides():
     assert f"KEEP_FILES = [{kept}]" in installs
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     assert f'require("./{Path(vscode_ext.DIGEST_FILE).name}").digest' in source
-    body = source.split("function updateProgramWhenBehind(root) {", 1)[1].split("\n}\n", 1)[0]
+    body = source.split("function updateProgramWhenBehind(root, carried = null, starting = () => {}) {", 1)[1].split("\n}\n", 1)[0]
     # one try, through the gate, never in a developer folder, no error page
     assert "programUv(root)" in body and "start.programBehind" in body
     assert 'hasGit: fs.existsSync(path.join(root, ".git"))' in body
-    assert source.count("updateProgramWhenBehind(") == 2
+    assert source.count("updateProgramWhenBehind(") == 3
 
 
 def test_program_behind_digest_of_the_build_is_what_the_swap_records(tmp_path):
@@ -591,13 +591,10 @@ def test_setup_click_starts_a_folders_own_script_only_after_a_modal_question_nam
     ask = "showInformationMessage(start.openNotice(dir), { modal: true }, start.OPEN_BUTTON)"
     assert run.index(ask) < run.index("startWindow(dir)")
     assert run.count("startWindow(dir)") == 1 and run.index("action === \"open\"") < run.index(ask)
-    # the one place that runs the script; its other caller is a side view's button, behind the folder gate,
-    # and it writes its request only once the script ended (a request's life covers the window's start alone)
+    # the one place that runs the script
     assert source.count("install.start(") == 1
-    hand_off = source[source.index("async function handOffSay"):source.index("function watchSay")]
-    assert hand_off.index("refusal(root)") < hand_off.index("startWindow(root)") < hand_off.index("start.sayRequestFile(")
     calls = [line.strip() for line in source.splitlines() if "startWindow(" in line and not line.startswith("function ")]
-    assert sorted(calls) == ["await startWindow(dir);", "await startWindow(root);"], calls
+    assert calls == ["await startWindow(dir);"], calls
     repair = "showInformationMessage(start.repairNotice(dir), { modal: true }, start.SETUP_BUTTON)"
     assert run.index("install.isJobFinderFolder(fs, dir)") < run.index(repair) < run.index("install.setUp(")
     assert "start.setupPicks(dir)" in run
@@ -645,7 +642,19 @@ def test_a_page_of_another_folder_starts_nothing_and_writes_nothing():
     assert action.index('action.type === "posting" || action.type === "company"') < action.index("openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)")
     assert action.index("refusal(root)") < action.index("openLink(url, ui.sideView ? LINK_OVER : LINK_BESIDE)")
     take = source[source.index("async function takeLink"):]
-    assert "!programRoot()" in take[:take.index("\n}\n")]
+    assert "!mayRun(" in take[:take.index("\n}\n")]
+
+
+def test_a_side_view_task_passes_the_gate_first_and_starts_no_window():
+    source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
+    task = source[source.index("async function sayFromSide"):]
+    task = task[:task.index("\n}\n")]
+    assert task.index("refusal(root)") < task.index("updateProgramWhenBehind(") < task.index("writeChatSkill(root)") < task.index("sayWords(")
+    assert "startWindow(" not in task
+    # the user's Claude folder is written at a click alone
+    assert source.count("writeChatSkill(") == 2
+    ready = source[source.index("function readySideWindow"):]
+    assert "!mayRun(sideFolder)" in ready[:ready.index("\n}\n")]
 
 
 def test_uv_folder_goes_on_the_path_of_a_trusted_job_finder_window():
@@ -655,7 +664,7 @@ def test_uv_folder_goes_on_the_path_of_a_trusted_job_finder_window():
     assert "persistent = false" in fn and "collection.clear()" in fn and 'collection.append("PATH"' in fn and "prepend" not in fn
     assert "process.env.PATH = [process.env.PATH, dir]" in fn
     body = source[source.index("function startProgramWork"):]
-    assert body.index("programRoot()") < body.index("putUvOnPath(context)") < body.index("watchLinks(context)")
+    assert body.index("programRoot()") < body.index("putUvOnPath(context)") < body.index("watchLinks(context, programRoot())")
 
 
 def test_links_are_gated_like_programs():
@@ -669,10 +678,10 @@ def test_links_are_gated_like_programs():
 def test_untrusted_folder_starts_no_watcher_before_trust():
     # link + pane watchers start only through startProgramWork, which waits for trust
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
-    assert len(re.findall(r"^ +watchLinks[(]context[)];", source, re.M)) == 1
+    assert len(re.findall(r"^ +watchLinks[(]context, (?:programRoot[(][)]|sideFolder)[)];", source, re.M)) == 2
     assert len(re.findall(r"^ +watchPane[(]context[)];", source, re.M)) == 1
     body = source[source.index("function startProgramWork"):]
-    assert body.index("programRoot()") < body.index("watchLinks(context)") < body.index("watchPane(context)")
+    assert body.index("programRoot()") < body.index("watchLinks(context, programRoot())") < body.index("watchPane(context)")
     assert "onDidGrantWorkspaceTrust" in source
 
 

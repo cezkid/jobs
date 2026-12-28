@@ -275,24 +275,20 @@ test("button text honest per AI: Copilot fills, ChatGPT + untested Claude copy",
   assert.match(html(m, "copy"), /Paste them in the chat box and press Enter/);
   assert.equal(today.readyLine("copy", null, "darwin"), "Copied - click the chat box, paste (Cmd+V), press Enter.");
   assert.equal(today.readyLine("copy", 12, "win32"), "Job 12: copied - click the chat box, paste (Ctrl+V), press Enter.");
-  assert.deepEqual(today.CHAT_OPEN, { claude: "claude-vscode.sidebar.open", chatgpt: "chatgpt.openSidebar" });
+  // claude-vscode.sidebar.open with no words writes claudeCode.preferredLocation into the user's own settings
+  assert.deepEqual(today.CHAT_OPEN, { claude: "claudeVSCodeSidebarSecondary.focus", chatgpt: "chatgpt.openSidebar" });
 });
 
-const TESTED = { version: "2.1.288", location: "sidebar" };
+const TESTED = "2.1.358";
 
 // owner 2026-10-03: no copy-paste for Claude => one click, fresh sidebar chat, words typed in
 test("Claude on a tested version: new sidebar chat w/ the words, not sent", () => {
   assert.equal(today.sayMode("claude", TESTED), "new");
-  assert.equal(today.sayMode("claude", { version: "2.1.299", location: "sidebar" }), "new");
+  assert.equal(today.sayMode("claude", "2.1.399"), "new");
   assert.equal(today.sayMode("chatgpt", TESTED), "copy");
   assert.equal(today.sayMode("copilot", TESTED), "fill");
-  const args = today.claudeNewChatArgs("apply to job 12");
-  // no session id => fresh chat; prompt = the words; honor-preferred-location => sidebar, not a tab
-  assert.equal(args[0], undefined);
-  assert.equal(args[1], "apply to job 12");
-  assert.equal(args[4], false);
-  assert.deepEqual(args[5], { programmatic: "honor-preferred-location" });
-  assert.equal(today.CLAUDE_NEW_CHAT, "claude-vscode.editor.open");
+  // the side bar, whatever claudeCode.preferredLocation says; editor.open would follow it into a tab
+  assert.equal(today.CLAUDE_NEW_CHAT, "claude-vscode.sidebar.open");
   const m = today.model(RAW, say);
   const page = html(m, "new");
   assert.match(page, /class="go" title="Makes your resume for this job and fills the employer&#39;s form with it - you check the page and click Submit\. Opens a new chat with these words typed in - press Enter to start" aria-label="Apply, Job 12">Apply</);
@@ -302,13 +298,11 @@ test("Claude on a tested version: new sidebar chat w/ the words, not sent", () =
 });
 
 // an untested Claude could open the chat in a tab over Today, or drop the words => keep copy + open
-test("Claude off the tested range, not installed or set to open in a tab => copy fallback", () => {
-  for (const version of ["2.1.287", "2.2.0", "3.0.1", "2.0.999", null, undefined, "", "garbage"]) {
-    assert.equal(today.sayMode("claude", { version, location: "sidebar" }), "copy", String(version));
+test("Claude off the tested range or not installed => copy fallback", () => {
+  for (const version of ["2.1.357", "2.2.0", "3.0.1", "2.0.999", null, undefined, "", "garbage"]) {
+    assert.equal(today.sayMode("claude", version), "copy", String(version));
   }
-  assert.equal(today.sayMode("claude", { version: "2.1.288", location: "panel" }), "copy");
-  assert.equal(today.sayMode("claude", { version: "2.1.288" }), "copy");
-  assert.equal(today.claudeTested("2.1.288-beta.1"), true);
+  assert.equal(today.claudeTested("2.1.358-beta.1"), true);
 });
 
 // counts of what the user hasn't done read as nagging; a zero tile reads as failure
@@ -467,14 +461,17 @@ test("cards without a job number are dropped", () => {
 });
 
 // fake clock + chat: what the page shows, in order, while one button press runs
-function pressed({ ai = "claude", mode = "new", fail = false, ms = 0 } = {}) {
+function pressed({ ai = "claude", mode = "new", fail = false, ms = 0, typed = undefined, noView = false } = {}) {
   const seen = [];
+  const took = [];
   const timers = [];
   let resolve, reject;
   const done = today.say({
-    ai, mode, words: "apply to job 12", platform: "darwin",
+    ai, mode, words: "apply to job 12", typed, platform: "darwin",
     exec: (command, ...args) => {
       seen.push(["exec", command]);
+      took.push(...args);
+      if (noView && command === today.CHAT_OPEN[ai]) return Promise.reject(new Error("no such view"));
       if (command !== today.CLAUDE_NEW_CHAT && command !== "workbench.action.chat.open") return Promise.resolve();
       return new Promise((ok, no) => { resolve = ok; reject = no; });
     },
@@ -486,8 +483,8 @@ function pressed({ ai = "claude", mode = "new", fail = false, ms = 0 } = {}) {
   });
   // the clock moves ms before the chat answers
   for (const t of timers) if (t.live && t.delay <= ms) { t.live = false; t.fn(); }
-  if (fail) reject(new Error("no Claude")); else resolve();
-  return done.then((mode) => ({ mode, seen, timers }));
+  if (fail) reject(new Error("no Claude")); else if (resolve) resolve();
+  return done.then((mode) => ({ mode, seen, timers, took }));
 }
 
 // a click with nothing on screen for seconds reads as broken (owner 2026-10-03): busy at once
@@ -530,9 +527,24 @@ test("chat fails: words copied, chat opened, copy line, busy off", async () => {
   assert.deepEqual(seen, [
     ["busy", true], ["exec", today.CLAUDE_NEW_CHAT],
     ["status", "Starting Claude - the first time takes a few seconds", { hold: true }],
-    ["copy", "apply to job 12"], ["exec", "claude-vscode.sidebar.open"],
+    ["copy", "apply to job 12"], ["exec", today.CHAT_OPEN.claude],
     ["status", "Job 12: copied - click the chat box, paste (Cmd+V), press Enter.", { done: "Copied" }], ["busy", false],
   ]);
+});
+
+// another folder's window: the chat box gets the words that call Job Finder's rules, the page says the job
+test("typed words go in the chat, the lines name the job of the plain words", async () => {
+  const typed = "/job-finder apply to job 12";
+  const { took, seen } = await pressed({ typed });
+  assert.deepEqual(took, [{ prompt: typed }]);
+  assert.ok(seen.some(([k, v]) => k === "status" && v === "Job 12: new chat ready on the right - press Enter"));
+  assert.deepEqual((await pressed({ ai: "copilot", mode: "fill", typed })).took, [{ query: typed, isPartialQuery: true }]);
+  assert.deepEqual((await pressed({ typed, fail: true })).seen.find(([k]) => k === "copy"), ["copy", typed]);
+});
+
+test("a chat view this version does not have: the side bar of the chats opens instead", async () => {
+  const { seen } = await pressed({ mode: "copy", noView: true, ms: 0 });
+  assert.deepEqual(seen.filter(([k]) => k === "exec").map(([, v]) => v), [today.CHAT_OPEN.claude, "workbench.action.focusAuxiliaryBar"]);
 });
 
 // Copilot: same feedback around its own fill
@@ -1323,24 +1335,20 @@ test("notice page: one plain line, no button, no script, text escaped", () => {
   assert.ok(!/<button|<script/i.test(html));
 });
 
-// the side view sits in a window of another folder: its chat would get Job Finder's words without its rules
-test("side view: task buttons name the Job Finder window, status buttons stay here, no look switch or chat words", () => {
+// the side view sits in a window of another folder: a chat the user starts there knows nothing of Job Finder
+test("side view: tasks start in this window's chat, one button starts a free request, no look switch", () => {
   const m = today.model(RAW, say);
-  const page = today.render(m, { mode: today.HAND_OFF_MODE, nonce: "abc123", ai: "claude", sideView: true });
-  assert.match(page, /open CEZ Job Finder and hand it the words\. Nothing is sent until you press Enter there/);
+  const page = today.render(m, { mode: "new", nonce: "abc123", ai: "claude", sideView: true });
   const apply = page.match(/<button[^>]*class="go"[^>]*>Apply</)[0];
-  assert.ok(apply.includes(`data-busy="${today.HAND_OFF_BUSY}"`), apply);
-  assert.ok(apply.includes("Opens CEZ Job Finder with &quot;apply to job 12&quot; ready for its chat"), apply);
+  assert.ok(apply.includes('data-busy="Starting Claude\u2026"') && apply.includes("Opens a new chat with these words typed in"), apply);
   const sent = page.match(/<button[^>]*>I sent it</)[0];
   assert.ok(!sent.includes("data-busy") && sent.includes("Saves it here, no chat"), sent);
   assert.doesNotMatch(page, /data-look=/);
-  // the chat of the side view's window is not Job Finder's: no words to type there
-  assert.ok(m.examples.length > 0 && !page.includes("For example:"), "the side view invites words into this window's chat");
+  assert.ok(page.includes(`data-a="${today.ASK}"`) && page.includes(">Ask Job Finder<") && page.includes("For example:"));
   assert.match(page, /<body [^>]*data-side="1"/);
-  const whole = today.render(m, { mode: today.HAND_OFF_MODE, nonce: "abc123" });
-  assert.ok(/data-look=/.test(whole) && whole.includes("For example:") && !whole.includes('data-side="1"'));
-  // a line that says a window has the words is for a taken request only
-  assert.equal(today.handOffLine(12), "Job 12: CEZ Job Finder has the words - look at its chat.");
-  assert.equal(today.handOffLine(), "CEZ Job Finder has the words - look at its chat.");
-  assert.match(today.handOffWaitLine(12), /^Job 12: CEZ Job Finder is opening and gets the words when it is ready\. If its chat stays empty, close CEZ Job Finder, open it again/);
+  const whole = today.render(m, { mode: "new", nonce: "abc123" });
+  assert.ok(/data-look=/.test(whole) && whole.includes("For example:") && !whole.includes('data-side="1"') && !whole.includes("Ask Job Finder"));
+  assert.doesNotMatch(page + whole, /CEZ Job Finder window|hand it the words/);
+  assert.match(today.askLines("win32")("new").text, /type your request after the words there, then press Enter/);
+  assert.match(today.askLines("win32")("copy").text, /paste \(Ctrl\+V\), add your request/);
 });

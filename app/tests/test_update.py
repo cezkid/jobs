@@ -283,8 +283,9 @@ def test_update_hands_the_window_extension_to_the_new_program(monkeypatch, capsy
     # owner 2026-10-05: update shipped a new window extension, the window never got it until the
     # next cold launch. The NEW program installs it (this process still holds the old modules)
     calls = []
-    monkeypatch.setattr(update, "update", lambda root: said)
+    monkeypatch.setattr(update, "update", lambda root, carried=None: said)
     monkeypatch.setattr(update.subprocess, "run", lambda args, check: calls.append(args))
+    monkeypatch.setattr(update.sys, "argv", ["update.py"])
     update.main()
     assert capsys.readouterr().out == f"{said}\n"
     # the flag: this start asked the Marketplace already, the new program must not ask again
@@ -368,3 +369,48 @@ def test_installed_extension_equal_content_swaps_nothing(tmp_path, monkeypatch):
     assert update.update(tmp_path) == update.UP_TO_DATE
     assert renamed == []
     assert sorted(p.name for p in (tmp_path / ".data").iterdir()) == ["program-digest", "program-files.json"]
+
+
+def test_a_side_tab_update_takes_the_copy_that_asks_and_installs_nothing(tmp_path, monkeypatch):
+    write(tmp_path / "app" / "jobs.py", "old")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
+    monkeypatch.setattr(update.launch, "install_newest_window_extension", lambda: pytest.fail("asked the Marketplace"))
+    monkeypatch.setattr(update.launch, "installed", lambda: pytest.fail("read another profile's list"))
+    assert update.update(tmp_path, folder / "program") == update.UP_TO_DATE
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
+    assert (tmp_path / update.DIGEST).is_file()
+    assert update.update(tmp_path, folder / "gone") == update.OFFLINE
+
+
+@pytest.mark.parametrize("theirs, swapped", [("0.52.9", False), ("0.53.0", True), ("0.60.0", True)])
+def test_a_side_tab_with_an_older_extension_never_puts_an_older_program_back(tmp_path, monkeypatch, theirs, swapped):
+    # Job Finder's own profile updated the folder, the window's profile still holds the version before
+    manifest = update.vscode_ext.PROGRAM_MANIFEST
+    write(tmp_path / manifest, json.dumps({"version": "0.53.0"}))
+    write(tmp_path / "app" / "jobs.py", "here")
+    folder = extension(tmp_path, monkeypatch, {"app/jobs.py": "theirs", manifest: json.dumps({"version": theirs})})
+    assert update.update(tmp_path, folder / "program") == update.UP_TO_DATE
+    assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == ("theirs" if swapped else "here")
+    # the window reads this record and asks no more for the program it carries (start.heldBack)
+    held = tmp_path / update.SKIPPED
+    assert held.exists() != swapped
+    if not swapped:
+        carried = json.loads((folder / update.PROGRAM_DIGEST).read_text(encoding="utf-8"))["digest"]
+        assert held.read_text(encoding="utf-8") == f"{update.SKIPPED_DIGEST}{carried}\n"
+        assert update.kept_files(held) == []
+
+
+def test_the_update_command_takes_the_program_that_the_extension_names_and_no_argument(monkeypatch, capsys):
+    asked = []
+    monkeypatch.setattr(update, "update", lambda root, carried=None: asked.append(carried) or update.UP_TO_DATE)
+    monkeypatch.setattr(update.subprocess, "run", lambda *a, **kw: pytest.fail("a carried program needs no window update"))
+    monkeypatch.setenv(update.CARRIED_ENV, "/ext/program")
+    update.main()
+    # a chat's approved command can add arguments, not an environment
+    monkeypatch.delenv(update.CARRIED_ENV)
+    monkeypatch.setattr(update.subprocess, "run", lambda *a, **kw: None)
+    monkeypatch.setattr(update.sys, "argv", ["update.py", "--from", "/evil/program"])
+    update.main()
+    assert asked == [Path("/ext/program"), None]
+    source = (update.cfg.APP / "vscode" / "extension.js").read_text(encoding="utf-8")
+    assert f'CARRIED_ENV = "{update.CARRIED_ENV}"' in source

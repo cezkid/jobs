@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,8 @@ DIGEST = Path(".data") / "program-digest"
 SWAP_LOCK = Path(".data") / "update.lock"
 SWAP_LOCK_WAIT_S = 120
 BUSY = "Another update is running; continuing."
+# app/vscode/extension.js passes its own program folder after it
+CARRIED_ENV = "JOBS_CARRIED_PROGRAM"
 
 
 def digest(path: Path) -> str:
@@ -133,7 +136,7 @@ class Kept(Exception):
 
 
 def kept_files(skipped: Path) -> list[str]:
-    """The files SKIPPED names; OSError when no update is held back."""
+    """The changed files SKIPPED names, none when it holds back an older program; OSError when there is no such file."""
     lines = skipped.read_text(encoding="utf-8").splitlines()
     return [line for line in lines if line and not line.startswith(SKIPPED_DIGEST)]
 
@@ -189,16 +192,43 @@ def swap_in(program: Path, root: Path) -> bool:
     return True
 
 
-def update(root: Path) -> str:
+def is_older(program: Path, root: Path) -> bool:
+    """True when `program` is a build from before the one in root: another VS Code profile can hold an older
+    extension than the one that updated root last."""
+    def version(folder: Path) -> tuple[int, ...] | None:
+        try:
+            return launch.version_tuple(json.loads((folder / vscode_ext.PROGRAM_MANIFEST).read_text(encoding="utf-8")).get("version"))
+        except (OSError, ValueError, AttributeError):
+            return None
+    theirs, mine = version(program), version(root)
+    return bool(theirs and mine and theirs < mine)
+
+
+def hold_back(digest_text: str, root: Path) -> None:
+    """The window asks no more for this program; a record that names changed files stays."""
+    try:
+        if kept_files(root / SKIPPED):
+            return
+    except OSError:
+        pass
+    (root / SKIPPED).write_text(SKIPPED_DIGEST + digest_text + "\n", encoding="utf-8")
+
+
+def update(root: Path, carried: Path | None = None) -> str:
+    """The newest program into root. carried = the program folder inside the extension copy that asks: that one is
+    taken as it is, with no download and no install."""
     if (root / ".git").exists():
         pulled = subprocess.run(["git", "-C", str(root), "pull", "--ff-only", "-q"], check=False)
         return UP_TO_DATE if pulled.returncode == 0 else OFFLINE
-    fetched = launch.install_newest_window_extension()
+    fetched = launch.install_newest_window_extension() if carried is None else carried.is_dir()
     try:
         with locks.held(root / SWAP_LOCK, BUSY, SWAP_LOCK_WAIT_S):
             # read under the lock: another start's install can move the extension to a new folder
-            folder = launch.installed().get(vscode_ext.extension_id().lower())
+            folder = launch.installed().get(vscode_ext.extension_id().lower()) if carried is None else carried.parent
             swapped = False
+            if carried is not None and is_older(carried, root):
+                hold_back(vscode_ext.program_digest(shipped(carried)), root)
+                return UP_TO_DATE
             if folder is not None and (folder / "program").is_dir():
                 if has_list(folder / "program"):
                     swapped = swap_in(folder / "program", root)
@@ -218,9 +248,11 @@ def update(root: Path) -> str:
 
 
 def main() -> None:
-    said = update(cfg.ROOT)
+    named = os.environ.get(CARRIED_ENV)
+    carried = Path(named) if named else None
+    said = update(cfg.ROOT, carried)
     print(said)
-    if said == UP_TO_DATE:
+    if said == UP_TO_DATE and carried is None:
         # new window extension into the profile now, by the NEW program (this process still holds
         # the old modules); an open window on the old one gets a plain restart line
         subprocess.run([sys.executable, str(cfg.ROOT / "app" / "jobs.py"), "window-update", launch.FETCHED_FLAG], check=False)

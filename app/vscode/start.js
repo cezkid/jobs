@@ -173,9 +173,14 @@ function restartLine({ own, installed }) {
   return null;
 }
 
-// request file jobs.py writes: <32 hex>.json, nothing else in the folder
-function isLinkFile(name) {
-  return typeof name === "string" && /^[0-9a-f]{32}\.json$/.test(name);
+// request file jobs.py writes: <32 hex>-<window id>.json for one window (the one whose chat asked), or
+// <32 hex>.json for Job Finder's own window
+const REQUEST_NAME = /^[0-9a-f]{32}(?:-(\d+))?\.json$/;
+
+function isLinkFile(name, { window = null, jobFinderWindow = true } = {}) {
+  const found = typeof name === "string" ? REQUEST_NAME.exec(name) : null;
+  if (!found) return false;
+  return found[1] === undefined ? jobFinderWindow : found[1] === window;
 }
 
 // a request's text => {url} (a link to open), {clear: true} (empty the window's sign-ins),
@@ -218,40 +223,6 @@ function answerFor(file, answer) {
   return { temp: `${done}.tmp`, done, text: JSON.stringify(answer) };
 }
 
-// the request and the name a window claims it under
-function sayRequestPaths(root) {
-  const file = path.join(root, SAY_REQUEST);
-  return { file, taken: `${file}.taken` };
-}
-
-// what the side view writes for a say button; written whole (temp, then renamed). pid keeps the temp
-// name of two windows apart
-function sayRequestFile(root, words, now, pid) {
-  const { file } = sayRequestPaths(root);
-  return { file, temp: `${file}.${pid}.tmp`, text: JSON.stringify({ t: now, words }) };
-}
-
-// true once the file is gone (a window took it), false when it is still there after limit ms
-async function gone(file, { exists, limit, every = SAY_POLL_MS, wait = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
-  for (let waited = 0; exists(file); waited += every) {
-    if (waited >= limit) return false;
-    await wait(every);
-  }
-  return true;
-}
-
-// a say request's text => its words, or null: unreadable, a leftover, not short plain words
-function sayRequest(text, now) {
-  let req;
-  try {
-    req = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!req || typeof req.t !== "number" || !(Math.abs(now - req.t) <= SAY_MAX_AGE_MS)) return null;
-  return typeof req.words === "string" && req.words.length > 0 && req.words.length <= SAY_MAX_CHARS ? req.words : null;
-}
-
 // Setup from the extension (app/vscode/install.js runs the steps). A click starts it: nothing here
 // starts a program by itself. The notice shows once per VS Code profile (globalState SETUP_ASKED).
 const SETUP_COMMAND = "cezJobFinder.setup";
@@ -264,14 +235,6 @@ const STARTABLE_KEY = "cezJobFinder.startable";
 // default folder is Job Finder's, with a program and search settings; the home view steps aside then
 const SIDE_VIEW = "cezJobFinder.side";
 const HAS_TODAY_KEY = "cezJobFinder.hasToday";
-// a say button of the side view: {t, words} for the chat of the Job Finder window. That window's cold
-// start takes longer than a link request lives
-const SAY_REQUEST = path.join(".data", "say-request.json");
-const SAY_MAX_AGE_MS = 2 * 60 * 1000;
-const SAY_MAX_CHARS = 400;
-// how long the side view waits to see a window take the request, and how often it looks
-const SAY_TAKE_WAIT_MS = 15 * 1000;
-const SAY_POLL_MS = 100;
 // this add-on's id in an install made before the Marketplace listing (launch.py RETIRED_EXTENSION_ID).
 // A window that runs that copy holds the same commands and pages: this one registers nothing there
 const RETIRED_EXTENSION_ID = "cez-job-finder.window";
@@ -406,6 +369,5 @@ module.exports = {
   warmUpPlan,
   RETIRED_EXTENSION_ID, SETUP_COMMAND, OPEN_COMMAND, HOME_VIEW, SHOW_ICON_KEY, STARTABLE_KEY, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON, SETUP_LATER, OPEN_BUTTON, SETUP_TITLE, OPEN_TITLE, SETUP_UNTRUSTED_LINE,
   PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks, signInLine,
-  SIDE_VIEW, HAS_TODAY_KEY, SAY_REQUEST, SAY_MAX_AGE_MS, SAY_MAX_CHARS, SAY_TAKE_WAIT_MS, SAY_POLL_MS,
-  sayRequestPaths, sayRequestFile, sayRequest, gone,
+  SIDE_VIEW, HAS_TODAY_KEY,
 };

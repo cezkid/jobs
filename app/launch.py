@@ -1125,6 +1125,25 @@ def uninstall_window_extension() -> tuple[bool, str]:
     return True, f"removed: the {cfg.NAME} add-on from VS Code"
 
 
+# app/vscode/chat.js SKILL_NAME + SKILL_MARK: the extension writes the file, a file without the mark is the user's own
+CHAT_SKILL = Path("skills") / "job-finder" / "SKILL.md"
+CHAT_SKILL_MARK = "Written by CEZ Job Finder."
+
+
+def remove_chat_skill() -> bool:
+    """The Claude skill that the side tab's buttons call, out of the user's home folder. False: still there."""
+    skill = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / CHAT_SKILL
+    try:
+        if CHAT_SKILL_MARK in skill.read_text(encoding="utf-8"):
+            skill.unlink()
+            skill.parent.rmdir()
+    except FileNotFoundError:
+        return True
+    except (OSError, UnicodeDecodeError):
+        return not skill.exists()
+    return True
+
+
 def missing_extensions(choice: str | None) -> list[tuple[str, str]]:
     """(install arg, plain name) of each one Job Finder's window lacks; read off its list, no code call."""
     import vscode_ext

@@ -146,6 +146,18 @@ test("open-link request: http(s) link from a fresh request file only", () => {
   }
 });
 
+// two windows show Today side by side: a file or link asked for in one chat never lands in the other window
+test("a request goes only to the window of the chat that asked", () => {
+  const id = "0123456789abcdef0123456789abcdef";
+  const side = { window: "4711", jobFinderWindow: false };
+  assert.equal(start.isLinkFile(`${id}-4711.json`, side), true);
+  for (const name of [`${id}-471.json`, `${id}-47110.json`, `${id}-.json`, `${id}.json`, `${id}-4711.json.taken`]) {
+    assert.equal(start.isLinkFile(name, side), false, name);
+  }
+  assert.equal(start.isLinkFile(`${id}.json`, { window: "4711" }), true);
+  assert.equal(start.isLinkFile(`${id}-12.json`, { window: "4711" }), false);
+});
+
 // jobs.py open <file> <link>: the files' tabs first, shown by the window itself (the link waits
 // for its answer) - absolute paths only, a handful, fresh
 test("show-files request: absolute paths from a fresh request only", () => {
@@ -383,42 +395,4 @@ test("skippedFiles lists the file names, never the digest line", () => {
   const text = [start.SKIPPED_DIGEST_PREFIX + "abc", "app/today.js", "README.md", ""].join(String.fromCharCode(13, 10));
   assert.deepStrictEqual(start.skippedFiles(text), ["app/today.js", "README.md"]);
   assert.deepStrictEqual(start.skippedFiles(""), []);
-});
-
-// the side view's line says "has the words" only once a window took the request
-test("say request: gone when a window takes it, not gone when none does in the wait", async () => {
-  const LIMIT = 300;
-  const EVERY = 100;
-  const waits = [];
-  const wait = async (ms) => { waits.push(ms); };
-  let looks = 0;
-  const takenAtThirdLook = () => ++looks < 3;
-  assert.equal(await start.gone("f", { exists: takenAtThirdLook, limit: LIMIT, every: EVERY, wait }), true);
-  assert.deepEqual(waits, [EVERY, EVERY]);
-  waits.length = 0;
-  assert.equal(await start.gone("f", { exists: () => true, limit: LIMIT, every: EVERY, wait }), false);
-  assert.deepEqual(waits, [EVERY, EVERY, EVERY], "the wait ran past its limit");
-  assert.equal(await start.gone("f", { exists: () => false, limit: LIMIT, every: EVERY, wait }), true);
-  assert.ok(start.SAY_TAKE_WAIT_MS < start.SAY_MAX_AGE_MS, "the side view waits longer than a request lives");
-});
-
-// a request that outlived its window, or one that is not short plain words, must type nothing into a chat
-test("say request: the words of a fresh request only", () => {
-  const path = require("path");
-  const NOW = 1700000000000;
-  const PID = 4242;
-  const { file, temp, text } = start.sayRequestFile("root", "apply to job 12", NOW, PID);
-  assert.deepEqual([file, temp], [path.join("root", start.SAY_REQUEST), `${file}.${PID}.tmp`]);
-  assert.deepEqual(start.sayRequestPaths("root"), { file, taken: `${file}.taken` });
-  assert.equal(start.sayRequest(text, NOW), "apply to job 12");
-  assert.equal(start.sayRequest(text, NOW + start.SAY_MAX_AGE_MS), "apply to job 12");
-  assert.equal(start.sayRequest(text, NOW + start.SAY_MAX_AGE_MS + 1), null);
-  assert.ok(start.SAY_MAX_AGE_MS > start.LINK_MAX_AGE_MS, "a cold start of the window takes longer than a link request lives");
-  const bad = [
-    "", "not json", "null", JSON.stringify({ words: "apply to job 12" }), JSON.stringify({ t: NOW }),
-    JSON.stringify({ t: NOW, words: "" }), JSON.stringify({ t: NOW, words: 12 }), JSON.stringify({ t: String(NOW), words: "x" }),
-    JSON.stringify({ t: NOW, words: "x".repeat(start.SAY_MAX_CHARS + 1) }),
-  ];
-  for (const text of bad) assert.equal(start.sayRequest(text, NOW), null, text.slice(0, 40));
-  assert.equal(start.sayRequest(JSON.stringify({ t: NOW, words: "x".repeat(start.SAY_MAX_CHARS) }), NOW).length, start.SAY_MAX_CHARS);
 });
