@@ -49,7 +49,7 @@ COMMANDS = {
     "launch": ("launch", "open VS Code on Today (START HERE before setup), chat in right sidebar (Desktop launcher)"),
     "open": (None, "open file or link for user, as a tab in the VS Code window of this chat, else in the Job Finder window; the computer's own app or browser when no window takes it; --outside: browser always; several (resume + posting): files first, links last - the page stays in front"),
     "clear-signins": (None, "empty sign-ins + site data of pages opened in the Job Finder window (VS Code keeps them outside this folder) - before removing the app"),
-    "remove-extension": (None, "take the CEZ Job Finder add-on out of VS Code (each VS Code profile that lists it) - after clear-signins, before removing the app"),
+    "remove-extension": (None, "take the CEZ Job Finder add-on out of VS Code (each VS Code profile that lists it) and its Claude skill out of ~/.claude/skills - after clear-signins, before removing the app"),
     "window-setup": (None, "installer step: Job Finder's VS Code profile + its extensions, plain progress lines"),
     "desktop-icon": (None, "installer step: the CEZ Job Finder icon on the Desktop (Windows shortcut, Mac app), plain line"),
     "window-update": (None, "after update: the new window extension into Job Finder's profile now; says when the open window must restart"),
@@ -87,7 +87,8 @@ LINK_MAX_AGE = 10.0
 IN_WINDOW = "opened in the Job Finder window"
 IN_THIS_WINDOW = "opened in the window of this chat"
 IN_BROWSER = "opened in your browser"
-IN_COMPUTER_APP = "opened in the computer's own app for this file (Word, Pages ...)"
+IN_COMPUTER_APP = "opened in the computer's own app for it"
+NOT_SHOWN = "not opened: the window did not show {!r} - say where it is instead"
 NOT_OPENED = "not opened: {!r} is not a file here or a web link (https://...)"
 
 
@@ -251,7 +252,8 @@ def show_files(files: list[str], wait: float | None = None, answer_wait: float |
 
 def open_in_chat_window(targets: list[str], window: str, outside: bool = False) -> None:
     """`open` from the chat of another VS Code window: tabs of that window, never Job Finder's own window.
-    What it does not take goes to the computer's own program for that file, or the browser."""
+    What it does not take goes to the browser or, for a folder, a PDF and a word processor's file only, to the
+    computer's own program: Windows runs a script that is opened so."""
     import cfg
     files = [t for t in targets if Path(t).exists()]
     tabs = [f for f in files if Path(f).is_file() and Path(f).suffix.lower() not in SYSTEM_APP_SUFFIXES]
@@ -259,9 +261,11 @@ def open_in_chat_window(targets: list[str], window: str, outside: bool = False) 
     for file in files:
         if str(Path(file).resolve()) in shown:
             print(IN_THIS_WINDOW)
-        else:
+        elif Path(file).is_dir() or Path(file).suffix.lower() in SYSTEM_APP_SUFFIXES | VIEWER_EXTENSION_SUFFIXES:
             webbrowser.open(Path(file).resolve().as_uri())
             print(IN_COMPUTER_APP)
+        else:
+            print(NOT_SHOWN.format(file))
     for link in targets[len(files):]:
         if not web_link(link):
             sys.exit(NOT_OPENED.format(link))

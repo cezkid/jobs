@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -38,7 +39,7 @@ SWAP_LOCK = Path(".data") / "update.lock"
 SWAP_LOCK_WAIT_S = 120
 BUSY = "Another update is running; continuing."
 # app/vscode/extension.js passes its own program folder after it
-CARRIED_FLAG = "--from"
+CARRIED_ENV = "JOBS_CARRIED_PROGRAM"
 
 
 def digest(path: Path) -> str:
@@ -247,7 +248,8 @@ def update(root: Path, carried: Path | None = None) -> str:
 
 
 def main() -> None:
-    carried = Path(sys.argv[2]) if sys.argv[1:2] == [CARRIED_FLAG] and len(sys.argv) == 3 else None
+    named = os.environ.get(CARRIED_ENV)
+    carried = Path(named) if named else None
     said = update(cfg.ROOT, carried)
     print(said)
     if said == UP_TO_DATE and carried is None:

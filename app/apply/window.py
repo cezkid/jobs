@@ -1053,6 +1053,8 @@ def attach() -> tuple[CDP, str]:
     import cfg
     import jobs
     import launch
+    if jobs.chat_window():
+        sys.exit(f"not filled: this chat is in another window than Job Finder's - {FALLBACK}")
     if not launch.vscode_running():
         sys.exit(f"not filled: the Job Finder window isn't open - open CEZ Job Finder, or {FALLBACK}")
     # extension from before an update => no link watcher or debugger hand-off: say so, not a timeout

@@ -8,8 +8,8 @@ VS Code - the three AIs the installer offers (`.data/ai`).
 
 ## Chat in another folder
 
-This chat's working folder is not the folder of this file (a Job Finder button in the side tab of another VS Code
-window started it) -> root = this file's folder:
+Only when this chat's working folder is not the folder of this file (a Job Finder button in the side tab of another
+VS Code window started it) -> root = this file's folder:
 - Commands: `uv run --directory "<root>" app/jobs.py <command>` wherever these files or a program's output say
   `uv run app/jobs.py <command>`. Never `cd`, no pipe, one command per call; look at a file or folder w/ your
   file tools, not `ls` or `cat` - each of those asks the user first.
@@ -297,7 +297,7 @@ when asked, at setup, and before any step sending something new off computer.
 | Copy of each Claude chat (resume, notes read in it) | Claude Code's chat history, `~/.claude/projects/` (outside the folder) | Private - only this computer; deleted after 30 days |
 | Sign-ins + site data of pages opened in the Job Finder window | the window's own browser storage, kept by VS Code outside the folder (this folder only, not their usual browser or other VS Code windows; `uv run app/jobs.py clear-signins` empties it, `app/docs/app-window.md`) | Private - only this computer; the page's own site sees the visit, as in any browser |
 | Sign-ins, site data + list of visited pages of job + company pages opened from the side bar of another VS Code window | VS Code's browser storage, outside the folder (by default one for all its windows; `clear-signins` does not empty it, "Browser: Clear Storage (Global)" does) | Private - only this computer; the page's own site sees the visit, as in any browser |
-| The `job-finder` skill: where Job Finder's folder is + which of its own commands need no question (nothing about you) | `~/.claude/skills/job-finder/` (outside the folder; only with Claude, once a button in the side bar of another VS Code window is clicked; `uv run app/jobs.py remove-extension` deletes it) | Private - only this computer; Claude reads it when a button calls it |
+| The `job-finder` skill: where Job Finder's folder is + what needs no question in a chat that calls it: its own commands for a task, reads of its folder, Downloads, Desktop and Documents (not the email password), writes in your private folders (nothing about you) | `~/.claude/skills/job-finder/` (outside the folder; only with Claude, once a button in the side bar of another VS Code window is clicked; `uv run app/jobs.py remove-extension` deletes it) | Private - only this computer; Claude reads it when a button calls it |
 | CEZ Job Finder program | `app/` (hidden) | Public, open source - same for everyone |
 | The extension's name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At each start of CEZ Job Finder (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |
 | Download of the program `uv`, pinned version, sha256 checked (nothing about you) | GitHub (astral-sh/uv releases) | Once, in setup from the extension (command `CEZ Job Finder: Set up`), only when the computer has no `uv`; the install scripts download the program (`main.zip`) from GitHub at install time too |

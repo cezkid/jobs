@@ -62,8 +62,8 @@ function activate(context) {
   vscode.commands.executeCommand("setContext", "cezJobFinder.inFolder", inFolder);
   sideFolder = !inFolder && setupIsSupported() ? defaultFolder() : null;
   offerSetup(context, inFolder);
-  // a chat that an older copy of this extension started here still asks this window for files and links
-  if (sideFolder && fs.existsSync(path.join(sideFolder, start.LINK_DIR))) readySideWindow(context);
+  // a chat that this window started before a newer copy of the extension took over still asks it for files and links
+  if (sideFolder && process.env[chat.WINDOW_ENV] === String(process.pid)) readySideWindow(context);
   if (!inFolder) return;
   jobsTree = showJobs(context);
   startProgramWork(context);
@@ -305,7 +305,7 @@ function startProgramWork(context) {
   putUvOnPath(context);
   watchLinks(context, programRoot());
   watchPane(context);
-  updateProgramWhenBehind(programRoot(), ["update"]);
+  updateProgramWhenBehind(programRoot());
   return true;
 }
 
@@ -342,11 +342,15 @@ function writeChatSkill(root) {
   }
 }
 
+const CARRIED_ENV = "JOBS_CARRIED_PROGRAM";
+
 // The extension that VS Code updated carries the newer program: Job Finder's own window brings it in as it
 // starts, a side view before a task. A failure leaves the program there as it is. Resolves once it is over
-function updateProgramWhenBehind(root, args, starting = () => {}) {
-  let carried = "";
-  try { carried = require("./program-digest.json").digest; } catch {}
+// carried = the program folder of this copy, for an update with no download. It goes by the environment: an
+// argument would let a chat's own approved command name any folder as the program
+function updateProgramWhenBehind(root, carried = null, starting = () => {}) {
+  let ours = "";
+  try { ours = require("./program-digest.json").digest; } catch {}
   let recorded = "";
   try { recorded = fs.readFileSync(path.join(root, start.PROGRAM_DIGEST), "utf8"); } catch {}
   let skippedText = "";
@@ -357,14 +361,15 @@ function updateProgramWhenBehind(root, args, starting = () => {}) {
     return at === null || at > skippedAt;
   });
   const behind = start.programBehind({
-    hasGit: fs.existsSync(path.join(root, ".git")), carried, recorded,
-    skipped: editedSince ? "" : start.heldBack(skippedText, carried, recorded),
+    hasGit: fs.existsSync(path.join(root, ".git")), carried: ours, recorded,
+    skipped: editedSince ? "" : start.heldBack(skippedText, ours, recorded),
   });
   const uv = behind && !refreshing ? programUv(root) : null;
   if (!uv) return Promise.resolve();
   refreshing = true;  // a Today rebuild asked meanwhile waits: it must not hold app/ files open under the swap
   starting();
-  return new Promise((over) => childProcess.execFile(uv, ["run", "app/jobs.py", ...args], { cwd: root, windowsHide: true, timeout: 240000 }, () => {
+  const env = carried ? { ...process.env, [CARRIED_ENV]: carried } : process.env;
+  return new Promise((over) => childProcess.execFile(uv, ["run", "app/jobs.py", "update"], { cwd: root, env, windowsHide: true, timeout: 240000 }, () => {
     refreshing = false;
     over();
     const asked = refreshNext;
@@ -1175,8 +1180,10 @@ async function takeLink(file) {
   try {
     fs.unlinkSync(taken);
   } catch {}
-  if (req && req.clear) return clearSignins(file);
   if (req && req.files) return answer(file, await showFiles(req.files));
+  // the user's other work: Job Finder never empties that window's browser or reads its pages
+  if (sideFolder && !(req && req.url)) return;
+  if (req && req.clear) return clearSignins(file);
   if (req && req.attach) return answer(file, await attachForm(req.attach));
   if (req && req.detach) return answer(file, await detachForm(req.detach));
   const url = req && req.url;
@@ -1194,8 +1201,11 @@ function pdfViewers() {
 
 const isPdf = (file) => /\.pdf$/i.test(file);
 
-// false = this window has no viewer for it: text of a PDF is unreadable characters
-const canShow = (file) => !isPdf(file) || pdfViewers().length > 0;
+// a tab shows these as unreadable characters (jobs.py SYSTEM_APP_SUFFIXES)
+const isWordFile = (file) => /\.(docx|docm|doc|rtf|odt|pages)$/i.test(file);
+
+// false = the computer's own app opens it
+const canShow = (file) => !isWordFile(file) && (!isPdf(file) || pdfViewers().length > 0);
 
 // a kept tab. Two viewers of one kind of file, and VS Code asks which: the viewer is named, except where the
 // user chose one
@@ -1389,7 +1399,8 @@ async function sayFromSide(root, words, ui, lines = null) {
     // the update can swap the program: a status click's save ends first
     await ui.keeper.saved();
     const carried = path.join(ui.context.extensionUri.fsPath, start.PROGRAM_FOLDER);
-    await updateProgramWhenBehind(root, ["update", "--from", carried], () => {
+    while (refreshing) await new Promise((ok) => setTimeout(ok, REFRESH_POLL_MS));
+    await updateProgramWhenBehind(root, carried, () => {
       ui.busy(true, today.UPDATING);
       ui.tell(today.UPDATING_LINE, { hold: true });
     });
@@ -1397,11 +1408,15 @@ async function sayFromSide(root, words, ui, lines = null) {
     const ai = currentAi(root);
     const typed = chat.chatWords({ ai, root, words, skill: ai === "claude" && writeChatSkill(root) });
     await sayWords(root, words, ui.tell, ui.busy, lines, null, typed);
+  } catch {
+    ui.tell(today.NOT_STARTED, { hold: true });
   } finally {
     saying = false;
     ui.busy(false);
   }
 }
+
+const REFRESH_POLL_MS = 100;
 
 // a file this window cannot show, in the computer's own app: `jobs.py open` builds a link that holds for every
 // folder name

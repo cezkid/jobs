@@ -466,7 +466,8 @@ test("a side view brings a newer program in before the words go to the chat", as
   seen.ran = [];
   const applying = applyIn(view);
   await until(() => updated);
-  assert.deepStrictEqual(ran.mock.calls[0].arguments[1], ["run", "app/jobs.py", "update", "--from", path.join(".", start.PROGRAM_FOLDER)]);
+  const [, args, { env }] = ran.mock.calls[0].arguments;
+  assert.deepStrictEqual([args, env.JOBS_CARRIED_PROGRAM], [["run", "app/jobs.py", "update"], path.join(".", start.PROGRAM_FOLDER)]);
   assert.deepStrictEqual(seen.ran, [], "the chat got its words while the program was half new");
   assert.ok(view.posted.some((msg) => msg.type === "status" && msg.text === today.UPDATING_LINE), JSON.stringify(view.posted));
   updated(null, "", "");
@@ -515,9 +516,9 @@ test("a window with the side view takes the requests of its own chat, and no oth
   fake.commands.getCommands = async () => [BROWSER_OPEN];
   t.after(() => delete fake.commands.getCommands);
   const url = "https://jobs.example.com/a?x=1";
-  const drop = (name) => {
+  const drop = (name, request = { url }) => {
     const rel = path.join(start.LINK_DIR, name).split(path.sep).join("/");
-    put(rel, JSON.stringify({ url, t: Date.now() }));
+    put(rel, JSON.stringify({ ...request, t: Date.now() }));
     return path.join(folder, start.LINK_DIR, name);
   };
   const others = [drop(`${REQUEST}.json`), drop(`${REQUEST}-${process.pid + 1}.json`)];
@@ -525,8 +526,15 @@ test("a window with the side view takes the requests of its own chat, and no oth
   const mine = drop(`${REQUEST}-${process.pid}.json`);
   const opened = () => seen.ran.filter(([name]) => name === BROWSER_OPEN).map(([, link]) => link);
   freshCopy(t, { retiredListed: false });
-  await until(() => opened().length > 0);
-  assert.deepStrictEqual([opened(), fs.existsSync(mine)], [[url], false]);
+  await until(() => opened().length > 0, QUIET_TRIES);
+  assert.deepStrictEqual([opened(), seen.watchers.length], [[], 0], "a window where no task ran took a request");
+  process.env[chat.WINDOW_ENV] = String(process.pid);
+  // the browser of the user's other work is never emptied
+  const clear = drop(`${"f".repeat(REQUEST.length)}-${process.pid}.json`, { do: "clear-signins" });
+  freshCopy(t, { retiredListed: false });
+  await until(() => opened().length > 0 && !fs.existsSync(clear));
+  assert.deepStrictEqual([opened(), fs.existsSync(mine), fs.existsSync(clear)], [[url], false, false]);
+  assert.ok(seen.ran.every(([name]) => name === BROWSER_OPEN), JSON.stringify(seen.ran));
   const watcher = seen.watchers.find((w) => w.pattern.pattern === start.LINK_GLOB);
   assert.ok(watcher && watcher.pattern.base.fsPath === path.join(folder, start.LINK_DIR), "no watcher on the requests");
   for (const file of others) watcher.created({ fsPath: file });

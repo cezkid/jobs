@@ -282,7 +282,7 @@ def test_program_behind_names_and_gate_alike_on_both_sides():
     assert f"KEEP_FILES = [{kept}]" in installs
     source = (vscode_ext.SOURCE / "extension.js").read_text(encoding="utf-8")
     assert f'require("./{Path(vscode_ext.DIGEST_FILE).name}").digest' in source
-    body = source.split("function updateProgramWhenBehind(root, args, starting = () => {}) {", 1)[1].split("\n}\n", 1)[0]
+    body = source.split("function updateProgramWhenBehind(root, carried = null, starting = () => {}) {", 1)[1].split("\n}\n", 1)[0]
     # one try, through the gate, never in a developer folder, no error page
     assert "programUv(root)" in body and "start.programBehind" in body
     assert 'hasGit: fs.existsSync(path.join(root, ".git"))' in body

@@ -7,7 +7,7 @@ const SKILL_NAME = "job-finder";
 const SKILL_MARK = "Written by CEZ Job Finder.";
 // this window's id for the programs its chat starts: `jobs.py open` answers to that window (app/jobs.py)
 const WINDOW_ENV = "JOBS_WINDOW";
-const GATED_TOOLS = "Bash|PowerShell|Read|Grep|Glob|Edit|Write|WebFetch";
+const GATED_TOOLS = "Bash|PowerShell|Read|Grep|Glob|Edit|Write";
 const GATE_TIMEOUT_S = 20;
 // Python ends with code 2 when its file is gone, and Claude reads code 2 as "blocked": an update that swaps the
 // program, or a removed folder, must leave the chat's calls to Claude's own questions

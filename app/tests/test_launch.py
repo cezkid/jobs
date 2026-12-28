@@ -1004,13 +1004,14 @@ def test_open_from_a_side_tab_chat_falls_back_to_the_computers_own_apps(tmp_path
     # no PDF viewer in the user's profile, a Word file, a folder, or the window is gone
     jobs, browser, resume, by_code = resume_and_posting(tmp_path, monkeypatch)
     monkeypatch.setenv(jobs.WINDOW_ENV, CHAT_WINDOW)
-    word, folder = resume.with_suffix(".docx"), resume.parent
+    word, folder, script = resume.with_suffix(".docx"), resume.parent, resume.with_suffix(".cmd")
     word.write_bytes(b"PK")
+    script.write_bytes(b"calc")
     with FakeWindow(tmp_path, show_answer={"ok": False, "shown": []}) as window:
-        jobs.open_all([str(resume), str(word), str(folder), POSTING])
-    assert window.opened == [[str(resume.resolve())], POSTING] and by_code == []
+        jobs.open_all([str(resume), str(word), str(folder), str(script), POSTING])
+    assert window.opened == [[str(resume.resolve()), str(script.resolve())], POSTING] and by_code == []
     assert browser == [p.resolve().as_uri() for p in (resume, word, folder)]
-    assert capsys.readouterr().out == f"{jobs.IN_COMPUTER_APP}\n" * 3 + f"{jobs.IN_THIS_WINDOW}\n"
+    assert capsys.readouterr().out.splitlines() == [*[jobs.IN_COMPUTER_APP] * 3, jobs.NOT_SHOWN.format(str(script)), jobs.IN_THIS_WINDOW]
     monkeypatch.setattr(jobs, "LINK_WAIT", 0)
     browser.clear()
     jobs.open_all([POSTING])

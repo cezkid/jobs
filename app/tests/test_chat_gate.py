@@ -10,6 +10,7 @@ import pytest
 
 import cfg
 import chat_gate
+import jobs
 
 
 @pytest.fixture
@@ -47,11 +48,17 @@ def test_a_windows_path_with_single_backslashes_is_the_same_folder(places):
 @pytest.mark.parametrize("command", [
     "", "ls", "rm -rf x", "uv run app/jobs.py find",
     'uv run --directory "ROOT/app" app/jobs.py find', 'uv run --directory "ROOT/.." app/jobs.py find',
+    'uv run --directory "ROOT/../my jobs" app/jobs.py find', 'uv run --directory "ROOT/" app/jobs.py find',
     'uv run --directory . app/jobs.py find', 'uv run --directory "ROOT" app/other.py find',
     'uv run --directory "ROOT" --with evil app/jobs.py find', 'uv run --directory "ROOT" python -c "x"',
     f"{RUN} find | sh", f"{RUN} find > x", f"{RUN} find & calc", f"{RUN} find || calc", f"{RUN} find; calc", f"{RUN} find\ncalc",
     f"{RUN} $(calc)", f"{RUN} `calc`", f'{RUN} "$(calc)"', f'{RUN} "$HOME"', f"{RUN} $x", f"{RUN} @(calc)", f"{RUN} (calc)",
     f'{RUN} "a`"; calc; `""', f"{RUN} \u201cfind\u201d; calc", f"{RUN} 'a\u2019; calc; \u2018b'", f"X=1 {RUN} find",
+    # PowerShell 5.1 passes these as other words than Bash does
+    """uv run --directory 'C:/x/e vil" "x.py" "/../..ROOT' app/jobs.py find""", 'uv run --directory "ROOT"" ""x.py" app/jobs.py find',
+    "uv run --directory 'ROOT''x' app/jobs.py find", "uv run --directory 'ROOT\\' app/jobs.py find", 'uv run --directory "ROOT\\" app/jobs.py find',
+    'uv run --directory "RO"OT app/jobs.py find', f"{RUN} status 'a\\' b", f'{RUN} find ""', f"{RUN} --% find", f"{RUN} find --% x",
+    f"{RUN} 'a\nb'", f"{RUN}", f"{RUN} update", f"{RUN} remove-extension", f"{RUN} find; {RUN} clear-signins",
     f'{RUN} "unclosed', f"{RUN} find # calc", f"{RUN} {{a,b}}", f"{RUN} *", f"{RUN} ~", f"{RUN} \\ find",
 ])
 def test_every_other_command_is_left_to_the_user(places, command):
@@ -64,7 +71,7 @@ def test_reads_and_writes_stay_in_the_job_finder_folder(places):
     def ok(tool, **given):
         return chat_gate.approves(tool, {k: str(v) for k, v in given.items()}, root, home)
 
-    assert ok("Read", file_path=root / "AGENTS.md") and ok("Grep", path=root, pattern="x")
+    assert ok("Read", file_path=root / "AGENTS.md") and ok("Grep", path=root / "app", pattern="x")
     assert ok("Read", file_path=home / "Downloads" / "resume.pdf")
     assert ok("Edit", file_path=root / "My Settings" / "Search settings.yml") and ok("Write", file_path=root / ".data" / "a.json")
     for tool, path in [("Read", home / ".ssh" / "id"), ("Read", root / ".." / "other" / "x"), ("Read", "AGENTS.md"),
@@ -72,6 +79,9 @@ def test_reads_and_writes_stay_in_the_job_finder_folder(places):
                        ("Write", root / ".data" / ".." / "app" / "chat_gate.py"), ("Write", home / "Downloads" / "x")]:
         assert not ok(tool, file_path=path), (tool, path)
     assert not ok("Grep", pattern="x") and not ok("Glob", pattern="**")
+    assert not ok("Grep", pattern="x", file_path=root) and not ok("Write", path=root / "My Jobs" / "x")
+    assert ok("Glob", path=root, pattern="My Jobs/**") is False and ok("Glob", path=root / "My Jobs", pattern="**")
+    assert not ok("Glob", path=root / "app", pattern="../../**") and not ok("WebFetch", url="https://x.example")
     assert not ok("Task", prompt="x") and not ok("mcp__x__y")
 
 
@@ -99,7 +109,24 @@ def test_the_folders_are_those_that_the_projects_own_settings_allow():
     allowed = json.loads((cfg.APP.parent / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["allow"]
     assert {f"Edit(/{name}/**)" for name in chat_gate.PRIVATE} == {a for a in allowed if a.startswith("Edit(")}
     assert {f"Read(~/{name}/**)" for name in chat_gate.RESUME_PLACES} == {a for a in allowed if a.startswith("Read(")}
-    assert "WebFetch" in allowed and Path(chat_gate.__file__).parent == cfg.APP
+
+
+def test_the_email_password_and_what_steers_the_program_stay_behind_a_question(places):
+    root, home = places
+
+    def ok(tool, key, path):
+        return chat_gate.approves(tool, {key: str(path)}, root, home)
+
+    for name in (".data/email.env", ".data/EMAIL.ENV", ".data/open-link/a-1.json", ".data/program-files.json", ".data/update-skipped", ".data"):
+        assert not ok("Write", "file_path", root / name), name
+    assert not ok("Read", "file_path", root / ".data" / "email.env")
+    assert not ok("Grep", "path", root) and not ok("Grep", "path", root / ".data") and ok("Grep", "path", root / ".data" / "fit")
+
+
+def test_each_command_is_a_tasks_own_or_left_to_a_question():
+    asked = {"update", "launch", "clear-signins", "remove-extension", "window-setup", "window-update", "desktop-icon",
+             "attribution", "coverage", "tui"}
+    assert chat_gate.TASK_COMMANDS | asked == set(jobs.COMMANDS) and not chat_gate.TASK_COMMANDS & asked
 
 
 def test_the_skills_hook_says_nothing_when_the_program_is_not_there(tmp_path):

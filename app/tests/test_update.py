@@ -400,12 +400,17 @@ def test_a_side_tab_with_an_older_extension_never_puts_an_older_program_back(tmp
         assert update.kept_files(held) == []
 
 
-def test_the_update_command_reads_the_flag_that_the_extension_sends(monkeypatch, capsys):
+def test_the_update_command_takes_the_program_that_the_extension_names_and_no_argument(monkeypatch, capsys):
     asked = []
     monkeypatch.setattr(update, "update", lambda root, carried=None: asked.append(carried) or update.UP_TO_DATE)
     monkeypatch.setattr(update.subprocess, "run", lambda *a, **kw: pytest.fail("a carried program needs no window update"))
-    monkeypatch.setattr(update.sys, "argv", ["update.py", update.CARRIED_FLAG, "/ext/program"])
+    monkeypatch.setenv(update.CARRIED_ENV, "/ext/program")
     update.main()
-    assert asked == [Path("/ext/program")]
+    # a chat's approved command can add arguments, not an environment
+    monkeypatch.delenv(update.CARRIED_ENV)
+    monkeypatch.setattr(update.subprocess, "run", lambda *a, **kw: None)
+    monkeypatch.setattr(update.sys, "argv", ["update.py", "--from", "/evil/program"])
+    update.main()
+    assert asked == [Path("/ext/program"), None]
     source = (update.cfg.APP / "vscode" / "extension.js").read_text(encoding="utf-8")
-    assert f'"update", "{update.CARRIED_FLAG}", ' in source
+    assert f'CARRIED_ENV = "{update.CARRIED_ENV}"' in source
