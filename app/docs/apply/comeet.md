@@ -15,6 +15,9 @@ the same page. freehire's `source` is `comeet`, its rows carry `utm_source=freeh
 read 2026-12-11, 10 led to `www.comeet.com`; 20 led to the employer's own site with Comeet's widget in it
 (`<employer>/careers/?job=<job uid>`, `<employer>/careers/co/<place>/<job uid>/<slug>/all`): those are not matched.
 
+Measured 2026-12-27 on the newest US rows. With `sort=posted_at`, 0 of the first 50 and 87 of the first 500 rows
+matched. With `sort=created_at`, 41 of the first 50 matched. Each `comeet.com` and `comeet.co` link matched.
+
 ## Where the form comes from
 
 The posting page's script carries `COMPANY_DATA`, `POSITION_DATA` and `QUESTIONNAIRES_DATA`. `prepare` reads

@@ -19,12 +19,9 @@ CONTACT = {"email", "name", "first_name", "resume"}
 
 
 def newest(source: str):
-    """The newest US postings' own links, one at a time. 50 rows, not 10: one employer posting a batch can
-    fill the newest 10 alone, all on its own careers domain (17 Roku links on www.weareroku.com in a row
-    on Greenhouse, 2026-10-03). The job search sends `url` blank since 2026-11-23: each link is asked of
-    its pass-through link as the job check does (freehire.own_link, header-only), only as far down the
-    list as the test reads."""
-    r = httpx.get(SEARCH, params={"countries": "us", "source": source, "limit": 50, "sort": "posted_at",
+    """The latest listed US postings' links (freehire.md "`url` blank"); 50, as one employer's batch can fill 10.
+    Sorted by created_at: `posted_at` puts old listings on top (freehire.md "`fake_freshness`")."""
+    r = httpx.get(SEARCH, params={"countries": "us", "source": source, "limit": 50, "sort": "created_at",
                                   "order": "desc"}, timeout=30)
     r.raise_for_status()
     budget = asks.Budget()

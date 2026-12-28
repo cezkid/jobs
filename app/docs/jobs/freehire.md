@@ -59,6 +59,9 @@ counts in one call.
   row. `class` facet: `fresh` 181k, `stale` 587k, `likely-evergreen` 7.7k. `age_days` median 70
   on `stale`. `fake_freshness` true on 133/500: `posted_at` restamped while `age_days` stays old
   => age shown + sorted from `age_days`, `posted_at` only fallback.
+  `sort=posted_at` puts such old listings on top (2026-12-27, newest 300 US `comeet` rows: `posted_at` was over
+  7 days after `created_at` on 278, `fake_freshness` true on 110). `sort=created_at` lists the latest listings
+  first. The live form test uses it.
 - `repost_count` = postings sharing the role's fingerprint, any status; `mass_posting_count` =
   the open ones; both count the job itself. Relisted = `repost_count - mass_posting_count`
   (earlier copies that closed) - freehire's own classifier subtracts the same way. Raw
