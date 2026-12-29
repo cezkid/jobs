@@ -522,9 +522,8 @@ def missing_extensions(choice: str | None) -> list[tuple[str, str]]:
     return missing
 
 
-def ensure_extensions(choice: str | None, quiet: bool = True) -> bool:
-    """Everything missing in ONE code call: as long as one install (measured)."""
-    missing = missing_extensions(choice)
+def ensure_extensions(missing: list[tuple[str, str]], quiet: bool = True) -> bool:
+    """All of `missing` in ONE code call: as long as one install (measured)."""
     ok = True
     if missing:
         if not quiet:
@@ -605,7 +604,7 @@ def keep_up() -> None:
 def window_setup() -> None:
     """Installer step: the add-ons into VS Code, w/ plain progress lines."""
     cfg.ensure_private_dirs()
-    if not ensure_extensions(chosen_ai(), quiet=False):
+    if not ensure_extensions(missing_extensions(chosen_ai()), quiet=False):
         sys.exit("Could not add everything to VS Code.")
     print("VS Code is ready.")
 
@@ -669,13 +668,33 @@ def show_side_tab() -> None:
         sys.exit(f"VS Code did not show {cfg.NAME}: click its icon on the left of VS Code")
 
 
+# the picture that the start scripts show (app/install/starting-*) closes once this file is new
+START_DONE = "start-done"
+
+
+def end_starting_sign() -> None:
+    with contextlib.suppress(OSError):
+        cfg.DATA.mkdir(parents=True, exist_ok=True)
+        (cfg.DATA / START_DONE).write_text("", encoding="utf-8")
+
+
 def main() -> None:
-    cfg.ensure_private_dirs()
-    unlink_window_profile()
-    remove_generated_settings()
-    ensure_extensions(chosen_ai())
-    remove_retired_extension()
-    show_side_tab()
+    """The side tab first: only what it can't show without runs before it."""
+    panels = []
+    try:
+        cfg.ensure_private_dirs()
+        unlink_window_profile()
+        remove_generated_settings()
+        missing = missing_extensions(chosen_ai())
+        panels = [one for one in missing if one[0] in AI_EXTENSIONS.values()]
+        ensure_extensions([one for one in missing if one not in panels])
+        remove_retired_extension()
+        show_side_tab()
+    finally:
+        end_starting_sign()
+        # also after a side tab that did not show; a failure here is not that the start failed
+        with contextlib.suppress(OSError, SystemExit):
+            ensure_extensions(panels)
     refresh_today()
 
 

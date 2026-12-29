@@ -152,11 +152,13 @@ loads. Yellow only on buttons (owner rule).
 
 ## The Desktop icon
 
-`start-windows.bat` / `start-mac.sh` run `jobs.py launch`, then `jobs.py update`, then the message of a launch that
-failed: it waits for a click, and an update can repair the next start.
+`start-windows.bat` / `start-mac.sh` show the start's picture, run `jobs.py launch`, then `jobs.py update`, then the
+message of a launch that failed: it waits for a click, and an update can repair the next start. The order is the
+side tab first, all other work after it.
 
-- `launch`: private folders, missing add-ons in VS Code's default profile (`launch.missing_extensions`, one batched
-  install), then the side tab (`launch.show_side_tab`). It writes `.data/show-side` and runs `code --reuse-window`.
+- `launch`: private folders, then the side tab's add-on if VS Code's default profile lacks it
+  (`launch.missing_extensions`), then the side tab (`launch.show_side_tab`). A missing AI chat panel is added after the
+  side tab shows: the tab does not need it, and the install is a Marketplace download. It writes `.data/show-side` and runs `code --reuse-window`.
   The first window that has the side view deletes the file and shows the view (`extension.takeShowRequest`): the window
   in front at once, another one after `SHOW_TURN_MS`. A file older than `start.SHOW_MAX_AGE_MS` is deleted unseen.
   A program outside the default folder opens a new window on its own folder: `--reuse-window <folder>` would replace
@@ -168,13 +170,49 @@ failed: it waits for a click, and an update can repair the next start.
   closed, a click takes the link out (`launch.unlink_window_profile`), so the folder opens in the user's own profile. The
   profile itself stays for the user to delete. VS Code closed too: the settings file that the older program made in Job
   Finder's folder goes (`launch.remove_generated_settings`), and the add-on from before the listing (#aa).
-- Measured 2026-12-28 (Windows 11, VS Code 1.151.1, scratch, an install from before the side tab): its window still open:
-  15.5 s for the whole start script; the next click 5.6 s; VS Code closed 13.3 s.
 - Then Today is made again (`launch.refresh_today`), as a status click does.
 - Windows and Mac only. The icon opens no window of its own when VS Code is open.
+- The start's picture (`app/install/starting-windows.ps1`, `starting-mac.js`): a small window on top, "Opening CEZ Job
+  Finder...". It is not a window of Job Finder's own that stays: it closes when `.data/start-done` is new
+  (`launch.end_starting_sign`, once the side tab shows or the launch failed), after 60 s, or on a click. Both start
+  scripts write that file too when the launch fails, so the picture never covers the message. It never takes the
+  keyboard (`ShowActivated="False"`, a Mac `orderFrontRegardless`): a window that did could keep VS Code behind it.
+- `venv-windows.ps1` checks file signatures (slow). It runs before the launch only when `uv run python` does not
+  start, and after the launch at each start (the morning check's `pythonw.exe` needs it too). On a first start that
+  check can rebuild `.venv` while the side tab is up: a button clicked in those seconds can fail once.
 - After each update `jobs.py window-update` runs the NEW program's `launch.keep_up`: the Desktop and Start icons, the
   schedule, the Mac's Chrome watcher, and the end of an older program's loading picture (`launch.end_old_splash`). The side tab's own update runs it too, so a user who never clicks the
   Desktop icon gets it.
+
+### Start times
+
+Measured 2026-12-28 on Windows 11, VS Code 1.151.1, a scratch VS Code (`JOBS_VSCODE_DIR`) and a test install with
+8 placeholder jobs, the start script run as the shortcut runs it. Seconds from the start; "side tab" is when a
+window takes `.data/show-side`, the tab's drawing comes after it.
+
+| Case | Before: on screen | Before: side tab | After: on screen | After: side tab |
+|---|---|---|---|---|
+| VS Code open | nothing until VS Code comes forward | 1.35 to 1.58 | picture at 0.67 to 0.74 | 0.69 to 0.77 |
+| VS Code closed | VS Code window at 1.3 to 3.2 | 3.4 to 6.7 | picture at 0.65 to 0.70 | 2.8 to 4.1 |
+
+Each step of one start (before the change, same setup):
+
+| Step | Seconds | When |
+|---|---|---|
+| `venv-windows.ps1` | 0.52 (1.65 on the first run) | before the side tab; now after it |
+| `uv run` + Python start + `import launch` | 0.23 to 0.32 | before |
+| `unlink_window_profile`, `remove_generated_settings`, `missing_extensions`, `remove_retired_extension` | 0.03 together | before |
+| `code --install-extension` of the side tab, only when it is missing | 2.5 | before |
+| `code --reuse-window` returns | 1.13 to 1.15 | the window takes the request about 0.4 s (open) or 2.4 to 4 s (closed) after the call starts |
+| `refresh_today` | 1.85 to 2.34 | after |
+| `jobs.py update` | 2.1 to 2.25 | after |
+
+- Closed: most of the time is VS Code's own start, then the extension's (`onStartupFinished`). The start's picture
+  covers it. `Code.exe` run directly instead of `code.cmd` was not faster (2.3 to 2.6 s against 2.4 s).
+- Not measured: a Mac (its path is covered by tests only); a double-click while another program has the keyboard,
+  where a window that is not in front waits `SHOW_TURN_MS` before it takes the request, and where Windows decides
+  which program gets the keyboard; a computer whose disk cache is cold; Smart App Control, which can show its
+  notice once when the start tries Python before `venv-windows.ps1` repaired it.
 
 ## Program update
 
