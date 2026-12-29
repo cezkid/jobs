@@ -118,8 +118,9 @@ def test_installer_three_way_choice_copilot_installs_nothing_choice_saved(name):
     assert "github.copilot" not in body  # never installed, never used to guess
     assert re.search(r"\.data[/\\]ai", body)
     assert "No GitHub account? Make one with your Google or Apple account." in body
-    # ChatGPT's chat sits in the right-hand sidebar (app-window.md #e), never "top left"
-    assert "In the chat on the right, click Sign in and use your ChatGPT Plus or Pro account." in body
+    # no chat is open when the install ends: the form's button opens it, on the right (app-window.md #e)
+    assert "Show me the chat</button>" in (INSTALL.parent / "vscode" / "today.js").read_text(encoding="utf-8")
+    assert "On its page, click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account." in body
     assert "top left" not in body
 
 
@@ -185,7 +186,7 @@ def test_all_set_said_only_once_the_window_is_on_its_way(name, launch):
     opening = body.index("Opening CEZ Job Finder - keep this window open until it appears.")
     assert opening < body.index(launch) < body.index("All set. You can close this window.")
     assert "Done." not in body
-    signs = [l for l in body.splitlines() if "In the chat on the right, click Sign in" in l]
+    signs = [l for l in body.splitlines() if "click Show me the chat: it opens on the right." in l]
     assert len(signs) == 3 and not any("press Enter" in l for l in signs), signs
     assert "Fill in the page on the left, then click its yellow button to put your answers in the chat." in body
     assert 'Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.' in body
