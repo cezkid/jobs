@@ -61,7 +61,7 @@ What the user double-clicks to show Job Finder's side tab in VS Code. Art = `app
 - A double-click shows a small picture until the side tab is up (`app-window.md` #The Desktop icon).
 - Windows: installer's Desktop shortcut -> `start-windows.bat` (kept: Smart App Control work hooks
   it; uvw/pythonw fail silently when SAC blocks Python), `IconLocation` = `app\install\icon.ico`,
-  `WindowStyle` 7 = console minimized to the taskbar during update + launch, never over the screen.
+  `WindowStyle` 7 = console minimized to the taskbar during launch + update, never over the screen.
 - After each update (`ensure_windows_icon`): shortcuts made before 2026-10-03 (VS Code's icon, console in
   front) re-pointed by hidden powershell, only when shortcut's target = this install's
   `start-windows.bat`; missing shortcut never recreated. Old name `Job Finder.lnk` (before
