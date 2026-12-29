@@ -73,7 +73,7 @@ list's name to open it.
 - Give it your resume as a PDF or Word file: click **+** at the top of **My Resume** (or **Add my
   resume** while the list is empty), not the chat box. Job Finder reads it and checks nothing was
   lost - and your AI plan's allowance lasts longer than if the AI opened the file itself.
-- Your facts: **Resume details** in My Resume. Change a line, or tell the chat.
+- Your facts: **Resume details.yml** in My Resume. Change a line, or tell the chat.
 - Nothing made up. Employers, titles, dates stay as you gave them.
 - One resume per job, in **My Jobs**. You approve every reworded line first.
 - Why it's written that way: **[What makes a good resume](What%20makes%20a%20good%20resume.md)**
