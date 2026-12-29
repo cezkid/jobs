@@ -70,9 +70,9 @@ try {
     # explicit per AI; copilot => none (Copilot Chat built into VS Code 1.140)
     # SignIn = what to do in the window, said once the install ends (nothing here waits for a key)
     $AiExtension, $SignIn = switch ($Ai) {
-        'claude' { 'anthropic.claude-code', 'In the chat on the right, click Sign in and use your Claude Pro or Max account.' }
-        'chatgpt' { 'openai.chatgpt', 'In the chat on the right, click Sign in and use your ChatGPT Plus or Pro account.' }
-        'copilot' { '', 'In the chat on the right, click Sign in, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account.' }
+        'claude' { 'anthropic.claude-code', 'Click Show me the chat, then Sign in, and use your Claude Pro or Max account.' }
+        'chatgpt' { 'openai.chatgpt', 'Click Show me the chat, then Sign in, and use your ChatGPT Plus or Pro account.' }
+        'copilot' { '', 'Click Show me the chat, then Sign in, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account.' }
     }
 
     # uv's installer refuses Windows' default policy (Restricted) => this window only, nothing saved
@@ -152,7 +152,7 @@ try {
     Write-Host "`nOpening CEZ Job Finder - keep this window open until it appears." -ForegroundColor Cyan
     if (-not $env:JOBS_NO_LAUNCH) { & $start }
     Write-Host "`nAll set. You can close this window." -ForegroundColor Green
-    Write-Host 'CEZ Job Finder is on the left of VS Code, your AI chat on the right:'
+    Write-Host 'CEZ Job Finder is on the left of VS Code. On its page:'
     Write-Host "  1. $SignIn"
     Write-Host '  2. Fill in the page on the left, then click its yellow button to put your answers in the chat.'
     Write-Host 'Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.'

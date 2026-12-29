@@ -12,7 +12,7 @@ me?" to see it all on one page.
 | Which job from your list you make a resume for or ask about (not your resume) | freehire.me, to get the whole posting, what its application asks, or if it's still open |
 | Your resume + jobs you ask about, what you say in interview practice, a note about you when it's used, and the jobs on your Today page when a Claude chat opens in the Job Finder folder | Your own AI chat account (Claude, ChatGPT or GitHub Copilot - Copilot's may be shared with Microsoft) |
 | The email app password, if you turn on the morning email (you type it in the chat; it's then kept on this computer) | Your own AI chat account |
-| Files in your Downloads, Desktop and Documents folders the AI opens to find your resume, and web pages you give it | Your own AI chat account - it can open them without asking each time |
+| Files in your Downloads, Desktop and Documents folders the AI opens to find your resume, and web pages you give it | Your own AI chat account. Claude reads those files without asking each time, and opens web pages without asking in a chat of the Job Finder folder |
 | Which of your jobs your browser history shows you applied to, when you ask "which did I send?" (read on this computer; only the answer goes to the chat) | Your own AI chat account |
 | Pages Claude reads in your Chrome browser while it fills a Workday application (the page's words and pictures of it), and the titles and addresses of your open Chrome tabs | Your own Claude account, each time it reads the page |
 | Pages GitHub Copilot reads in VS Code - ones it opens itself, or ones you agree to share when VS Code asks (the page's words and pictures of it) | Your own GitHub account (may be shared with Microsoft), each time it reads the page |

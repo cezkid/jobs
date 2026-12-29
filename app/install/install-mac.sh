@@ -72,11 +72,11 @@ ai=$(pick_ai "${1:-}") || exit 1
 # sign_in = what to do in the window, said once the install ends (nothing here waits for a key)
 case "$ai" in
   claude) ai_extension=anthropic.claude-code
-    sign_in="In the chat on the right, click Sign in and use your Claude Pro or Max account." ;;
+    sign_in="Click Show me the chat, then Sign in, and use your Claude Pro or Max account." ;;
   chatgpt) ai_extension=openai.chatgpt
-    sign_in="In the chat on the right, click Sign in and use your ChatGPT Plus or Pro account." ;;
+    sign_in="Click Show me the chat, then Sign in, and use your ChatGPT Plus or Pro account." ;;
   copilot) ai_extension=
-    sign_in="In the chat on the right, click Sign in, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account." ;;
+    sign_in="Click Show me the chat, then Sign in, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account." ;;
 esac
 
 step 1 "installing uv (runs CEZ Job Finder)..."
@@ -135,7 +135,7 @@ fi
 printf '\n\033[1mOpening CEZ Job Finder - keep this window open until it appears.\033[0m\n'
 [ -n "${JOBS_NO_LAUNCH:-}" ] || bash "$DIR/app/install/start-mac.sh" || true
 printf '\n\033[1mAll set. You can close this window.\033[0m\n'
-echo "CEZ Job Finder is on the left of VS Code, your AI chat on the right:"
+echo "CEZ Job Finder is on the left of VS Code. On its page:"
 echo "  1. $sign_in"
 echo "  2. Fill in the page on the left, then click its yellow button to put your answers in the chat."
 echo "$next_time"

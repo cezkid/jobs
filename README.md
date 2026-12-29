@@ -22,13 +22,15 @@ gets the newest version and keeps your files. Installing means you accept the
 
 ## Everyday
 
-Double-click **CEZ Job Finder** on your Desktop, or click the morning notification. Opens VS
-Code with the **Today** page (on first run: a welcome page - sign in, a short form, Start setup) and the chat. Ask "any new jobs?", "apply to job 3".
+Click the **CEZ Job Finder** icon on the left of VS Code, double-click **CEZ Job Finder** on your
+Desktop, or click the morning notification. A side tab shows the **Today** page (on first run: a welcome
+page - sign in, a short form, Start setup), with lists under it: My Jobs, My Resume, Guides,
+Settings. Ask in your AI's chat: "any new jobs?", "apply to job 3".
 
 ## Private
 
-File list (My Jobs, My Resume, My Settings) stays on your computer. Program = public, open
-source, hidden. `Guides/Who sees what.md` lists what leaves and when. Resume is read in user's own AI chat;
+Your files (My Jobs, My Resume, My Settings) stay on your computer; the side tab lists them. Program = public, open
+source. `Guides/Who sees what.md` lists what leaves and when. Resume is read in user's own AI chat;
 setup offers to switch off AI training on their account (`Guides/Keep your chats out of AI training.md`).
 
 ## For developers
@@ -60,7 +62,7 @@ All code under `app/`; root = user folders, `Guides/`, `docs/` (install page, Gi
 - `app/docs/jobs/freehire.md` - API facts, filter pitfalls, filters vs rank boosts
 - `app/docs/resume/bullets.md` / `typeface.md` / `page-format.md` - bullet rules, font + page gates
 - `app/skills/` - skill bodies; stubs in `.claude/skills/` + `.agents/skills/`
-- `app/vscode/` - the VS Code extension (side tab: setup form, Today), plain JS, no
+- `app/vscode/` - the VS Code extension (side tab: setup form, Today, the lists under it), plain JS, no
   npm. `uv run app/vscode_ext.py` packs it into `.data/vscode/*.vsix` (launch installs it); content change => bump `version` in `package.json` = a release
   (the vsix also carries the program). JS tests: `node --test app/vscode/test/*.test.js` (pytest runs them too). Try
   it live w/o touching your own VS Code: `uv run python app/tests/demo.py`, then
