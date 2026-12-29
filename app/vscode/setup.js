@@ -86,7 +86,7 @@ function resumeName(base, taken) {
 function readError(stderr, name) {
   const line = String(stderr || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop() || "";
   if (!name || !line.startsWith(`${name} is `) || line.length > 300 || /[\\/]/.test(line.slice(name.length))) return null;
-  // its last step names the file list; here the file is chosen with the button
+  // its last step names a drag onto My Resume; here the file is chosen with the button
   return line.replace(/then drag that onto My Resume\.$/, "then choose that file here.");
 }
 

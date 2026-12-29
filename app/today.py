@@ -105,8 +105,8 @@ def rel(path: Path | None, root: Path) -> str | None:
 
 
 def resume_link(rel_pdf: str | None) -> str:
-    """Opens the PDF as a tab in the preview (measured: file link -> vscode.open; a folder link only
-    reveals it in the file list). Relative to the page, spaces %20 - preview reads no raw spaces."""
+    """Opens the PDF as a tab from the preview (measured: file link -> vscode.open). Relative to the page, spaces %20:
+    the preview reads no raw spaces."""
     return f"[Open its resume]({quote(rel_pdf)})" if rel_pdf else ""
 
 

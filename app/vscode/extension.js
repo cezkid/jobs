@@ -873,9 +873,8 @@ function showFile(file) {
     : vscode.commands.executeCommand("vscode.open", uri, { preview: false });
 }
 
-// `jobs.py open <file> <link>`: each file a kept tab, as a click in the file list opens it (PDF in
-// its viewer, a guide formatted), one after another; the answer goes out once the last tab shows -
-// jobs.py opens the link after it, so the page is in front (#x)
+// `jobs.py open <file> <link>`: each file a kept tab, one after another. The answer goes out once the last tab
+// shows: jobs.py opens the link after it, so the page is in front (#x)
 async function showFiles(files) {
   const shown = [];
   for (const file of files) {

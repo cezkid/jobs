@@ -82,7 +82,7 @@ loads. Yellow only on buttons (owner rule).
 
 | Button | Copilot | Claude | ChatGPT |
 |---|---|---|---|
-| Task ("Apply", "Make resume") | `workbench.action.chat.open {query, isPartialQuery: true}`: words in the chat box, not sent | `/job-finder <words>` in a new chat in the sidebar, not sent (#j, #af); only for the measured versions (`today.CLAUDE_TESTED`) with `claudeCode.preferredLocation: sidebar`, else the words are copied and the chat opens | words copied, `chatgpt.openSidebar`, one line that says paste |
+| Task ("Apply", "Make resume") | `workbench.action.chat.open {query, isPartialQuery: true}`: words in the chat box, not sent | `/job-finder <words>` in a new chat in the sidebar, not sent (#j, #af); only for the measured versions (`today.CLAUDE_TESTED`), else the words are copied and the chat opens | words copied, `chatgpt.openSidebar`, one line that says paste |
 
 - Status buttons and the "..." menu (Remove: no longer accepting applications, not interested): `jobs.py status set`
   run by the extension, no chat. The job leaves the page at the click, the save runs behind it, saves queue. Undo for 10 s,
