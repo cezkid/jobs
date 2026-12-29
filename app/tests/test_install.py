@@ -118,8 +118,10 @@ def test_installer_three_way_choice_copilot_installs_nothing_choice_saved(name):
     assert "github.copilot" not in body  # never installed, never used to guess
     assert re.search(r"\.data[/\\]ai", body)
     assert "No GitHub account? Make one with your Google or Apple account." in body
-    # ChatGPT's chat sits in the right-hand sidebar (app-window.md #e), never "top left"
-    assert "In the chat on the right, click Sign in and use your ChatGPT Plus or Pro account." in body
+    # the form's first button opens the chat, on the right (app-window.md #e)
+    form = (INSTALL.parent / "vscode" / "today.js").read_text(encoding="utf-8")
+    assert '<div class="acts"><button type="button" data-a="${SHOW_CHAT}">Show me the chat</button>' in form
+    assert 'On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.' in body
     assert "top left" not in body
 
 
@@ -158,17 +160,16 @@ def test_ai_panel_step_sets_up_vs_code_after_the_program_is_ready_and_falls_back
     step = re.search(r"(?i)step 5 [\"']adding the AI panel to VS Code\.\.\.[\"']", body)
     assert step and body.index("uv sync --quiet") < step.start() < body.index(setup) < body.index(fallback)
     assert body.count("--install-extension") == 1  # only the fallback: everything else via window-setup
-    assert 'code --list-extensions --profile "CEZ Job Finder"' in body  # repair re-run sees the profile's AI
+    assert "--profile" not in body  # the AI panel lives in the VS Code profile the user works in
 
 
 @pytest.mark.skipif(not shutil.which("bash") or os.name == "nt", reason="mac installer runs in bash")
-def test_mac_repair_finds_ai_in_job_finders_profile_only(tmp_path):
-    # AI installed into the profile only => re-run asked again which AI the user has
+def test_mac_repair_keeps_the_ai_already_in_vs_code(tmp_path):
     body = script("install-mac.sh")
     funcs = body[body.index("ai_word() {"):body.index("printf '\\n\\033[1mInstalling")]
     (tmp_path / "bin").mkdir()
     stub = tmp_path / "bin" / "code"
-    stub.write_text('#!/bin/bash\n[ "$2" = "--profile" ] && echo openai.chatgpt || true\n', encoding="utf-8")
+    stub.write_text('#!/bin/bash\n[ "$1" = "--list-extensions" ] && echo openai.chatgpt || true\n', encoding="utf-8")
     stub.chmod(0o755)
     run = f'DIR="{tmp_path}"\nhave() {{ command -v "$1" >/dev/null 2>&1; }}\n{funcs}\npick_ai ""\n'
     out = subprocess.run(["bash", "-c", run], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL,
@@ -185,9 +186,12 @@ def test_all_set_said_only_once_the_window_is_on_its_way(name, launch):
     opening = body.index("Opening CEZ Job Finder - keep this window open until it appears.")
     assert opening < body.index(launch) < body.index("All set. You can close this window.")
     assert "Done." not in body
-    signs = [l for l in body.splitlines() if "In the chat on the right, click Sign in" in l]
+    signs = [l for l in body.splitlines() if 'click "Show me the chat": it opens on the right.' in l]
     assert len(signs) == 3 and not any("press Enter" in l for l in signs), signs
-    assert "Fill in the page on the left, then click its yellow button to put your answers in the chat." in body
+    # a repeat install after setup shows Today: the form's buttons are not there
+    only_before_setup = body.index("Search settings.yml", opening)
+    assert only_before_setup < body.index("CEZ Job Finder is on the left of VS Code:")
+    assert only_before_setup < body.index("Fill in the page on the left, then click its yellow button to put your answers in the chat.")
     assert 'Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.' in body
 
 

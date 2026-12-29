@@ -67,6 +67,30 @@
           "name": "Today",
           "type": "webview",
           "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "id": "cezJobFinder.myJobs",
+          "name": "My Jobs",
+          "visibility": "collapsed",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "id": "cezJobFinder.myResume",
+          "name": "My Resume",
+          "visibility": "collapsed",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "id": "cezJobFinder.guides",
+          "name": "Guides",
+          "visibility": "collapsed",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "id": "cezJobFinder.settings",
+          "name": "Settings",
+          "visibility": "collapsed",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
         }
       ]
     },
@@ -74,6 +98,18 @@
       {
         "view": "cezJobFinder.home",
         "contents": "Find jobs, tailor your resume and fill applications with your AI. Setup takes about a minute.\n[Set up CEZ Job Finder](command:cezJobFinder.setup)"
+      },
+      {
+        "view": "cezJobFinder.myJobs",
+        "contents": "Each job you make a resume for shows here, by where it stands.\n[Find new jobs](command:cezJobFinder.jobs.find)"
+      },
+      {
+        "view": "cezJobFinder.myResume",
+        "contents": "Your resume is not here yet.\n[Add my resume](command:cezJobFinder.resume.add)"
+      },
+      {
+        "view": "cezJobFinder.guides",
+        "contents": "The guides come with the next update of CEZ Job Finder.\n[Look again](command:cezJobFinder.refresh)"
       }
     ],
     "commands": [
@@ -84,6 +120,159 @@
       {
         "command": "cezJobFinder.setup",
         "title": "CEZ Job Finder: Set up"
+      },
+      {
+        "command": "cezJobFinder.job.openResume",
+        "title": "Open its resume",
+        "category": "CEZ Job Finder",
+        "icon": "$(file-pdf)"
+      },
+      {
+        "command": "cezJobFinder.job.openPosting",
+        "title": "Open the job posting",
+        "category": "CEZ Job Finder",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "cezJobFinder.job.showFolder",
+        "title": "Show its folder",
+        "category": "CEZ Job Finder",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "cezJobFinder.job.apply",
+        "title": "Apply",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.followUp",
+        "title": "Write a follow-up",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.practise",
+        "title": "Practise the interview",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.sent",
+        "title": "I sent it",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.heardBack",
+        "title": "I heard back",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.interview",
+        "title": "I have an interview",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.offer",
+        "title": "I got an offer",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.saidNo",
+        "title": "They said no",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.notSending",
+        "title": "Not interested",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.closed",
+        "title": "It's closed",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.job.more",
+        "title": "More for a job",
+        "category": "CEZ Job Finder",
+        "icon": "$(ellipsis)"
+      },
+      {
+        "command": "cezJobFinder.jobs.find",
+        "title": "Find new jobs",
+        "category": "CEZ Job Finder",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "cezJobFinder.jobs.showFolder",
+        "title": "Show the My Jobs folder",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.resume.add",
+        "title": "Add or replace resume",
+        "category": "CEZ Job Finder",
+        "icon": "$(add)"
+      },
+      {
+        "command": "cezJobFinder.resume.open",
+        "title": "Open my resume",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.resume.showFolder",
+        "title": "Show the My Resume folder",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.guides.open",
+        "title": "Open a guide",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.settings.changeSearch",
+        "title": "Change my search",
+        "category": "CEZ Job Finder",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "cezJobFinder.settings.openSearch",
+        "title": "Open my search settings",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.settings.openNotes",
+        "title": "Open the notes about me",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.settings.showKnows",
+        "title": "What Job Finder knows about me",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.settings.chooseAi",
+        "title": "Choose your AI",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.refresh",
+        "title": "Refresh the lists",
+        "category": "CEZ Job Finder",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "cezJobFinder.file.showInFolder",
+        "title": "Show it in its folder",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.file.copyPath",
+        "title": "Copy where it is",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.openRow",
+        "title": "Open",
+        "category": "CEZ Job Finder"
       }
     ],
     "menus": {
@@ -95,8 +284,280 @@
         {
           "command": "cezJobFinder.setup",
           "when": "cezJobFinder.setupReady"
+        },
+        {
+          "command": "cezJobFinder.job.openResume",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.openPosting",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.showFolder",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.apply",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.followUp",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.practise",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.sent",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.heardBack",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.interview",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.offer",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.saidNo",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.notSending",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.closed",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.job.more",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.jobs.find",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.jobs.showFolder",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.resume.add",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.resume.open",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.resume.showFolder",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.guides.open",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.settings.changeSearch",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.settings.openSearch",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.settings.openNotes",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.settings.showKnows",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.settings.chooseAi",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.refresh",
+          "when": "cezJobFinder.showIcon && isWorkspaceTrusted && cezJobFinder.ready"
+        },
+        {
+          "command": "cezJobFinder.openRow",
+          "when": "false"
+        },
+        {
+          "command": "cezJobFinder.file.showInFolder",
+          "when": "false"
+        },
+        {
+          "command": "cezJobFinder.file.copyPath",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "cezJobFinder.jobs.find",
+          "when": "view == cezJobFinder.myJobs",
+          "group": "navigation@1"
+        },
+        {
+          "command": "cezJobFinder.refresh",
+          "when": "view == cezJobFinder.myJobs",
+          "group": "navigation@98"
+        },
+        {
+          "command": "cezJobFinder.jobs.showFolder",
+          "when": "view == cezJobFinder.myJobs",
+          "group": "1_folder@1"
+        },
+        {
+          "command": "cezJobFinder.resume.add",
+          "when": "view == cezJobFinder.myResume",
+          "group": "navigation@1"
+        },
+        {
+          "command": "cezJobFinder.refresh",
+          "when": "view == cezJobFinder.myResume",
+          "group": "navigation@98"
+        },
+        {
+          "command": "cezJobFinder.resume.showFolder",
+          "when": "view == cezJobFinder.myResume",
+          "group": "1_folder@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "cezJobFinder.job.openResume",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+resume\\b/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "cezJobFinder.job.openPosting",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+posting\\b/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "cezJobFinder.job.showFolder",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b/",
+          "group": "1_open@3"
+        },
+        {
+          "command": "cezJobFinder.job.apply",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b\\+(apply|loose)\\b.*\\+number\\b/",
+          "group": "2_chat@4"
+        },
+        {
+          "command": "cezJobFinder.job.followUp",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b\\+(applied|heard|loose)\\b.*\\+number\\b/",
+          "group": "2_chat@5"
+        },
+        {
+          "command": "cezJobFinder.job.practise",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b\\+(applied|heard|loose)\\b.*\\+number\\b/",
+          "group": "2_chat@6"
+        },
+        {
+          "submenu": "cezJobFinder.job.stands",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+number\\b/",
+          "group": "3_stands@1"
+        },
+        {
+          "command": "cezJobFinder.job.openResume",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+resume\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "cezJobFinder.job.openPosting",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+posting\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "cezJobFinder.job.more",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b/",
+          "group": "inline@9"
+        },
+        {
+          "command": "cezJobFinder.settings.changeSearch",
+          "when": "view == cezJobFinder.settings && viewItem == cezJobFinder:search",
+          "group": "inline@1"
+        },
+        {
+          "command": "cezJobFinder.settings.changeSearch",
+          "when": "view == cezJobFinder.settings && viewItem == cezJobFinder:search",
+          "group": "1_open@1"
+        },
+        {
+          "command": "cezJobFinder.file.showInFolder",
+          "when": "viewItem =~ /^cezJobFinder:(file|search)$/",
+          "group": "9_file@1"
+        },
+        {
+          "command": "cezJobFinder.file.copyPath",
+          "when": "viewItem =~ /^cezJobFinder:(file|search)$/",
+          "group": "9_file@2"
+        }
+      ],
+      "cezJobFinder.job.stands": [
+        {
+          "command": "cezJobFinder.job.sent",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b\\+(apply|heard|closed|loose)\\b.*\\+number\\b/",
+          "group": "1_stands@1"
+        },
+        {
+          "command": "cezJobFinder.job.heardBack",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+number\\b/",
+          "group": "1_stands@2"
+        },
+        {
+          "command": "cezJobFinder.job.interview",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+number\\b/",
+          "group": "1_stands@3"
+        },
+        {
+          "command": "cezJobFinder.job.offer",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+number\\b/",
+          "group": "1_stands@4"
+        },
+        {
+          "command": "cezJobFinder.job.saidNo",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+number\\b/",
+          "group": "1_stands@5"
+        },
+        {
+          "command": "cezJobFinder.job.notSending",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+number\\b/",
+          "group": "1_stands@6"
+        },
+        {
+          "command": "cezJobFinder.job.closed",
+          "when": "view == cezJobFinder.myJobs && viewItem =~ /^cezJobFinder:job\\b.*\\+number\\b/",
+          "group": "1_stands@7"
         }
       ]
-    }
+    },
+    "submenus": [
+      {
+        "id": "cezJobFinder.job.stands",
+        "label": "Where it stands"
+      }
+    ],
+    "yamlValidation": [
+      {
+        "fileMatch": [
+          "My Resume/Resume details.yml",
+          "My%20Resume/Resume%20details.yml"
+        ],
+        "url": "./program/app/resume/details.schema.json"
+      }
+    ]
   }
 }

@@ -1,7 +1,10 @@
 # What you can ask
 
-Type in the chat box on the right, in your own words: click the empty box at the bottom of the
-chat, type, press Enter. You never type commands or edit files.
+CEZ Job Finder is a side tab in your VS Code: click its icon on the left. Type in your AI's chat,
+in your own words: click the empty box at the bottom of the chat, type, press Enter. To start
+a chat that knows Job Finder, click **Ask Job Finder** or any button that starts a task (on the
+setup page: **Show me the chat**), even when a chat is already open. You never type commands or edit
+files.
 
 ## Just ask
 
@@ -42,30 +45,52 @@ Job numbers stay the same everywhere: the chat, the Today page and the morning e
 **freehire.me** - a free public list of job postings, gathered from companies' own hiring pages
 and job boards. Each job links to the real posting. New ones checked every 2 hours through the day; you hear about them once, each morning.
 
+## In the side tab
+
+**Today** is on top: what's waiting on you and the newest jobs. Under it are four lists. Click a
+list's name to open it.
+
+| List | What's in it |
+|---|---|
+| **My Jobs** | each job you made a resume for, sorted by where it stands: **To apply**, **Applied**, **Heard back**, **Closed** |
+| **My Resume** | your resume and your facts |
+| **Guides** | short help pages like this one |
+| **Settings** | your search, the notes about you, what Job Finder knows about you, which AI |
+
+- **"How do I see my resume?"** Open **My Resume** and click it.
+- **"How do I see the jobs I applied to?"** Open **My Jobs**, then **Applied**. Click a job to see its
+  files. Jobs that got an answer are under **Heard back** or **Closed**.
+- A click opens a file as a tab in the same window, and a guide or a posting shows formatted. A Word
+  file opens in Word, or your computer's own program for it.
+- Right-click a file: **Show it in its folder** or **Copy where it is**. You can also drag a file into
+  the chat. Your resume goes in with **+** instead (below).
+- Right-click a job, or click its three dots, to say where it stands. Tell the chat what happened and
+  its folder moves too. If you move a folder by hand, Job Finder puts it back the next
+  time you change a job's status or start it from the Desktop icon. Until then the list shows
+  the job where its folder is.
+
 ## Your resume
 
-- Give it your resume as a PDF or Word file: drag it onto **My Resume**, not into the chat. Job
-  Finder reads it and checks nothing was lost - and your AI plan's allowance lasts longer than
-  if the AI opened the file itself.
+- Give it your resume as a PDF or Word file: click **+** at the top of **My Resume** (or **Add my
+  resume** while the list is empty), not the chat box. Job Finder reads it and checks nothing was
+  lost - and your AI plan's allowance lasts longer than if the AI opened the file itself.
 - Your facts: **Resume details.yml** in My Resume. Change a line, or tell the chat.
 - Nothing made up. Employers, titles, dates stay as you gave them.
 - One resume per job, in **My Jobs**. You approve every reworded line first.
-- My Jobs is sorted by where each job stands: **To apply**, **Applied**, **Heard back**, **Closed**.
-  Tell the chat what happened and the folder moves on its own. Move one yourself and it goes
-  back next time you start.
 - Why it's written that way: **[What makes a good resume](What%20makes%20a%20good%20resume.md)**
 
 ## Coming back
 
-Double-click **CEZ Job Finder** on your Desktop (on Windows, clicking the morning notification
-works too). The **Today** page opens: what's waiting on you and the newest jobs. Each one shows
-a button with the words to say. Click a job's title to read the posting, its company to see the
-company's website (when it's known) - it opens beside the page, like an email. Click another
-job and it takes its place; close it and Today fills the window again. A page you've clicked
-into (a form you started) stays open. A page that won't work
-there (some sign-ins): ask in the chat, such as "Open job 3's posting in my browser". A job
-under Best jobs or Waiting on you that you don't want, or that stopped taking applications: click
-the three dots beside it, then Remove (Undo shows for 10 seconds). Click a
-button and its words go into the chat (with Claude, a new chat opens beside the page with them
-typed in; with ChatGPT: click the chat box, paste, press Enter). Nothing is sent until you press
-Enter.
+Click the **CEZ Job Finder** icon on the left of VS Code, or double-click **CEZ Job Finder** on your
+Desktop (on Windows, clicking the morning notification works too). From the Desktop, a small
+"Opening CEZ Job Finder..." picture shows at once, then the side tab.
+
+- Click a job's title on Today to read the posting, or its company to see the company's website
+  (when it's known). Each opens as a tab, and the side tab stays. A page that won't work there (some
+  sign-ins): choose **Open in External Browser** in the "..." at the end of its address bar, or ask
+  in the chat, such as "Open job 3's posting in my browser".
+- A job under Best jobs or Waiting on you that you don't want, or that stopped taking applications:
+  click the three dots beside it, then Remove (Undo shows for 10 seconds).
+- Click a button, such as "Apply", and its words go into the chat (with Claude, a new chat opens
+  with them typed in; with ChatGPT: click the chat box, paste). Nothing is sent until you press
+  Enter.

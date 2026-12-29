@@ -9,7 +9,7 @@ const setup = require("./setup");
 const DATA = path.join(".data", "today.json");
 const VERSION = 1;
 // files a button may open: the user's own folders + our guides, nothing above the Job Finder folder
-const OPENABLE = ["My Jobs/", "My Resume/", "Guides/"];
+const OPENABLE = ["My Jobs/", "My Resume/", "My Settings/", "Guides/"];
 // Copilot's chat box takes words w/o sending (workbench.action.chat.open isPartialQuery). Claude:
 // a fresh sidebar chat w/ the words typed in, not sent (owner 2026-10-03; app-window.md af) -
 // only on the Claude versions measured, else copy. ChatGPT: no fill (e) => copy.
@@ -50,12 +50,16 @@ const hasRemoveMenu = (sectionId) => sectionId === "waiting" || isBest(sectionId
 const FONT_DIR = ["media", "fonts"];
 const FONTS = { normal: "literata.woff2", italic: "literata-italic.woff2" };
 // one click records where a job stands, never through the chat (owner 2026-10-04): say.json id ->
-// status set; the status line then offers Undo for UNDO_MS. The user's click = their own record
+// status set; the status line then offers Undo for UNDO_MS. The user's click = their own record.
+// inList = the line for a click in My Jobs, where the job stays in sight
 const STATUS_SET = {
   sent: { state: "applied", done: "marked as sent" },
   heard_back: { state: "heard_back", done: "marked as heard back" },
-  closed: { state: "closed", done: "removed - marked as closed" },
-  not_sending: { state: "not_sending", done: "removed - not interested" },
+  interview: { state: "interview", done: "saved - you have an interview" },
+  offer: { state: "offer", done: "saved - you got an offer" },
+  said_no: { state: "no", done: "saved - they said no" },
+  closed: { state: "closed", done: "removed - marked as closed", inList: "marked as closed" },
+  not_sending: { state: "not_sending", done: "removed - not interested", inList: "marked as not interested" },
 };
 const UNDO_MS = 10000;
 
@@ -122,12 +126,12 @@ async function openLink(url, { hasBrowser, inWindow, external }) {
   return "external";
 }
 
-// relative path under one of OPENABLE, `/` between parts, no way out of the folder
+// a path that a click names: `/` between parts, under one of OPENABLE, no hidden part (.data holds the AI's files)
 function cleanPath(rel) {
   if (typeof rel !== "string" || !rel || rel.length > 500 || rel.includes("\\") || rel.includes("\0")) return null;
   if (rel.startsWith("/") || /^[a-zA-Z]:/.test(rel)) return null;
   const parts = rel.split("/");
-  if (parts.some((p) => p === ".." || p === "." || p === "")) return null;
+  if (parts.some((p) => p === "" || p.startsWith("."))) return null;
   return OPENABLE.some((prefix) => rel.startsWith(prefix)) ? rel : null;
 }
 
@@ -172,7 +176,7 @@ function model(raw, sayJson) {
     };
   };
   const guideLink = (g) => {
-    const o = open(g.path, "page");
+    const o = open(g.path, "file");
     return o ? { title: str(g.title, 80), open: o } : null;
   };
   const line = (x) => (x && typeof x === "object" ? { text: str(x.text), say: x.say ? sayButton(x.say) : null } : null);
@@ -322,8 +326,9 @@ const NOT_STARTED = "The chat didn't open. Click the button again.";
 const STILL_OPENING = "One moment - the last one is still opening.";
 
 // status line once a click recorded it / took it back / failed
-function statusLine(id, num) {
-  return `Job ${num} ${STATUS_SET[id].done}.`;
+function statusLine(id, num, inList = false) {
+  const { done, inList: stays } = STATUS_SET[id];
+  return `Job ${num} ${(inList && stays) || done}.`;
 }
 
 function undoneLine(num) {
@@ -346,7 +351,9 @@ const UNDO_FAILED = "Couldn't undo that - tell the chat where the job really sta
 // button, the job number to take off / put back; gone = numbers off the page until a rebuilt list has them right
 // (readModel leaves them out); refresh(done) = rebuild Today, done(err). Saves go one after another, no click is
 // refused; Undo takes back the last one only, within UNDO_MS, by the state it set (status undo --from: never a
-// later change made in a chat). Rebuild waits until Undo has run out, one for all the clicks before it
+// later change made in a chat). Rebuild waits until Undo has run out, one for all the clicks before it.
+// inList = the click came from My Jobs (tell's third argument). The job is still in sight there, so another change
+// of it counts; only the same change again does not
 function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.now(), wait = setTimeout, clear = clearTimeout }) {
   let queue = Promise.resolve();
   let last = null;
@@ -371,14 +378,16 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
   return {
     // resolves once every click so far is saved
     saved: () => queue,
-    set: (num, id, words = "") => {
+    set: (num, id, words = "", inList = false) => {
       const s = STATUS_SET[id];
-      // a double click's 2nd half: already leaving
-      if (!s || !Number.isInteger(num) || num < 1 || gone.has(num)) return queue;
-      const mine = { num, state: s.state, until: now() + UNDO_MS, failed: false };
+      if (!s || !Number.isInteger(num) || num < 1) return queue;
+      // a double click's 2nd half
+      const isSameAgain = !!last && last.num === num && last.state === s.state && now() <= last.until;
+      if (inList ? isSameAgain : gone.has(num)) return queue;
+      const mine = { num, state: s.state, until: now() + UNDO_MS, failed: false, inList };
       last = mine;
       off(num);
-      tell(statusLine(id, num), { undo: true, leave: num });
+      tell(statusLine(id, num, inList), { undo: true, leave: num, state: s.state }, inList);
       rebuildLater();
       return next(async () => {
         try {
@@ -387,20 +396,21 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
           mine.failed = true;
           if (last === mine) last = null;
           on(num);
-          tell(statusFailed(id, num, words), { back: num });
+          tell(statusFailed(id, num, words), { back: num }, inList);
         }
       });
     },
-    // num = the job a pop-up's own Undo names (an older pop-up can outlive the last change); none = the page's button
-    undo: (num = null) => {
+    // num, state = the change that a message's own Undo names (an older message can outlive the last change); none =
+    // the page's button
+    undo: (num = null, state = null) => {
       const was = last;
-      if (!was || now() > was.until || (num !== null && was.num !== num)) {
-        if (num !== null) tell(undoLate(num));
+      if (!was || now() > was.until || (num !== null && (was.num !== num || was.state !== state))) {
+        if (num !== null) tell(undoLate(num), {}, true);
         return queue;
       }
       last = null;
       on(was.num);
-      tell(undoneLine(was.num), { back: was.num });
+      tell(undoneLine(was.num), { back: was.num }, was.inList);
       rebuildLater();
       return next(async () => {
         if (was.failed) return;
@@ -408,7 +418,7 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
           await run(["status", "undo", String(was.num), "--from", was.state]);
         } catch {
           off(was.num);
-          tell(UNDO_FAILED, { leave: was.num });
+          tell(UNDO_FAILED, { leave: was.num }, was.inList);
         }
       });
     },
@@ -1126,11 +1136,11 @@ function guideAction(rel) {
 
 // where to sign in, per AI (.data/ai): each chat's own default place is the right side bar. Unknown AI => the plain line
 const SIGN_IN = {
-  claude: "Look at the chat on the right. Asked to sign in? Click Sign in and use your Claude Pro or Max account.",
-  chatgpt: "Look at the chat on the right. Asked to sign in? Click Sign in and use your ChatGPT Plus or Pro account.",
-  copilot: "Look at the chat on the right. Asked to sign in? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box.",
+  claude: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.",
+  chatgpt: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.",
+  copilot: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box.",
 };
-const SIGN_IN_ANY = "Look at the chat on the right. Asked to sign in? Sign in with your AI account.";
+const SIGN_IN_ANY = "Click Show me the chat: it opens on the right. Asked to sign in there? Sign in with your AI account.";
 
 // the start button's own words: what it really does, to which AI by name (owner 2026-10-08: "Set me up"
 // + a bare "set me up" in the chat box was "not clear or intuitive"; "Start setup in the chat" promised a
@@ -1153,8 +1163,9 @@ function startLabel(ai, mode) {
 // before the press: one short line (owner 2026-10-08: the drawing + several instructions were "not
 // intuitive at all" - one thing at a time). send = Copilot: it starts by itself
 function setupLine(mode) {
-  return mode === "send" ? "Your answers go to the chat on the right, and setup starts by itself."
-    : "Your answers go into the chat on the right.";
+  return mode === "send" ? "The chat opens on the right with your answers, and setup starts by itself."
+    : mode === "copy" ? "Your answers are copied and the chat opens on the right: paste them in its box."
+      : "The chat opens on the right with your answers in its box.";
 }
 
 // after the press, by what really ran (a send that failed fills; a new chat that failed copies): the

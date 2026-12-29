@@ -15,10 +15,14 @@ const SHOW_MAX_AGE_MS = 60 * 1000;
 // view types of the pages that Job Finder's own window had
 const OLD_PAGES = "cezJobFinder.";
 const PREVIEW_EDITOR = "vscode.markdown.preview.editor";
+// part of VS Code; a user can turn it off
+const PREVIEW_EXTENSION = "vscode.markdown-language-features";
 // `jobs.py open "<link>"` while this window runs (app/jobs.py send_to_window): one <id>.json per
 // link, renamed in whole; whoever renames or deletes it first opens it, so never twice
 const LINK_DIR = path.join(".data", "open-link");
 const LINK_GLOB = "*.json";
+// in place of a window's id, which is a process number (jobs.py FRONT_WINDOW)
+const FRONT_WINDOW = "0";
 // jobs.py takes a request back after ~2 s and opens the browser itself => older = a leftover
 const LINK_MAX_AGE_MS = 10 * 1000;
 // `jobs.py open <file> <link>` (job-apply's handover): {do: this, files} - each file a tab here, in
@@ -36,18 +40,28 @@ function isJobFinder(exists) {
 // real paths, compared as the file system does (Windows and Mac ignore case)
 function isOwnFolder({ root, first, platform, realpath }) {
   if (!root || !first) return false;
-  const norm = (p) => {
-    let real;
-    try {
-      real = realpath(p);
-    } catch {
-      return null;
-    }
-    const clean = path.normalize(real).replace(/[\\/]+$/, "");
-    return platform === "win32" || platform === "darwin" ? clean.toLowerCase() : clean;
-  };
-  const a = norm(root);
-  return a !== null && a === norm(first);
+  const a = realName(root, platform, realpath);
+  return a !== null && a.same === (realName(first, platform, realpath) || {}).same;
+}
+
+// the real path, and the form of it that two names of one place share on that disk
+function realName(p, platform, realpath) {
+  let real;
+  try {
+    real = realpath(p);
+  } catch {
+    return null;
+  }
+  const clean = path.normalize(real).replace(/[\\/]+$/, "");
+  return { clean, same: platform === "win32" || platform === "darwin" ? clean.toLowerCase() : clean };
+}
+
+// a file's path from the folder, `/` between parts; null = not inside it
+function relInside({ root, file, platform, realpath }) {
+  const top = realName(root, platform, realpath);
+  const inner = realName(file, platform, realpath);
+  if (!top || !inner || !inner.same.startsWith(top.same + path.sep)) return null;
+  return inner.clean.slice(top.clean.length + 1).split(path.sep).join("/");
 }
 
 // the one gate before any child process, write or link: a stranger's folder may carry
@@ -233,10 +247,10 @@ function runJobs({ execFile, uv, root, args, timeout = 60000, env = undefined })
 }
 
 module.exports = {
-  UNTRUSTED_LINE, OTHER_FOLDER_LINE, mayRunProgram, isOwnFolder, refusalLine, setupSupported, uvFolderToAdd, repairNotice, SETUP_UNSUPPORTED_LINE,
+  UNTRUSTED_LINE, OTHER_FOLDER_LINE, mayRunProgram, isOwnFolder, relInside, refusalLine, setupSupported, uvFolderToAdd, repairNotice, SETUP_UNSUPPORTED_LINE,
   PROGRAM_DIGEST, UPDATE_SKIPPED, SKIPPED_DIGEST_PREFIX, skippedDigest, skippedFiles, heldBack, programBehind,
-  TODAY, SETTINGS, AI_FILE, PREVIEW_EDITOR, SHOW_SIDE, SHOW_MAX_AGE_MS, OLD_PAGES,
-  LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, SHOW_REQUEST, SHOW_MAX_FILES,
+  TODAY, SETTINGS, AI_FILE, PREVIEW_EDITOR, PREVIEW_EXTENSION, SHOW_SIDE, SHOW_MAX_AGE_MS, OLD_PAGES,
+  LINK_DIR, LINK_GLOB, FRONT_WINDOW, LINK_MAX_AGE_MS, SHOW_REQUEST, SHOW_MAX_FILES,
   isJobFinder, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs,
   RETIRED_EXTENSION_ID, SETUP_COMMAND, OPEN_COMMAND, HOME_VIEW, SHOW_ICON_KEY, SIDE_VIEW, READY_KEY, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON,
   SETUP_LATER, CLICK_ICON_LINE, SETUP_TITLE, SETUP_UNTRUSTED_LINE, PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks,

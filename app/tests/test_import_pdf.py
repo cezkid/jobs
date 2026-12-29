@@ -6,6 +6,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
+import cfg
 from resume import handoff, import_pdf, schema
 
 TODAY = date(2026, 9, 16)
@@ -455,11 +456,30 @@ def test_prepare_copies_word_file_and_finish_reads_that_same_file(resume_dir):
     kept = root / "My Resume" / "Original resume.docx"
     assert kept.exists() and (root / "My Resume" / "Original resume.pdf").read_bytes() == b"old"
     assert import_pdf.source_file(config) == kept
+    # the same kind again: the file it takes the place of is kept, once
+    first = kept.read_bytes()
+    import_pdf.prepare(config, dropped, force=True)
+    second = word_docx(root / "Second resume.docx", lines[:2], lines[2:-1])
+    import_pdf.prepare(config, second, force=True)
+    assert [p.read_bytes() for p in cfg.DATA.glob("Original resume before import *.docx")] == [first]
+    import_pdf.prepare(config, dropped, force=True)
     task = import_pdf.TASK.read_text(encoding="utf-8")
     assert "Northwind Logistics" in task and "<w:" not in task
     # finish checks against the text handed out, even once the file changes under it
     kept.write_bytes(b"changed")
     assert "Northwind Logistics" in import_pdf.recorded(config)[1]
+
+
+def test_prepare_keeps_the_resume_on_file_when_the_new_one_cannot_be_read(resume_dir):
+    config, root = resume_dir
+    (root / "My Resume").mkdir()
+    on_file = root / "My Resume" / "Original resume.docx"
+    on_file.write_bytes(b"old")
+    unreadable = root / "New resume.docx"
+    unreadable.write_bytes(b"not a Word file")
+    with pytest.raises(SystemExit) as stop:
+        import_pdf.prepare(config, unreadable, force=True)
+    assert on_file.read_bytes() == b"old" and str(stop.value).startswith("New resume.docx is ")
 
 
 def test_prepare_refuses_old_word_file_in_plain_words(resume_dir, monkeypatch):

@@ -856,7 +856,21 @@ test("status buttons: recorded here, outlined, named w/ the job, never busy, no 
     assert.doesNotMatch(page, /data-k="\d+:(sent|heard_back|closed)"[^>]*(data-busy|class="go")/);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(today.STATUS_SET).map(([k, v]) => [k, v.state])),
-    { sent: "applied", heard_back: "heard_back", closed: "closed", not_sending: "not_sending" });
+    { sent: "applied", heard_back: "heard_back", interview: "interview", offer: "offer", said_no: "no", closed: "closed", not_sending: "not_sending" });
+});
+
+// the row stays in sight in My Jobs: "removed" would be false there, and a change of mind must count
+test("a change made in My Jobs: its own line, another change of the same job counts, the same one twice does not", async () => {
+  const { k, runs, told } = keeper();
+  await k.set(12, "closed", "", true);
+  await k.set(12, "closed", "", true);
+  await k.set(12, "interview", "", true);
+  await k.undo(12, "interview");
+  assert.deepEqual(runs, ["status set 12 closed", "status set 12 interview", "status undo 12 --from interview"]);
+  assert.deepEqual(told.map(([text]) => text), ["Job 12 marked as closed.", "Job 12 saved - you have an interview.", "Undone - Job 12 is back where it was."]);
+  await k.set(13, "sent");
+  await k.set(13, "closed");
+  assert.equal(runs.length, 4, "Today took a second click on a job that is leaving the page");
 });
 
 // a Best job whose posting stopped taking applications had only "Apply": no way off the page
@@ -888,7 +902,7 @@ test("statusKeeper: job leaves at the click, before the save; Undo within 10 s t
   const s = keeper({ slow: true });
   s.k.set(13, "sent", "I sent job 13");
   // nothing saved yet: line, Undo + the job off the page are there already
-  assert.deepEqual(s.told, [["Job 13 marked as sent.", { undo: true, leave: 13 }]]);
+  assert.deepEqual(s.told, [["Job 13 marked as sent.", { undo: true, leave: 13, state: "applied" }]]);
   assert.deepEqual([...s.gone], [13]);
   await s.settle();
   s.clock.t = today.UNDO_MS;
@@ -932,8 +946,10 @@ test("statusKeeper: every click taken, saved in turn, one rebuild once Undo has 
   assert.deepEqual([...s.gone], [13, 14, 15]);
   s.refreshes[0](null);
   assert.deepEqual([...s.gone], [15]);
-  // an older pop-up's Undo never takes back another job's change
-  s.k.undo(14);
+  // an older message's Undo never takes back another change, of another job or of the same one
+  s.k.undo(15, "applied");
+  assert.deepEqual([s.told.at(-1), [...s.gone]], [[today.undoLate(15), {}], [15]]);
+  s.k.undo(14, "not_sending");
   assert.deepEqual(s.told.at(-1), [today.undoLate(14), {}]);
   assert.deepEqual([...s.gone], [15]);
 });
@@ -1085,8 +1101,9 @@ test("after the press: one next step per outcome - Claude clicks send, ChatGPT p
     assert.match(b, /class="arrow" aria-hidden="true">→</);
     assert.ok(b.includes(`data-a="${today.SHOW_CHAT}"`));
   }
-  assert.equal(today.setupLine("send"), "Your answers go to the chat on the right, and setup starts by itself.");
-  assert.equal(today.setupLine("new"), "Your answers go into the chat on the right.");
+  assert.equal(today.setupLine("send"), "The chat opens on the right with your answers, and setup starts by itself.");
+  assert.equal(today.setupLine("copy"), "Your answers are copied and the chat opens on the right: paste them in its box.");
+  assert.equal(today.setupLine("new"), "The chat opens on the right with your answers in its box.");
 });
 
 // Copilot from the welcome page: fill first (never waits on a signed-out Copilot), then VS Code's own send

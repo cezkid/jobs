@@ -7,6 +7,7 @@ for installed copy. User not technical: run everything yourself, report outcome 
 
 Install downloads zip => no `.git`, no git, no gh. `.git` present -> developer checkout, skip
 to gates.
+Chat in another folder -> `git`, `gh`, `pytest` forms: `AGENTS.md` "Chat in another folder"; no `cd`.
 
 1. Windows: start EVERY PowerShell call of this skill w/ line below, check included. Each call
    inherits PATH VS Code started with => git/gh installed after that stay "not recognized"
