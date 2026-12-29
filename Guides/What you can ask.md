@@ -44,8 +44,8 @@ and job boards. Each job links to the real posting. New ones checked every 2 hou
 
 ## Your resume
 
-- Give it your resume as a PDF or Word file: click **+** at the top of **My Resume** in the side bar, or
-  drag the file onto that list. Do not drop it into the chat. Job
+- Give it your resume as a PDF or Word file: click **+** at the top of **My Resume** in the side bar, not
+  the chat box. Job
   Finder reads it and checks nothing was lost - and your AI plan's allowance lasts longer than
   if the AI opened the file itself.
 - Your facts: **Resume details.yml** in My Resume. Change a line, or tell the chat.

@@ -8,8 +8,9 @@ const today = require("./today");
 const views = require("./views");
 const say = require("./say.json");
 
-const NO_JOBS_LINE = "No job fits that yet. Click Apply on a job in Today first.";
+const NO_JOBS_LINE = "No job here is ready for that yet.";
 const MOVED_LINE = "That one has moved. The list shows where it is now - click it again.";
+const NO_FOLDER_LINE = "That folder is not here yet.";
 const FAILED_LINE = "That didn't work. Try again, or ask in the chat.";
 const FORM_LINE = "Choose your resume in the form at the top of the side bar.";
 const ONE_FILE_LINE = "Drop one resume file, a PDF or a Word file.";
@@ -20,6 +21,11 @@ const READING = "Reading your resume\u2026";
 const MORE_TITLE = "What do you want to do?";
 
 const CHANGES_SETTLE_MS = 300;
+const WATCHED = {
+  [views.VIEWS.jobs]: [[views.JOBS, "**"]],
+  [views.VIEWS.resume]: [[views.RESUME, "*"]],
+  [views.VIEWS.settings]: [[views.SETTINGS, "*"], [path.dirname(start.AI_FILE), path.basename(start.AI_FILE)]],
+};
 const DROPPED_FILES = "files";
 const DROPPED_LINKS = "text/uri-list";
 
@@ -93,19 +99,18 @@ function register(context, desk) {
   // the first look at a list starts its watcher: a window whose user never opens one watches nothing
   const watched = new Set();
   const watch = (root, view) => {
-    const [folder, pattern] = { [views.VIEWS.jobs]: [views.JOBS, "**"], [views.VIEWS.resume]: [views.RESUME, "*"],
-      [views.VIEWS.settings]: [views.SETTINGS, "*"] }[view] || [];
-    const base = folder && path.join(root, folder);
-    if (!base || watched.has(base)) return;
-    watched.add(base);
-    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(base), pattern));
+    if (watched.has(root + view)) return;
+    watched.add(root + view);
     let settle = null;
     const later = () => {
       clearTimeout(settle);
       settle = setTimeout(() => refresh(view), CHANGES_SETTLE_MS);
     };
-    context.subscriptions.push(watcher, watcher.onDidCreate(later), watcher.onDidChange(later), watcher.onDidDelete(later),
-      { dispose: () => clearTimeout(settle) });
+    context.subscriptions.push({ dispose: () => clearTimeout(settle) });
+    for (const [folder, pattern] of WATCHED[view] || []) {
+      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.join(root, folder)), pattern));
+      context.subscriptions.push(watcher, watcher.onDidCreate(later), watcher.onDidChange(later), watcher.onDidDelete(later));
+    }
   };
 
   for (const view of Object.values(views.VIEWS)) {
@@ -153,7 +158,11 @@ function register(context, desk) {
     if ((!ran || ran === "copy") && last) message(last);
   }
 
-  const open = (root, rel) => desk.open(root, rel, isPage(rel) ? "page" : "file", { tell: message, moved: MOVED_LINE });
+  const tellAndRefresh = (text) => {
+    message(text);
+    refreshAll();
+  };
+  const open = (root, rel) => desk.open(root, rel, isPage(rel) ? "page" : "file", { tell: tellAndRefresh, moved: MOVED_LINE });
 
   function openChecked(root, rel) {
     const clean = views.cleanPath(rel);
@@ -196,7 +205,7 @@ function register(context, desk) {
   function doJob(root, job, action) {
     if (action.id === "openResume") return openChecked(root, job.resume);
     if (action.id === "openPosting") return desk.openLink(job.url);
-    if (action.id === "showFolder") return desk.open(root, job.rel, "folder", { tell: message, moved: MOVED_LINE });
+    if (action.id === "showFolder") return desk.open(root, job.rel, "folder", { tell: tellAndRefresh, moved: MOVED_LINE });
     if (action.status) return setStatus(root, job, action);
     return chatTask(root, views.VIEWS.jobs, tpls.find((t) => t.id === action.say).words.replace("{n}", job.num));
   }
@@ -296,7 +305,7 @@ function register(context, desk) {
   }
 
   const sayWords = (id, view) => (root) => chatTask(root, view, tpls.find((t) => t.id === id).words);
-  const showFolder = (top) => (root) => desk.open(root, top, "folder", { tell: message, moved: MOVED_LINE });
+  const showFolder = (top) => (root) => desk.open(root, top, "folder", { tell: message, moved: NO_FOLDER_LINE });
 
   const commands = {
     [OPEN_ROW]: openRow,

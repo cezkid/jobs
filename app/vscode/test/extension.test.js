@@ -705,7 +705,7 @@ function withLists(t, state = {}, options = {}) {
 
 test("a look at the lists draws them from the folders, and starts no program", async (t) => {
   const { provider, programs, folder } = withLists(t);
-  assert.ok(!seen.watchers.some((w) => w.pattern.pattern === "**"), "a window that never showed the list watches folders");
+  assert.ok(!seen.watchers.some((w) => w.pattern.pattern === "**"), "a window that never showed the list must watch no folder");
   const jobs = provider(views.VIEWS.jobs);
   const stages = await jobs.getChildren();
   assert.deepStrictEqual(stages.map((s) => jobs.getTreeItem(s)).map((i) => [i.label, i.description]), [["To apply", "1"], ["Applied", "0"], ["Heard back", "0"], ["Closed", "0"]]);
@@ -725,7 +725,7 @@ test("a look at the lists draws them from the folders, and starts no program", a
   await seen.commands["cezJobFinder.refresh"]();
   assert.deepStrictEqual([programs(), seen.ran], [[], []]);
   world.trusted = false;
-  assert.deepStrictEqual(await jobs.getChildren(), [], "a window that is not trusted shows jobs");
+  assert.deepStrictEqual(await jobs.getChildren(), [], "a window that is not trusted must show no job");
 });
 
 test("each click of a list passes the gate, and opens only what is inside its own folders", async (t) => {
@@ -745,6 +745,9 @@ test("each click of a list passes the gate, and opens only what is inside its ow
   put(".data/email.env");
   for (const rel of ["app/secret.md", ".data/email.env", "My Jobs/../app/secret.md", `${JOB_12}/.data/jd.json`, undefined, 7]) await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel });
   assert.deepStrictEqual(seen.ran, []);
+  fs.symlinkSync(path.join(folder, "app"), path.join(folder, JOB_12, "link"), "junction");
+  await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel: `${JOB_12}/link/secret.md` });
+  assert.deepStrictEqual(seen.ran, [], "a link that points out of My Jobs must open nothing");
   await seen.commands["cezJobFinder.job.openResume"]({ rel: "My Jobs/2 Applied/12 - gone" });
   await seen.commands["cezJobFinder.job.followUp"](row);
   assert.deepStrictEqual([seen.ran, seen.messages.length], [[], 2], "a row that moved, or an action that its stage does not offer");
@@ -753,6 +756,9 @@ test("each click of a list passes the gate, and opens only what is inside its ow
   seen.external = [];
   const clicks = Object.keys(seen.commands).filter((name) => ![start.OPEN_COMMAND, start.SETUP_COMMAND].includes(name));
   for (const name of clicks) await seen.commands[name](row);
+  await seen.trees[views.VIEWS.resume].options.dragAndDropController.handleDrop(null, dataTransfer(droppedFile(path.join(folder, JOB_12, "Your_Name_Resume.pdf"))));
+  assert.ok(!fs.existsSync(path.join(folder, "My Resume", "Your_Name_Resume.pdf")), "a drop passes the gate too");
+  assert.deepStrictEqual(seen.messages.pop(), [start.UNTRUSTED_LINE]);
   assert.deepStrictEqual([seen.ran, seen.external, seen.picks], [[], [], []]);
   assert.ok(clicks.length > views.ACTIONS.length && seen.messages.length === clicks.length && seen.messages.every(([text]) => text === start.UNTRUSTED_LINE));
 });

@@ -865,7 +865,7 @@ test("a change made in My Jobs: its own line, another change of the same job cou
   await k.set(12, "closed", "", true);
   await k.set(12, "closed", "", true);
   await k.set(12, "interview", "", true);
-  await k.undo(12);
+  await k.undo(12, "interview");
   assert.deepEqual(runs, ["status set 12 closed", "status set 12 interview", "status undo 12 --from interview"]);
   assert.deepEqual(told.map(([text]) => text), ["Job 12 marked as closed.", "Job 12 saved - you have an interview.", "Undone - Job 12 is back where it was."]);
   await k.set(13, "sent");
@@ -902,7 +902,7 @@ test("statusKeeper: job leaves at the click, before the save; Undo within 10 s t
   const s = keeper({ slow: true });
   s.k.set(13, "sent", "I sent job 13");
   // nothing saved yet: line, Undo + the job off the page are there already
-  assert.deepEqual(s.told, [["Job 13 marked as sent.", { undo: true, leave: 13 }]]);
+  assert.deepEqual(s.told, [["Job 13 marked as sent.", { undo: true, leave: 13, state: "applied" }]]);
   assert.deepEqual([...s.gone], [13]);
   await s.settle();
   s.clock.t = today.UNDO_MS;
@@ -946,8 +946,10 @@ test("statusKeeper: every click taken, saved in turn, one rebuild once Undo has 
   assert.deepEqual([...s.gone], [13, 14, 15]);
   s.refreshes[0](null);
   assert.deepEqual([...s.gone], [15]);
-  // an older pop-up's Undo never takes back another job's change
-  s.k.undo(14);
+  // an older message's Undo never takes back another change, of another job or of the same one
+  s.k.undo(15, "applied");
+  assert.deepEqual([s.told.at(-1), [...s.gone]], [[today.undoLate(15), {}], [15]]);
+  s.k.undo(14, "not_sending");
   assert.deepEqual(s.told.at(-1), [today.undoLate(14), {}]);
   assert.deepEqual([...s.gone], [15]);
 });

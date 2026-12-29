@@ -52,7 +52,9 @@ test("My Jobs: a job for each folder with a job file, under its stage, with its 
 test("a job's number counts only in a folder that still has the name Job Finder gave it", () => {
   const acme = { company: "Acme, Inc.", title: "C++ / Data Analyst (Remote)" };
   assert.equal(views.numberOf("12 - Acme, Inc. - C++ Data Analyst (Remote)", acme), 12);
-  assert.equal(views.numberOf("12 - Acme, Inc. - C++ Data", acme), 12, "a long name is cut");
+  assert.equal(views.numberOf("12 - Acme, Inc. - C++ Data", acme), null, "a short name was not cut by Job Finder");
+  const long = { company: "Acme", title: "Senior Analyst of Many Different Long Things and Several Other Words" };
+  assert.equal(views.numberOf("12 - Acme - Senior Analyst of Many Different Long Things and Several", long), 12, "a long name is cut");
   assert.equal(views.numberOf("2026 - best ones", acme), null);
   assert.equal(views.numberOf("12", acme), null);
   assert.equal(views.numberOf("12", { company: "", title: "" }), 12);
@@ -80,9 +82,10 @@ test("My Resume, Guides and Settings: plain names, known files first", async () 
     "My Resume/.DS_Store": "x", "Guides/Who sees what.md": "x", "Guides/What you can ask.md": "x", "Guides/For students.md": "x",
     "My Settings/Search settings.yml": "x" });
   assert.deepStrictEqual((await views.resumeFiles(disk)).map((r) => r.label), ["The resume you gave", "Resume made by Job Finder", "Resume details", "cv 2024.docx"]);
-  const madeAnd = (name) => diskWith({ "My Resume/Ana_Cruz_Resume.pdf": "x", [`My Resume/${name}`]: "x" });
-  assert.deepStrictEqual((await views.resumeFiles(madeAnd("New resume.pdf"))).map((r) => r.label), ["Resume made by Job Finder", "New resume.pdf"]);
-  assert.deepStrictEqual((await views.resumeFiles(madeAnd("My_Resume.pdf"))).map((r) => r.label), ["Ana_Cruz_Resume.pdf", "My_Resume.pdf"]);
+  const madeAnd = (name) => diskWith({ "My Resume/Resume details.yml": "x", "My Resume/Ana_Cruz_Resume.pdf": "x", [`My Resume/${name}`]: "x" });
+  assert.deepStrictEqual((await views.resumeFiles(diskWith({ "My Resume/Ana_Cruz_Resume.pdf": "x" }))).map((r) => r.label), ["Ana_Cruz_Resume.pdf"], "no details yet");
+  assert.deepStrictEqual((await views.resumeFiles(madeAnd("New resume.pdf"))).map((r) => r.label), ["Resume made by Job Finder", "Resume details", "New resume.pdf"]);
+  assert.deepStrictEqual((await views.resumeFiles(madeAnd("My_Resume.pdf"))).map((r) => r.label), ["Ana_Cruz_Resume.pdf", "My_Resume.pdf", "Resume details"]);
   assert.deepStrictEqual((await views.guides(disk)).map((r) => [r.label, r.how, r.note]), [["What you can ask", "page", ""], ["For students", "page", ""], ["Who sees what", "page", ""]]);
   const rows = await views.settings(disk, "claude");
   assert.deepStrictEqual(rows.map((r) => [r.kind, r.label, r.note]), [["search", "Search settings", ""],

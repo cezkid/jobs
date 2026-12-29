@@ -380,14 +380,14 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
     saved: () => queue,
     set: (num, id, words = "", inList = false) => {
       const s = STATUS_SET[id];
-      // a double click's 2nd half: already leaving
       if (!s || !Number.isInteger(num) || num < 1) return queue;
+      // a double click's 2nd half
       const isSameAgain = !!last && last.num === num && last.state === s.state && now() <= last.until;
       if (inList ? isSameAgain : gone.has(num)) return queue;
       const mine = { num, state: s.state, until: now() + UNDO_MS, failed: false, inList };
       last = mine;
       off(num);
-      tell(statusLine(id, num, inList), { undo: true, leave: num }, inList);
+      tell(statusLine(id, num, inList), { undo: true, leave: num, state: s.state }, inList);
       rebuildLater();
       return next(async () => {
         try {
@@ -400,10 +400,11 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
         }
       });
     },
-    // num = the job a pop-up's own Undo names (an older pop-up can outlive the last change); none = the page's button
-    undo: (num = null) => {
+    // num, state = the change that a message's own Undo names (an older message can outlive the last change); none =
+    // the page's button
+    undo: (num = null, state = null) => {
       const was = last;
-      if (!was || now() > was.until || (num !== null && was.num !== num)) {
+      if (!was || now() > was.until || (num !== null && (was.num !== num || was.state !== state))) {
         if (num !== null) tell(undoLate(num), {}, true);
         return queue;
       }

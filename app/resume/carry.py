@@ -229,7 +229,7 @@ def describe(left: dict[str, list[dict]]) -> list[str]:
 
 def backup(path: Path) -> Path:
     """Timestamped, so a second import never overwrites the copy a first one kept."""
-    target = cfg.DATA / f"Resume details before import {datetime.now():%Y-%m-%d %H%M}.yml"
+    target = cfg.DATA / f"{path.stem} before import {datetime.now():%Y-%m-%d %H%M%S}{path.suffix}"
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, target)
     return target

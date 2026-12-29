@@ -19,7 +19,7 @@ The extension is free. It needs a paid AI plan: Claude Pro, ChatGPT Plus or GitH
 
 - An icon on the left of VS Code. It sets Job Finder up, asks about your search, then shows your Today page, in the side bar of any window.
 - A Today page with the best jobs to apply to next.
-- Four lists under it: My Jobs (each job with its resume, sorted by where it stands), My Resume, Guides and Settings.
+- Lists under it: My Jobs (each job with its resume, sorted by where it stands), My Resume, Guides and Settings.
 
 ## Quiet in your windows
 

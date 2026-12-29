@@ -458,9 +458,9 @@ function keeperOf(root) {
     tell: (text, how, inList) => {
       pageTells.forEach((tellPage) => tellPage(text, how));
       if (!inList) return;
-      const { undo = false, leave = null } = how;
+      const { undo = false, leave = null, state = null } = how;
       vscode.window.showInformationMessage(text, ...(undo ? [UNDO_BUTTON] : [])).then((pick) => {
-        if (pick === UNDO_BUTTON) keeper.undo(leave);
+        if (pick === UNDO_BUTTON) keeper.undo(leave, state);
       }, () => {});
     },
     gone,
@@ -542,7 +542,7 @@ function drawToday(root, panel, fonts, { page, whenShown, context }) {
   const subs = [
     watcher, watcher.onDidChange(draw), watcher.onDidCreate(draw),
     whenShown(draw),
-    panel.webview.onDidReceiveMessage((msg) => act(root, at, page, m, msg, panel, retry, keeper, draw, context).catch(() => {})),
+    panel.webview.onDidReceiveMessage((msg) => act(root, page, m, msg, panel, retry, keeper, draw, context).catch(() => {})),
   ];
   todayDraws.add(draw);
   panel.onDidDispose(() => {
@@ -624,11 +624,16 @@ async function takeResume(root, from, busy = () => {}) {
   }
   const dir = path.join(root, setup.RESUME_DIR);
   fs.mkdirSync(dir, { recursive: true });
-  if (path.dirname(path.resolve(from)) === path.resolve(dir)) return { rel: `${setup.RESUME_DIR}/${path.basename(from)}` };
+  // the chat reads the newest file there, and a copy keeps the date of its source
+  const asNewest = (name) => {
+    fs.utimesSync(path.join(dir, name), new Date(), new Date());
+    return { rel: `${setup.RESUME_DIR}/${name}` };
+  };
+  if (path.dirname(path.resolve(from)) === path.resolve(dir)) return asNewest(path.basename(from));
   const taken = new Set(fs.readdirSync(dir).map((n) => n.toLowerCase()));
   const name = setup.resumeName(path.basename(from), taken);
   fs.copyFileSync(from, path.join(dir, name), fs.constants.COPYFILE_EXCL);
-  return { rel: `${setup.RESUME_DIR}/${name}` };
+  return asNewest(name);
 }
 
 // resume import's first step on the picked file; {rel} = where it put the copy (its own record), or
@@ -733,7 +738,7 @@ function tell(panel, text, { done = null, hold = false, undo = false, leave = nu
   panel.webview.postMessage({ type: "status", text, done, hold, undo, leave, back });
 }
 
-async function act(root, at, page, m, msg, panel, retry, keeper, draw, context) {
+async function act(root, page, m, msg, panel, retry, keeper, draw, context) {
   if (msg && msg.undo === true) return keeper.undo();
   if (msg && msg.redraw === true) return draw();
   const index = msg && Number.isInteger(msg.action) ? msg.action : null;

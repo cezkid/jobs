@@ -6,6 +6,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
+import cfg
 from resume import handoff, import_pdf, schema
 
 TODAY = date(2026, 9, 16)
@@ -455,6 +456,13 @@ def test_prepare_copies_word_file_and_finish_reads_that_same_file(resume_dir):
     kept = root / "My Resume" / "Original resume.docx"
     assert kept.exists() and (root / "My Resume" / "Original resume.pdf").read_bytes() == b"old"
     assert import_pdf.source_file(config) == kept
+    # the same kind again: the file it takes the place of is kept, once
+    first = kept.read_bytes()
+    import_pdf.prepare(config, dropped, force=True)
+    second = word_docx(root / "Second resume.docx", lines[:2], lines[2:-1])
+    import_pdf.prepare(config, second, force=True)
+    assert [p.read_bytes() for p in cfg.DATA.glob("Original resume before import *.docx")] == [first]
+    import_pdf.prepare(config, dropped, force=True)
     task = import_pdf.TASK.read_text(encoding="utf-8")
     assert "Northwind Logistics" in task and "<w:" not in task
     # finish checks against the text handed out, even once the file changes under it
