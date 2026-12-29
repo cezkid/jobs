@@ -174,10 +174,12 @@ side tab first, all other work after it.
 - Windows and Mac only. The icon opens no window of its own when VS Code is open.
 - The start's picture (`app/install/starting-windows.ps1`, `starting-mac.js`): a small window on top, "Opening CEZ Job
   Finder...". It is not a window of Job Finder's own that stays: it closes when `.data/start-done` is new
-  (`launch.end_starting_sign`, once the side tab shows or the launch failed), after 45 s, or on a click. Both start
-  scripts write that file too when the launch fails, so the picture never covers the message.
+  (`launch.end_starting_sign`, once the side tab shows or the launch failed), after 60 s, or on a click. Both start
+  scripts write that file too when the launch fails, so the picture never covers the message. It never takes the
+  keyboard (`ShowActivated="False"`, a Mac `orderFrontRegardless`): a window that did could keep VS Code behind it.
 - `venv-windows.ps1` checks file signatures (slow). It runs before the launch only when `uv run python` does not
-  start, and after the launch at each start (the morning check's `pythonw.exe` needs it too).
+  start, and after the launch at each start (the morning check's `pythonw.exe` needs it too). On a first start that
+  check can rebuild `.venv` while the side tab is up: a button clicked in those seconds can fail once.
 - After each update `jobs.py window-update` runs the NEW program's `launch.keep_up`: the Desktop and Start icons, the
   schedule, the Mac's Chrome watcher, and the end of an older program's loading picture (`launch.end_old_splash`). The side tab's own update runs it too, so a user who never clicks the
   Desktop icon gets it.
@@ -190,8 +192,8 @@ window takes `.data/show-side`, the tab's drawing comes after it.
 
 | Case | Before: on screen | Before: side tab | After: on screen | After: side tab |
 |---|---|---|---|---|
-| VS Code open | nothing until VS Code comes forward | 1.35 to 1.58 | picture at 0.70 to 0.82 | 1.10 to 1.19 |
-| VS Code closed | VS Code window at 1.3 to 3.2 | 3.4 to 6.7 | picture at 0.68 to 0.97 | 3.0 to 3.5 |
+| VS Code open | nothing until VS Code comes forward | 1.35 to 1.58 | picture at 0.67 to 0.74 | 0.69 to 0.77 |
+| VS Code closed | VS Code window at 1.3 to 3.2 | 3.4 to 6.7 | picture at 0.65 to 0.70 | 2.8 to 4.1 |
 
 Each step of one start (before the change, same setup):
 
@@ -208,8 +210,9 @@ Each step of one start (before the change, same setup):
 - Closed: most of the time is VS Code's own start, then the extension's (`onStartupFinished`). The start's picture
   covers it. `Code.exe` run directly instead of `code.cmd` was not faster (2.3 to 2.6 s against 2.4 s).
 - Not measured: a Mac (its path is covered by tests only); a double-click while another program has the keyboard,
-  where a window that is not in front waits `SHOW_TURN_MS` before it takes the request; a computer whose disk
-  cache is cold.
+  where a window that is not in front waits `SHOW_TURN_MS` before it takes the request, and where Windows decides
+  which program gets the keyboard; a computer whose disk cache is cold; Smart App Control, which can show its
+  notice once when the start tries Python before `venv-windows.ps1` repaired it.
 
 ## Program update
 
