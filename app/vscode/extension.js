@@ -15,6 +15,7 @@ const say = require("./say.json");
 const setup = require("./setup");
 const setupForm = require("./setup-form.json");
 const chat = require("./chat");
+const trees = require("./trees");
 
 function activate(context) {
   if (vscode.extensions.getExtension(start.RETIRED_EXTENSION_ID)) return;
@@ -26,6 +27,7 @@ function activate(context) {
   context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(() => {
     followWindowFolder(context);
     setIconViewKeys();
+    lists.refreshAll();
     watchShowRequest(context);
   }));
   watchShowRequest(context);
@@ -92,6 +94,26 @@ function setupIsSupported() {
   return start.setupSupported({ platform: process.platform, remoteName: vscode.env.remoteName });
 }
 
+// the lists under Today (trees.js), and what they borrow from here
+let lists = null;
+
+function listDesk(context) {
+  return {
+    folder: () => sideFolder, refusal, ai: currentAi, keeper: keeperOf, openLink, redrawToday, showSide: showSideView, pickResume,
+    open: openPath,
+    say: (root, words, ui) => sayFromSide(root, words, { ...ui, context }),
+    run: (root, args) => {
+      const uv = programUv(root);
+      return uv ? start.runJobs({ execFile: childProcess.execFile, uv, root, args }) : Promise.reject(new Error("no uv"));
+    },
+    // no search settings yet: the setup form asks for the resume, and saves it with the answers
+    formShows: (root) => !fs.existsSync(path.join(root, start.SETTINGS)),
+    takeResume: async (root, from) => {
+      try { return await takeResume(root, from); } catch { return { error: RESUME_NOT_COPIED }; }
+    },
+  };
+}
+
 // folder of this VS Code's own `code`: the child programs need it on PATH (a Mac after a drag install)
 function codeBinFolder() {
   return install.codeBinDir({ appRoot: vscode.env.appRoot, platform: process.platform, exists: fs.existsSync });
@@ -125,6 +147,7 @@ function offerSetup(context) {
   // kept while hidden: a status line and its Undo outlive a look at another view
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(start.SIDE_VIEW, { resolveWebviewView: (view) => showSide(view, fontDir, context) },
     { webviewOptions: { retainContextWhenHidden: true } }));
+  lists = trees.register(context, listDesk(context));
   vscode.commands.executeCommand("setContext", "cezJobFinder.setupReady", true);
   const ready = setIconViewKeys();
   // a Linux or remote window cannot run setup: no icon there
@@ -352,20 +375,20 @@ function updateProgramWhenBehind(root, carried = null, starting = () => {}) {
     refreshNext = null;
     refreshToday(root, (e) => {
       if (asked) asked.forEach((d) => d(e));
-      todayDraws.forEach((draw) => { try { draw(); } catch {} });
+      redrawToday();
     });
   }));
 }
 
 // closing the window: VS Code waits for this, so a job just removed is saved
 function deactivate() {
-  return Promise.all([...keepers].map((k) => k.saved()));
+  return Promise.all([...keepers.values()].map((k) => k.saved()));
 }
 
 // The shell (shell.js) puts a newer copy in this one's place only while nothing hangs on this copy: a setup,
-// answers half typed in the form, a task on its way, a click with its Undo
+// answers half typed in the form, a task on its way, a click with its Undo, a question that a list asks
 function swappable() {
-  return sideFolder !== null && !released && !settingUp && !saying && formsOpen === 0 && gone.size === 0;
+  return sideFolder !== null && !released && !settingUp && !saying && formsOpen === 0 && gone.size === 0 && !(lists && lists.isBusy());
 }
 
 const sideViews = new Set();
@@ -374,16 +397,17 @@ let released = false;
 const RELEASE_WAIT_MS = 3000;
 const RELEASE_POLL_MS = 20;
 
-// VS Code closes a side view when its `when` key turns false, and opens it again through the provider
-// registered by then (measured 1.151.1, 2026-12-28). Resolves true when this copy holds no view, else it stays at work.
+// VS Code closes the side view and the lists when their `when` key turns false, and opens them again through the
+// provider registered by then (measured 1.151.1, 2026-12-28). Resolves true when this copy holds no view, else it stays at work.
 async function release() {
   released = true;
   await deactivate();
   await vscode.commands.executeCommand("setContext", start.READY_KEY, false);
-  for (const end = Date.now() + RELEASE_WAIT_MS; sideViews.size && Date.now() < end;) {
+  const holdsView = () => sideViews.size > 0 || (lists !== null && lists.isShown());
+  for (const end = Date.now() + RELEASE_WAIT_MS; holdsView() && Date.now() < end;) {
     await new Promise((ok) => setTimeout(ok, RELEASE_POLL_MS));
   }
-  if (sideViews.size === 0) return true;
+  if (!holdsView()) return true;
   released = false;
   setIconViewKeys();
   return false;
@@ -417,22 +441,35 @@ function readModel(root) {
 
 // jobs acted on whose rebuilt list isn't in yet: off the page (today.statusKeeper, readModel)
 const gone = new Set();
-const keepers = new Set();
+const keepers = new Map();
+// a Today page's own status line, for each page that shows
+const pageTells = new Set();
 
-// status buttons + the "..." menu: saved by `jobs.py status`, Undo after (today.statusKeeper)
-function keeperFor(root, refresh, tellFn) {
+// status changes of one folder, from Today's buttons and from My Jobs alike: one queue, one Undo
+// (today.statusKeeper), saved by `jobs.py status`. A change made in My Jobs is said in a message too, with its Undo
+function keeperOf(root) {
+  if (keepers.has(root)) return keepers.get(root);
   const keeper = today.statusKeeper({
     run: (args) => {
       const uv = programUv(root);
       return uv ? start.runJobs({ execFile: childProcess.execFile, uv, root, args }) : Promise.reject(new Error("no uv"));
     },
-    refresh: (done) => refreshToday(root, (err) => { done(err); refresh(); }),
-    tell: tellFn,
+    refresh: (done) => refreshToday(root, (err) => { done(err); redrawToday(); }),
+    tell: (text, how, inList) => {
+      pageTells.forEach((tellPage) => tellPage(text, how));
+      if (!inList) return;
+      const { undo = false, leave = null, state = null } = how;
+      vscode.window.showInformationMessage(text, ...(undo ? [UNDO_BUTTON] : [])).then((pick) => {
+        if (pick === UNDO_BUTTON) keeper.undo(leave, state);
+      }, () => {});
+    },
     gone,
   });
-  keepers.add(keeper);
+  keepers.set(root, keeper);
   return keeper;
 }
+
+const UNDO_BUTTON = "Undo";
 
 // the setup form until the chat wrote the search settings and the first job list, then Today. A button sends an
 // index: what it does is looked up here, never taken from the page
@@ -489,7 +526,9 @@ function drawToday(root, panel, fonts, { page, whenShown, context }) {
       : today.fallback({ nonce, reason, fonts });
   };
   // status buttons + the "..." menu: Undo in the page's status line
-  const keeper = keeperFor(root, draw, (text, how) => { if (!closed) tell(panel, text, how); });
+  const keeper = keeperOf(root);
+  const tellPage = (text, how) => tell(panel, text, how);
+  pageTells.add(tellPage);
   // fallback's Try again: rebuild the list (page redraws when it's rewritten), else just read it again
   const retry = () => {
     const refused = refusal(root);
@@ -503,15 +542,14 @@ function drawToday(root, panel, fonts, { page, whenShown, context }) {
   const subs = [
     watcher, watcher.onDidChange(draw), watcher.onDidCreate(draw),
     whenShown(draw),
-    panel.webview.onDidReceiveMessage((msg) => act(root, at, page, m, msg, panel, retry, keeper, draw, context).catch(() => {})),
+    panel.webview.onDidReceiveMessage((msg) => act(root, page, m, msg, panel, retry, keeper, draw, context).catch(() => {})),
   ];
   todayDraws.add(draw);
   panel.onDidDispose(() => {
     closed = true;
     todayDraws.delete(draw);
+    pageTells.delete(tellPage);
     subs.forEach((s) => s.dispose());
-    const forget = () => keepers.delete(keeper);
-    keeper.saved().then(forget, forget);
   });
 }
 
@@ -554,17 +592,26 @@ function saveAnswers(root, answers, resume) {
 // not minutes into setup, and setup starts from a resume already read. Resume details already made
 // (setup run before) or no uv => copied into My Resume as it is. Returns its path inside the folder
 const RESUME_MAX_BYTES = 30 * 1024 * 1024;
+const RESUME_NOT_COPIED = "Couldn't copy that file. Try again.";
 const RESUME_UNREADABLE = "Couldn't read the words in that file - it may be a scan or a picture of a resume. Choose a PDF saved from Word or Google Docs, or click I don't have one yet - the chat can help.";
 
 async function chooseResume(root, busy = () => {}) {
   const refused = refusal(root);
   if (refused) return { error: refused };
+  const from = await pickResume();
+  return from ? takeResume(root, from, busy) : { cancelled: true };
+}
+
+// path of the file the user picked, null when none
+async function pickResume() {
   const picked = await vscode.window.showOpenDialog({
     canSelectMany: false, canSelectFolders: false, openLabel: "Use this resume", title: "Choose your resume",
     filters: { "Resume (PDF or Word)": setup.RESUME_KINDS },
   });
-  const from = picked && picked[0] && picked[0].fsPath;
-  if (!from) return { cancelled: true };
+  return (picked && picked[0] && picked[0].fsPath) || null;
+}
+
+async function takeResume(root, from, busy = () => {}) {
   if (!setup.isResumeKind(from)) return { error: "That isn't a PDF or Word file - choose your resume as a PDF or Word file." };
   if (fs.statSync(from).size > RESUME_MAX_BYTES) return { error: "That file is too big for a resume - choose your resume as a PDF or Word file." };
   if (mayRun(root) && !fs.existsSync(path.join(root, setup.RESUME_DIR, setup.DETAILS)) && programUv(root)) {
@@ -577,11 +624,16 @@ async function chooseResume(root, busy = () => {}) {
   }
   const dir = path.join(root, setup.RESUME_DIR);
   fs.mkdirSync(dir, { recursive: true });
-  if (path.dirname(path.resolve(from)) === path.resolve(dir)) return { rel: `${setup.RESUME_DIR}/${path.basename(from)}` };
+  // the chat reads the newest file there, and a copy keeps the date of its source
+  const asNewest = (name) => {
+    fs.utimesSync(path.join(dir, name), new Date(), new Date());
+    return { rel: `${setup.RESUME_DIR}/${name}` };
+  };
+  if (path.dirname(path.resolve(from)) === path.resolve(dir)) return asNewest(path.basename(from));
   const taken = new Set(fs.readdirSync(dir).map((n) => n.toLowerCase()));
   const name = setup.resumeName(path.basename(from), taken);
   fs.copyFileSync(from, path.join(dir, name), fs.constants.COPYFILE_EXCL);
-  return { rel: `${setup.RESUME_DIR}/${name}` };
+  return asNewest(name);
 }
 
 // resume import's first step on the picked file; {rel} = where it put the copy (its own record), or
@@ -648,7 +700,7 @@ function drawWelcome(root, panel, fonts, context) {
       try {
         got = await chooseResume(root, ui.busy);
       } catch {
-        got = { error: "Couldn't copy that file. Try again, or click I don't have one yet - the chat asks for it later." };
+        got = { error: `${RESUME_NOT_COPIED.replace(/\.$/, "")}, or click I don't have one yet - the chat asks for it later.` };
       }
       if (got.error) return ui.tell(got.error, { hold: true });
       if (!got.rel) return;
@@ -659,7 +711,7 @@ function drawWelcome(root, panel, fonts, context) {
       return ui.tell(`Resume read: ${path.basename(resume)} - in My Resume, on this computer only. You can skip the questions it answers.`);
     }
     const guide = today.WELCOME_GUIDES.find((g) => g.action === index);
-    if (guide) return doAction(root, at, { type: "open", path: guide.path, how: "page" }, ui);
+    if (guide) return doAction(root, { type: "open", path: guide.path, how: "page" }, ui);
   };
   const subs = [panel.webview.onDidReceiveMessage((msg) => act(msg).catch(() => ui.busy(false)))];
   panel.onDidDispose(() => subs.forEach((s) => s.dispose()));
@@ -675,6 +727,10 @@ function currentAi(root) {
 
 const todayDraws = new Set();
 
+function redrawToday() {
+  todayDraws.forEach((draw) => { try { draw(); } catch {} });
+}
+
 // status line on the page: clears after today.CLEAR_MS unless hold; done = pressed button's label;
 // undo = an Undo button beside it, both gone after today.UNDO_MS
 // leave / back = number of the job to take off the page / put back
@@ -682,7 +738,7 @@ function tell(panel, text, { done = null, hold = false, undo = false, leave = nu
   panel.webview.postMessage({ type: "status", text, done, hold, undo, leave, back });
 }
 
-async function act(root, at, page, m, msg, panel, retry, keeper, draw, context) {
+async function act(root, page, m, msg, panel, retry, keeper, draw, context) {
   if (msg && msg.undo === true) return keeper.undo();
   if (msg && msg.redraw === true) return draw();
   const index = msg && Number.isInteger(msg.action) ? msg.action : null;
@@ -695,7 +751,7 @@ async function act(root, at, page, m, msg, panel, retry, keeper, draw, context) 
   };
   if (index === today.ASK) return sayFromSide(root, "", ui, today.askLines(process.platform));
   const action = m && index != null ? m.actions[index] : null;
-  if (action) return doAction(root, at, action, ui);
+  if (action) return doAction(root, action, ui);
 }
 
 // VS Code's Integrated Browser (1.109+): a url string, never { reuseUrlFilter } - a matching tab
@@ -841,9 +897,29 @@ function answer(file, result) {
   } catch {}
 }
 
+// A file or folder of the side view's folder, named by a checked path. Its real place must be inside the real place
+// of its top folder, so a link that points somewhere else opens nothing. ui = { tell(text, how), moved (own line) }
+function openPath(root, rel, how, ui) {
+  const parts = rel.split("/");
+  const file = path.join(root, ...parts);
+  let real;
+  let top;
+  try {
+    real = fs.realpathSync(file);
+    top = fs.realpathSync(path.join(root, parts[0]));
+  } catch {
+    return ui.tell(ui.moved || "That file has moved - the page updates at the next check.");
+  }
+  if (real !== top && !real.startsWith(top + path.sep)) return undefined;
+  // the window holds another folder: its Explorer has no row to reveal
+  if (how === "folder") return vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(fileToMarkIn(file)));
+  if (how === "page") return vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(file), start.PREVIEW_EDITOR);
+  return canShow(file) ? showFile(file) : openOutside(root, file, ui);
+}
+
 // one action of today.model's list: the only place a click opens a link or file, records a status or puts
 // words in the chat. ui = { tell(text, how), busy(on, label), keeper (today.statusKeeper), context }
-async function doAction(root, at, action, ui) {
+async function doAction(root, action, ui) {
   if (action.type === "posting" || action.type === "company") {
     const refused = refusal(root);
     if (refused) return ui.tell(refused, { hold: true });
@@ -860,16 +936,7 @@ async function doAction(root, at, action, ui) {
   }
   if (action.type === "open") {
     const rel = today.cleanPath(action.path);
-    if (!rel) return;
-    const file = at(rel);
-    let real;
-    try { real = fs.realpathSync(file); } catch { return ui.tell("That file has moved - the page updates at the next check."); }
-    if (!real.startsWith(fs.realpathSync(root) + path.sep)) return;
-    const uri = vscode.Uri.file(file);
-    // the window holds another folder: its Explorer has no row to reveal
-    if (action.how === "folder") return vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(fileToMarkIn(file)));
-    if (action.how === "page") return vscode.commands.executeCommand("vscode.openWith", uri, start.PREVIEW_EDITOR);
-    return canShow(file) ? showFile(file) : openOutside(root, file, ui);
+    return rel ? openPath(root, rel, action.how, ui) : undefined;
   }
   if (action.type === "status") {
     const refused = refusal(root);
@@ -927,7 +994,7 @@ function openOutside(root, file, ui) {
     (err) => { if (err) ui.tell(OPEN_FAILED); });
 }
 
-const OPEN_FAILED = "Couldn't open that file. Click Folder to see it.";
+const OPEN_FAILED = "Couldn't open that file. Look for it in its folder.";
 
 function sayModeNow(root) {
   const claude = vscode.extensions.getExtension(today.CLAUDE_ID);

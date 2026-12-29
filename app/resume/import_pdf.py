@@ -429,6 +429,8 @@ def prepare(config: dict, file_from: Path | None, force: bool) -> None:
     if file_from:
         source.parent.mkdir(parents=True, exist_ok=True)
         if file_from.resolve() != source.resolve():
+            if source.exists() and source.read_bytes() != file_from.read_bytes():
+                print(f"old resume file kept at {carry.backup(source)}")
             shutil.copyfile(file_from, source)
     try:
         text = extract(source)

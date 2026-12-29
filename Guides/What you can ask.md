@@ -44,12 +44,15 @@ and job boards. Each job links to the real posting. New ones checked every 2 hou
 
 ## Your resume
 
-- Give it your resume as a PDF or Word file: drag it onto **My Resume**, not into the chat. Job
+- Give it your resume as a PDF or Word file: click **+** at the top of **My Resume** in the side bar, not
+  the chat box. Job
   Finder reads it and checks nothing was lost - and your AI plan's allowance lasts longer than
   if the AI opened the file itself.
 - Your facts: **Resume details.yml** in My Resume. Change a line, or tell the chat.
 - Nothing made up. Employers, titles, dates stay as you gave them.
 - One resume per job, in **My Jobs**. You approve every reworded line first.
+- To see a resume or a job you applied to: open **My Jobs** under Today in the side bar. Click a job to
+  see its files. Right-click it, or click its three dots, to say where it stands.
 - My Jobs is sorted by where each job stands: **To apply**, **Applied**, **Heard back**, **Closed**.
   Tell the chat what happened and the folder moves on its own. Move one yourself and it goes
   back next time you start.

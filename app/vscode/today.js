@@ -50,12 +50,16 @@ const hasRemoveMenu = (sectionId) => sectionId === "waiting" || isBest(sectionId
 const FONT_DIR = ["media", "fonts"];
 const FONTS = { normal: "literata.woff2", italic: "literata-italic.woff2" };
 // one click records where a job stands, never through the chat (owner 2026-10-04): say.json id ->
-// status set; the status line then offers Undo for UNDO_MS. The user's click = their own record
+// status set; the status line then offers Undo for UNDO_MS. The user's click = their own record.
+// inList = the line for a click in My Jobs, where the job stays in sight
 const STATUS_SET = {
   sent: { state: "applied", done: "marked as sent" },
   heard_back: { state: "heard_back", done: "marked as heard back" },
-  closed: { state: "closed", done: "removed - marked as closed" },
-  not_sending: { state: "not_sending", done: "removed - not interested" },
+  interview: { state: "interview", done: "saved - you have an interview" },
+  offer: { state: "offer", done: "saved - you got an offer" },
+  said_no: { state: "no", done: "saved - they said no" },
+  closed: { state: "closed", done: "removed - marked as closed", inList: "marked as closed" },
+  not_sending: { state: "not_sending", done: "removed - not interested", inList: "marked as not interested" },
 };
 const UNDO_MS = 10000;
 
@@ -122,13 +126,13 @@ async function openLink(url, { hasBrowser, inWindow, external }) {
   return "external";
 }
 
-// relative path under one of OPENABLE, `/` between parts, no way out of the folder
-function cleanPath(rel) {
+// relative path under one of `openable`, `/` between parts, no way out of the folder
+function cleanPath(rel, openable = OPENABLE) {
   if (typeof rel !== "string" || !rel || rel.length > 500 || rel.includes("\\") || rel.includes("\0")) return null;
   if (rel.startsWith("/") || /^[a-zA-Z]:/.test(rel)) return null;
   const parts = rel.split("/");
   if (parts.some((p) => p === ".." || p === "." || p === "")) return null;
-  return OPENABLE.some((prefix) => rel.startsWith(prefix)) ? rel : null;
+  return openable.some((prefix) => rel.startsWith(prefix)) ? rel : null;
 }
 
 // raw today.json => what the page draws + the list of things its buttons do (webview sends an index
@@ -322,8 +326,9 @@ const NOT_STARTED = "The chat didn't open. Click the button again.";
 const STILL_OPENING = "One moment - the last one is still opening.";
 
 // status line once a click recorded it / took it back / failed
-function statusLine(id, num) {
-  return `Job ${num} ${STATUS_SET[id].done}.`;
+function statusLine(id, num, inList = false) {
+  const { done, inList: stays } = STATUS_SET[id];
+  return `Job ${num} ${(inList && stays) || done}.`;
 }
 
 function undoneLine(num) {
@@ -346,7 +351,9 @@ const UNDO_FAILED = "Couldn't undo that - tell the chat where the job really sta
 // button, the job number to take off / put back; gone = numbers off the page until a rebuilt list has them right
 // (readModel leaves them out); refresh(done) = rebuild Today, done(err). Saves go one after another, no click is
 // refused; Undo takes back the last one only, within UNDO_MS, by the state it set (status undo --from: never a
-// later change made in a chat). Rebuild waits until Undo has run out, one for all the clicks before it
+// later change made in a chat). Rebuild waits until Undo has run out, one for all the clicks before it.
+// inList = the click came from My Jobs (tell's third argument). The job is still in sight there, so another change
+// of it counts; only the same change again does not
 function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.now(), wait = setTimeout, clear = clearTimeout }) {
   let queue = Promise.resolve();
   let last = null;
@@ -371,14 +378,16 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
   return {
     // resolves once every click so far is saved
     saved: () => queue,
-    set: (num, id, words = "") => {
+    set: (num, id, words = "", inList = false) => {
       const s = STATUS_SET[id];
-      // a double click's 2nd half: already leaving
-      if (!s || !Number.isInteger(num) || num < 1 || gone.has(num)) return queue;
-      const mine = { num, state: s.state, until: now() + UNDO_MS, failed: false };
+      if (!s || !Number.isInteger(num) || num < 1) return queue;
+      // a double click's 2nd half
+      const isSameAgain = !!last && last.num === num && last.state === s.state && now() <= last.until;
+      if (inList ? isSameAgain : gone.has(num)) return queue;
+      const mine = { num, state: s.state, until: now() + UNDO_MS, failed: false, inList };
       last = mine;
       off(num);
-      tell(statusLine(id, num), { undo: true, leave: num });
+      tell(statusLine(id, num, inList), { undo: true, leave: num, state: s.state }, inList);
       rebuildLater();
       return next(async () => {
         try {
@@ -387,20 +396,21 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
           mine.failed = true;
           if (last === mine) last = null;
           on(num);
-          tell(statusFailed(id, num, words), { back: num });
+          tell(statusFailed(id, num, words), { back: num }, inList);
         }
       });
     },
-    // num = the job a pop-up's own Undo names (an older pop-up can outlive the last change); none = the page's button
-    undo: (num = null) => {
+    // num, state = the change that a message's own Undo names (an older message can outlive the last change); none =
+    // the page's button
+    undo: (num = null, state = null) => {
       const was = last;
-      if (!was || now() > was.until || (num !== null && was.num !== num)) {
-        if (num !== null) tell(undoLate(num));
+      if (!was || now() > was.until || (num !== null && (was.num !== num || was.state !== state))) {
+        if (num !== null) tell(undoLate(num), {}, true);
         return queue;
       }
       last = null;
       on(was.num);
-      tell(undoneLine(was.num), { back: was.num });
+      tell(undoneLine(was.num), { back: was.num }, was.inList);
       rebuildLater();
       return next(async () => {
         if (was.failed) return;
@@ -408,7 +418,7 @@ function statusKeeper({ run, refresh, tell, gone = new Set(), now = () => Date.n
           await run(["status", "undo", String(was.num), "--from", was.state]);
         } catch {
           off(was.num);
-          tell(UNDO_FAILED, { leave: was.num });
+          tell(UNDO_FAILED, { leave: was.num }, was.inList);
         }
       });
     },

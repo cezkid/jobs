@@ -1,0 +1,342 @@
+// The lists under Today as VS Code draws them: rows from views.js, one command for each action. A look at a list
+// reads folders and starts no program. desk = what extension.js lends: the gate, files, links, statuses, the chat
+const vscode = require("vscode");
+const fs = require("fs");
+const path = require("path");
+const start = require("./start");
+const today = require("./today");
+const views = require("./views");
+const say = require("./say.json");
+
+const NO_JOBS_LINE = "No job here is ready for that yet.";
+const MOVED_LINE = "That one has moved. The list shows where it is now - click it again.";
+const NO_FOLDER_LINE = "That folder is not here yet.";
+const FAILED_LINE = "That didn't work. Try again, or ask in the chat.";
+const FORM_LINE = "Choose your resume in the form at the top of the side bar.";
+const ONE_FILE_LINE = "Drop one resume file, a PDF or a Word file.";
+const NO_FILE_LINE = "Couldn't read what you dropped. Click + at the top of My Resume and choose the file.";
+const NO_GUIDE_LINE = "No guides here yet. They come with the next update of CEZ Job Finder.";
+const SAVING = "Saving\u2026";
+const READING = "Reading your resume\u2026";
+const MORE_TITLE = "What do you want to do?";
+
+const CHANGES_SETTLE_MS = 300;
+const WATCHED = {
+  [views.VIEWS.jobs]: [[views.JOBS, "**"]],
+  [views.VIEWS.resume]: [[views.RESUME, "*"]],
+  [views.VIEWS.settings]: [[views.SETTINGS, "*"], [path.dirname(start.AI_FILE), path.basename(start.AI_FILE)]],
+};
+const DROPPED_FILES = "files";
+const DROPPED_LINKS = "text/uri-list";
+
+const STAGE_ICONS = { apply: "inbox", applied: "send", heard: "comment-discussion", closed: "archive", loose: "folder" };
+const KIND_ICONS = { job: "briefcase", search: "search", knows: "account", ai: "hubot" };
+const isPdf = (rel) => /\.pdf$/i.test(rel);
+const isPage = (rel) => /\.md$/i.test(rel);
+
+function diskOf(root) {
+  const at = (rel) => path.join(root, ...rel.split("/"));
+  return {
+    entries: async (rel) => {
+      try {
+        return (await fs.promises.readdir(at(rel), { withFileTypes: true })).map((e) => ({ name: e.name, folder: e.isDirectory(), file: e.isFile() }));
+      } catch {
+        return [];
+      }
+    },
+    text: async (rel) => {
+      const file = at(rel);
+      try { return await fs.promises.readFile(file, "utf8"); } catch { return ""; }
+    },
+  };
+}
+
+function iconOf(row, view) {
+  const name = row.kind === "stage" ? STAGE_ICONS[row.stage]
+    : KIND_ICONS[row.kind] || (view === views.VIEWS.guides ? "book" : isPdf(row.rel) ? "file-pdf" : "file");
+  return new vscode.ThemeIcon(name);
+}
+
+const childrenOf = (row) => (row.kind === "stage" ? row.jobs : row.kind === "job" ? row.files : []);
+
+// text only: a label or a tooltip with an employer's words is a string, never a MarkdownString
+function itemOf(row, view, saving) {
+  const isSaving = row.kind === "job" && saving.has(row.num);
+  const { None, Collapsed } = vscode.TreeItemCollapsibleState;
+  const item = new vscode.TreeItem(row.label, childrenOf(row).length ? Collapsed : None);
+  item.id = `${view}:${row.rel || row.stage || row.kind}`;
+  item.description = isSaving ? SAVING : row.kind === "stage" ? String(row.jobs.length) : row.note;
+  item.tooltip = row.note ? `${row.label} - ${row.note}` : row.label;
+  item.iconPath = iconOf(row, view);
+  item.contextValue = isSaving ? "cezJobFinder:saving" : views.contextOf(row);
+  if (row.kind !== "stage" && row.kind !== "job") {
+    item.command = { command: OPEN_ROW, title: row.label, arguments: [{ kind: row.kind, rel: row.rel }] };
+  }
+  return item;
+}
+
+const OPEN_ROW = "cezJobFinder.openRow";
+
+// Commands and lists of one copy of the extension. Returns what extension.js asks of them
+function register(context, desk) {
+  const tpls = today.templates(say);
+  const saving = new Set();
+  const lists = {};
+  let working = 0;
+  // never awaited: a person answers a message later, or never
+  const message = (text) => { vscode.window.showInformationMessage(text); };
+
+  const rowsOf = {
+    [views.VIEWS.jobs]: async (root) => views.stageRows(await views.jobs(diskOf(root))),
+    [views.VIEWS.resume]: (root) => views.resumeFiles(diskOf(root)),
+    [views.VIEWS.guides]: (root) => views.guides(diskOf(root)),
+    [views.VIEWS.settings]: (root) => views.settings(diskOf(root), desk.ai(root)),
+  };
+
+  const refresh = (view) => lists[view].changed.fire(undefined);
+  const refreshAll = () => Object.keys(lists).forEach(refresh);
+
+  // the first look at a list starts its watcher: a window whose user never opens one watches nothing
+  const watched = new Set();
+  const watch = (root, view) => {
+    if (watched.has(root + view)) return;
+    watched.add(root + view);
+    let settle = null;
+    const later = () => {
+      clearTimeout(settle);
+      settle = setTimeout(() => refresh(view), CHANGES_SETTLE_MS);
+    };
+    context.subscriptions.push({ dispose: () => clearTimeout(settle) });
+    for (const [folder, pattern] of WATCHED[view] || []) {
+      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.join(root, folder)), pattern));
+      context.subscriptions.push(watcher, watcher.onDidCreate(later), watcher.onDidChange(later), watcher.onDidDelete(later));
+    }
+  };
+
+  for (const view of Object.values(views.VIEWS)) {
+    const changed = new vscode.EventEmitter();
+    const treeDataProvider = {
+      onDidChangeTreeData: changed.event,
+      getTreeItem: (row) => itemOf(row, view, saving),
+      getChildren: async (row) => {
+        if (row) return childrenOf(row);
+        const root = desk.folder();
+        if (!root || desk.refusal(root)) return [];
+        watch(root, view);
+        return rowsOf[view](root);
+      },
+    };
+    const options = { treeDataProvider, showCollapseAll: view === views.VIEWS.jobs };
+    if (view === views.VIEWS.resume) options.dragAndDropController = { dropMimeTypes: [DROPPED_FILES, DROPPED_LINKS], dragMimeTypes: [], handleDrop: (row, data) => run(dropped, data) };
+    const tree = vscode.window.createTreeView(view, options);
+    lists[view] = { tree, changed };
+    context.subscriptions.push(tree, changed, tree.onDidChangeVisibility((e) => { if (e.visible) refresh(view); }));
+  }
+
+  // every click comes through here: the gate first, then the action
+  async function run(action, arg) {
+    const root = desk.folder();
+    const refused = root ? desk.refusal(root) : start.SETUP_UNSUPPORTED_LINE;
+    if (refused) return message(refused);
+    working += 1;
+    try {
+      await action(root, arg);
+    } catch {
+      message(FAILED_LINE);
+    } finally {
+      working -= 1;
+    }
+  }
+
+  const inView = (view, task) => vscode.window.withProgress({ location: { viewId: view } }, task);
+
+  // the lines of a task: the status bar while it runs, a message where the user has to act on the last one
+  async function chatTask(root, view, words) {
+    let last = "";
+    const ui = { busy() {}, keeper: desk.keeper(root), context, tell: (text) => { last = text; vscode.window.setStatusBarMessage(text, today.CLEAR_MS); } };
+    const ran = await inView(view, () => desk.say(root, words, ui));
+    if ((!ran || ran === "copy") && last) message(last);
+  }
+
+  const tellAndRefresh = (text) => {
+    message(text);
+    refreshAll();
+  };
+  const open = (root, rel) => desk.open(root, rel, isPage(rel) ? "page" : "file", { tell: tellAndRefresh, moved: MOVED_LINE });
+
+  function openChecked(root, rel) {
+    const clean = views.cleanPath(rel);
+    return clean ? open(root, clean) : undefined;
+  }
+
+  // a row names its job by its folder, and the job is read again: a list on screen can be older than the folders
+  async function jobFor(root, arg, action, title) {
+    const all = await views.jobs(diskOf(root));
+    if (arg && typeof arg.rel === "string") {
+      const job = all.find((one) => one.rel === arg.rel);
+      if (job && (!action || views.mayDo(action, job))) return job;
+      refresh(views.VIEWS.jobs);
+      message(MOVED_LINE);
+      return null;
+    }
+    const fits = all.filter((job) => !action || views.mayDo(action, job));
+    if (!fits.length) {
+      message(NO_JOBS_LINE);
+      return null;
+    }
+    const stageOf = (job) => [...views.STAGES, views.LOOSE].find((s) => s.key === job.stage).label;
+    const pick = await vscode.window.showQuickPick(fits.map((job) => ({ label: views.pickText(job.label), description: stageOf(job), job })),
+      { title, placeHolder: "Which job?", matchOnDescription: true });
+    return pick ? pick.job : null;
+  }
+
+  async function setStatus(root, job, action) {
+    const words = tpls.find((t) => t.id === action.say).words.replace("{n}", job.num);
+    saving.add(job.num);
+    refresh(views.VIEWS.jobs);
+    try {
+      await desk.keeper(root).set(job.num, action.say, words, true);
+    } finally {
+      saving.delete(job.num);
+      refresh(views.VIEWS.jobs);
+    }
+  }
+
+  function doJob(root, job, action) {
+    if (action.id === "openResume") return openChecked(root, job.resume);
+    if (action.id === "openPosting") return desk.openLink(job.url);
+    if (action.id === "showFolder") return desk.open(root, job.rel, "folder", { tell: tellAndRefresh, moved: MOVED_LINE });
+    if (action.status) return setStatus(root, job, action);
+    return chatTask(root, views.VIEWS.jobs, tpls.find((t) => t.id === action.say).words.replace("{n}", job.num));
+  }
+
+  // the right-click menu for a finger, a keyboard, and a user who never clicks right
+  async function more(root, arg) {
+    const job = await jobFor(root, arg, null, MORE_TITLE);
+    if (!job) return;
+    const items = views.ACTIONS.filter((action) => views.mayDo(action, job)).map((action) => ({ label: views.titleOf(action, tpls), action }));
+    const firstStatus = items.findIndex((item) => item.action.status);
+    if (firstStatus > 0) items.splice(firstStatus, 0, { label: "Where it stands", kind: vscode.QuickPickItemKind.Separator });
+    const pick = await vscode.window.showQuickPick(items, { title: views.pickText(job.label), placeHolder: MORE_TITLE });
+    if (pick) await doJob(root, job, pick.action);
+  }
+
+  async function addResume(root, from = null) {
+    if (desk.formShows(root)) {
+      await desk.showSide();
+      return message(FORM_LINE);
+    }
+    const file = from || await desk.pickResume();
+    if (!file) return;
+    const got = await inView(views.VIEWS.resume, () => {
+      const taken = desk.takeResume(root, file);
+      vscode.window.setStatusBarMessage(READING, taken);
+      return taken;
+    });
+    refresh(views.VIEWS.resume);
+    if (got.error) return message(got.error);
+    await chatTask(root, views.VIEWS.resume, tpls.find((t) => t.id === "import").words);
+  }
+
+  async function dropped(root, data) {
+    const files = [];
+    data.forEach((item) => {
+      const file = item.asFile();
+      if (file && file.uri && file.uri.scheme === "file") files.push(file.uri.fsPath);
+    });
+    const links = data.get(DROPPED_LINKS);
+    if (!files.length && links) {
+      for (const line of String(await links.asString()).split(/\r?\n/).filter((l) => l && !l.startsWith("#"))) {
+        const uri = vscode.Uri.parse(line);
+        if (uri.scheme === "file") files.push(uri.fsPath);
+      }
+    }
+    if (!files.length) return message(NO_FILE_LINE);
+    if (new Set(files).size > 1) return message(ONE_FILE_LINE);
+    return addResume(root, files[0]);
+  }
+
+  async function showKnows(root) {
+    await inView(views.VIEWS.settings, () => desk.run(root, ["about", "show"]));
+    await open(root, views.KNOWS_PAGE);
+  }
+
+  async function chooseAi(root) {
+    const now = desk.ai(root);
+    const pick = await vscode.window.showQuickPick(start.SETUP_AIS.map(({ ai, label }) => ({ label, ai, description: ai === now ? "in use now" : "" })),
+      { title: "Which AI do you use?", placeHolder: "Job Finder's buttons use its chat" });
+    if (!pick || pick.ai === now) return;
+    await inView(views.VIEWS.settings, () => desk.run(root, ["ai", pick.ai]));
+    refresh(views.VIEWS.settings);
+    desk.redrawToday();
+  }
+
+  async function pickFile(root, rows, title) {
+    if (rows.length < 2) return rows[0];
+    const pick = await vscode.window.showQuickPick(rows.map((row) => ({ label: views.pickText(row.label), description: views.pickText(row.note), row })), { title });
+    return pick ? pick.row : null;
+  }
+
+  async function openGuide(root) {
+    const rows = await views.guides(diskOf(root));
+    if (!rows.length) return message(NO_GUIDE_LINE);
+    const row = await pickFile(root, rows, "Which guide?");
+    if (row) await openChecked(root, row.rel);
+  }
+
+  async function openMyResume(root) {
+    const rows = await views.resumeFiles(diskOf(root));
+    if (!rows.length) return addResume(root);
+    const row = await pickFile(root, rows, "Which file?");
+    if (row) await openChecked(root, row.rel);
+  }
+
+  async function openSetting(root, kind) {
+    const row = (await views.settings(diskOf(root), null)).find((one) => one.kind === kind && one.rel);
+    if (!row) return message(kind === "search" ? FORM_LINE_SEARCH : NO_NOTES_LINE);
+    await openChecked(root, row.rel);
+  }
+
+  function openRow(root, arg) {
+    if (!arg) return undefined;
+    if (arg.kind === "knows") return showKnows(root);
+    if (arg.kind === "ai") return chooseAi(root);
+    return openChecked(root, arg.rel);
+  }
+
+  const sayWords = (id, view) => (root) => chatTask(root, view, tpls.find((t) => t.id === id).words);
+  const showFolder = (top) => (root) => desk.open(root, top, "folder", { tell: message, moved: NO_FOLDER_LINE });
+
+  const commands = {
+    [OPEN_ROW]: openRow,
+    [`${views.JOB_COMMAND}more`]: more,
+    "cezJobFinder.jobs.find": sayWords("find", views.VIEWS.jobs),
+    "cezJobFinder.jobs.showFolder": showFolder(views.JOBS),
+    "cezJobFinder.resume.add": (root) => addResume(root),
+    "cezJobFinder.resume.open": openMyResume,
+    "cezJobFinder.resume.showFolder": showFolder(views.RESUME),
+    "cezJobFinder.guides.open": openGuide,
+    "cezJobFinder.settings.changeSearch": sayWords("search", views.VIEWS.settings),
+    "cezJobFinder.settings.openSearch": (root) => openSetting(root, "search"),
+    "cezJobFinder.settings.openNotes": (root) => openSetting(root, "file"),
+    "cezJobFinder.settings.showKnows": showKnows,
+    "cezJobFinder.settings.chooseAi": chooseAi,
+    "cezJobFinder.refresh": async () => refreshAll(),
+  };
+  for (const action of views.ACTIONS) {
+    commands[views.JOB_COMMAND + action.id] = async (root, arg) => {
+      const job = await jobFor(root, arg, action, views.titleOf(action, tpls));
+      if (job) await doJob(root, job, action);
+    };
+  }
+  for (const [name, action] of Object.entries(commands)) {
+    context.subscriptions.push(vscode.commands.registerCommand(name, (arg) => run(action, arg)));
+  }
+
+  return { refreshAll, isBusy: () => working > 0, isShown: () => Object.values(lists).some(({ tree }) => tree.visible === true) };
+}
+
+const FORM_LINE_SEARCH = "Your search is not set up yet. Answer the form at the top of the side bar first.";
+const NO_NOTES_LINE = "No notes about you yet. Tell the chat something to remember, and it asks before it saves.";
+
+module.exports = { register, OPEN_ROW };
