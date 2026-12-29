@@ -1,8 +1,9 @@
 # What you can ask
 
 CEZ Job Finder is a side tab in your VS Code: click its icon on the left. Type in your AI's chat,
-in your own words: click the empty box at the bottom of the chat, type, press Enter. No chat on
-screen? Click **Ask Job Finder** or any button that starts a task. You never type commands or edit
+in your own words: click the empty box at the bottom of the chat, type, press Enter. To start
+a chat that knows Job Finder, click **Ask Job Finder** or any button that starts a task (on the
+setup page: **Show me the chat**), even when a chat is already open. You never type commands or edit
 files.
 
 ## Just ask
@@ -62,16 +63,17 @@ list's name to open it.
 - A click opens a file as a tab in the same window, and a guide or a posting shows formatted. A Word
   file opens in Word, or your computer's own program for it.
 - Right-click a file: **Show it in its folder** or **Copy its path**. You can also drag a file into
-  the chat.
+  the chat. Your resume goes in with **+** instead (below).
 - Right-click a job, or click its three dots, to say where it stands. Tell the chat what happened and
-  its folder moves too. If you move a folder by hand, Job Finder puts it back.
+  its folder moves too. If you move a folder by hand, Job Finder puts it back the next
+  time you change a job's status or start it from the Desktop icon.
 
 ## Your resume
 
 - Give it your resume as a PDF or Word file: click **+** at the top of **My Resume** (or **Add my
   resume** while the list is empty), not the chat box. Job Finder reads it and checks nothing was
   lost - and your AI plan's allowance lasts longer than if the AI opened the file itself.
-- Your facts: **Resume details.yml** in My Resume. Change a line, or tell the chat.
+- Your facts: **Resume details** in My Resume. Change a line, or tell the chat.
 - Nothing made up. Employers, titles, dates stay as you gave them.
 - One resume per job, in **My Jobs**. You approve every reworded line first.
 - Why it's written that way: **[What makes a good resume](What%20makes%20a%20good%20resume.md)**

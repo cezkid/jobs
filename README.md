@@ -16,16 +16,16 @@ you pick. You chat in plain English in VS Code's AI panel; it does the rest.
 2. Install [CEZ Job Finder](https://marketplace.visualstudio.com/items?itemName=cez.job-finder) from the Visual Studio Marketplace.
 3. In VS Code, run **CEZ Job Finder: Set up** and pick Claude, ChatGPT or GitHub Copilot.
 
-Setup puts the app in the `jobs` folder in your home folder and an icon on your Desktop. Each start
+Setup puts the app in the `jobs` folder in your home folder and an icon on your Desktop. Each start from that icon
 gets the newest version and keeps your files. Installing means you accept the
 [terms](https://jobs.enrriquez.com/terms.html).
 
 ## Everyday
 
 Click the **CEZ Job Finder** icon on the left of VS Code, double-click **CEZ Job Finder** on your
-Desktop, or click the morning notification. A side tab shows the **Today** page (on first run: a welcome
+Desktop, or (Windows) click the morning notification. A side tab shows the **Today** page (on first run: a welcome
 page - sign in, a short form, Start setup), with lists under it: My Jobs, My Resume, Guides,
-Settings. Ask in your AI's chat: "any new jobs?", "apply to job 3".
+Settings. Click **Ask Job Finder**, then ask: "any new jobs?", "apply to job 3".
 
 ## Private
 

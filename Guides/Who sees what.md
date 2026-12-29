@@ -10,9 +10,9 @@ me?" to see it all on one page.
 | Sign-ins, and the list of pages you visited, for job or company pages you open in VS Code | Only you - this computer, kept by VS Code, by default together for all its windows, outside this folder. The website itself sees your visit, as in any browser |
 | What you're searching for (not your resume) | freehire.me, to find jobs |
 | Which job from your list you make a resume for or ask about (not your resume) | freehire.me, to get the whole posting, what its application asks, or if it's still open |
-| Your resume + jobs you ask about, what you say in interview practice, a note about you when it's used, and the jobs on your Today page when a Claude chat opens in the Job Finder folder | Your own AI chat account (Claude, ChatGPT or GitHub Copilot - Copilot's may be shared with Microsoft) |
+| Your resume + jobs you ask about, what you say in interview practice, a note about you when it's used, and the jobs on your Today page when a Claude chat opens in the Job Finder folder or you use Ask Job Finder and add no request | Your own AI chat account (Claude, ChatGPT or GitHub Copilot - Copilot's may be shared with Microsoft) |
 | The email app password, if you turn on the morning email (you type it in the chat; it's then kept on this computer) | Your own AI chat account |
-| Files in your Downloads, Desktop and Documents folders the AI opens to find your resume, and web pages you give it | Your own AI chat account. Claude reads those files without asking each time, and opens web pages without asking in a chat of the Job Finder folder |
+| Files in your Downloads, Desktop and Documents folders the AI opens to find your resume, and web pages you give it | Your own AI chat account. Claude reads those files without asking each time. It asks before it opens a web page, unless the chat works in the Job Finder folder |
 | Which of your jobs your browser history shows you applied to, when you ask "which did I send?" (read on this computer; only the answer goes to the chat) | Your own AI chat account |
 | Pages Claude reads in your Chrome browser while it fills a Workday application (the page's words and pictures of it), and the titles and addresses of your open Chrome tabs | Your own Claude account, each time it reads the page |
 | Pages GitHub Copilot reads in VS Code - ones it opens itself, or ones you agree to share when VS Code asks (the page's words and pictures of it) | Your own GitHub account (may be shared with Microsoft), each time it reads the page |
@@ -21,7 +21,7 @@ me?" to see it all on one page.
 | What you type on a Dover application (name, email, phone, answers) and your resume's file name | PostHog, Dover's analytics company, as you type - before you click Apply; Dover's page records every visit |
 | Your visit to a Jobvite application (what the requests hold isn't measured; nothing you type is in their address) | Google, through the employer's Analytics tag, as the page loads and as you fill boxes; on some forms also LinkedIn and Google's reCAPTCHA, as the page loads |
 | Which companies are on your job list (just their names on the job search, nothing about you) | freehire.me, at each job check (every 2 hours through the day), to find each company's website and whether it's a staffing firm |
-| Which add-on to fetch: the name of the CEZ Job Finder add-on, plus what VS Code sends with every add-on request (nothing about your resume, search or jobs) | The Visual Studio Marketplace (Microsoft), at setup, each time you open it from the Desktop icon, and when VS Code checks add-ons on its own schedule |
+| Which add-on to fetch: the name of the CEZ Job Finder add-on, plus what VS Code sends with every add-on request (nothing about your resume, search or jobs) | The Visual Studio Marketplace (Microsoft), at setup, each time you start it from its Desktop icon (on Windows, also from the Start menu or the morning notification), and when VS Code checks add-ons on its own schedule |
 | A download of the program `uv` (nothing about you), only when your computer has none | GitHub, one time, when the add-on sets CEZ Job Finder up |
 | A follow-up email you send | The person you send it to, from your own email |
 
@@ -36,7 +36,7 @@ to keep browser data for each folder, choose "(Workspace)" in that window.
 **Kept on this computer, not locked:** your files are plain files - anyone who can sign in to
 your computer as you can open them, including saved form answers and the email app password.
 
-**Updates:** each time you open it from the Desktop icon, CEZ Job Finder asks the Visual Studio Marketplace
+**Updates:** each time you start it from its Desktop icon (on Windows, also from the Start menu or the morning notification), CEZ Job Finder asks the Visual Studio Marketplace
 (Microsoft) for the newest CEZ Job Finder add-on. VS Code also asks on its own schedule. The program comes inside the
 add-on. An open side tab changes to a newer add-on by itself. Nothing restarts.
 The installer scripts download the program from GitHub once, at install time.
