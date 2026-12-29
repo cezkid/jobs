@@ -6,7 +6,6 @@ const JOBS = "My Jobs";
 const RESUME = "My Resume";
 const SETTINGS = "My Settings";
 const GUIDES = "Guides";
-const TOPS = [JOBS, RESUME, SETTINGS, GUIDES].map((top) => `${top}/`);
 const VIEWS = { jobs: "cezJobFinder.myJobs", resume: "cezJobFinder.myResume", guides: "cezJobFinder.guides", settings: "cezJobFinder.settings" };
 
 // app/status.py STAGES, in the order that a job goes through them
@@ -23,8 +22,9 @@ const JOB_DATA = ".data";
 const JOB_FILE = "jd.json";
 const DEEPEST_JOB = 6;
 const LABEL_MAX = 200;
-// tailor.py folder_name cuts at a word before its MAX_FOLDER_CHARS: a shorter name was not cut
-const SHORTEST_CUT_NAME = 50;
+// app/resume/tailor.py MAX_FOLDER_CHARS and ILLEGAL_IN_NAME
+const MAX_FOLDER_CHARS = 80;
+const ILLEGAL_IN_NAME = /[<>:"/\\|?*\x00-\x1f]/g;
 
 const AI_LABELS = { claude: "Claude", chatgpt: "ChatGPT", copilot: "GitHub Copilot" };
 // app/about.py VIEW, written by `about show`
@@ -56,23 +56,29 @@ function plain(text) {
     .replace(/[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/ +/g, " ").trim().slice(0, LABEL_MAX);
 }
 
-// a path that a click names: inside one of TOPS, with no hidden part (.data holds the AI's files)
-function cleanPath(rel) {
-  const clean = today.cleanPath(rel, TOPS);
-  return clean && !clean.split("/").some((part) => part.startsWith(".")) ? clean : null;
+// a notification draws [text](command:x) as a link that runs: a file's name must not make one
+function inert(text) {
+  return String(text).replace(/\]\(/g, "] (");
 }
 
 const letters = (text) => String(text || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-// The job's number, from a folder named as app/resume/tailor.py folder_name does. A folder that the user renamed
-// gets none: the number in its name could be another job's, and a click would file that one
+// the words of a job folder's name after its number, as app/resume/tailor.py folder_name makes them
+function folderWords(num, company, title) {
+  let words = (company ? `${company} - ${title}` : title).replace(ILLEGAL_IN_NAME, " ").split(/\s+/).filter(Boolean).join(" ");
+  const room = MAX_FOLDER_CHARS - num.length - " - ".length;
+  if ([...words].length > room) {
+    const head = [...words].slice(0, room + 1).join("");
+    words = head.includes(" ") ? head.slice(0, head.lastIndexOf(" ")) : head;
+  }
+  return words.replace(/[ .,&-]+$/, "");
+}
+
+// Guards a click against another job's number: a renamed folder gets none. A new number with the same words
+// passes, since the job file holds no number
 function numberOf(name, { company, title }) {
   const found = /^([1-9]\d{0,5})(?: - (.*))?$/.exec(name);
-  if (!found) return null;
-  const words = letters(`${company}${title}`);
-  const named = letters(found[2]);
-  const isCut = name.length >= SHORTEST_CUT_NAME && !!named && words.startsWith(named);
-  return named === words || isCut ? Number(found[1]) : null;
+  return found && letters(found[2]) === letters(folderWords(found[1], company, title)) ? Number(found[1]) : null;
 }
 
 function jobFile(text) {
@@ -99,11 +105,20 @@ function fileRows(dir, entries, names) {
     });
 }
 
-function jobRow(rel, job, entries) {
+// two made resumes in one job folder: the newest is "Resume", the others keep their file names
+async function oneResume(disk, files) {
+  const made = files.filter((f) => RESUME_PDF.test(f.rel.split("/").pop()));
+  if (made.length < 2) return files;
+  const times = await Promise.all(made.map((f) => disk.mtime(f.rel)));
+  const newest = made[times.indexOf(Math.max(...times))];
+  return [newest, ...files.filter((f) => f !== newest).map((f) => (made.includes(f) ? { ...f, label: f.note, note: "" } : f))];
+}
+
+async function jobRow(disk, rel, job, entries) {
   const parts = rel.split("/");
   const name = parts[parts.length - 1];
   const num = numberOf(name, { company: job.company || "", title: job.title || "" });
-  const files = fileRows(rel, entries, NAMES_IN.job);
+  const files = await oneResume(disk, fileRows(rel, entries, NAMES_IN.job));
   const resume = files.find((f) => RESUME_PDF.test(f.rel.split("/").pop()));
   const isStaged = parts.length > 2;
   return {
@@ -120,7 +135,7 @@ async function jobs(disk) {
     const entries = await disk.entries(rel);
     if (rel !== JOBS && entries.some((e) => e.folder && e.name === JOB_DATA)) {
       const job = jobFile(await disk.text(`${rel}/${JOB_DATA}/${JOB_FILE}`));
-      if (job) found.push(jobRow(rel, job, entries));
+      if (job) found.push(await jobRow(disk, rel, job, entries));
     }
     if (depth < DEEPEST_JOB) await Promise.all(entries.filter((e) => e.folder && !e.name.startsWith(".")).map((e) => walk(`${rel}/${e.name}`, depth + 1)));
   };
@@ -199,5 +214,5 @@ function pickText(text) {
 
 module.exports = {
   JOBS, RESUME, SETTINGS, GUIDES, VIEWS, STAGES, LOOSE, KNOWS_PAGE, AI_LABELS, ACTIONS, JOB_COMMAND,
-  plain, cleanPath, numberOf, jobs, stageRows, resumeFiles, guides, settings, mayDo, titleOf, contextOf, pickText,
+  MADE_RESUME, RESUME_PDF, plain, inert, numberOf, jobs, stageRows, resumeFiles, guides, settings, mayDo, titleOf, contextOf, pickText,
 };

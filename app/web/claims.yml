@@ -163,7 +163,7 @@ home-marketplace:
   - file: AGENTS.md
     rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
     are:
-    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At setup and each start from the Desktop icon, Start menu or morning notification (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At setup and each start from the Desktop icon (on Windows, also from the Start menu or the morning notification) (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
   - file: app/launch.py
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
 home-uv:
@@ -185,7 +185,7 @@ privacy-marketplace:
   - file: AGENTS.md
     rows: ^\| .* \| Visual Studio Marketplace \(Microsoft\) \|
     are:
-    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At setup and each start from the Desktop icon, Start menu or morning notification (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
+    - '| The extension''s name + what VS Code sends with every extension request (nothing about you, your resume, search or jobs) | Visual Studio Marketplace (Microsoft) | At setup and each start from the Desktop icon (on Windows, also from the Start menu or the morning notification) (`code --install-extension cez.job-finder --force`: newest build, the program comes inside it); VS Code also checks on its own schedule, as for every extension; a developer checkout skips the start request |'
   - file: app/launch.py
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
 privacy-uv:
@@ -205,7 +205,15 @@ privacy-updates:
   why: 'setup + each start from the Desktop icon get the extension (with the program) from the Marketplace; uv from GitHub'
   rests_on:
   - file: app/vscode/package.json
+    contains: '"name": "My Jobs"'
+  - file: app/vscode/package.json
     contains: '"name": "My Resume"'
+  - file: app/vscode/package.json
+    contains: '"name": "Guides"'
+  - file: app/vscode/package.json
+    contains: '"name": "Settings"'
+  - file: app/launch.py
+    contains: 'ask_for_side_tab(["--reuse-window"]'
   - file: app/vscode/install.js
     contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
   - file: app/launch.py
@@ -343,7 +351,15 @@ terms-updates:
   why: start scripts run jobs.py update (newest extension's program) after launch; a task button runs it when the window's extension is newer; private folders never swapped
   rests_on:
   - file: app/vscode/package.json
+    contains: '"name": "My Jobs"'
+  - file: app/vscode/package.json
     contains: '"name": "My Resume"'
+  - file: app/vscode/package.json
+    contains: '"name": "Guides"'
+  - file: app/vscode/package.json
+    contains: '"name": "Settings"'
+  - file: app/launch.py
+    contains: 'ask_for_side_tab(["--reuse-window"]'
   - file: app/vscode/extension.js
     contains: 'function updateProgramWhenBehind('
   - file: app/install/start-mac.sh

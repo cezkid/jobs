@@ -121,7 +121,7 @@ function listDesk(context) {
     // no search settings yet: the setup form asks for the resume, and saves it with the answers
     formShows: (root) => !fs.existsSync(path.join(root, start.SETTINGS)),
     takeResume: async (root, from) => {
-      try { return await takeResume(root, from); } catch { return { error: RESUME_NOT_COPIED }; }
+      try { return await takeResume(root, from, undefined, FROM_LIST); } catch { return { error: RESUME_NOT_COPIED }; }
     },
   };
 }
@@ -524,7 +524,6 @@ function showSide(view, fontDir, context) {
 
 // panel = the view's webview + onDidDispose, for as long as this page is the one it shows
 function drawToday(root, panel, fonts, { page, whenShown, context }) {
-  const at = (rel) => path.join(root, ...rel.split("/"));
   let m = null;
   let closed = false;
   const draw = () => {
@@ -598,20 +597,20 @@ function saveAnswers(root, answers, resume) {
   fs.renameSync(`${file}.tmp`, file);
 }
 
-// Choose my resume file: the system's own file picker; never read here, never sent anywhere. Read at
-// once by resume import's first step on this computer (`resume-import prepare --file`: copies it to My
-// Resume/Original resume.<ext> + takes its text out) => a scan or a Pages file is said on this page,
-// not minutes into setup, and setup starts from a resume already read. Resume details already made
-// (setup run before) or no uv => copied into My Resume as it is. Returns its path inside the folder
+// The picked resume goes to resume import's first step on this computer (app-window.md #The lists under Today),
+// never read here or sent; no uv => copied into My Resume. {rel} = its path inside the folder
 const RESUME_MAX_BYTES = 30 * 1024 * 1024;
 const RESUME_NOT_COPIED = "Couldn't copy that file. Try again.";
-const RESUME_UNREADABLE = "Couldn't read the words in that file - it may be a scan or a picture of a resume. Choose a PDF saved from Word or Google Docs, or click I don't have one yet - the chat can help.";
+const RESUME_UNREADABLE = "Couldn't read the words in that file - it may be a scan or a picture of a resume. Choose a PDF saved from Word or Google Docs";
+// how each place that takes a resume says what to do next
+const FROM_FORM = { choose: "choose that file here.", orElse: ", or click I don't have one yet - the chat can help." };
+const FROM_LIST = { choose: "click + at the top of My Resume and choose it.", orElse: " with + at the top of My Resume." };
 
 async function chooseResume(root, busy = () => {}) {
   const refused = refusal(root);
   if (refused) return { error: refused };
   const from = await pickResume();
-  return from ? takeResume(root, from, busy) : { cancelled: true };
+  return from ? takeResume(root, from, busy, FROM_FORM) : { cancelled: true };
 }
 
 // path of the file the user picked, null when none
@@ -623,47 +622,54 @@ async function pickResume() {
   return (picked && picked[0] && picked[0].fsPath) || null;
 }
 
-async function takeResume(root, from, busy = () => {}) {
+async function takeResume(root, from, busy = () => {}, place = FROM_FORM) {
   if (!setup.isResumeKind(from)) return { error: "That isn't a PDF or Word file - choose your resume as a PDF or Word file." };
   if (fs.statSync(from).size > RESUME_MAX_BYTES) return { error: "That file is too big for a resume - choose your resume as a PDF or Word file." };
-  if (mayRun(root) && !fs.existsSync(path.join(root, setup.RESUME_DIR, setup.DETAILS)) && programUv(root)) {
+  // the chat reads the newest file there, and a copy keeps the date of its source
+  const asNewest = (rel) => {
+    fs.utimesSync(path.join(root, ...rel.split("/")), new Date(), new Date());
+    return { rel };
+  };
+  if (mayRun(root) && programUv(root)) {
     busy(true, "Reading your resume…");
     try {
-      return await readResume(root, from);
+      const got = await readResume(root, from, place);
+      return got.rel ? asNewest(got.rel) : got;
     } finally {
       busy(false);
     }
   }
   const dir = path.join(root, setup.RESUME_DIR);
   fs.mkdirSync(dir, { recursive: true });
-  // the chat reads the newest file there, and a copy keeps the date of its source
-  const asNewest = (name) => {
-    fs.utimesSync(path.join(dir, name), new Date(), new Date());
-    return { rel: `${setup.RESUME_DIR}/${name}` };
-  };
-  if (path.dirname(path.resolve(from)) === path.resolve(dir)) return asNewest(path.basename(from));
+  if (path.dirname(path.resolve(from)) === path.resolve(dir)) return asNewest(`${setup.RESUME_DIR}/${path.basename(from)}`);
   const taken = new Set(fs.readdirSync(dir).map((n) => n.toLowerCase()));
   const name = setup.resumeName(path.basename(from), taken);
   fs.copyFileSync(from, path.join(dir, name), fs.constants.COPYFILE_EXCL);
-  return asNewest(name);
+  return asNewest(`${setup.RESUME_DIR}/${name}`);
 }
 
 // resume import's first step on the picked file; {rel} = where it put the copy (its own record), or
 // {error} in plain words: its refusal line for a Pages / older Word file, else RESUME_UNREADABLE
-function readResume(root, from) {
+function readResume(root, from, place) {
   return new Promise((done) => {
     const uv = programUv(root);
-    if (!uv) return done({ error: RESUME_UNREADABLE });
-    childProcess.execFile(uv, ["run", "app/jobs.py", "resume-import", "prepare", "--file", from],
+    const unreadable = { error: RESUME_UNREADABLE + place.orElse };
+    if (!uv) return done(unreadable);
+    // details on file = a re-import: `finish` asks before it changes them
+    const again = fs.existsSync(path.join(root, setup.RESUME_DIR, setup.DETAILS)) ? ["--force"] : [];
+    childProcess.execFile(uv, ["run", "app/jobs.py", "resume-import", "prepare", "--file", from, ...again],
       { cwd: root, windowsHide: true, timeout: 120000 }, (err, stdout, stderr) => {
-        if (err) return done({ error: setup.readError(String(stderr || ""), path.basename(from)) || RESUME_UNREADABLE });
+        if (err) {
+          const line = setup.readError(String(stderr || ""), path.basename(from), place.choose);
+          return done(line ? { error: line } : unreadable);
+        }
         try {
           const file = JSON.parse(fs.readFileSync(path.join(root, setup.SOURCE), "utf8")).file;
           const rel = path.relative(root, file).split(path.sep).join("/");
-          if (!rel.startsWith(`${setup.RESUME_DIR}/`)) return done({ error: RESUME_UNREADABLE });
+          if (!rel.startsWith(`${setup.RESUME_DIR}/`)) return done(unreadable);
           return done({ rel });
         } catch {
-          return done({ error: RESUME_UNREADABLE });
+          return done(unreadable);
         }
       });
   });
@@ -924,8 +930,8 @@ function answer(file, result) {
   } catch {}
 }
 
-// The place of a file or folder of the side view's folder, named by a checked path, or null. Its real place must be
-// inside the real place of its top folder: a link that points out gives null. ui = { tell(text, how), moved (own line) }
+// The place of a checked path of the side view's folder, or null: its real place is inside that top folder of the
+// real folder, so no link leads out of it. ui = { tell(text, how), moved (own line) }
 function placeOf(root, rel, ui) {
   const parts = rel.split("/");
   const file = path.join(root, ...parts);
@@ -933,13 +939,17 @@ function placeOf(root, rel, ui) {
   let top;
   try {
     real = fs.realpathSync(file);
-    top = fs.realpathSync(path.join(root, parts[0]));
+    top = path.join(fs.realpathSync(root), parts[0]);
   } catch {
     ui.tell(ui.moved || "That file has moved - the page updates at the next check.");
     return null;
   }
-  return real === top || real.startsWith(top + path.sep) ? file : null;
+  if (real === top || real.startsWith(top + path.sep)) return file;
+  ui.tell(CANT_OPEN);
+  return null;
 }
+
+const CANT_OPEN = "Can't open that one from here. Look for it in its folder.";
 
 // how: folder = the file manager with that folder open, mark = with that file marked, else a tab
 function openPath(root, rel, how, ui) {
@@ -954,7 +964,7 @@ function openPath(root, rel, how, ui) {
 // one action of today.model's list: the only place a click opens a link or file, records a status or puts
 // words in the chat. ui = { tell(text, how), busy(on, label), keeper (today.statusKeeper), context }
 async function doAction(root, action, ui) {
-  if (action.type === "posting" || action.type === "company") {
+  if (action.type === "posting" || action.type === "company" || action.type === "open") {
     const refused = refusal(root);
     if (refused) return ui.tell(refused, { hold: true });
   }

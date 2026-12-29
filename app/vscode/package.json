@@ -199,7 +199,7 @@
         "command": "cezJobFinder.jobs.find",
         "title": "Find new jobs",
         "category": "CEZ Job Finder",
-        "icon": "$(search)"
+        "icon": "$(comment-discussion)"
       },
       {
         "command": "cezJobFinder.jobs.showFolder",
@@ -266,7 +266,7 @@
       },
       {
         "command": "cezJobFinder.file.copyPath",
-        "title": "Copy its path",
+        "title": "Copy where it is",
         "category": "CEZ Job Finder"
       },
       {

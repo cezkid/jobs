@@ -9,7 +9,7 @@ const setup = require("./setup");
 const DATA = path.join(".data", "today.json");
 const VERSION = 1;
 // files a button may open: the user's own folders + our guides, nothing above the Job Finder folder
-const OPENABLE = ["My Jobs/", "My Resume/", "Guides/"];
+const OPENABLE = ["My Jobs/", "My Resume/", "My Settings/", "Guides/"];
 // Copilot's chat box takes words w/o sending (workbench.action.chat.open isPartialQuery). Claude:
 // a fresh sidebar chat w/ the words typed in, not sent (owner 2026-10-03; app-window.md af) -
 // only on the Claude versions measured, else copy. ChatGPT: no fill (e) => copy.
@@ -126,13 +126,13 @@ async function openLink(url, { hasBrowser, inWindow, external }) {
   return "external";
 }
 
-// relative path under one of `openable`, `/` between parts, no way out of the folder
-function cleanPath(rel, openable = OPENABLE) {
+// a path that a click names: `/` between parts, under one of OPENABLE, no hidden part (.data holds the AI's files)
+function cleanPath(rel) {
   if (typeof rel !== "string" || !rel || rel.length > 500 || rel.includes("\\") || rel.includes("\0")) return null;
   if (rel.startsWith("/") || /^[a-zA-Z]:/.test(rel)) return null;
   const parts = rel.split("/");
-  if (parts.some((p) => p === ".." || p === "." || p === "")) return null;
-  return openable.some((prefix) => rel.startsWith(prefix)) ? rel : null;
+  if (parts.some((p) => p === "" || p.startsWith("."))) return null;
+  return OPENABLE.some((prefix) => rel.startsWith(prefix)) ? rel : null;
 }
 
 // raw today.json => what the page draws + the list of things its buttons do (webview sends an index

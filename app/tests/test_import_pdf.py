@@ -470,6 +470,18 @@ def test_prepare_copies_word_file_and_finish_reads_that_same_file(resume_dir):
     assert "Northwind Logistics" in import_pdf.recorded(config)[1]
 
 
+def test_prepare_keeps_the_resume_on_file_when_the_new_one_cannot_be_read(resume_dir):
+    config, root = resume_dir
+    (root / "My Resume").mkdir()
+    on_file = root / "My Resume" / "Original resume.docx"
+    on_file.write_bytes(b"old")
+    unreadable = root / "New resume.docx"
+    unreadable.write_bytes(b"not a Word file")
+    with pytest.raises(SystemExit) as stop:
+        import_pdf.prepare(config, unreadable, force=True)
+    assert on_file.read_bytes() == b"old" and str(stop.value).startswith("New resume.docx is ")
+
+
 def test_prepare_refuses_old_word_file_in_plain_words(resume_dir, monkeypatch):
     config, root = resume_dir
     monkeypatch.setattr(import_pdf.word.shutil, "which", lambda name: None)

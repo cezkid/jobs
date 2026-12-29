@@ -426,16 +426,17 @@ def prepare(config: dict, file_from: Path | None, force: bool) -> None:
     if file_from and (refused := word.refusal(file_from)):
         sys.exit(refused)
     source = original(config, file_from.suffix.lower()) if file_from else source_file(config)
+    # read before the copy: a file that can't be read must not take the place of the one on file
+    try:
+        text = extract(file_from or source)
+    except ValueError as e:
+        sys.exit(str(e))
     if file_from:
         source.parent.mkdir(parents=True, exist_ok=True)
         if file_from.resolve() != source.resolve():
             if source.exists() and source.read_bytes() != file_from.read_bytes():
                 print(f"old resume file kept at {carry.backup(source)}")
             shutil.copyfile(file_from, source)
-    try:
-        text = extract(source)
-    except ValueError as e:
-        sys.exit(str(e))
     source_record().parent.mkdir(parents=True, exist_ok=True)
     locks.write_atomic(source_record(), json.dumps({"file": str(source), "text": text}))
     handoff.write_task(TASK, ANSWER, SYSTEM, MAPPED_SCHEMA, text, FINISH,

@@ -62,11 +62,12 @@ list's name to open it.
   files. Jobs that got an answer are under **Heard back** or **Closed**.
 - A click opens a file as a tab in the same window, and a guide or a posting shows formatted. A Word
   file opens in Word, or your computer's own program for it.
-- Right-click a file: **Show it in its folder** or **Copy its path**. You can also drag a file into
+- Right-click a file: **Show it in its folder** or **Copy where it is**. You can also drag a file into
   the chat. Your resume goes in with **+** instead (below).
 - Right-click a job, or click its three dots, to say where it stands. Tell the chat what happened and
   its folder moves too. If you move a folder by hand, Job Finder puts it back the next
-  time you change a job's status or start it from the Desktop icon.
+  time you change a job's status or start it from the Desktop icon. Until then the list shows
+  the job where its folder is.
 
 ## Your resume
 

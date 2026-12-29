@@ -16,6 +16,12 @@ const FORM_LINE = "Choose your resume in the form at the top of the side bar.";
 const ONE_FILE_LINE = "Drop one resume file, a PDF or a Word file.";
 const NO_FILE_LINE = "Couldn't read what you dropped. Click + at the top of My Resume and choose the file.";
 const OWN_FILE_LINE = "That file is in Job Finder already. To use it, click + at the top of My Resume and choose it.";
+const MADE_FILE_LINE = "That is a resume Job Finder made. Choose the resume file you wrote yourself.";
+const CANT_OPEN_LINE = "Can't open that one from here. Look for it in its folder.";
+const FORM_LINE_SEARCH = "Your search is not set up yet. Answer the form at the top of the side bar first.";
+const NO_NOTES_LINE = "No notes about you yet. Tell the chat something to remember, and it asks before it saves.";
+const COPILOT_TAB_LINE = "Copilot can read an open tab with your next message. Close this one first if you don't want that.";
+const OPEN_ROW = "cezJobFinder.openRow";
 const PATH_COPIED_LINE = "Copied where the file is.";
 const NO_GUIDE_LINE = "No guides here yet. They come with the next update of CEZ Job Finder.";
 const SAVING = "Saving\u2026";
@@ -34,6 +40,7 @@ const DROPPED_LINKS = "text/uri-list";
 
 const STAGE_ICONS = { apply: "inbox", applied: "send", heard: "comment-discussion", closed: "archive", loose: "folder" };
 const KIND_ICONS = { job: "briefcase", search: "search", knows: "account", ai: "hubot" };
+const ASK_TO_CHANGE = "To change it, ask in the chat";
 const isPdf = (rel) => /\.pdf$/i.test(rel);
 
 function diskOf(root) {
@@ -45,6 +52,9 @@ function diskOf(root) {
       } catch {
         return [];
       }
+    },
+    mtime: async (rel) => {
+      try { return (await fs.promises.stat(at(rel))).mtimeMs; } catch { return 0; }
     },
     text: async (rel) => {
       const file = at(rel);
@@ -70,6 +80,8 @@ function itemOf(row, view, saving, root) {
   item.id = `${view}:${row.rel || row.stage || row.kind}`;
   item.description = isSaving ? SAVING : row.kind === "stage" ? String(row.jobs.length) : row.note;
   item.tooltip = row.note ? `${row.label} - ${row.note}` : row.label;
+  // the settings and the notes open as the text file that they are
+  if (view === views.VIEWS.settings && row.rel) item.tooltip = `${row.label} - ${ASK_TO_CHANGE}`;
   item.iconPath = iconOf(row, view);
   item.contextValue = isSaving ? "cezJobFinder:saving" : views.contextOf(row);
   // VS Code then drags the row as that file, into a chat or the editor area
@@ -80,8 +92,6 @@ function itemOf(row, view, saving, root) {
   return item;
 }
 
-const OPEN_ROW = "cezJobFinder.openRow";
-
 // Commands and lists of one copy of the extension. Returns what extension.js asks of them
 function register(context, desk) {
   const tpls = today.templates(say);
@@ -89,7 +99,7 @@ function register(context, desk) {
   const lists = {};
   let working = 0;
   // never awaited: a person answers a message later, or never
-  const message = (text) => { vscode.window.showInformationMessage(text); };
+  const message = (text) => { vscode.window.showInformationMessage(views.inert(text)); };
 
   const rowsOf = {
     [views.VIEWS.jobs]: async (root) => views.stageRows(await views.jobs(diskOf(root))),
@@ -158,6 +168,10 @@ function register(context, desk) {
 
   // the lines of a task: the status bar while it runs, a message where the user has to act on the last one
   async function chatTask(root, view, words) {
+    if (desk.formShows(root)) {
+      await desk.showSide();
+      return message(FORM_LINE_SEARCH);
+    }
     let last = "";
     const ui = { busy() {}, keeper: desk.keeper(root), context, tell: (text) => { last = text; vscode.window.setStatusBarMessage(text, today.CLEAR_MS); } };
     const ran = await inView(view, () => desk.say(root, words, ui));
@@ -171,8 +185,8 @@ function register(context, desk) {
   const open = (root, rel, how = "file") => desk.open(root, rel, how, { tell: tellAndRefresh, moved: MOVED_LINE });
 
   function openChecked(root, rel, how) {
-    const clean = views.cleanPath(rel);
-    return clean ? open(root, clean, how) : undefined;
+    const clean = today.cleanPath(rel);
+    return clean ? open(root, clean, how) : message(CANT_OPEN_LINE);
   }
 
   // a row names its job by its folder, and the job is read again: a list on screen can be older than the folders
@@ -227,6 +241,15 @@ function register(context, desk) {
     if (pick) await doJob(root, job, pick.action);
   }
 
+  // the path from Job Finder's folder of a file that is in one of its own folders, null = a file from elsewhere
+  const ownRel = (root, file) => today.cleanPath(start.relInside({ root, file, platform: process.platform, realpath: fs.realpathSync }));
+
+  async function isMade(root, rel) {
+    if (!rel) return false;
+    if (rel.startsWith(`${views.JOBS}/`)) return views.RESUME_PDF.test(rel.split("/").pop());
+    return (await views.resumeFiles(diskOf(root))).some((row) => row.rel === rel && row.label === views.MADE_RESUME);
+  }
+
   async function addResume(root, from = null) {
     if (desk.formShows(root)) {
       await desk.showSide();
@@ -234,6 +257,7 @@ function register(context, desk) {
     }
     const file = from || await desk.pickResume();
     if (!file) return;
+    if (await isMade(root, ownRel(root, file))) return message(MADE_FILE_LINE);
     const got = await inView(views.VIEWS.resume, () => {
       const taken = desk.takeResume(root, file);
       vscode.window.setStatusBarMessage(READING, taken);
@@ -245,8 +269,9 @@ function register(context, desk) {
   }
 
   async function copyPath(root, arg) {
-    const rel = arg && views.cleanPath(arg.rel);
-    const file = rel && desk.place(root, rel, { tell: tellAndRefresh, moved: MOVED_LINE });
+    const rel = arg && today.cleanPath(arg.rel);
+    if (!rel) return message(CANT_OPEN_LINE);
+    const file = desk.place(root, rel, { tell: tellAndRefresh, moved: MOVED_LINE });
     if (!file) return;
     await vscode.env.clipboard.writeText(file);
     vscode.window.setStatusBarMessage(PATH_COPIED_LINE, today.CLEAR_MS);
@@ -262,18 +287,25 @@ function register(context, desk) {
     if (!files.length && links) {
       for (const line of String(await links.asString()).split(/\r?\n/).filter((l) => l && !l.startsWith("#"))) {
         const uri = vscode.Uri.parse(line);
-        if (uri.scheme === "file") files.push(uri.fsPath);
+        // a host in the link = another computer: Windows contacts it at the first look at the file
+        if (uri.scheme === "file" && !uri.authority) files.push(uri.fsPath);
       }
     }
     if (!files.length) return message(NO_FILE_LINE);
     if (new Set(files).size > 1) return message(ONE_FILE_LINE);
-    if (views.cleanPath(path.relative(root, files[0]).split(path.sep).join("/"))) return message(OWN_FILE_LINE);
+    const rel = ownRel(root, files[0]);
+    if (rel) return message(await isMade(root, rel) ? MADE_FILE_LINE : OWN_FILE_LINE);
     return addResume(root, files[0]);
   }
+
+  const warnCopilot = (root) => {
+    if (desk.ai(root) === "copilot") vscode.window.setStatusBarMessage(COPILOT_TAB_LINE, today.CLEAR_MS);
+  };
 
   async function showKnows(root) {
     await inView(views.VIEWS.settings, () => desk.run(root, ["about", "show"]));
     await open(root, views.KNOWS_PAGE);
+    warnCopilot(root);
   }
 
   async function chooseAi(root) {
@@ -286,7 +318,7 @@ function register(context, desk) {
     desk.redrawToday();
   }
 
-  async function pickFile(root, rows, title) {
+  async function pickFile(rows, title) {
     if (rows.length < 2) return rows[0];
     const pick = await vscode.window.showQuickPick(rows.map((row) => ({ label: views.pickText(row.label), description: views.pickText(row.note), row })), { title });
     return pick ? pick.row : null;
@@ -295,14 +327,14 @@ function register(context, desk) {
   async function openGuide(root) {
     const rows = await views.guides(diskOf(root));
     if (!rows.length) return message(NO_GUIDE_LINE);
-    const row = await pickFile(root, rows, "Which guide?");
+    const row = await pickFile(rows, "Which guide?");
     if (row) await openChecked(root, row.rel);
   }
 
   async function openMyResume(root) {
     const rows = await views.resumeFiles(diskOf(root));
     if (!rows.length) return addResume(root);
-    const row = await pickFile(root, rows, "Which file?");
+    const row = await pickFile(rows, "Which file?");
     if (row) await openChecked(root, row.rel);
   }
 
@@ -310,13 +342,16 @@ function register(context, desk) {
     const row = (await views.settings(diskOf(root), null)).find((one) => one.kind === kind && one.rel);
     if (!row) return message(kind === "search" ? FORM_LINE_SEARCH : NO_NOTES_LINE);
     await openChecked(root, row.rel);
+    if (kind === "file") warnCopilot(root);
   }
 
   function openRow(root, arg) {
     if (!arg) return undefined;
     if (arg.kind === "knows") return showKnows(root);
     if (arg.kind === "ai") return chooseAi(root);
-    return openChecked(root, arg.rel);
+    const opened = openChecked(root, arg.rel);
+    if (arg.kind === "file" && String(arg.rel).startsWith(`${views.SETTINGS}/`)) warnCopilot(root);
+    return opened;
   }
 
   const sayWords = (id, view) => (root) => chatTask(root, view, tpls.find((t) => t.id === id).words);
@@ -352,8 +387,5 @@ function register(context, desk) {
 
   return { refreshAll, isBusy: () => working > 0, isShown: () => Object.values(lists).some(({ tree }) => tree.visible === true) };
 }
-
-const FORM_LINE_SEARCH = "Your search is not set up yet. Answer the form at the top of the side bar first.";
-const NO_NOTES_LINE = "No notes about you yet. Tell the chat something to remember, and it asks before it saves.";
 
 module.exports = { register, OPEN_ROW };

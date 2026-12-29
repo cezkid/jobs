@@ -62,7 +62,7 @@ def test_only_what_the_side_tab_needs_runs_before_it(tmp_path, monkeypatch):
     launch.main()
     # the retired add-on goes once the new one is in, with VS Code still closed
     assert steps == [(("cez.job-finder",), False), ("retired", False), ("side tab", False),
-                     ((launch.CLAUDE_EXTENSION,), True), ("today", True)]
+                     ("today", True), ((launch.CLAUDE_EXTENSION,), True)]
 
 
 def test_a_panel_that_cannot_be_added_does_not_fail_the_start(tmp_path, monkeypatch):
@@ -70,7 +70,7 @@ def test_a_panel_that_cannot_be_added_does_not_fail_the_start(tmp_path, monkeypa
     steps = fake_launch(monkeypatch, tmp_path, [(launch.CLAUDE_EXTENSION, "the Claude chat panel")])
     monkeypatch.setattr(launch, "ensure_extensions", lambda found: sys.exit("VS Code not found") if found else True)
     launch.main()
-    assert steps[-1] == ("today", True)
+    assert steps[-1] == ("today", True)  # the failure of the panel ends nothing
 
 
 @pytest.mark.parametrize("failure", [SystemExit("no window"), OSError("disk")])
@@ -82,7 +82,7 @@ def test_the_starts_picture_ends_when_the_side_tab_does_not_show(tmp_path, monke
     with pytest.raises(type(failure)):
         launch.main()
     assert (cfg.DATA / launch.START_DONE).exists()
-    assert steps[-1] == ((launch.CLAUDE_EXTENSION,), True)  # the user's click on the icon finds its chat
+    assert steps[-1] == ("side tab", False)  # no download before the start script shows its message
 
 
 class FakeVSCode:

@@ -58,23 +58,35 @@ in the "..." list, buttons in the title, folded secondary views, a welcome text 
 
 - They show where the side view shows (`cezJobFinder.ready`), under the setup form too. A look reads folders and starts
   no program. My Jobs, My Resume and Settings read again when their folder changes; the watch starts at the first look
-  and does not hold a folder that a status click moves (#ah).
-- A click opens only a path that exists under the real path of `My Jobs/`, `My Resume/`, `My Settings/` or `Guides/`
-  (`extension.placeOf`). A hidden part or a program file shows in no list. The page of what Job Finder knows is the
-  one file outside them: its path is fixed in `views.js`.
+  and does not hold a folder that a status click moves (#ah). A list that the gate refuses shows its welcome text.
+- A click on a row and a Today button follow one path rule (`today.cleanPath`): under `My Jobs/`, `My Resume/`,
+  `My Settings/` or `Guides/`, with no hidden part. The real place must be inside that folder of the real Job Finder
+  folder (`extension.placeOf`), so a link or a junction that leads out opens nothing and the click says so. A program
+  file shows in no list. The page of what Job Finder knows is the one file outside them: its path is fixed in `views.js`.
 - A job's status goes through Today's own keeper (`extension.keeperOf`): one queue and one Undo for each folder. The
-  message holds the Undo, because a list has no place for it, and Today shows the same line.
+  message holds the Undo, because a list has no place for it, and Today shows the same line. The message's button stays
+  in the notification list after the Undo time ends.
 - A job's number counts only while its folder name matches the company and title in `.data/jd.json`. A renamed folder
-  still opens its files, and offers no status and no task, so a click cannot file another job.
+  still opens its files, and offers no status and no task, so a click cannot file another job. A folder whose number
+  alone changed still counts: the job file holds no number. The list groups a job by its folder, not its status, until
+  the program files the folder back.
 - Apply, follow-up and interview practice go to the chat as a Today button does, with words from `say.json` only.
 - Text of a posting or an employer is a label or a tooltip in plain text, never a command, a link or markup.
 - "Add or replace resume" and a file dropped on My Resume take the same way as the form's pick
-  (`extension.takeResume`), then "import my resume" goes to the chat. The chat reads the newest file there and
-  asks what to keep; the import keeps the old resume file and details in `.data` (`carry.backup`). An empty list takes no
-  drop (VS Code shows its button in place of the tree), so user texts name the button.
+  (`extension.takeResume`): `resume-import prepare --file` (`--force` where resume details exist) copies the file to
+  `Original resume.<ext>` once its text came out, so My Resume gets no second copy and a file that can't be read
+  replaces nothing; with no uv the file is copied there as it is. Then
+  "import my resume" goes to the chat, which reads the newest file there and asks what to keep; the import keeps the
+  old resume file and details in `.data` (`carry.backup`). A resume that Job Finder made is refused. A dropped link
+  that names another computer is refused. An empty list takes no drop (VS Code shows its button in place of the tree),
+  so user texts name the button.
+- While the setup form shows, a resume and each task of a list go to the form, not to the chat.
 - Each action is a palette command as "CEZ Job Finder: ...". With no row, a job command asks which job.
 - A file's row can be shown in the file manager and its path copied (right-click), and dragged into a chat: its
   `resourceUri` makes VS Code treat the row as that file (#ai). No row renames or deletes ([job folders](jobs/job-folders.md)).
+  The copied path is plain text: a folder name can hold `$(...)` or backticks, which a terminal would run.
+- What Job Finder knows and About me are open tabs that Copilot can take with its next message: a status line says so.
+  A drag of `About me.yml` into a chat sends every kind of note in it.
 - `contributes.yamlValidation` names the schema of `My Resume/Resume details.yml`: a user who has the YAML add-on sees
   a mistyped fact underlined there, and in no file of another folder name (#ai). Nobody is asked to add it, and no setting is written.
 
@@ -123,7 +135,7 @@ loads. Yellow only on buttons (owner rule).
     show opens in the computer's own app when it is a PDF, a word processor's file or a folder, never a script; `code <file>` does not run, because it can open
     another window.
   - The setup form's button works as a task button does: answers in `.data/setup-form.json`, words in the window's own
-    chat. The picked resume goes straight to `resume-import prepare --file`, so a scan or a Pages file is said on the
+    chat. The picked resume goes straight to `resume-import prepare --file` (`--force` where resume details exist), so a scan or a Pages file is said on the
     page. `job-setup` #0 reads the file and asks only what is missing.
 - Not measured: a task in the chat of Copilot or ChatGPT on screen, a Mac.
 
@@ -164,9 +176,12 @@ side tab first, all other work after it.
 
 - `launch`: private folders, then the side tab's add-on if VS Code's default profile lacks it
   (`launch.missing_extensions`), then the side tab (`launch.show_side_tab`). A missing AI chat panel is added after the
-  side tab shows: the tab does not need it, and the install is a Marketplace download. It writes `.data/show-side` and runs `code --reuse-window`.
+  side tab shows and Today is made again: the tab does not need it, and the install is a Marketplace download. A start
+  that fails adds none, so that its message waits for nothing; the first task adds it (`addChatWhenMissing`). It
+  writes `.data/show-side` and runs `code --reuse-window`.
   The first window that has the side view deletes the file and shows the view (`extension.takeShowRequest`): the window
   in front at once, another one after `SHOW_TURN_MS`. A file older than `start.SHOW_MAX_AGE_MS` is deleted unseen.
+  Each window that has the side view makes `.data/open-link` for that watch, with no gate; no program starts.
   A program outside the default folder opens a new window on its own folder: `--reuse-window <folder>` would replace
   the user's project.
 - No window takes it in time (an untrusted window, a profile without the add-on): `code --new-window` and one more wait.
@@ -180,7 +195,8 @@ side tab first, all other work after it.
 - Windows and Mac only. The icon opens no window of its own when VS Code is open.
 - The start's picture (`app/install/starting-windows.ps1`, `starting-mac.js`): a small window on top, "Opening CEZ Job
   Finder...". It is not a window of Job Finder's own that stays: it closes when `.data/start-done` is new
-  (`launch.end_starting_sign`, once the side tab shows or the launch failed), after 60 s, or on a click. Both start
+  (`launch.end_starting_sign`, once the side tab shows or the launch failed), after 60 s, or on a click. The 60 s cover
+  only the wait for the window: an add-on install or a first `.venv` build before it can outlast the picture. Both start
   scripts write that file too when the launch fails, so the picture never covers the message. It never takes the
   keyboard (`ShowActivated="False"`, a Mac `orderFrontRegardless`): a window that did could keep VS Code behind it.
 - `venv-windows.ps1` checks file signatures (slow). It runs before the launch only when `uv run python` does not
@@ -215,7 +231,7 @@ Each step of one start (before the change, same setup):
 
 - Closed: most of the time is VS Code's own start, then the extension's (`onStartupFinished`). The start's picture
   covers it. `Code.exe` run directly instead of `code.cmd` was not faster (2.3 to 2.6 s against 2.4 s).
-- Not measured: a Mac (its path is covered by tests only); a double-click while another program has the keyboard,
+- Not measured: a Mac (its path, `starting-mac.js` included, is covered by tests only); a double-click while another program has the keyboard,
   where a window that is not in front waits `SHOW_TURN_MS` before it takes the request, and where Windows decides
   which program gets the keyboard; a computer whose disk cache is cold; Smart App Control, which can show its
   notice once when the start tries Python before `venv-windows.ps1` repaired it.
@@ -408,7 +424,7 @@ never opens, and `code` still exits 0. Use `mktemp -d /tmp/jfv.XXXX`.
 | af | A side view's task in the chat of its own window (`sayFromSide`, `chat.js`, `app/chat_gate.py`) | Windows 11 (10.0.26300), VS Code 1.151.1, Claude 2.1.358, 2026-12-28: scratch `--user-data-dir`, `--extensions-dir` and `--shared-data-dir`, the vsix built from the branch, `JOBS_VSCODE_DIR` = the scratch folder, the real `~/.claude`, `JOBS_DIR` = a scratch folder with sample jobs, whose program was an older one and whose path has a space; the window on another folder with its own `CLAUDE.md`. Clicks on the screen: the icon, Apply on a job, Send. Then `jobs.py open <resume> <page>` with the `JOBS_WINDOW` that the chat's process held. Prompts of a chat: Claude in print mode and a chat with three requests, 2026-12-28. | Apply: "/job-finder apply to job 4" in the box of a new Claude chat in the right side bar, the skill name marked as known, nothing sent, no tab opened, no file written in the window's folder or its settings. Before it, `jobs.py update` with the named folder brought a program that knows it up to date, 2 s to the words, no Marketplace call. A program from before that (0.51.10) did its full update instead (Marketplace, about 20 s) and got a program with no `app/chat_gate.py` => the words with the rules file's path, no skill. Sent: Claude read `AGENTS.md` and the skill files by full path and ran `uv run --directory "<root>" app/jobs.py ...`. `JOBS_WINDOW` = the extension host's process number in Claude's process. `jobs.py open`: both as tabs of that window in 0.8 s, the page in front. Two viewers for a PDF (VS Code's own `pdf-preview` and an add-on): `vscode.open` shows the notice "There are multiple default editors", which also covers the page tab => the viewer is named, and no notice shows. A missing hook file: Python ends with code 2, which Claude reads as "blocked" => the hook runs its file only when it is there. A chat with three requests: with the skill's `allowed-tools` alone 0, 2 and 2 permission questions; with its hook 0, 0 and 0 => the hook. Not measured: ChatGPT's approvals and Copilot's in such a window, a Mac, Windows without Git Bash. |
 | ag | Setup and its form in the side view (`runSetupCommand`, `showSide`) | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-28: a scratch VS Code (`JOBS_VSCODE_DIR`) with only the vsix built from the branch, `JOBS_DIR` = a folder that did not exist, uv on PATH, the window on another folder. Clicks on the screen: the icon, "Set up CEZ Job Finder", Claude, the form's button; then the demo search settings copied in. | One window all the time, no tab, nothing written in its folder. VS Code asks one question of its own, "Do you trust the publisher Anthropic?", the first time a profile gets that publisher's extension. After it: the program, the private folders and `.data/ai` in the new folder, the chat in the right side bar, the form in the side view. The button: `setup-form.json` saved, "/job-finder Set me up ..." in a new chat, nothing sent. Search settings and the first list written => the view shows Today. An extension test in the same VS Code: `getExtension` finds a new add-on 3 ms before the install command ends, and the command rejects where the publisher question is not answered with a yes. A setup that stopped leaves `.data/setup-running`, and the icon offers setup again. Not measured: a refused question on the screen, a Mac, a computer with no uv, ChatGPT and Copilot. |
 | ah | The lists under Today (`views.js`, `trees.js`) | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-28: a scratch VS Code (`JOBS_VSCODE_DIR`) with the vsix built from the branch, `JOBS_DIR` = a scratch folder with sample jobs that status clicks moved to each stage, the window on another folder. Clicks, keys and drags sent through VS Code's debug port. | One click on the icon: Today, and the lists folded under it; no tab, no message. A resume and a posting open as tabs. "I have an interview": the message at once, the folder moved in 1.7 s, the list right in 2.2 s; Undo brought it back. The watch on My Jobs holds no folder: with the list open, each folder could be renamed. An open tab of a file holds the stage folder (VS Code's own watch), and the job's folder still moves. Apply: the words in Copilot's chat box, not sent. A PDF dropped on My Resume: `asFile().uri` gives its path, the file is copied and "import my resume" is in the chat box; a text file gets a plain line; a drop on the empty list does nothing. A job named `$(trash) [click](command:x) <b>x</b>` shows as that text in the list and in the pick. A side bar 172 px wide: the icons cover most of the name of the row under the pointer, so a row has three and its tooltip gives the full name. A newer copy with the lists open: they are back in 0.5 s, their groups folded, tabs unchanged. Not measured: a drag from the real file manager (the drag came from the debug port), "Show its folder" on the screen, ChatGPT and Claude, a Mac. |
-| ai | A `.md` file as a page, file rows in the chat, the schema of the resume details (`extension.editorFor`, `jobs.show_pages`, `trees.itemOf`, `contributes.yamlValidation`) | Windows 11 (10.0.26300), VS Code 1.151.1, YAML add-on (`redhat.vscode-yaml`) 2.0.0, 2026-12-28: the scratch VS Code of #ah, the window on another folder, input through the debug port. | `jobs.py open "<posting>.md"` with no `JOBS_WINDOW`, the Explorer in front in the window: the page, formatted, in 1.5 to 2.2 s, the side bar unchanged. A file row dragged to Copilot's chat: attached by its name (resume, resume details). With no `resourceUri` the chat offered "Attach Folder" and attached nothing. The same row dropped on the Explorer of the user's own folder: no file moved or copied; on the editor area: no tab opened. A line `not_a_fact: 1` in `My Resume/Resume details.yml`: underlined, and the status bar names the schema "Resume details"; a file of that name in the user's own folder: "No JSON Schema". The add-on compares the encoded path, so a pattern with a space alone matched nothing; its source on GitHub compares the plain path, so the manifest gives both. Not measured: "Show it in its folder" and "Copy its path" on the screen, a drag to Claude's or ChatGPT's chat, two windows that both take a request, a VS Code that starts for the request, a Mac. |
+| ai | A `.md` file as a page, file rows in the chat, the schema of the resume details (`extension.editorFor`, `jobs.show_pages`, `trees.itemOf`, `contributes.yamlValidation`) | Windows 11 (10.0.26300), VS Code 1.151.1, YAML add-on (`redhat.vscode-yaml`) 2.0.0, 2026-12-28: the scratch VS Code of #ah, the window on another folder, input through the debug port. | `jobs.py open "<posting>.md"` with no `JOBS_WINDOW`, the Explorer in front in the window: the page, formatted, in 1.5 to 2.2 s, the side bar unchanged. A file row dragged to Copilot's chat: attached by its name (resume, resume details). With no `resourceUri` the chat offered "Attach Folder" and attached nothing. The same row dropped on the Explorer of the user's own folder: no file moved or copied; on the editor area: no tab opened. A line `not_a_fact: 1` in `My Resume/Resume details.yml`: underlined, and the status bar names the schema "Resume details"; a file of that name in the user's own folder: "No JSON Schema". The add-on compares the encoded path, so a pattern with a space alone matched nothing; its source on GitHub compares the plain path, so the manifest gives both. Not measured: "Show it in its folder" and "Copy where it is" on the screen, a drag to Claude's or ChatGPT's chat, two windows that both take a request, a VS Code that starts for the request, a Mac. |
 
 ## Rejected
 

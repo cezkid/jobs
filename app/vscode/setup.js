@@ -83,11 +83,11 @@ function resumeName(base, taken) {
 // resume import's error output => the line to show, or null (=> the page's own plain line). Only its
 // refusal line passes ("<file> is a Pages file. Save a copy ..."): plain words, the file's own name;
 // anything else names paths or internals
-function readError(stderr, name) {
+function readError(stderr, name, choose = "choose that file here.") {
   const line = String(stderr || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).pop() || "";
   if (!name || !line.startsWith(`${name} is `) || line.length > 300 || /[\\/]/.test(line.slice(name.length))) return null;
   // its last step names a drag onto My Resume; here the file is chosen with the button
-  return line.replace(/then drag that onto My Resume\.$/, "then choose that file here.");
+  return line.replace(/then drag that onto My Resume\.$/, () => `then ${choose}`);
 }
 
 function isResumeKind(file) {

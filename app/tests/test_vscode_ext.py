@@ -237,7 +237,8 @@ def test_the_lists_read_the_job_number_from_the_folder_name_that_the_program_giv
     from resume import render, tailor
     jobs = [{"company": "Acme, Inc.", "title": "C++ / Data Analyst (Remote)"}, {"company": "", "title": "Cook"}, {"company": "", "title": ""},
             {"company": "Zo\u00eb & S\u00f8n", "title": "Chef: Pastry?"}, {"company": "A" * 30, "title": "Senior Manager " * 8},
-            {"company": "Acme", "title": "Analyst " + "x" * 40 + " " + "y" * 40}]
+            {"company": "Acme", "title": "Analyst " + "x" * 40 + " " + "y" * 40},
+            {"company": "Acme", "title": "Lead " + "a" * 80}]
     names = [tailor.folder_name(job, 12) for job in jobs]
     code = ("const v = require(process.argv[1]); const [names, jobs] = JSON.parse(process.argv[2]);"
             "console.log(JSON.stringify(names.map((n, i) => v.numberOf(n, jobs[i]))))")

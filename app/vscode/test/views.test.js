@@ -14,6 +14,7 @@ const { menus, commands } = manifest.contributes;
 function diskWith(files) {
   return {
     text: async (rel) => files[rel] || "",
+    mtime: async (rel) => Number(files[rel]) || 0,
     entries: async (rel) => {
       const inside = Object.keys(files).filter((f) => f.startsWith(`${rel}/`)).map((f) => f.slice(rel.length + 1).split("/"));
       const names = new Map(inside.map(([name, ...rest]) => [name, rest.length > 0]));
@@ -53,8 +54,10 @@ test("a job's number counts only in a folder that still has the name Job Finder 
   const acme = { company: "Acme, Inc.", title: "C++ / Data Analyst (Remote)" };
   assert.equal(views.numberOf("12 - Acme, Inc. - C++ Data Analyst (Remote)", acme), 12);
   assert.equal(views.numberOf("12 - Acme, Inc. - C++ Data", acme), null, "a short name was not cut by Job Finder");
-  const long = { company: "Acme", title: "Senior Analyst of Many Different Long Things and Several Other Words" };
-  assert.equal(views.numberOf("12 - Acme - Senior Analyst of Many Different Long Things and Several", long), 12, "a long name is cut");
+  const long = { company: "Acme", title: "Senior Analyst of Many Different Long Things and Several Other Words and More Still Beyond" };
+  assert.equal(views.numberOf("12 - Acme - Senior Analyst of Many Different Long Things and Several Other Words", long), 12, "a long name is cut");
+  assert.equal(views.numberOf("12 - Acme - Senior Analyst of Many Different Long Things", long), null, "shortened by hand");
+  assert.equal(views.numberOf("12 - Acme - Lead", { company: "Acme", title: `Lead ${"a".repeat(80)}` }), 12, "a cut at a word end can be short");
   assert.equal(views.numberOf("2026 - best ones", acme), null);
   assert.equal(views.numberOf("12", acme), null);
   assert.equal(views.numberOf("12", { company: "", title: "" }), 12);
@@ -71,9 +74,9 @@ test("an employer's text stays one plain line, and its link opens only as https"
 });
 
 test("a click opens a path inside the four folders only, and none that is hidden", () => {
-  for (const rel of ["My Jobs/a/b.pdf", "My Resume/r.pdf", "My Settings/Search settings.yml", "Guides/x.md"]) assert.equal(views.cleanPath(rel), rel);
+  for (const rel of ["My Jobs/a/b.pdf", "My Resume/r.pdf", "My Settings/Search settings.yml", "Guides/x.md"]) assert.equal(today.cleanPath(rel), rel);
   for (const rel of ["", "app/jobs.py", ".data/email.env", "My Jobs/../.data/email.env", "My Jobs/a/.data/task.md", "C:/x.pdf", "/etc/x", "My Jobs\\x", null, 5]) {
-    assert.equal(views.cleanPath(rel), null, String(rel));
+    assert.equal(today.cleanPath(rel), null, String(rel));
   }
 });
 
@@ -146,4 +149,23 @@ test("each action is in the palette under Job Finder's name, with the words of s
     const needsRow = /^cezJobFinder\.(openRow|file\.\w+)$/.test(command);
     assert.deepStrictEqual(rules, [needsRow ? "false" : side.when], command);
   }
+});
+
+test("two made resumes in a job folder: the newest is its resume, the others keep their names", async () => {
+  const dir = "My Jobs/1 To apply/5 - Acme - Cook";
+  const [row] = await views.jobs(diskWith({ ...job(dir, "Acme", "Cook"), [`${dir}/Ana_Resume.pdf`]: "1", [`${dir}/Ana_Cruz_Resume.pdf`]: "2", [`${dir}/Zed_Resume.pdf`]: "3" }));
+  assert.equal(row.resume, `${dir}/Zed_Resume.pdf`);
+  assert.deepStrictEqual(row.files.map((f) => f.label), ["Resume", "Ana_Cruz_Resume.pdf", "Ana_Resume.pdf"]);
+});
+
+test("a file of the folder is seen as its own where the disk ignores case", () => {
+  const inside = (platform, file) => start.relInside({ root: "/Users/ana/jobs", file, platform, realpath: (p) => p });
+  const file = "/Users/Ana/jobs/My Resume/cv.pdf";
+  assert.equal(inside("darwin", file), "My Resume/cv.pdf");
+  assert.equal(inside("linux", file), null);
+  assert.equal(inside("darwin", "/Users/ana/jobs-old/cv.pdf"), null);
+});
+
+test("Find new jobs shows a chat icon, not a filter", () => {
+  assert.equal(commands.find((c) => c.command === "cezJobFinder.jobs.find").icon, "$(comment-discussion)");
 });

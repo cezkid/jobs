@@ -748,6 +748,7 @@ test("each click of a list passes the gate, and opens only what is inside its ow
   fs.symlinkSync(path.join(folder, "app"), path.join(folder, JOB_12, "link"), "junction");
   await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel: `${JOB_12}/link/secret.md` });
   assert.deepStrictEqual(seen.ran, [], "a link that points out of My Jobs must open nothing");
+  seen.messages = [];
   await seen.commands["cezJobFinder.job.openResume"]({ rel: "My Jobs/2 Applied/12 - gone" });
   await seen.commands["cezJobFinder.job.followUp"](row);
   assert.deepStrictEqual([seen.ran, seen.messages.length], [[], 2], "a row that moved, or an action that its stage does not offer");
@@ -798,8 +799,26 @@ test("the ... list and the palette do what the right-click menu does", async (t)
 const dataTransfer = (...items) => ({ get: (mime) => (items.find(([m]) => m === mime) || [])[1], forEach: (run) => items.forEach(([mime, item]) => run(item, mime)) });
 const droppedFile = (fsPath) => ["files", { asFile: () => ({ uri: { scheme: "file", fsPath } }), asString: async () => "" }];
 
-test("a resume by the button or by a drop: a copy in My Resume, then the words in the chat", async (t) => {
+// `resume-import prepare` as the program does it: the copy as Original resume.<ext> + its record
+const importRuns = (folder, calls, stderr = null) => (file, args, options, done) => {
+  calls.push(args.slice(2));
+  if (args[2] === "resume-import") {
+    if (stderr) done(new Error("exit 1"), "", stderr);
+    else {
+      const from = args[args.indexOf("--file") + 1];
+      const to = path.join(folder, "My Resume", `Original resume${path.extname(from)}`);
+      fs.copyFileSync(from, to);
+      fs.writeFileSync(path.join(folder, ".data", "resume-source.json"), JSON.stringify({ file: to }));
+      done(null, "", "");
+    }
+  } else (done || options)(null, "", "");
+  return { on() {}, kill() {} };
+};
+
+test("a resume by the button or by a drop: the import takes it, one file in My Resume, then the words in the chat", async (t) => {
   const { folder, put, copy } = withLists(t);
+  const calls = [];
+  t.mock.method(childProcess, "execFile", importRuns(folder, calls));
   put("elsewhere/cv.pdf", "one");
   put("elsewhere/notes.txt", "two");
   const typed = () => seen.ran.filter(([name]) => name === "workbench.action.chat.open").map(([, arg]) => arg.query.split(" (")[0]);
@@ -810,7 +829,9 @@ test("a resume by the button or by a drop: a copy in My Resume, then the words i
   const adding = seen.commands["cezJobFinder.resume.add"]();
   assert.strictEqual(copy.swappable(), false);
   await adding;
-  assert.deepStrictEqual([typed(), fs.readFileSync(path.join(folder, "My Resume", "cv.pdf"), "utf8")], [["import my resume"], "one"]);
+  assert.deepStrictEqual([typed(), fs.readFileSync(path.join(folder, "My Resume", "Original resume.pdf"), "utf8")], [["import my resume"], "one"]);
+  assert.ok(!fs.existsSync(path.join(folder, "My Resume", "cv.pdf")), "a second copy of the same file");
+  assert.deepStrictEqual(calls[0], ["resume-import", "prepare", "--file", world.file, "--force"]);
   await drop("cv.pdf");
   assert.strictEqual(typed().length, 2);
   await drop("notes.txt");
@@ -857,7 +878,7 @@ test("a file row: shown in the file manager, its path copied, dragged as the fil
   assert.deepStrictEqual((await jobs.getChildren(job)).map(fileOf), [file, path.join(folder, ...JOB_12.split("/"), "Job posting.md")], "a link in a job folder is no row");
   seen.messages = [];
   await seen.trees[views.VIEWS.resume].options.dragAndDropController.handleDrop(null, dataTransfer(droppedFile(file)));
-  assert.ok(seen.messages.length === 1 && /^That file is in Job Finder already/.test(seen.messages[0][0]) && !fs.existsSync(path.join(folder, "My Resume", "Your_Name_Resume.pdf")), "a job's own resume became the user's resume");
+  assert.ok(seen.messages.length === 1 && /Job Finder made/.test(seen.messages[0][0]) && !fs.existsSync(path.join(folder, "My Resume", "Your_Name_Resume.pdf")), "a job's own resume became the user's resume");
 });
 
 test("a .md file opens as a page from each place, except where the user chose an editor for it", async (t) => {
@@ -988,4 +1009,158 @@ test("a copy whose side view does not close stays at work", async (t) => {
   }
   await turns(A_FEW);
   assert.deepStrictEqual([done, context(start.READY_KEY), copy.swappable()], [false, true, true]);
+});
+
+const typedWords = () => seen.ran.filter(([name]) => name === "workbench.action.chat.open").map(([, arg]) => arg.query.split(" (")[0]);
+const dropOf = (...items) => seen.trees[views.VIEWS.resume].options.dragAndDropController.handleDrop(undefined, dataTransfer(...items));
+const said = () => seen.messages.map(([text]) => text);
+
+test("a notification draws no link from a dropped file's name", async (t) => {
+  assert.doesNotMatch(views.inert("[Open your resume](command:workbench.action.quit).doc is old."), /\]\(/);
+  const { folder, put } = withLists(t);
+  const name = "[a](b).doc";
+  put(`elsewhere/${name}`, "old");
+  t.mock.method(childProcess, "execFile", importRuns(folder, [], `${name} is an older Word file. Save a copy as .docx, then drag that onto My Resume.\n`));
+  await dropOf(droppedFile(path.join(folder, "elsewhere", name)));
+  assert.strictEqual(said().length, 1);
+  assert.doesNotMatch(said()[0], /\]\(/);
+  assert.match(said()[0], /click \+ at the top of My Resume/);
+});
+
+test("a resume the list cannot read gets a line that names no button of the form", async (t) => {
+  const { folder, put } = withLists(t);
+  put("elsewhere/scan.pdf", "x");
+  t.mock.method(childProcess, "execFile", importRuns(folder, [], "boom\n"));
+  world.file = path.join(folder, "elsewhere", "scan.pdf");
+  await seen.commands["cezJobFinder.resume.add"]();
+  assert.match(said()[0], /scan or a picture.*\+ at the top of My Resume/);
+  assert.doesNotMatch(said()[0], /have one yet/);
+});
+
+test("a dropped link names a file of this computer only", async (t) => {
+  const { folder, put } = withLists(t);
+  const calls = [];
+  t.mock.method(childProcess, "execFile", importRuns(folder, calls));
+  put("elsewhere/cv.pdf", "one");
+  const local = path.join(folder, "elsewhere", "cv.pdf");
+  // a real local file behind the host name: nothing here goes to the network
+  fake.Uri.parse = (line) => ({ scheme: "file", authority: line.startsWith("file://host/") ? "host" : "", fsPath: local });
+  t.after(() => delete fake.Uri.parse);
+  const links = (text) => ["text/uri-list", { asFile: () => undefined, asString: async () => text }];
+  await dropOf(links("file://host/share/cv.pdf"));
+  assert.deepStrictEqual([calls, typedWords()], [[], []], "Windows would contact that host");
+  assert.strictEqual(said().length, 1);
+  await dropOf(links("# a comment\r\nfile:///cv.pdf\r\n"));
+  assert.deepStrictEqual(typedWords(), ["import my resume"]);
+});
+
+test("the resume Job Finder made is not taken for the user's own", async (t) => {
+  const { folder, put } = withLists(t);
+  const calls = [];
+  t.mock.method(childProcess, "execFile", importRuns(folder, calls));
+  fs.rmSync(path.join(folder, "My Resume", "Your_Name_Resume.pdf"), { force: true });
+  put("My Resume/Ana_Cruz_Resume.pdf", "made");
+  for (const file of [path.join(folder, "My Resume", "Ana_Cruz_Resume.pdf"), path.join(folder, ...JOB_12.split("/"), "Your_Name_Resume.pdf")]) {
+    seen.messages = [];
+    world.file = file;
+    await seen.commands["cezJobFinder.resume.add"]();
+    assert.deepStrictEqual([calls, typedWords(), said().length], [[], [], 1], file);
+    assert.match(said()[0], /Job Finder made/);
+  }
+});
+
+test("a top folder that is a link to another place opens nothing, from a list or from Today", async (t) => {
+  const { folder } = withLists(t);
+  const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "not-job-finder-"));
+  t.after(() => fs.rmSync(elsewhere, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(elsewhere, path.basename(LIST.guides[0].path)), "x");
+  fs.rmSync(path.join(folder, "Guides"), { recursive: true, force: true });
+  fs.symlinkSync(elsewhere, path.join(folder, "Guides"), "junction");
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  seen.ran = [];
+  await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel: LIST.guides[0].path });
+  const m = today.model(LIST, say);
+  await view.click({ action: m.actions.findIndex((a) => a.type === "open" && a.path === LIST.guides[0].path) });
+  assert.deepStrictEqual(seen.ran, []);
+  assert.strictEqual(said().length, 1, "the list says it can't");
+});
+
+test("a file a click cannot open says so", async (t) => {
+  withLists(t);
+  const rel = `${JOB_12}/notes\\2024.md`;
+  await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel });
+  await seen.commands["cezJobFinder.file.copyPath"]({ kind: "file", rel });
+  assert.strictEqual(said().length, 2);
+  assert.match(said()[0], /can't open that one/i);
+});
+
+test("Today opens a file only where the lists would, and only past the gate", async (t) => {
+  const { put } = withLists(t);
+  put("My Jobs/x/.data/task.md");
+  const list = JSON.parse(JSON.stringify(LIST));
+  list.guides[0].path = "My Jobs/x/.data/task.md";
+  put(".data/today.json", JSON.stringify(list));
+  const view = sideView();
+  seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
+  seen.ran = [];
+  const m = today.model(list, say);
+  const opens = m.actions.map((a, i) => [a, i]).filter(([a]) => a.type === "open");
+  for (const [a, i] of opens) if (a.path.includes(".data")) await view.click({ action: i });
+  assert.deepStrictEqual(seen.ran, [], "a hidden part");
+  world.trusted = false;
+  for (const [, i] of opens) await view.click({ action: i });
+  assert.deepStrictEqual(seen.ran, [], "not trusted");
+});
+
+test("while the setup form shows, a task of a list goes to the form, not the chat", async (t) => {
+  withLists(t, {}, { settings: false });
+  for (const name of ["cezJobFinder.jobs.find", "cezJobFinder.settings.changeSearch", "cezJobFinder.job.apply"]) {
+    seen.ran = [];
+    seen.messages = [];
+    await seen.commands[name]({ rel: JOB_12 });
+    assert.deepStrictEqual([seen.ran, said().length], [[[SHOW_SIDE]], 1], name);
+  }
+});
+
+test("a job row says Saving while its status is on the way", async (t) => {
+  const { provider } = withLists(t);
+  let save;
+  t.mock.method(childProcess, "execFile", (file, args, options, done) => { save = done; return { on() {}, kill() {} }; });
+  const jobs = provider(views.VIEWS.jobs);
+  const [stage] = await jobs.getChildren();
+  const [row] = await jobs.getChildren(stage);
+  const saved = seen.commands["cezJobFinder.job.interview"]({ rel: JOB_12 });
+  await until(() => !!save);
+  assert.deepStrictEqual([jobs.getTreeItem(row).description, jobs.getTreeItem(row).contextValue], ["Saving\u2026", "cezJobFinder:saving"]);
+  save(null, "", "");
+  await saved;
+  assert.notStrictEqual(jobs.getTreeItem(row).contextValue, "cezJobFinder:saving");
+});
+
+test("a status from My Jobs that cannot be saved is said, and the row is as before", async (t) => {
+  const { provider } = withLists(t);
+  t.mock.method(childProcess, "execFile", (file, args, options, done) => {
+    if (args[2] === "status") done(new Error("exit 1"), "", "boom"); else (done || options)(null, "", "");
+    return { on() {}, kill() {} };
+  });
+  await seen.commands["cezJobFinder.job.interview"]({ rel: JOB_12 });
+  assert.match(said().at(-1), /could ?n[o'\u2019]t|not saved/i);
+  const jobs = provider(views.VIEWS.jobs);
+  const [stage] = await jobs.getChildren();
+  const [row] = await jobs.getChildren(stage);
+  assert.match(jobs.getTreeItem(row).contextValue, /^cezJobFinder:job/);
+});
+
+test("the manifest names each command that is registered, and no other", (t) => {
+  onThisComputer(t, { value: true }, jobFinderFolder(t).folder);
+  activate(t, { retiredListed: false });
+  assert.deepStrictEqual(Object.keys(seen.commands).sort(), manifest.contributes.commands.map((c) => c.command).sort());
+});
+
+test("Copilot can read an open tab: a private page from Settings says so", async (t) => {
+  const { put } = withLists(t);
+  put(views.KNOWS_PAGE);
+  await seen.commands["cezJobFinder.openRow"]({ kind: "knows" });
+  assert.match(seen.bar.join(), /Copilot/);
 });
