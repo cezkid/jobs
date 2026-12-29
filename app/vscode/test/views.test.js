@@ -41,8 +41,8 @@ test("My Jobs: a job for each folder with a job file, under its stage, with its 
     [12, "Job 12 - Acme - Data Analyst", "applied"], [7, "Job 7 - Gamma - Cook", "loose"]]);
   const twelve = all[1];
   assert.deepStrictEqual([twelve.resume, twelve.url], [`${acme}/Ana_Cruz_Resume.pdf`, "https://jobs.example.com/a?x=1"]);
-  assert.deepStrictEqual(twelve.files.map((f) => [f.label, f.how]), [["Resume", "file"], ["Job posting", "page"], ["Check before sending", "page"],
-    ["Cover letter", "file"], ["Cover letter, the text", "page"], ["Follow-up email", "page"], ["portfolio.pdf", "file"]]);
+  assert.deepStrictEqual(twelve.files.map((f) => f.label), ["Resume", "Job posting", "Check before sending", "Cover letter",
+    "Cover letter, the text", "Follow-up email", "portfolio.pdf"]);
   assert.deepStrictEqual(views.stageRows(all).map((s) => [s.label, s.jobs.length]),
     [["To apply", 1], ["Applied", 1], ["Heard back", 0], ["Closed", 0], ["Other", 1]]);
   assert.deepStrictEqual(views.stageRows([]), [], "an empty list draws its line and its button only with no row at all");
@@ -86,7 +86,7 @@ test("My Resume, Guides and Settings: plain names, known files first", async () 
   assert.deepStrictEqual((await views.resumeFiles(diskWith({ "My Resume/Ana_Cruz_Resume.pdf": "x" }))).map((r) => r.label), ["Ana_Cruz_Resume.pdf"], "no details yet");
   assert.deepStrictEqual((await views.resumeFiles(madeAnd("New resume.pdf"))).map((r) => r.label), ["Resume made by Job Finder", "Resume details", "New resume.pdf"]);
   assert.deepStrictEqual((await views.resumeFiles(madeAnd("My_Resume.pdf"))).map((r) => r.label), ["Ana_Cruz_Resume.pdf", "My_Resume.pdf", "Resume details"]);
-  assert.deepStrictEqual((await views.guides(disk)).map((r) => [r.label, r.how, r.note]), [["What you can ask", "page", ""], ["For students", "page", ""], ["Who sees what", "page", ""]]);
+  assert.deepStrictEqual((await views.guides(disk)).map((r) => [r.label, r.note]), [["What you can ask", ""], ["For students", ""], ["Who sees what", ""]]);
   const rows = await views.settings(disk, "claude");
   assert.deepStrictEqual(rows.map((r) => [r.kind, r.label, r.note]), [["search", "Search settings", ""],
     ["knows", "What Job Finder knows about you", ""], ["ai", "Your AI", "Claude"]]);
@@ -126,6 +126,13 @@ test("the right-click menu offers what the ... list offers, for each kind of job
   assert.deepStrictEqual(saving, [], "a job on its way to another stage takes a second click");
 });
 
+test("a file row can be shown in the file manager and its path copied; nothing renames or deletes one", () => {
+  const forFile = ["cezJobFinder.file.showInFolder", "cezJobFinder.file.copyPath"];
+  for (const kind of ["file", "search"]) assert.deepStrictEqual(offers("view/item/context", { kind }), forFile);
+  for (const kind of ["stage", "knows", "ai"]) assert.deepStrictEqual(offers("view/item/context", { kind, stage: "apply" }), []);
+  assert.ok(!commands.some((c) => /rename|delete|remove/i.test(`${c.command} ${c.title}`)));
+});
+
 test("each action is in the palette under Job Finder's name, with the words of say.json", () => {
   for (const action of views.ACTIONS) {
     const entry = commands.find((c) => c.command === views.JOB_COMMAND + action.id);
@@ -136,6 +143,7 @@ test("each action is in the palette under Job Finder's name, with the words of s
   const side = manifest.contributes.views.cezJobFinder.find((v) => v.id === start.SIDE_VIEW);
   for (const { command } of commands.filter((c) => c.category)) {
     const rules = menus.commandPalette.filter((m) => m.command === command).map((m) => m.when);
-    assert.deepStrictEqual(rules, [command === "cezJobFinder.openRow" ? "false" : side.when], command);
+    const needsRow = /^cezJobFinder\.(openRow|file\.\w+)$/.test(command);
+    assert.deepStrictEqual(rules, [needsRow ? "false" : side.when], command);
   }
 });

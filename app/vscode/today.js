@@ -176,7 +176,7 @@ function model(raw, sayJson) {
     };
   };
   const guideLink = (g) => {
-    const o = open(g.path, "page");
+    const o = open(g.path, "file");
     return o ? { title: str(g.title, 80), open: o } : null;
   };
   const line = (x) => (x && typeof x === "object" ? { text: str(x.text), say: x.say ? sayButton(x.say) : null } : null);
@@ -1136,11 +1136,11 @@ function guideAction(rel) {
 
 // where to sign in, per AI (.data/ai): each chat's own default place is the right side bar. Unknown AI => the plain line
 const SIGN_IN = {
-  claude: "Look at the chat on the right. Asked to sign in? Click Sign in and use your Claude Pro or Max account.",
-  chatgpt: "Look at the chat on the right. Asked to sign in? Click Sign in and use your ChatGPT Plus or Pro account.",
-  copilot: "Look at the chat on the right. Asked to sign in? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box.",
+  claude: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.",
+  chatgpt: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.",
+  copilot: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box.",
 };
-const SIGN_IN_ANY = "Look at the chat on the right. Asked to sign in? Sign in with your AI account.";
+const SIGN_IN_ANY = "Click Show me the chat: it opens on the right. Asked to sign in there? Sign in with your AI account.";
 
 // the start button's own words: what it really does, to which AI by name (owner 2026-10-08: "Set me up"
 // + a bare "set me up" in the chat box was "not clear or intuitive"; "Start setup in the chat" promised a
@@ -1163,8 +1163,9 @@ function startLabel(ai, mode) {
 // before the press: one short line (owner 2026-10-08: the drawing + several instructions were "not
 // intuitive at all" - one thing at a time). send = Copilot: it starts by itself
 function setupLine(mode) {
-  return mode === "send" ? "Your answers go to the chat on the right, and setup starts by itself."
-    : "Your answers go into the chat on the right.";
+  return mode === "send" ? "The chat opens on the right with your answers, and setup starts by itself."
+    : mode === "copy" ? "Your answers are copied and the chat opens on the right: paste them in its box."
+      : "The chat opens on the right with your answers in its box.";
 }
 
 // after the press, by what really ran (a send that failed fills; a new chat that failed copies): the

@@ -56,10 +56,11 @@ in the "..." list, buttons in the title, folded secondary views, a welcome text 
 | Guides | the guides | the guide as a page |
 | Settings | the search settings, the notes about them, what Job Finder knows, which AI | the file; `about show`, then its page; a pick, then `ai` |
 
-- They show where the side view shows (`cezJobFinder.ready`), under the setup form too. A look reads folders and starts no program. My Jobs,
-  My Resume and Settings read again when their folder changes; the watch starts at the first look and does not hold a folder that a status click moves (#ah).
+- They show where the side view shows (`cezJobFinder.ready`), under the setup form too. A look reads folders and starts
+  no program. My Jobs, My Resume and Settings read again when their folder changes; the watch starts at the first look
+  and does not hold a folder that a status click moves (#ah).
 - A click opens only a path that exists under the real path of `My Jobs/`, `My Resume/`, `My Settings/` or `Guides/`
-  (`extension.openPath`). A hidden part or a program file shows in no list. The page of what Job Finder knows is the
+  (`extension.placeOf`). A hidden part or a program file shows in no list. The page of what Job Finder knows is the
   one file outside them: its path is fixed in `views.js`.
 - A job's status goes through Today's own keeper (`extension.keeperOf`): one queue and one Undo for each folder. The
   message holds the Undo, because a list has no place for it, and Today shows the same line.
@@ -72,6 +73,10 @@ in the "..." list, buttons in the title, folded secondary views, a welcome text 
   asks what to keep; the import keeps the old resume file and details in `.data` (`carry.backup`). An empty list takes no
   drop (VS Code shows its button in place of the tree), so user texts name the button.
 - Each action is a palette command as "CEZ Job Finder: ...". With no row, a job command asks which job.
+- A file's row can be shown in the file manager and its path copied (right-click), and dragged into a chat: its
+  `resourceUri` makes VS Code treat the row as that file (#ai). No row renames or deletes ([job folders](jobs/job-folders.md)).
+- `contributes.yamlValidation` names the schema of `My Resume/Resume details.yml`: a user who has the YAML add-on sees
+  a mistyped fact underlined there, and in no file of another folder name (#ai). Nobody is asked to add it, and no setting is written.
 
 ## What a click does
 
@@ -82,7 +87,7 @@ loads. Yellow only on buttons (owner rule).
 
 | Button | Copilot | Claude | ChatGPT |
 |---|---|---|---|
-| Task ("Apply", "Make resume") | `workbench.action.chat.open {query, isPartialQuery: true}`: words in the chat box, not sent | `/job-finder <words>` in a new chat in the sidebar, not sent (#j, #af); only for the measured versions (`today.CLAUDE_TESTED`) with `claudeCode.preferredLocation: sidebar`, else the words are copied and the chat opens | words copied, `chatgpt.openSidebar`, one line that says paste |
+| Task ("Apply", "Make resume") | `workbench.action.chat.open {query, isPartialQuery: true}`: words in the chat box, not sent | `/job-finder <words>` in a new chat in the sidebar, not sent (#j, #af); only for the measured versions (`today.CLAUDE_TESTED`), else the words are copied and the chat opens | words copied, `chatgpt.openSidebar`, one line that says paste |
 
 - Status buttons and the "..." menu (Remove: no longer accepting applications, not interested): `jobs.py status set`
   run by the extension, no chat. The job leaves the page at the click, the save runs behind it, saves queue. Undo for 10 s,
@@ -91,8 +96,9 @@ loads. Yellow only on buttons (owner rule).
 - A job title or a company opens as a kept tab in the editor area, in VS Code's default place
   (`workbench.browser.newTabPlacement`), and the side bar stays. A VS Code with no browser of its own (before 1.109)
   sends the link to the system browser. No website on record = a plain name.
-- A resume and a guide open as tabs. "Folder" shows the job folder in the file manager. #The lists under Today says
-  which paths open.
+- A file opens as a kept tab, a `.md` file as a page, not as its source text (`extension.editorFor`): from Today, the
+  lists and `jobs.py open`. An editor that the user chose for that kind of file stays. "Folder" shows the job folder in
+  the file manager. #The lists under Today says which paths open.
   - A button with a task ("Apply") starts a chat in the window that holds the view, with the words typed in and not
     sent (`sayFromSide`, `chat.chatWords`). "Ask Job Finder" does the same with no words. That chat's folder is the user's
     other work, so the words carry the way to Job Finder's rules:
@@ -338,6 +344,9 @@ How `jobs.py open` gets there:
   in). That window alone claims it by rename (`.taken`) and opens a tab. `jobs.py` takes it back after 2 s and
   opens the system browser, so whoever moves it first opens it, never twice. Requests over 10 s old are deleted unseen
   on both sides. It prints where the link opened. No window id: the system browser.
+- A `.md` file with no window id: VS Code comes to the front, and the window in front takes the request `<32 hex>-0.json`,
+  another window after its turn (`jobs.show_pages`, `extension.takeFrontRequest`; `.md` files only). No window with the
+  add-on takes it in 6 s (42 s where VS Code starts first): `code <file>`, which shows its source text.
 - Not a file here and not http(s): refused, so a `vscode://` or script link from a posting's text never runs.
 - `jobs.py open <file> <link>` (job-apply's handover): the files' tabs must be up before the link opens, or the file
   lands on top of the page (#w, #x). The window shows them itself: request `{do: "show-files", files, t}` (absolute
@@ -399,6 +408,7 @@ never opens, and `code` still exits 0. Use `mktemp -d /tmp/jfv.XXXX`.
 | af | A side view's task in the chat of its own window (`sayFromSide`, `chat.js`, `app/chat_gate.py`) | Windows 11 (10.0.26300), VS Code 1.151.1, Claude 2.1.358, 2026-12-28: scratch `--user-data-dir`, `--extensions-dir` and `--shared-data-dir`, the vsix built from the branch, `JOBS_VSCODE_DIR` = the scratch folder, the real `~/.claude`, `JOBS_DIR` = a scratch folder with sample jobs, whose program was an older one and whose path has a space; the window on another folder with its own `CLAUDE.md`. Clicks on the screen: the icon, Apply on a job, Send. Then `jobs.py open <resume> <page>` with the `JOBS_WINDOW` that the chat's process held. Prompts of a chat: Claude in print mode and a chat with three requests, 2026-12-28. | Apply: "/job-finder apply to job 4" in the box of a new Claude chat in the right side bar, the skill name marked as known, nothing sent, no tab opened, no file written in the window's folder or its settings. Before it, `jobs.py update` with the named folder brought a program that knows it up to date, 2 s to the words, no Marketplace call. A program from before that (0.51.10) did its full update instead (Marketplace, about 20 s) and got a program with no `app/chat_gate.py` => the words with the rules file's path, no skill. Sent: Claude read `AGENTS.md` and the skill files by full path and ran `uv run --directory "<root>" app/jobs.py ...`. `JOBS_WINDOW` = the extension host's process number in Claude's process. `jobs.py open`: both as tabs of that window in 0.8 s, the page in front. Two viewers for a PDF (VS Code's own `pdf-preview` and an add-on): `vscode.open` shows the notice "There are multiple default editors", which also covers the page tab => the viewer is named, and no notice shows. A missing hook file: Python ends with code 2, which Claude reads as "blocked" => the hook runs its file only when it is there. A chat with three requests: with the skill's `allowed-tools` alone 0, 2 and 2 permission questions; with its hook 0, 0 and 0 => the hook. Not measured: ChatGPT's approvals and Copilot's in such a window, a Mac, Windows without Git Bash. |
 | ag | Setup and its form in the side view (`runSetupCommand`, `showSide`) | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-28: a scratch VS Code (`JOBS_VSCODE_DIR`) with only the vsix built from the branch, `JOBS_DIR` = a folder that did not exist, uv on PATH, the window on another folder. Clicks on the screen: the icon, "Set up CEZ Job Finder", Claude, the form's button; then the demo search settings copied in. | One window all the time, no tab, nothing written in its folder. VS Code asks one question of its own, "Do you trust the publisher Anthropic?", the first time a profile gets that publisher's extension. After it: the program, the private folders and `.data/ai` in the new folder, the chat in the right side bar, the form in the side view. The button: `setup-form.json` saved, "/job-finder Set me up ..." in a new chat, nothing sent. Search settings and the first list written => the view shows Today. An extension test in the same VS Code: `getExtension` finds a new add-on 3 ms before the install command ends, and the command rejects where the publisher question is not answered with a yes. A setup that stopped leaves `.data/setup-running`, and the icon offers setup again. Not measured: a refused question on the screen, a Mac, a computer with no uv, ChatGPT and Copilot. |
 | ah | The lists under Today (`views.js`, `trees.js`) | Windows 11 (10.0.26300), VS Code 1.151.1, 2026-12-28: a scratch VS Code (`JOBS_VSCODE_DIR`) with the vsix built from the branch, `JOBS_DIR` = a scratch folder with sample jobs that status clicks moved to each stage, the window on another folder. Clicks, keys and drags sent through VS Code's debug port. | One click on the icon: Today, and the lists folded under it; no tab, no message. A resume and a posting open as tabs. "I have an interview": the message at once, the folder moved in 1.7 s, the list right in 2.2 s; Undo brought it back. The watch on My Jobs holds no folder: with the list open, each folder could be renamed. An open tab of a file holds the stage folder (VS Code's own watch), and the job's folder still moves. Apply: the words in Copilot's chat box, not sent. A PDF dropped on My Resume: `asFile().uri` gives its path, the file is copied and "import my resume" is in the chat box; a text file gets a plain line; a drop on the empty list does nothing. A job named `$(trash) [click](command:x) <b>x</b>` shows as that text in the list and in the pick. A side bar 172 px wide: the icons cover most of the name of the row under the pointer, so a row has three and its tooltip gives the full name. A newer copy with the lists open: they are back in 0.5 s, their groups folded, tabs unchanged. Not measured: a drag from the real file manager (the drag came from the debug port), "Show its folder" on the screen, ChatGPT and Claude, a Mac. |
+| ai | A `.md` file as a page, file rows in the chat, the schema of the resume details (`extension.editorFor`, `jobs.show_pages`, `trees.itemOf`, `contributes.yamlValidation`) | Windows 11 (10.0.26300), VS Code 1.151.1, YAML add-on (`redhat.vscode-yaml`) 2.0.0, 2026-12-28: the scratch VS Code of #ah, the window on another folder, input through the debug port. | `jobs.py open "<posting>.md"` with no `JOBS_WINDOW`, the Explorer in front in the window: the page, formatted, in 1.5 to 2.2 s, the side bar unchanged. A file row dragged to Copilot's chat: attached by its name (resume, resume details). With no `resourceUri` the chat offered "Attach Folder" and attached nothing. The same row dropped on the Explorer of the user's own folder: no file moved or copied; on the editor area: no tab opened. A line `not_a_fact: 1` in `My Resume/Resume details.yml`: underlined, and the status bar names the schema "Resume details"; a file of that name in the user's own folder: "No JSON Schema". The add-on compares the encoded path, so a pattern with a space alone matched nothing; its source on GitHub compares the plain path, so the manifest gives both. Not measured: "Show it in its folder" and "Copy its path" on the screen, a drag to Claude's or ChatGPT's chat, two windows that both take a request, a VS Code that starts for the request, a Mac. |
 
 ## Rejected
 

@@ -260,6 +260,16 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "cezJobFinder.file.showInFolder",
+        "title": "Show it in its folder",
+        "category": "CEZ Job Finder"
+      },
+      {
+        "command": "cezJobFinder.file.copyPath",
+        "title": "Copy its path",
+        "category": "CEZ Job Finder"
+      },
+      {
         "command": "cezJobFinder.openRow",
         "title": "Open",
         "category": "CEZ Job Finder"
@@ -382,6 +392,14 @@
         {
           "command": "cezJobFinder.openRow",
           "when": "false"
+        },
+        {
+          "command": "cezJobFinder.file.showInFolder",
+          "when": "false"
+        },
+        {
+          "command": "cezJobFinder.file.copyPath",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -476,6 +494,16 @@
           "command": "cezJobFinder.settings.changeSearch",
           "when": "view == cezJobFinder.settings && viewItem == cezJobFinder:search",
           "group": "1_open@1"
+        },
+        {
+          "command": "cezJobFinder.file.showInFolder",
+          "when": "viewItem =~ /^cezJobFinder:(file|search)$/",
+          "group": "9_file@1"
+        },
+        {
+          "command": "cezJobFinder.file.copyPath",
+          "when": "viewItem =~ /^cezJobFinder:(file|search)$/",
+          "group": "9_file@2"
         }
       ],
       "cezJobFinder.job.stands": [
@@ -520,6 +548,15 @@
       {
         "id": "cezJobFinder.job.stands",
         "label": "Where it stands"
+      }
+    ],
+    "yamlValidation": [
+      {
+        "fileMatch": [
+          "My Resume/Resume details.yml",
+          "My%20Resume/Resume%20details.yml"
+        ],
+        "url": "./program/app/resume/details.schema.json"
       }
     ]
   }

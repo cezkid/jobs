@@ -65,6 +65,8 @@ LINK_DIR = Path(".data") / "open-link"
 # set by the extension for what its window's chat starts (app/vscode/chat.js WINDOW_ENV): the window's id.
 # It goes in the request's name, and only that window looks for it
 WINDOW_ENV = "JOBS_WINDOW"
+# in place of an id: the window in front takes the request (app/vscode/start.js FRONT_WINDOW)
+FRONT_WINDOW = "0"
 # extension claims in well under this; past it the window is gone (or has no browser)
 LINK_WAIT = 2.0
 # requests older than this are leftovers (extension.js discards them unseen too: LINK_MAX_AGE_MS)
@@ -81,7 +83,7 @@ NOT_OPENED = "not opened: {!r} is not a file here or a web link (https://...)"
 def chat_window() -> str | None:
     """Id of the VS Code window whose chat runs this program, None when no window said so."""
     window = os.environ.get(WINDOW_ENV, "")
-    return window if window.isascii() and window.isdigit() else None
+    return window if window.isascii() and window.isdigit() and window != FRONT_WINDOW else None
 
 
 def web_link(target: str) -> bool:
@@ -186,14 +188,38 @@ def show_files(files: list[str], window: str, wait: float | None = None, answer_
     import cfg
     name = send_request({"do": SHOW_REQUEST, "files": [str(Path(f).resolve()) for f in files]}, cfg.PRIVATE,
                         window, SHOW_CLAIM_WAIT if wait is None else wait)
-    if not name:
-        return []
+    return shown_files(name, answer_wait) if name else []
+
+
+def shown_files(name: str, answer_wait: float | None = None) -> list[str]:
+    """The full paths that a window says it showed for request `name`."""
+    import cfg
     try:
         answer = window_answer(name, cfg.PRIVATE, SHOW_WAIT if answer_wait is None else answer_wait)
     except TimeoutError:
         return []
     shown = answer.get("shown") if isinstance(answer, dict) else None
     return [f for f in shown if isinstance(f, str)] if isinstance(shown, list) else []
+
+
+def show_pages(files: list[str]) -> list[str]:
+    """`.md` files as pages, for a chat that no window said it belongs to: `code <file>` shows them as source text."""
+    import cfg
+    import launch
+    pages = [f for f in files if Path(f).suffix.lower() == ".md"]
+    if not pages:
+        return []
+    # a request goes stale in LINK_MAX_AGE, and a VS Code that starts first takes longer
+    tries = 1 if launch.vscode_running() else int(launch.SHOW_SIDE_COLD_WAIT // SHOW_CLAIM_WAIT)
+    try:
+        if launch.code(["--reuse-window"], quiet=True) != 0:
+            return []
+    except SystemExit:
+        return []
+    request = {"do": SHOW_REQUEST, "files": [str(Path(f).resolve()) for f in pages]}
+    # asked again only while no window took it: one that took it can have the tabs up already
+    name = next(filter(None, (send_request(request, cfg.PRIVATE, FRONT_WINDOW, SHOW_CLAIM_WAIT) for _ in range(tries))), None)
+    return shown_files(name) if name else []
 
 
 def open_all(targets: list[str], outside: bool = False) -> None:
@@ -205,10 +231,10 @@ def open_all(targets: list[str], outside: bool = False) -> None:
     window = chat_window()
     files = [t for t in targets if Path(t).exists()]
     tabs = [] if outside else [f for f in files if Path(f).is_file() and Path(f).suffix.lower() not in SYSTEM_APP_SUFFIXES]
-    shown = show_files(tabs, window) if tabs and window else []
+    shown = show_files(tabs, window) if tabs and window else show_pages(tabs)
     for file in files:
         if str(Path(file).resolve()) in shown:
-            print(IN_THIS_WINDOW)
+            print(IN_THIS_WINDOW if window else IN_VSCODE)
         elif Path(file).is_dir() or Path(file).suffix.lower() in SYSTEM_APP_SUFFIXES | {PDF_SUFFIX}:
             webbrowser.open(Path(file).resolve().as_uri())
             print(IN_COMPUTER_APP)

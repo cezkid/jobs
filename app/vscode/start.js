@@ -15,10 +15,14 @@ const SHOW_MAX_AGE_MS = 60 * 1000;
 // view types of the pages that Job Finder's own window had
 const OLD_PAGES = "cezJobFinder.";
 const PREVIEW_EDITOR = "vscode.markdown.preview.editor";
+// part of VS Code; a user can turn it off
+const PREVIEW_EXTENSION = "vscode.markdown-language-features";
 // `jobs.py open "<link>"` while this window runs (app/jobs.py send_to_window): one <id>.json per
 // link, renamed in whole; whoever renames or deletes it first opens it, so never twice
 const LINK_DIR = path.join(".data", "open-link");
 const LINK_GLOB = "*.json";
+// in place of a window's id, which is a process number (jobs.py FRONT_WINDOW)
+const FRONT_WINDOW = "0";
 // jobs.py takes a request back after ~2 s and opens the browser itself => older = a leftover
 const LINK_MAX_AGE_MS = 10 * 1000;
 // `jobs.py open <file> <link>` (job-apply's handover): {do: this, files} - each file a tab here, in
@@ -235,8 +239,8 @@ function runJobs({ execFile, uv, root, args, timeout = 60000, env = undefined })
 module.exports = {
   UNTRUSTED_LINE, OTHER_FOLDER_LINE, mayRunProgram, isOwnFolder, refusalLine, setupSupported, uvFolderToAdd, repairNotice, SETUP_UNSUPPORTED_LINE,
   PROGRAM_DIGEST, UPDATE_SKIPPED, SKIPPED_DIGEST_PREFIX, skippedDigest, skippedFiles, heldBack, programBehind,
-  TODAY, SETTINGS, AI_FILE, PREVIEW_EDITOR, SHOW_SIDE, SHOW_MAX_AGE_MS, OLD_PAGES,
-  LINK_DIR, LINK_GLOB, LINK_MAX_AGE_MS, SHOW_REQUEST, SHOW_MAX_FILES,
+  TODAY, SETTINGS, AI_FILE, PREVIEW_EDITOR, PREVIEW_EXTENSION, SHOW_SIDE, SHOW_MAX_AGE_MS, OLD_PAGES,
+  LINK_DIR, LINK_GLOB, FRONT_WINDOW, LINK_MAX_AGE_MS, SHOW_REQUEST, SHOW_MAX_FILES,
   isJobFinder, isLinkFile, windowRequest, answerFor, uvCandidates, runJobs,
   RETIRED_EXTENSION_ID, SETUP_COMMAND, OPEN_COMMAND, HOME_VIEW, SHOW_ICON_KEY, SIDE_VIEW, READY_KEY, SETUP_ASKED, SETUP_NOTICE, SETUP_BUTTON,
   SETUP_LATER, CLICK_ICON_LINE, SETUP_TITLE, SETUP_UNTRUSTED_LINE, PROGRAM_FOLDER, SETUP_TERMS, SETUP_AIS, showSetupNotice, setupAction, setupPicks,

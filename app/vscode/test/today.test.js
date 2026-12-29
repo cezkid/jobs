@@ -1101,8 +1101,9 @@ test("after the press: one next step per outcome - Claude clicks send, ChatGPT p
     assert.match(b, /class="arrow" aria-hidden="true">→</);
     assert.ok(b.includes(`data-a="${today.SHOW_CHAT}"`));
   }
-  assert.equal(today.setupLine("send"), "Your answers go to the chat on the right, and setup starts by itself.");
-  assert.equal(today.setupLine("new"), "Your answers go into the chat on the right.");
+  assert.equal(today.setupLine("send"), "The chat opens on the right with your answers, and setup starts by itself.");
+  assert.equal(today.setupLine("copy"), "Your answers are copied and the chat opens on the right: paste them in its box.");
+  assert.equal(today.setupLine("new"), "The chat opens on the right with your answers in its box.");
 });
 
 // Copilot from the welcome page: fill first (never waits on a signed-out Copilot), then VS Code's own send
