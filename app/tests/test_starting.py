@@ -78,7 +78,7 @@ def test_the_windows_sign_stays_until_the_launch_is_done(tmp_path):
 def test_the_mac_sign_ends_on_the_done_file(tmp_path):
     def run():
         out = subprocess.run(["osascript", "-l", "JavaScript", str(MAC_SIGN), str(tmp_path), "--dry"],
-                             capture_output=True, text=True, timeout=30, check=True)
+                             capture_output=True, encoding="utf-8", timeout=30, check=True)
         return json.loads(out.stdout)
 
     assert run()["closed"] == "cap"
