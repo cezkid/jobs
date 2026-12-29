@@ -4,7 +4,7 @@
 // on a click. --dry: builds the window, never shows it, waits 1 s at most, prints what happened as JSON.
 ObjC.import('Cocoa');
 
-var CAP_S = 45, DRY_CAP_S = 1, POLL_S = 0.1;
+var CAP_S = 60, DRY_CAP_S = 1, POLL_S = 0.1;
 // the bridge hands these constants back as strings or too big => literals
 var FLOATING_LEVEL = 3, ACCESSORY_POLICY = 1, BORDERLESS = 0, BACKING_BUFFERED = 2;
 var LEFT_MOUSE_DOWN = 1, EVENT_MASK = 0xFFFFFFFF, SPINNER_STYLE = 1;

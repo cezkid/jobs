@@ -680,6 +680,7 @@ def end_starting_sign() -> None:
 
 def main() -> None:
     """The side tab first: only what it can't show without runs before it."""
+    panels = []
     try:
         cfg.ensure_private_dirs()
         unlink_window_profile()
@@ -691,7 +692,9 @@ def main() -> None:
         show_side_tab()
     finally:
         end_starting_sign()
-    ensure_extensions(panels)
+        # also after a side tab that did not show; a failure here is not that the start failed
+        with contextlib.suppress(OSError, SystemExit):
+            ensure_extensions(panels)
     refresh_today()
 
 

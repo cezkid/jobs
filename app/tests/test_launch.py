@@ -44,8 +44,9 @@ def fake_launch(monkeypatch, tmp_path, missing, show=lambda: None):
     def mark(name):
         steps.append((name, (cfg.DATA / launch.START_DONE).exists()))
 
-    for name in ("unlink_window_profile", "remove_generated_settings", "remove_retired_extension"):
+    for name in ("unlink_window_profile", "remove_generated_settings"):
         monkeypatch.setattr(launch, name, lambda: None)
+    monkeypatch.setattr(launch, "remove_retired_extension", lambda: mark("retired"))
     monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
     monkeypatch.setattr(launch, "missing_extensions", lambda choice: missing)
     monkeypatch.setattr(launch, "ensure_extensions", lambda found: found and mark(tuple(one for one, _ in found)))
@@ -59,7 +60,17 @@ def test_only_what_the_side_tab_needs_runs_before_it(tmp_path, monkeypatch):
     missing = [(launch.CLAUDE_EXTENSION, "the Claude chat panel"), ("cez.job-finder", "the side tab")]
     steps = fake_launch(monkeypatch, tmp_path, missing)
     launch.main()
-    assert steps == [(("cez.job-finder",), False), ("side tab", False), ((launch.CLAUDE_EXTENSION,), True), ("today", True)]
+    # the retired add-on goes once the new one is in, with VS Code still closed
+    assert steps == [(("cez.job-finder",), False), ("retired", False), ("side tab", False),
+                     ((launch.CLAUDE_EXTENSION,), True), ("today", True)]
+
+
+def test_a_panel_that_cannot_be_added_does_not_fail_the_start(tmp_path, monkeypatch):
+    # the side tab is up: "could not open VS Code" would be false
+    steps = fake_launch(monkeypatch, tmp_path, [(launch.CLAUDE_EXTENSION, "the Claude chat panel")])
+    monkeypatch.setattr(launch, "ensure_extensions", lambda found: sys.exit("VS Code not found") if found else True)
+    launch.main()
+    assert steps[-1] == ("today", True)
 
 
 @pytest.mark.parametrize("failure", [SystemExit("no window"), OSError("disk")])
@@ -67,10 +78,11 @@ def test_the_starts_picture_ends_when_the_side_tab_does_not_show(tmp_path, monke
     # the picture is on top: it would cover the message that says where to click
     def fail():
         raise failure
-    fake_launch(monkeypatch, tmp_path, [], show=fail)
+    steps = fake_launch(monkeypatch, tmp_path, [(launch.CLAUDE_EXTENSION, "the Claude chat panel")], show=fail)
     with pytest.raises(type(failure)):
         launch.main()
     assert (cfg.DATA / launch.START_DONE).exists()
+    assert steps[-1] == ((launch.CLAUDE_EXTENSION,), True)  # the user's click on the icon finds its chat
 
 
 class FakeVSCode:
