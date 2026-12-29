@@ -35,8 +35,7 @@ pick_ai() {
   if [ -z "$word" ] && [ -f "$DIR/.data/ai" ]; then word=$(ai_word "$(cat "$DIR/.data/ai")"); fi
   if [ -z "$word" ] && have code; then  # re-run to repair => keep the AI already set up, no question
     local have_ext
-    # default profile + Job Finder's own (absent before its first setup: "not found", exit 1)
-    have_ext=$({ code --list-extensions; code --list-extensions --profile "CEZ Job Finder"; } 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
+    have_ext=$(code --list-extensions 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
     if grep -qx anthropic.claude-code <<<"$have_ext"; then word=claude
     elif grep -qx openai.chatgpt <<<"$have_ext"; then word=chatgpt; fi
     # AI found, so no question below: still one keypress that accepts the terms (clickwrap, not just a notice)

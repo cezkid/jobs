@@ -160,17 +160,16 @@ def test_ai_panel_step_sets_up_vs_code_after_the_program_is_ready_and_falls_back
     step = re.search(r"(?i)step 5 [\"']adding the AI panel to VS Code\.\.\.[\"']", body)
     assert step and body.index("uv sync --quiet") < step.start() < body.index(setup) < body.index(fallback)
     assert body.count("--install-extension") == 1  # only the fallback: everything else via window-setup
-    assert 'code --list-extensions --profile "CEZ Job Finder"' in body  # repair re-run sees the profile's AI
+    assert "--profile" not in body  # the AI panel lives in the VS Code profile the user works in
 
 
 @pytest.mark.skipif(not shutil.which("bash") or os.name == "nt", reason="mac installer runs in bash")
-def test_mac_repair_finds_ai_in_job_finders_profile_only(tmp_path):
-    # AI installed into the profile only => re-run asked again which AI the user has
+def test_mac_repair_keeps_the_ai_already_in_vs_code(tmp_path):
     body = script("install-mac.sh")
     funcs = body[body.index("ai_word() {"):body.index("printf '\\n\\033[1mInstalling")]
     (tmp_path / "bin").mkdir()
     stub = tmp_path / "bin" / "code"
-    stub.write_text('#!/bin/bash\n[ "$2" = "--profile" ] && echo openai.chatgpt || true\n', encoding="utf-8")
+    stub.write_text('#!/bin/bash\n[ "$1" = "--list-extensions" ] && echo openai.chatgpt || true\n', encoding="utf-8")
     stub.chmod(0o755)
     run = f'DIR="{tmp_path}"\nhave() {{ command -v "$1" >/dev/null 2>&1; }}\n{funcs}\npick_ai ""\n'
     out = subprocess.run(["bash", "-c", run], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL,

@@ -36,9 +36,7 @@ function Pick-Ai {
     $saved = Join-Path $Dir '.data\ai'
     if (-not $word -and (Test-Path $saved)) { $word = Ai-Word (Get-Content $saved -Raw) }
     if (-not $word -and (Have 'code')) {  # re-run to repair => keep the AI already set up, no question
-        # default profile + Job Finder's own (absent before its first setup: "not found", exit 1)
-        $have = @(cmd /c 'code --list-extensions 2>nul & code --list-extensions --profile "CEZ Job Finder" 2>nul' |
-            ForEach-Object { "$_".ToLower() })
+        $have = @(cmd /c 'code --list-extensions 2>nul' | ForEach-Object { "$_".ToLower() })
         if ($have -contains 'anthropic.claude-code') { $word = 'claude' }
         elseif ($have -contains 'openai.chatgpt') { $word = 'chatgpt' }
         # AI found, so no question below: still one keypress that accepts the terms (clickwrap, not just a notice)

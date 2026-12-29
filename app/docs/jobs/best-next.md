@@ -367,7 +367,7 @@ Tried, not kept:
 
 ## Shown
 
-Today page + side panel: 10 per list (owner 2026-10-11, was 5). Chat brief: 3 per list. Morning email: up to `alert.DIGEST_CAP`. The rest: "show me more
+Today page (the side tab draws it): `today.BEST_MAX` per list. Chat brief: `today.BRIEF_MAX` per list. Morning email: up to `alert.DIGEST_CAP`. The rest: "show me more
 jobs to apply to".
 
 ## Read from career-ops (2026-11-02)
