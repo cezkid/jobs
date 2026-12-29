@@ -24,7 +24,8 @@ def test_launch_creates_private_folders_on_fresh_install(tmp_path, monkeypatch):
     use_private(monkeypatch, tmp_path)
     steps = []
     monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
-    monkeypatch.setattr(launch, "ensure_extensions", lambda choice: steps.append(choice))
+    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [])
+    monkeypatch.setattr(launch, "ensure_extensions", lambda missing: None)
     monkeypatch.setattr(launch, "show_side_tab", lambda: steps.append("side tab"))
     for name in ("unlink_window_profile", "remove_generated_settings", "remove_retired_extension"):
         monkeypatch.setattr(launch, name, lambda name=name: steps.append(name))
@@ -32,7 +33,44 @@ def test_launch_creates_private_folders_on_fresh_install(tmp_path, monkeypatch):
     assert sorted(p.name for p in tmp_path.iterdir() if not p.name.startswith(".")) == ["My Jobs", "My Resume", "My Settings"]
     launch.main()  # second launch leaves what is already there alone
     # each of the three needs VS Code closed, so before the side tab starts it; the older add-on goes once the new one is in
-    assert steps == ["unlink_window_profile", "remove_generated_settings", "claude", "remove_retired_extension", "side tab"] * 2
+    assert steps == ["unlink_window_profile", "remove_generated_settings", "remove_retired_extension", "side tab"] * 2
+
+
+def fake_launch(monkeypatch, tmp_path, missing, show=lambda: None):
+    """`launch.main` with its steps in a list; each says if the start's picture had ended."""
+    use_private(monkeypatch, tmp_path)
+    steps = []
+
+    def mark(name):
+        steps.append((name, (cfg.DATA / launch.START_DONE).exists()))
+
+    for name in ("unlink_window_profile", "remove_generated_settings", "remove_retired_extension"):
+        monkeypatch.setattr(launch, name, lambda: None)
+    monkeypatch.setattr(launch, "chosen_ai", lambda: "claude")
+    monkeypatch.setattr(launch, "missing_extensions", lambda choice: missing)
+    monkeypatch.setattr(launch, "ensure_extensions", lambda found: found and mark(tuple(one for one, _ in found)))
+    monkeypatch.setattr(launch, "show_side_tab", lambda: (mark("side tab"), show()))
+    monkeypatch.setattr(launch, "refresh_today", lambda: mark("today"))
+    return steps
+
+
+def test_only_what_the_side_tab_needs_runs_before_it(tmp_path, monkeypatch):
+    # the AI panel is a Marketplace download that the side tab shows without
+    missing = [(launch.CLAUDE_EXTENSION, "the Claude chat panel"), ("cez.job-finder", "the side tab")]
+    steps = fake_launch(monkeypatch, tmp_path, missing)
+    launch.main()
+    assert steps == [(("cez.job-finder",), False), ("side tab", False), ((launch.CLAUDE_EXTENSION,), True), ("today", True)]
+
+
+@pytest.mark.parametrize("failure", [SystemExit("no window"), OSError("disk")])
+def test_the_starts_picture_ends_when_the_side_tab_does_not_show(tmp_path, monkeypatch, failure):
+    # the picture is on top: it would cover the message that says where to click
+    def fail():
+        raise failure
+    fake_launch(monkeypatch, tmp_path, [], show=fail)
+    with pytest.raises(type(failure)):
+        launch.main()
+    assert (cfg.DATA / launch.START_DONE).exists()
 
 
 class FakeVSCode:
@@ -864,7 +902,7 @@ def test_one_install_call_for_only_what_vs_code_lacks(tmp_path, monkeypatch, cho
     monkeypatch.setattr(launch, "developer_checkout", lambda: True)
     calls = []
     monkeypatch.setattr(launch, "code", lambda args, quiet=False, timeout=None: calls.append(args) or 0)
-    assert launch.ensure_extensions(choice)
+    assert launch.ensure_extensions(launch.missing_extensions(choice))
     ours, version = vscode_ext.extension_id(), vscode_ext.manifest()["version"]
     vsix = str(tmp_path / "vsix" / f"{ours}-{version}.vsix")
     wanted = [*([ai_ext] if ai_ext else []), vsix]
@@ -874,9 +912,9 @@ def test_one_install_call_for_only_what_vs_code_lacks(tmp_path, monkeypatch, cho
         list_extension(paths, ai_ext)
     list_extension(paths, ours, version)
     calls.clear()
-    assert launch.ensure_extensions(choice) and calls == []  # all listed => no code call at all
+    assert launch.ensure_extensions(launch.missing_extensions(choice)) and calls == []  # all listed => no code call at all
     list_extension(paths, ours, "0.0.1")  # last release's copy => this one, nothing else
-    assert launch.ensure_extensions(choice) and calls == [["--install-extension", vsix, "--force"]]
+    assert launch.ensure_extensions(launch.missing_extensions(choice)) and calls == [["--install-extension", vsix, "--force"]]
 
 
 def test_installed_folder_names_the_window_extension_by_id_and_never_builds(tmp_path, monkeypatch):
@@ -1282,14 +1320,13 @@ def test_a_profile_name_cmd_cannot_carry_is_left_alone(tmp_path, monkeypatch):
 
 def test_an_install_that_never_ends_does_not_hold_the_start(tmp_path, monkeypatch):
     retired_setup(tmp_path, monkeypatch, own=[], default=[])
-    monkeypatch.setattr(launch, "missing_extensions", lambda choice: [("some.extension", "it")])
     seen = {}
 
     def never_ends(args, quiet=False, timeout=None):
         seen["timeout"] = timeout
         raise launch.subprocess.TimeoutExpired("code", timeout)
     monkeypatch.setattr(launch, "code", never_ends)
-    assert launch.ensure_extensions(None) is False and seen["timeout"] == launch.EXTENSIONS_INSTALL_TIMEOUT
+    assert launch.ensure_extensions([("some.extension", "it")]) is False and seen["timeout"] == launch.EXTENSIONS_INSTALL_TIMEOUT
 
 
 def test_retired_add_on_stays_where_the_current_one_is_absent(tmp_path, monkeypatch):
