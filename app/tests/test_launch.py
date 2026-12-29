@@ -296,12 +296,37 @@ def test_a_chat_that_no_window_named_opens_a_text_in_vs_code_and_a_resume_in_its
     monkeypatch.setattr(launch.shutil, "which", lambda name: "/bin/code")
     monkeypatch.setattr(launch.subprocess, "run", lambda args, **kw: tabs.append(args) or DONE)
     monkeypatch.setattr(jobs.webbrowser, "open", own_app.append)
+    monkeypatch.setattr(launch, "vscode_running", lambda: True)
+    monkeypatch.setattr(jobs, "SHOW_CLAIM_WAIT", 0.05)
     jobs.open_all([str(pdf), str(page), str(script)])
     assert own_app == [pdf.resolve().as_uri()]
+    # no window took the page as a request: `code <file>` shows it, as source text
+    assert tabs.pop(0)[-1] == "--reuse-window"
     # the owner's VS Code is never reached from a scratch run
     assert [args[1:3] for args in tabs] == [["--user-data-dir", str(launch.vscode_paths().data)]] * 2
     assert [args[-2:] for args in tabs] == [["--reuse-window", str(f.resolve())] for f in (page, script)]
     assert capsys.readouterr().out.splitlines() == [jobs.IN_COMPUTER_APP, jobs.IN_VSCODE, jobs.IN_VSCODE]
+
+
+def test_a_page_asked_for_by_a_chat_that_no_window_named_opens_in_the_window_in_front(tmp_path, monkeypatch, capsys):
+    import jobs
+    monkeypatch.delenv(jobs.WINDOW_ENV, raising=False)
+    page, notes = tmp_path / "Job posting.md", tmp_path / "notes.txt"
+    for file in (page, notes):
+        file.write_text("x", encoding="utf-8")
+    asked, plain, raised = [], [], []
+    monkeypatch.setattr(launch, "vscode_running", lambda: False)
+    monkeypatch.setattr(launch, "code", lambda args, **kw: raised.append(args) or 0)
+    monkeypatch.setattr(launch, "open_in_vscode", lambda file: plain.append(file) or True)
+    # a VS Code that starts first misses the first request
+    monkeypatch.setattr(jobs, "send_request", lambda request, root, window, wait: asked.append((request["files"], window)) or ("taken" if len(asked) > 1 else None))
+    monkeypatch.setattr(jobs, "window_answer", lambda name, root, wait: {"shown": [str(page.resolve())]})
+    jobs.open_all([str(page), str(notes)])
+    assert asked == [([str(page.resolve())], jobs.FRONT_WINDOW)] * 2 and raised == [["--reuse-window"]]
+    assert plain == [str(notes)] and capsys.readouterr().out.splitlines() == [jobs.IN_VSCODE] * 2
+    monkeypatch.setenv(jobs.WINDOW_ENV, jobs.FRONT_WINDOW)
+    assert jobs.chat_window() is None
+    assert f'FRONT_WINDOW = "{jobs.FRONT_WINDOW}"' in (cfg.APP / "vscode" / "start.js").read_text(encoding="utf-8")
 
 
 def test_word_resume_opens_in_the_computers_own_app_never_a_tab(tmp_path, monkeypatch, capsys):
@@ -997,7 +1022,8 @@ def test_code_calls_built_in_one_place():
                 if callee == "shutil.which" and ast.unparse(call.args[0]) in ("'code'", '"code"'):
                     sites.setdefault(name, set()).add(f"which:{func.name}")
     assert sites == {"launch.py": {"which:code_command", "code", "uninstall_from", "open_in_vscode",
-                                   "ensure_extensions", "install_newest_window_extension", "ask_for_side_tab"}}
+                                   "ensure_extensions", "install_newest_window_extension", "ask_for_side_tab"},
+                     "jobs.py": {"show_pages"}}
 
 
 def as_cmd(monkeypatch):

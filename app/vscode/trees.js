@@ -15,6 +15,8 @@ const FAILED_LINE = "That didn't work. Try again, or ask in the chat.";
 const FORM_LINE = "Choose your resume in the form at the top of the side bar.";
 const ONE_FILE_LINE = "Drop one resume file, a PDF or a Word file.";
 const NO_FILE_LINE = "Couldn't read what you dropped. Click + at the top of My Resume and choose the file.";
+const OWN_FILE_LINE = "That file is in Job Finder already. To use it, click + at the top of My Resume and choose it.";
+const PATH_COPIED_LINE = "Copied where the file is.";
 const NO_GUIDE_LINE = "No guides here yet. They come with the next update of CEZ Job Finder.";
 const SAVING = "Saving\u2026";
 const READING = "Reading your resume\u2026";
@@ -26,13 +28,13 @@ const WATCHED = {
   [views.VIEWS.resume]: [[views.RESUME, "*"]],
   [views.VIEWS.settings]: [[views.SETTINGS, "*"], [path.dirname(start.AI_FILE), path.basename(start.AI_FILE)]],
 };
+const FILE_ROWS = ["file", "search"];
 const DROPPED_FILES = "files";
 const DROPPED_LINKS = "text/uri-list";
 
 const STAGE_ICONS = { apply: "inbox", applied: "send", heard: "comment-discussion", closed: "archive", loose: "folder" };
 const KIND_ICONS = { job: "briefcase", search: "search", knows: "account", ai: "hubot" };
 const isPdf = (rel) => /\.pdf$/i.test(rel);
-const isPage = (rel) => /\.md$/i.test(rel);
 
 function diskOf(root) {
   const at = (rel) => path.join(root, ...rel.split("/"));
@@ -51,16 +53,17 @@ function diskOf(root) {
   };
 }
 
+// never "file": VS Code then draws its own icon for the kind, an exclamation mark for the resume details
 function iconOf(row, view) {
   const name = row.kind === "stage" ? STAGE_ICONS[row.stage]
-    : KIND_ICONS[row.kind] || (view === views.VIEWS.guides ? "book" : isPdf(row.rel) ? "file-pdf" : "file");
+    : KIND_ICONS[row.kind] || (view === views.VIEWS.guides ? "book" : isPdf(row.rel) ? "file-pdf" : "note");
   return new vscode.ThemeIcon(name);
 }
 
 const childrenOf = (row) => (row.kind === "stage" ? row.jobs : row.kind === "job" ? row.files : []);
 
 // text only: a label or a tooltip with an employer's words is a string, never a MarkdownString
-function itemOf(row, view, saving) {
+function itemOf(row, view, saving, root) {
   const isSaving = row.kind === "job" && saving.has(row.num);
   const { None, Collapsed } = vscode.TreeItemCollapsibleState;
   const item = new vscode.TreeItem(row.label, childrenOf(row).length ? Collapsed : None);
@@ -69,6 +72,8 @@ function itemOf(row, view, saving) {
   item.tooltip = row.note ? `${row.label} - ${row.note}` : row.label;
   item.iconPath = iconOf(row, view);
   item.contextValue = isSaving ? "cezJobFinder:saving" : views.contextOf(row);
+  // VS Code then drags the row as that file, into a chat or the editor area
+  if (FILE_ROWS.includes(row.kind)) item.resourceUri = vscode.Uri.file(path.join(root, ...row.rel.split("/")));
   if (row.kind !== "stage" && row.kind !== "job") {
     item.command = { command: OPEN_ROW, title: row.label, arguments: [{ kind: row.kind, rel: row.rel }] };
   }
@@ -117,7 +122,7 @@ function register(context, desk) {
     const changed = new vscode.EventEmitter();
     const treeDataProvider = {
       onDidChangeTreeData: changed.event,
-      getTreeItem: (row) => itemOf(row, view, saving),
+      getTreeItem: (row) => itemOf(row, view, saving, desk.folder()),
       getChildren: async (row) => {
         if (row) return childrenOf(row);
         const root = desk.folder();
@@ -126,8 +131,9 @@ function register(context, desk) {
         return rowsOf[view](root);
       },
     };
-    const options = { treeDataProvider, showCollapseAll: view === views.VIEWS.jobs };
-    if (view === views.VIEWS.resume) options.dragAndDropController = { dropMimeTypes: [DROPPED_FILES, DROPPED_LINKS], dragMimeTypes: [], handleDrop: (row, data) => run(dropped, data) };
+    const dragAndDropController = { dragMimeTypes: [], dropMimeTypes: [] };
+    if (view === views.VIEWS.resume) Object.assign(dragAndDropController, { dropMimeTypes: [DROPPED_FILES, DROPPED_LINKS], handleDrop: (row, data) => run(dropped, data) });
+    const options = { treeDataProvider, dragAndDropController, showCollapseAll: view === views.VIEWS.jobs };
     const tree = vscode.window.createTreeView(view, options);
     lists[view] = { tree, changed };
     context.subscriptions.push(tree, changed, tree.onDidChangeVisibility((e) => { if (e.visible) refresh(view); }));
@@ -162,11 +168,11 @@ function register(context, desk) {
     message(text);
     refreshAll();
   };
-  const open = (root, rel) => desk.open(root, rel, isPage(rel) ? "page" : "file", { tell: tellAndRefresh, moved: MOVED_LINE });
+  const open = (root, rel, how = "file") => desk.open(root, rel, how, { tell: tellAndRefresh, moved: MOVED_LINE });
 
-  function openChecked(root, rel) {
+  function openChecked(root, rel, how) {
     const clean = views.cleanPath(rel);
-    return clean ? open(root, clean) : undefined;
+    return clean ? open(root, clean, how) : undefined;
   }
 
   // a row names its job by its folder, and the job is read again: a list on screen can be older than the folders
@@ -238,6 +244,14 @@ function register(context, desk) {
     await chatTask(root, views.VIEWS.resume, tpls.find((t) => t.id === "import").words);
   }
 
+  async function copyPath(root, arg) {
+    const rel = arg && views.cleanPath(arg.rel);
+    const file = rel && desk.place(root, rel, { tell: tellAndRefresh, moved: MOVED_LINE });
+    if (!file) return;
+    await vscode.env.clipboard.writeText(file);
+    vscode.window.setStatusBarMessage(PATH_COPIED_LINE, today.CLEAR_MS);
+  }
+
   async function dropped(root, data) {
     const files = [];
     data.forEach((item) => {
@@ -253,6 +267,7 @@ function register(context, desk) {
     }
     if (!files.length) return message(NO_FILE_LINE);
     if (new Set(files).size > 1) return message(ONE_FILE_LINE);
+    if (views.cleanPath(path.relative(root, files[0]).split(path.sep).join("/"))) return message(OWN_FILE_LINE);
     return addResume(root, files[0]);
   }
 
@@ -309,6 +324,8 @@ function register(context, desk) {
 
   const commands = {
     [OPEN_ROW]: openRow,
+    "cezJobFinder.file.showInFolder": (root, arg) => openChecked(root, arg && arg.rel, "mark"),
+    "cezJobFinder.file.copyPath": copyPath,
     [`${views.JOB_COMMAND}more`]: more,
     "cezJobFinder.jobs.find": sayWords("find", views.VIEWS.jobs),
     "cezJobFinder.jobs.showFolder": showFolder(views.JOBS),

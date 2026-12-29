@@ -22,7 +22,7 @@ const seen = { commands: {}, views: [], contexts: [], messages: [], errors: [], 
 let world = {};
 const fake = withFallback({
   extensions: withFallback({
-    getExtension: (id) => (world.retiredListed && id === start.RETIRED_EXTENSION_ID ? { id }
+    getExtension: (id) => ((world.retiredListed && id === start.RETIRED_EXTENSION_ID) || (id === start.PREVIEW_EXTENSION && !world.pagesOff) ? { id }
       : id === today.CLAUDE_ID && world.claude ? { id, isActive: true, packageJSON: { version: world.claude } }
         : (world.added || []).includes(id) ? { id, isActive: true, packageJSON: { version: today.CLAUDE_TESTED.from.join(".") } } : undefined),
     onDidChange: () => ({ dispose() {} }),
@@ -402,7 +402,7 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   const file = (rel) => index((a) => a.type === "open" && a.how === "file" && a.path === rel);
   await view.click({ action: file(RESUME) });
   await view.click({ action: file(NOT_A_RESUME) });
-  await view.click({ action: index((a) => a.type === "open" && a.how === "page") });
+  await view.click({ action: index((a) => a.type === "open" && a.path.endsWith(".md")) });
   assert.deepStrictEqual(seen.ran.map(([name, uri]) => [name, path.basename(uri.fsPath)]),
     [["vscode.open", path.basename(RESUME)], ["vscode.open", path.basename(NOT_A_RESUME)], ["vscode.openWith", path.basename(LIST.guides[0].path)]]);
   // the file manager marks a file of the job folder, so it shows that folder itself
@@ -834,6 +834,70 @@ test("Settings: the page of what Job Finder knows is made at the click, and the 
   assert.deepStrictEqual(seen.ran.map(([name, target]) => [name, target.fsPath]), [["vscode.openWith", path.join(folder, ...views.KNOWS_PAGE.split("/"))]]);
   await seen.commands["cezJobFinder.openRow"]({ kind: "ai" });
   assert.deepStrictEqual(programs(), ["about show", "ai claude"]);
+});
+
+test("a file row: shown in the file manager, its path copied, dragged as the file; a job and a link out give none", async (t) => {
+  const { folder, put, provider } = withLists(t);
+  const copied = [];
+  fake.env.clipboard = { writeText: async (text) => { copied.push(text); } };
+  t.after(() => delete fake.env.clipboard);
+  put("app/secret.md");
+  fs.symlinkSync(path.join(folder, "app"), path.join(folder, JOB_12, "link"), "junction");
+  const rel = `${JOB_12}/Your_Name_Resume.pdf`;
+  const file = path.join(folder, ...rel.split("/"));
+  await seen.commands["cezJobFinder.file.showInFolder"]({ kind: "file", rel });
+  assert.deepStrictEqual(seen.ran.map(([name, target]) => [name, target.fsPath]), [["revealFileInOS", file]]);
+  for (const one of [rel, `${JOB_12}/link/secret.md`, ".data/ai", undefined]) await seen.commands["cezJobFinder.file.copyPath"]({ kind: "file", rel: one });
+  assert.deepStrictEqual(copied, [file]);
+  const jobs = provider(views.VIEWS.jobs);
+  const fileOf = (row) => (jobs.getTreeItem(row).resourceUri || {}).fsPath;
+  const [stage] = await jobs.getChildren();
+  const [job] = await jobs.getChildren(stage);
+  assert.deepStrictEqual([fileOf(stage), fileOf(job)], [undefined, undefined]);
+  assert.deepStrictEqual((await jobs.getChildren(job)).map(fileOf), [file, path.join(folder, ...JOB_12.split("/"), "Job posting.md")], "a link in a job folder is no row");
+  seen.messages = [];
+  await seen.trees[views.VIEWS.resume].options.dragAndDropController.handleDrop(null, dataTransfer(droppedFile(file)));
+  assert.ok(seen.messages.length === 1 && /^That file is in Job Finder already/.test(seen.messages[0][0]) && !fs.existsSync(path.join(folder, "My Resume", "Your_Name_Resume.pdf")), "a job's own resume became the user's resume");
+});
+
+test("a .md file opens as a page from each place, except where the user chose an editor for it", async (t) => {
+  const { folder, put } = withLists(t);
+  const page = path.join(folder, JOB_12, "Job posting.md");
+  const show = async () => {
+    seen.ran = [];
+    const request = path.join(start.LINK_DIR, `${REQUEST}-${start.FRONT_WINDOW}.json`).split(path.sep).join("/");
+    put(request, JSON.stringify({ do: start.SHOW_REQUEST, files: [page], t: Date.now() }));
+    const watcher = seen.watchers.find((w) => w.pattern.pattern === `*-${start.FRONT_WINDOW}.json`);
+    watcher.created({ fsPath: path.join(folder, ...request.split("/")) });
+    await until(() => seen.ran.length > 0);
+    await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel: `${JOB_12}/Job posting.md` });
+    return seen.ran.map(([name, target, editor]) => [name, target.fsPath, typeof editor === "string" ? editor : null]);
+  };
+  assert.deepStrictEqual(await show(), Array(2).fill(["vscode.openWith", page, start.PREVIEW_EDITOR]));
+  t.after(() => delete fake.workspace.getConfiguration);
+  const choose = (glob) => { fake.workspace.getConfiguration = () => ({ get: (key) => (key === "editorAssociations" ? { [glob]: "default" } : undefined) }); };
+  for (const glob of ["*.md", "**/*.MD", "*.{txt,md}", "{*.txt,*.md}"]) {
+    choose(glob);
+    assert.deepStrictEqual(await show(), Array(2).fill(["vscode.open", page, null]), glob);
+  }
+  choose("README.md");
+  assert.strictEqual((await show())[0][0], "vscode.openWith", "a choice for one file is none for the kind");
+  world.pagesOff = true;
+  assert.strictEqual((await show())[0][0], "vscode.open", "VS Code's Markdown part is off");
+  world.trusted = false;
+  assert.deepStrictEqual(await show(), [], "a window that is not trusted");
+});
+
+test("a request for the window in front opens .md files only", async (t) => {
+  const { folder, put } = withLists(t);
+  const rel = path.join(start.LINK_DIR, `${REQUEST}-${start.FRONT_WINDOW}.json`).split(path.sep).join("/");
+  const file = path.join(folder, ...JOB_12.split("/"), "Your_Name_Resume.pdf");
+  for (const request of [{ url: "https://jobs.example.com/a" }, { do: start.SHOW_REQUEST, files: [file] }]) {
+    put(rel, JSON.stringify({ ...request, t: Date.now() }));
+    seen.watchers.find((w) => w.pattern.pattern === `*-${start.FRONT_WINDOW}.json`).created({ fsPath: path.join(folder, ...rel.split("/")) });
+    await until(() => seen.ran.length > 0, QUIET_TRIES);
+    assert.deepStrictEqual([seen.ran, fs.existsSync(path.join(folder, ...rel.split("/")))], [[], true]);
+  }
 });
 
 test("a released copy waits for its lists too", async (t) => {

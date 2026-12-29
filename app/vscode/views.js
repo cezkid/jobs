@@ -95,7 +95,7 @@ function fileRows(dir, entries, names) {
     .sort((a, b) => a.at - b.at || a.name.localeCompare(b.name))
     .map(({ name, at }) => {
       const known = names[at];
-      return { kind: "file", rel: `${dir}/${name}`, label: known ? known[1] : plain(name.replace(PAGE, "")), note: known ? plain(name) : "", how: PAGE.test(name) ? "page" : "file" };
+      return { kind: "file", rel: `${dir}/${name}`, label: known ? known[1] : plain(name.replace(PAGE, "")), note: known ? plain(name) : "" };
     });
 }
 
@@ -148,7 +148,7 @@ async function guides(disk) {
 
 async function settings(disk, ai) {
   const entries = await disk.entries(SETTINGS);
-  const file = (name, label, kind) => (entries.some((e) => e.file && e.name === name) ? [{ kind, rel: `${SETTINGS}/${name}`, label, note: "", how: "file" }] : []);
+  const file = (name, label, kind) => (entries.some((e) => e.file && e.name === name) ? [{ kind, rel: `${SETTINGS}/${name}`, label, note: "" }] : []);
   return [
     ...file(SEARCH_FILE, "Search settings", "search"),
     ...file(NOTES_FILE, "Notes about you", "file"),

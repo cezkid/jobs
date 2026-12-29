@@ -62,6 +62,18 @@ function watchShowRequest(context) {
   const take = () => takeShowRequest().catch(() => {});
   context.subscriptions.push(watcher, watcher.onDidCreate(take), watcher.onDidChange(take));
   take();
+  const dir = path.join(sideFolder, start.LINK_DIR);
+  try { fs.mkdirSync(dir, { recursive: true }); } catch { return; }
+  const requests = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), `*-${start.FRONT_WINDOW}.json`));
+  const show = (uri) => takeFrontRequest(uri.fsPath).catch(() => {});
+  context.subscriptions.push(requests, requests.onDidCreate(show), requests.onDidChange(show));
+}
+
+// `jobs.py open` of a chat that no window said it belongs to (jobs.py show_pages): .md files only, for one window
+async function takeFrontRequest(file) {
+  if (!start.isLinkFile(path.basename(file), start.FRONT_WINDOW) || !mayRun(sideFolder) || !(requestOf(file).files || [""]).every(isPage)) return;
+  if (!vscode.window.state.focused) await new Promise((ok) => setTimeout(ok, SHOW_TURN_MS));
+  if (!released) await takeRequest(file);
 }
 
 async function takeShowRequest() {
@@ -100,7 +112,7 @@ let lists = null;
 function listDesk(context) {
   return {
     folder: () => sideFolder, refusal, ai: currentAi, keeper: keeperOf, openLink, redrawToday, showSide: showSideView, pickResume,
-    open: openPath,
+    open: openPath, place: placeOf,
     say: (root, words, ui) => sayFromSide(root, words, { ...ui, context }),
     run: (root, args) => {
       const uv = programUv(root);
@@ -711,7 +723,7 @@ function drawWelcome(root, panel, fonts, context) {
       return ui.tell(`Resume read: ${path.basename(resume)} - in My Resume, on this computer only. You can skip the questions it answers.`);
     }
     const guide = today.WELCOME_GUIDES.find((g) => g.action === index);
-    if (guide) return doAction(root, { type: "open", path: guide.path, how: "page" }, ui);
+    if (guide) return doAction(root, { type: "open", path: guide.path, how: "file" }, ui);
   };
   const subs = [panel.webview.onDidReceiveMessage((msg) => act(msg).catch(() => ui.busy(false)))];
   panel.onDidDispose(() => subs.forEach((s) => s.dispose()));
@@ -742,7 +754,7 @@ async function act(root, page, m, msg, panel, retry, keeper, draw, context) {
   if (msg && msg.undo === true) return keeper.undo();
   if (msg && msg.redraw === true) return draw();
   const index = msg && Number.isInteger(msg.action) ? msg.action : null;
-  if (index === today.SHOW_PAGE) return vscode.commands.executeCommand("vscode.openWith", page, start.PREVIEW_EDITOR);
+  if (index === today.SHOW_PAGE) return showFile(page.fsPath);
   if (index === today.TRY_AGAIN) return retry();
   const ui = {
     tell: (text, how) => tell(panel, text, how),
@@ -835,6 +847,10 @@ async function takeLink(file) {
   // a link with no browser in this VS Code (before 1.109) => left alone: jobs.py opens the system browser
   // after its wait and says so
   if (!(await hasBrowser().catch(() => false)) && !requestOf(file).files) return;
+  await takeRequest(file);
+}
+
+async function takeRequest(file) {
   const taken = `${file}.taken`;
   // not claimed = jobs.py took it back, or another event of ours already has it
   if (!(await claim(file, taken))) return;
@@ -856,6 +872,7 @@ function pdfViewers() {
 }
 
 const isPdf = (file) => /\.pdf$/i.test(file);
+const isPage = (file) => /\.md$/i.test(file);
 
 // a tab shows these as unreadable characters (jobs.py SYSTEM_APP_SUFFIXES)
 const isWordFile = (file) => /\.(docx|docm|doc|rtf|odt|pages)$/i.test(file);
@@ -863,13 +880,24 @@ const isWordFile = (file) => /\.(docx|docm|doc|rtf|odt|pages)$/i.test(file);
 // false = the computer's own app opens it
 const canShow = (file) => !isWordFile(file) && (!isPdf(file) || pdfViewers().length > 0);
 
-// a kept tab. Two viewers of one kind of file, and VS Code asks which: the viewer is named, except where the
-// user chose one
+// the kinds that a pattern of workbench.editorAssociations covers whole: *.md, **/*.md, *.{md,txt}; README.md = none
+const kindsOf = (glob) => [...glob.toLowerCase().matchAll(/\*\.(?:\{([^}]*)\}|(\w+))/g)].flatMap(([, many, one]) => (many || one).split(","));
+
+// null = VS Code's own choice, or the user's. VS Code shows a .md file as source text, and with two PDF viewers it
+// asks which one: an editor is named for these two kinds
+function editorFor(file) {
+  const chosen = vscode.workspace.getConfiguration("workbench").get("editorAssociations") || {};
+  if (Object.keys(chosen).flatMap(kindsOf).includes(path.extname(file).slice(1).toLowerCase())) return null;
+  if (isPage(file)) return vscode.extensions.getExtension(start.PREVIEW_EXTENSION) ? start.PREVIEW_EDITOR : null;
+  const viewers = isPdf(file) ? pdfViewers() : [];
+  return viewers.length > 1 ? viewers[0] : null;
+}
+
+// a kept tab
 function showFile(file) {
   const uri = vscode.Uri.file(file);
-  const chosen = vscode.workspace.getConfiguration("workbench").get("editorAssociations") || {};
-  const viewers = isPdf(file) && !Object.keys(chosen).some(isPdf) ? pdfViewers() : [];
-  return viewers.length > 1 ? vscode.commands.executeCommand("vscode.openWith", uri, viewers[0], { preview: false })
+  const editor = editorFor(file);
+  return editor ? vscode.commands.executeCommand("vscode.openWith", uri, editor, { preview: false })
     : vscode.commands.executeCommand("vscode.open", uri, { preview: false });
 }
 
@@ -896,9 +924,9 @@ function answer(file, result) {
   } catch {}
 }
 
-// A file or folder of the side view's folder, named by a checked path. Its real place must be inside the real place
-// of its top folder, so a link that points somewhere else opens nothing. ui = { tell(text, how), moved (own line) }
-function openPath(root, rel, how, ui) {
+// The place of a file or folder of the side view's folder, named by a checked path, or null. Its real place must be
+// inside the real place of its top folder: a link that points out gives null. ui = { tell(text, how), moved (own line) }
+function placeOf(root, rel, ui) {
   const parts = rel.split("/");
   const file = path.join(root, ...parts);
   let real;
@@ -907,12 +935,19 @@ function openPath(root, rel, how, ui) {
     real = fs.realpathSync(file);
     top = fs.realpathSync(path.join(root, parts[0]));
   } catch {
-    return ui.tell(ui.moved || "That file has moved - the page updates at the next check.");
+    ui.tell(ui.moved || "That file has moved - the page updates at the next check.");
+    return null;
   }
-  if (real !== top && !real.startsWith(top + path.sep)) return undefined;
+  return real === top || real.startsWith(top + path.sep) ? file : null;
+}
+
+// how: folder = the file manager with that folder open, mark = with that file marked, else a tab
+function openPath(root, rel, how, ui) {
+  const file = placeOf(root, rel, ui);
+  if (!file) return undefined;
   // the window holds another folder: its Explorer has no row to reveal
   if (how === "folder") return vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(fileToMarkIn(file)));
-  if (how === "page") return vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(file), start.PREVIEW_EDITOR);
+  if (how === "mark") return vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file));
   return canShow(file) ? showFile(file) : openOutside(root, file, ui);
 }
 
