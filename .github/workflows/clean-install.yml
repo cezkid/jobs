@@ -107,6 +107,8 @@ jobs:
             bash app/install/start-mac.sh
           fi
           # the start script ends with 0 also when it fails: the launcher's own exit says whether a window took it
+          # the launcher needs `code` on PATH, as the start script gives it
+          [ "$RUNNER_OS" != Windows ] || export PATH="$(cygpath "$LOCALAPPDATA")/Programs/Microsoft VS Code/bin:$PATH"
           uv run app/jobs.py launch
       - name: Screen
         if: always()
