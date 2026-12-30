@@ -130,7 +130,7 @@ jobs:
       - name: Run the setup command in VS Code, GitHub Copilot picked
         timeout-minutes: 7
         run: |
-          mkdir -p "$RUNNER_TEMP/dev" "$RUNNER_TEMP/empty"
+          mkdir -p "$RUNNER_TEMP/dev"
           printf '{"name":"probe","publisher":"ci","version":"0.0.1","engines":{"vscode":"*"}}' > "$RUNNER_TEMP/dev/package.json"
           cp app/docs/app-window/measure/8-setup-command.js "$RUNNER_TEMP/dev/test.js"
           native() { if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$1"; else echo "$1"; fi; }
@@ -139,7 +139,7 @@ jobs:
           export REHEARSAL_LOG="$(native "$RUNNER_TEMP/setup.log")" PICK_INDEX=2
           status=0
           "$app" --extensionDevelopmentPath="$(native "$RUNNER_TEMP/dev")" --extensionTestsPath="$(native "$RUNNER_TEMP/dev/test.js")" \
-            --skip-welcome --skip-release-notes "$(native "$RUNNER_TEMP/empty")" || status=$?
+            --skip-welcome --skip-release-notes || status=$?
           cat "$RUNNER_TEMP/setup.log"
           exit $status
       - name: Check the setup
