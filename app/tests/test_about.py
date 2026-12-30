@@ -123,3 +123,9 @@ def test_a_line_typed_into_the_file_by_hand_is_a_note(home):
     about.FILE.write_text("values:\n  - Note: no night shifts\n", encoding="utf-8")
     about.add("values", "Small teams", TODAY)
     assert about.read("values") == ["1. Note: no night shifts", "2. Small teams"]
+    about.FILE.write_text("goals: Lead a team\nnever_mention:\n  - said:\n  - said: 2019\n", encoding="utf-8")
+    assert about.read("goals") == ["1. Lead a team"]
+    assert about.never_short_notes() == [("2019", "2019")] and about.never_terms() == []
+    about.FILE.write_text("Lead a team\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="fix it by hand"):
+        about.load()

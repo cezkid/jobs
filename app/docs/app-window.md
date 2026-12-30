@@ -85,7 +85,9 @@ in the "..." list, buttons in the title, folded secondary views, a welcome text 
 - A file's row can be shown in the file manager and its path copied (right-click), and dragged: a chat takes it as that
   file by its `resourceUri` (#ai). The editor area and its tab bar open a dragged tree row only from what the list's
   `handleDrag` gives (`text/uri-list`, #aj). A dragged `.md` file opens there as source text, not as a page, and a Word
-  file gives no link, because a tab shows it as unreadable characters. No row renames or deletes ([job folders](jobs/job-folders.md)).
+  file gives no link, because a tab shows it as unreadable characters. Because the list declares `text/uri-list`, VS Code
+  empties the browser's own `text/uri-list` and `ResourceURLs` types of the drag (read in the 1.151.1 bundle): VS Code's
+  chat and editors use its other types. No row renames or deletes ([job folders](jobs/job-folders.md)).
   The copied path is plain text: a folder name can hold `$(...)` or backticks, which a terminal would run.
 - What Job Finder knows and About me are open tabs that Copilot can take with its next message: a status line says so.
   A drag of `About me.yml` into a chat sends every kind of note in it.

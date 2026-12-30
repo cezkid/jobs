@@ -51,8 +51,12 @@ def load() -> dict:
     try:
         notes = yaml.safe_load(FILE.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError:
-        raise SystemExit(f"{FILE} can't be read - fix it by hand or ask the chat to") from None
-    return {k: [as_note(item) for item in v if item] for k, v in notes.items() if k in KINDS and isinstance(v, list)}
+        notes = None
+    if not isinstance(notes, dict):
+        raise SystemExit(f"{FILE} can't be read - fix it by hand or ask the chat to")
+    # typed by hand, a kind can hold one line in place of a list
+    return {k: [as_note(item) for item in (v if isinstance(v, list) else [v]) if item is not None]
+            for k, v in notes.items() if k in KINDS and v is not None}
 
 
 def as_note(item) -> dict:
@@ -60,7 +64,9 @@ def as_note(item) -> dict:
     if not isinstance(item, dict):
         return {"said": str(item)}
     # a typed "Note: no night shifts" parses as a mapping: keep the words as typed
-    return item if "said" in item else {"said": ", ".join(f"{k}: {v}" for k, v in item.items())}
+    if "said" not in item:
+        return {"said": ", ".join(f"{k}: {v}" for k, v in item.items())}
+    return {**item, "said": "" if item["said"] is None else str(item["said"])}
 
 
 def write(notes: dict) -> None:
