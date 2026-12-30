@@ -190,7 +190,7 @@ def test_all_set_said_only_once_the_window_is_on_its_way(name, launch):
     assert len(signs) == 3 and not any("press Enter" in l for l in signs), signs
     # a new VS Code covers its window with a GitHub Copilot sign-in, before the side tab (measured 2026-12-29)
     assert all('A "Welcome to VS Code" box in front?' in l for l in signs), signs
-    assert sum("close it with the X" in l for l in signs) == 2, signs
+    assert sum('click "Continue without Signing In"' in l for l in signs) == 2, signs
     # a repeat install after setup shows Today: the form's buttons are not there
     only_before_setup = body.index("Search settings.yml", opening)
     assert only_before_setup < body.index("CEZ Job Finder is on the left of VS Code:")

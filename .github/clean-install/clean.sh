@@ -11,6 +11,10 @@ if [ "${RUNNER_OS}" = Windows ]; then
     Get-ChildItem HKLM:\SOFTWARE\Python\PythonCore, HKCU:\SOFTWARE\Python\PythonCore -ErrorAction SilentlyContinue | ForEach-Object { "registered Python " + $_.PSChildName }
     Remove-Item HKLM:\SOFTWARE\Python\PythonCore, HKCU:\SOFTWARE\Python\PythonCore -Recurse -Force -ErrorAction SilentlyContinue
     Get-Command uv -All -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_.Source -Force; "removed " + $_.Source }
+    foreach ($scope in "Machine", "User") {
+      $kept = [Environment]::GetEnvironmentVariable("Path", $scope) -split ";" | Where-Object { $_ -notmatch "Python" }
+      [Environment]::SetEnvironmentVariable("Path", $kept -join ";", $scope)
+    }
     Set-ExecutionPolicy Restricted -Scope LocalMachine -Force -ErrorAction SilentlyContinue
     "execution policy " + (Get-ExecutionPolicy -Scope LocalMachine)'
 else

@@ -1,6 +1,5 @@
-// Runs inside the extension host of a scratch or a new VS Code (--extensionTestsPath). It starts
-// the real command "CEZ Job Finder: Set up", picks item PICK_INDEX of the list (0 Claude, 1 ChatGPT,
-// 2 GitHub Copilot) and waits for the command to end. Fails when setup did not end.
+// For --extensionTestsPath: runs "CEZ Job Finder: Set up", picks item PICK_INDEX (0 Claude, 1 ChatGPT,
+// 2 Copilot). Fails when setup did not end with that AI.
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -23,7 +22,7 @@ exports.run = async () => {
   await extension.activate();
   log(`command registered: ${(await vscode.commands.getCommands(true)).includes("cezJobFinder.setup")}`);
   let returned = false;
-  vscode.commands.executeCommand("cezJobFinder.setup").then(() => { returned = true; log("command returned"); }, (e) => log(`command failed: ${e}`));
+  vscode.commands.executeCommand("cezJobFinder.setup").then(() => { returned = true; log("command returned"); }, (e) => { returned = true; log(`command failed: ${e}`); });
   await sleep(PICK_WAIT_MS);
   for (let i = 0; i < Number(process.env.PICK_INDEX || 0); i++) await vscode.commands.executeCommand("workbench.action.quickOpenSelectNext");
   await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
@@ -33,4 +32,6 @@ exports.run = async () => {
   log(`ai file: ${read("ai")}, program digest: ${read("program-digest")}, command returned: ${returned}, setup ended: ${ended}`);
   log(`chat extensions: ${vscode.extensions.all.map((e) => e.id).filter((id) => /claude|chatgpt|codex/i.test(id)).join(", ") || "none"}`);
   if (!ended) throw new Error("setup did not end");
+  const picked = ["claude", "chatgpt", "copilot"][Number(process.env.PICK_INDEX || 0)];
+  if (read("ai") !== picked) throw new Error(`setup saved ${read("ai")}, not ${picked}`);
 };
