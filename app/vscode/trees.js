@@ -72,6 +72,8 @@ function iconOf(row, view) {
 
 const childrenOf = (row) => (row.kind === "stage" ? row.jobs : row.kind === "job" ? row.files : []);
 
+const uriOf = (root, rel) => vscode.Uri.file(path.join(root, ...rel.split("/")));
+
 // text only: a label or a tooltip with an employer's words is a string, never a MarkdownString
 function itemOf(row, view, saving, root) {
   const isSaving = row.kind === "job" && saving.has(row.num);
@@ -84,8 +86,8 @@ function itemOf(row, view, saving, root) {
   if (view === views.VIEWS.settings && row.rel) item.tooltip = `${row.label} - ${ASK_TO_CHANGE}`;
   item.iconPath = iconOf(row, view);
   item.contextValue = isSaving ? "cezJobFinder:saving" : views.contextOf(row);
-  // VS Code then drags the row as that file, into a chat or the editor area
-  if (FILE_ROWS.includes(row.kind)) item.resourceUri = vscode.Uri.file(path.join(root, ...row.rel.split("/")));
+  // a chat then takes the dragged row as that file
+  if (FILE_ROWS.includes(row.kind)) item.resourceUri = uriOf(root, row.rel);
   if (row.kind !== "stage" && row.kind !== "job") {
     item.command = { command: OPEN_ROW, title: row.label, arguments: [{ kind: row.kind, rel: row.rel }] };
   }
@@ -128,6 +130,12 @@ function register(context, desk) {
     }
   };
 
+  // the editor area opens a dragged row from these links only: it does not read resourceUri
+  const dragged = (rows, data) => {
+    const links = rows.filter((row) => FILE_ROWS.includes(row.kind)).map((row) => uriOf(desk.folder(), row.rel).toString());
+    if (links.length) data.set(DROPPED_LINKS, new vscode.DataTransferItem(links.join("\r\n")));
+  };
+
   for (const view of Object.values(views.VIEWS)) {
     const changed = new vscode.EventEmitter();
     const treeDataProvider = {
@@ -141,7 +149,7 @@ function register(context, desk) {
         return rowsOf[view](root);
       },
     };
-    const dragAndDropController = { dragMimeTypes: [], dropMimeTypes: [] };
+    const dragAndDropController = { dragMimeTypes: [DROPPED_LINKS], dropMimeTypes: [], handleDrag: dragged };
     if (view === views.VIEWS.resume) Object.assign(dragAndDropController, { dropMimeTypes: [DROPPED_FILES, DROPPED_LINKS], handleDrop: (row, data) => run(dropped, data) });
     const options = { treeDataProvider, dragAndDropController, showCollapseAll: view === views.VIEWS.jobs };
     const tree = vscode.window.createTreeView(view, options);

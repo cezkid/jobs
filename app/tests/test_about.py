@@ -111,3 +111,12 @@ def test_never_terms_whole_word_case_blind():
     notes = {"never_mention": [{"said": 'never "Acme"'}]}
     assert about.never_check("Worked at acme.", notes=notes)[0]
     assert about.never_check("Acmeville", notes=notes) == ([], [])
+
+
+def test_a_line_typed_into_the_file_by_hand_is_a_note(home):
+    about.FILE.parent.mkdir(parents=True, exist_ok=True)
+    about.FILE.write_text("goals:\n  - Lead a team\n  -\nnever_mention:\n  - the old job\n", encoding="utf-8")
+    assert about.read("goals") == ["1. Lead a team"]
+    assert "1. Lead a team\n" in about.page(cfg.load_or_defaults(), about.load(), date(2026, 12, 29)).replace("\r", "")
+    assert about.never_short_notes() == [("the old job", "the old job")]
+    assert about.forget("goals", 1) == "Lead a team"

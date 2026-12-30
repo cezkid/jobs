@@ -52,7 +52,12 @@ def load() -> dict:
         notes = yaml.safe_load(FILE.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError:
         raise SystemExit(f"{FILE} can't be read - fix it by hand or ask the chat to") from None
-    return {k: v for k, v in notes.items() if k in KINDS and isinstance(v, list)}
+    return {k: [as_note(item) for item in v if item] for k, v in notes.items() if k in KINDS and isinstance(v, list)}
+
+
+def as_note(item) -> dict:
+    """A line the user typed into the file by hand is a note too."""
+    return item if isinstance(item, dict) and "said" in item else {"said": str(item)}
 
 
 def write(notes: dict) -> None:
@@ -106,7 +111,7 @@ def never_terms(notes: dict | None = None) -> list[tuple[str, str]]:
     items = (load() if notes is None else notes).get("never_mention") or []
     out = []
     for item in items:
-        said = item["said"] if isinstance(item, dict) else str(item)
+        said = item["said"]
         out += [(" ".join((m[1] or m[2]).split()), said) for m in QUOTED.finditer(said)
                 if (m[1] or m[2]).strip()]
     return out
@@ -116,7 +121,7 @@ def never_short_notes(notes: dict | None = None) -> list[tuple[str, str]]:
     """(term, note) for a short never_mention note with no quotes: the whole note is the term.
     Warn-only - the user may have meant a topic, not a word."""
     items = (load() if notes is None else notes).get("never_mention") or []
-    said = [item["said"] if isinstance(item, dict) else str(item) for item in items]
+    said = [item["said"] for item in items]
     return [(s.strip().rstrip("."), s) for s in said
             if s.strip() and not QUOTED.search(s) and len(s.split()) <= SHORT_NOTE_WORDS]
 
@@ -220,7 +225,7 @@ def saved_answer_lines(config: dict) -> list[str]:
 
 
 def note_lines(notes: dict, kind: str) -> list[str]:
-    return [f"{i}. {item['said']} ({item.get('on', '')})" for i, item in enumerate(notes.get(kind) or [], 1)]
+    return [f"{i}. {item['said']}" + (f" ({item['on']})" if item.get("on") else "") for i, item in enumerate(notes.get(kind) or [], 1)]
 
 
 def page(config: dict, notes: dict, today: date) -> str:

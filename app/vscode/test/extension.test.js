@@ -47,6 +47,7 @@ const fake = withFallback({
   TreeItem: class { constructor(label, state) { Object.assign(this, { label, collapsibleState: state }); } },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1 },
   ThemeIcon: class { constructor(id) { this.id = id; } },
+  DataTransferItem: class { constructor(value) { this.value = value; } },
   EventEmitter: class { constructor() { this.fired = 0; this.event = () => ({ dispose() {} }); } fire() { this.fired += 1; seen.fired += 1; } dispose() {} },
   TabInputCustom: class { constructor(viewType) { this.viewType = viewType; } },
   RelativePattern: class { constructor(base, pattern) { Object.assign(this, { base, pattern }); } },
@@ -59,7 +60,7 @@ const fake = withFallback({
       return Promise.resolve();
     },
   }),
-  Uri: withFallback({ file: (fsPath) => ({ scheme: "file", fsPath }), joinPath: (base, ...parts) => ({ scheme: "file", fsPath: path.join(base.fsPath, ...parts) }) }),
+  Uri: withFallback({ file: (fsPath) => ({ scheme: "file", fsPath, toString: () => `file:${fsPath}` }), joinPath: (base, ...parts) => ({ scheme: "file", fsPath: path.join(base.fsPath, ...parts) }) }),
   env: withFallback({ openExternal: (target) => { seen.external.push(target); return Promise.resolve(true); } }),
   window: withFallback({
     tabGroups: { get all() { return world.tabs || []; }, close: (tabs) => { seen.closed.push(...tabs); return Promise.resolve(true); } },
@@ -876,6 +877,17 @@ test("a file row: shown in the file manager, its path copied, dragged as the fil
   const [job] = await jobs.getChildren(stage);
   assert.deepStrictEqual([fileOf(stage), fileOf(job)], [undefined, undefined]);
   assert.deepStrictEqual((await jobs.getChildren(job)).map(fileOf), [file, path.join(folder, ...JOB_12.split("/"), "Job posting.md")], "a link in a job folder is no row");
+  // the editor area opens what handleDrag puts here, and nothing without it
+  const dragged = (rows) => {
+    const data = new Map();
+    const { dragMimeTypes, handleDrag } = seen.trees[views.VIEWS.jobs].options.dragAndDropController;
+    handleDrag(rows, data);
+    assert.ok([...data.keys()].every((mime) => dragMimeTypes.includes(mime)), "a type the list does not declare");
+    return [...data].map(([mime, item]) => [mime, item.value]);
+  };
+  const [resume] = await jobs.getChildren(job);
+  assert.deepStrictEqual(dragged([resume]), [["text/uri-list", jobs.getTreeItem(resume).resourceUri.toString()]]);
+  assert.deepStrictEqual([dragged([stage]), dragged([job])], [[], []], "a group or a job is no file");
   seen.messages = [];
   await seen.trees[views.VIEWS.resume].options.dragAndDropController.handleDrop(null, dataTransfer(droppedFile(file)));
   assert.ok(seen.messages.length === 1 && /Job Finder made/.test(seen.messages[0][0]) && !fs.existsSync(path.join(folder, "My Resume", "Your_Name_Resume.pdf")), "a job's own resume became the user's resume");
