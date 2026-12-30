@@ -68,9 +68,9 @@ try {
     # explicit per AI; copilot => none (Copilot Chat built into VS Code 1.140)
     # SignIn = what to do in the window, said once the install ends (nothing here waits for a key)
     $AiExtension, $SignIn = switch ($Ai) {
-        'claude' { 'anthropic.claude-code', 'On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.' }
-        'chatgpt' { 'openai.chatgpt', 'On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.' }
-        'copilot' { '', 'On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account.' }
+        'claude' { 'anthropic.claude-code', 'A "Welcome to VS Code" box in front? It is for GitHub Copilot: close it with the X at its top right. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.' }
+        'chatgpt' { 'openai.chatgpt', 'A "Welcome to VS Code" box in front? It is for GitHub Copilot: close it with the X at its top right. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.' }
+        'copilot' { '', 'A "Welcome to VS Code" box in front? Sign in there for GitHub Copilot. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account.' }
     }
 
     # uv's installer refuses Windows' default policy (Restricted) => this window only, nothing saved

@@ -18,4 +18,6 @@ else
   while command -v uv >/dev/null; do say "removed $(command -v uv)"; sudo rm -f "$(command -v uv)"; hash -r; done
   if command -v code >/dev/null; then say "removed $(command -v code)"; sudo rm -f "$(command -v code)"; fi
   sudo rm -rf "/Applications/Visual Studio Code.app"
+  # a new Mac has no Python: uv fetches its own, never the runner's
+  echo "UV_PYTHON_PREFERENCE=only-managed" >> "$GITHUB_ENV"
 fi

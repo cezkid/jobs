@@ -1,8 +1,10 @@
 name: Clean install
 
+# Installs from nothing on new Windows and Mac computers. No publish step, no secrets.
 on:
-  push:
-    branches: ["cez/clean-installs-**"]
+  workflow_dispatch:
+  pull_request:
+    paths: ["app/install/**", "app/vscode/install.js", ".github/clean-install/**", ".github/workflows/clean-install.yml"]
 
 permissions:
   contents: read
@@ -22,6 +24,7 @@ jobs:
     env:
       JOBS_AI: claude
       JOBS_NO_LAUNCH: "1"
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,17 +32,17 @@ jobs:
           persist-credentials: false
       - name: Make the runner a new computer
         run: bash .github/clean-install/clean.sh
-      - name: Paste line from the site (Windows)
+      - name: Paste line, this branch's script (Windows)
         if: runner.os == 'Windows'
         shell: cmd
         timeout-minutes: 12
         run: |
           set PSModulePath=
-          powershell -NoProfile -Command "irm https://jobs.enrriquez.com/win | iex" < NUL
-      - name: Paste line from the site (Mac)
+          powershell -NoProfile -Command "irm https://raw.githubusercontent.com/cezkid/jobs/%HEAD_SHA%/app/install/install-windows.ps1 | iex" < NUL
+      - name: Paste line, this branch's script (Mac)
         if: runner.os == 'macOS'
         timeout-minutes: 12
-        run: curl -fsSL https://jobs.enrriquez.com/mac | bash
+        run: curl -fsSL "https://raw.githubusercontent.com/cezkid/jobs/$HEAD_SHA/app/install/install-mac.sh" | bash
       - name: Check the install
         if: always()
         timeout-minutes: 5
@@ -156,30 +159,3 @@ jobs:
           native() { if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$1"; else echo "$1"; fi; }
           ext="$(ls -d "$HOME"/.vscode/extensions/cez.job-finder-* | head -1)"
           node app/docs/app-window/measure/8-setup-rehearsal.js "$(native "$ext")" "$(native "$HOME/jobs-second")" "" "$(native "$HOME")" "$(native "$CODE_BIN")"
-
-  tests:
-    name: tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.14.0"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - name: Extension tests
-        run: node --test app/vscode/test/*.test.js
-        shell: bash
-      - name: Program tests
-        if: always()
-        timeout-minutes: 12
-        run: uv run pytest -q

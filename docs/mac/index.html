@@ -71,11 +71,11 @@ ai=$(pick_ai "${1:-}") || exit 1
 # sign_in = what to do in the window, said once the install ends (nothing here waits for a key)
 case "$ai" in
   claude) ai_extension=anthropic.claude-code
-    sign_in='On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.' ;;
+    sign_in='A "Welcome to VS Code" box in front? It is for GitHub Copilot: close it with the X at its top right. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.' ;;
   chatgpt) ai_extension=openai.chatgpt
-    sign_in='On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.' ;;
+    sign_in='A "Welcome to VS Code" box in front? It is for GitHub Copilot: close it with the X at its top right. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.' ;;
   copilot) ai_extension=
-    sign_in='On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account.' ;;
+    sign_in='A "Welcome to VS Code" box in front? Sign in there for GitHub Copilot. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account.' ;;
 esac
 
 step 1 "installing uv (runs CEZ Job Finder)..."
