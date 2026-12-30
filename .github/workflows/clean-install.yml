@@ -1,0 +1,185 @@
+name: Clean install
+
+on:
+  push:
+    branches: ["cez/clean-installs-**"]
+
+permissions:
+  contents: read
+
+jobs:
+  script:
+    name: install script (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      JOBS_AI: claude
+      JOBS_NO_LAUNCH: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Make the runner a new computer
+        run: bash .github/clean-install/clean.sh
+      - name: Paste line from the site (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        timeout-minutes: 12
+        run: |
+          set PSModulePath=
+          powershell -NoProfile -Command "irm https://jobs.enrriquez.com/win | iex" < NUL
+      - name: Paste line from the site (Mac)
+        if: runner.os == 'macOS'
+        timeout-minutes: 12
+        run: curl -fsSL https://jobs.enrriquez.com/mac | bash
+      - name: Check the install
+        if: always()
+        timeout-minutes: 5
+        run: |
+          git archive origin/main | tar -tf - | grep -v '/$' > "$RUNNER_TEMP/program.txt"
+          bash .github/clean-install/check.sh "$HOME/jobs" "$RUNNER_TEMP/program.txt"
+      - name: Desktop icon
+        if: always()
+        run: ls -la "$HOME/Desktop" | grep -i 'job finder'
+      - name: Start as the Desktop icon does
+        if: always()
+        timeout-minutes: 4
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          cd "$HOME/jobs"
+          if [ "$RUNNER_OS" = Windows ]; then
+            PSModulePath= cmd //c 'app\install\start-windows.bat'
+          else
+            bash app/install/start-mac.sh
+          fi
+          echo "start script exit $?, show-side left: $(ls .data/show-side 2>/dev/null || echo no)"
+          [ ! -e .data/show-side ]
+      - name: Screen
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save("$env:RUNNER_TEMP\screen.png")'
+          else
+            screencapture -x "$RUNNER_TEMP/screen.png"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: script-${{ matrix.os }}
+          path: ${{ runner.temp }}/screen.png
+          retention-days: 7
+
+  extension:
+    name: extension setup (${{ matrix.os }}, ${{ matrix.source }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        source: [listing, branch]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.source == 'branch'
+        with:
+          version: "0.14.0"
+      - name: Build the branch vsix
+        if: matrix.source == 'branch'
+        run: |
+          vsix="$(uv run app/vscode_ext.py --version 0.999.0)"
+          cp "$vsix" "$RUNNER_TEMP/branch.vsix"
+          rm -rf .venv
+      - name: Make the runner a new computer
+        run: bash .github/clean-install/clean.sh
+      - name: Install VS Code
+        timeout-minutes: 5
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            curl -fsSL -o "$RUNNER_TEMP/VSCodeSetup.exe" https://update.code.visualstudio.com/latest/win32-x64-user/stable
+            PSModulePath= powershell -NoProfile -Command 'Start-Process "$env:RUNNER_TEMP\VSCodeSetup.exe" -ArgumentList "/VERYSILENT","/NORESTART","/MERGETASKS=!runcode" -Wait'
+          else
+            curl -fsSL -o "$RUNNER_TEMP/vscode.zip" https://update.code.visualstudio.com/latest/darwin-universal/stable
+            unzip -q "$RUNNER_TEMP/vscode.zip" -d /Applications
+          fi
+      - name: Install the extension
+        timeout-minutes: 5
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then bin="$(cygpath "$LOCALAPPDATA")/Programs/Microsoft VS Code/bin"
+          else bin="/Applications/Visual Studio Code.app/Contents/Resources/app/bin"; fi
+          echo "CODE_BIN=$bin" >> "$GITHUB_ENV"
+          if [ "${{ matrix.source }}" = listing ]; then "$bin/code" --install-extension cez.job-finder --force
+          else "$bin/code" --install-extension "$RUNNER_TEMP/branch.vsix" --force; fi
+          "$bin/code" --list-extensions --show-versions
+      - name: Run the setup command in VS Code, GitHub Copilot picked
+        timeout-minutes: 7
+        run: |
+          mkdir -p "$RUNNER_TEMP/dev" "$RUNNER_TEMP/empty"
+          printf '{"name":"probe","publisher":"ci","version":"0.0.1","engines":{"vscode":"*"}}' > "$RUNNER_TEMP/dev/package.json"
+          cp app/docs/app-window/measure/8-setup-command.js "$RUNNER_TEMP/dev/test.js"
+          native() { if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$1"; else echo "$1"; fi; }
+          if [ "$RUNNER_OS" = Windows ]; then app="$(cygpath "$LOCALAPPDATA")/Programs/Microsoft VS Code/Code.exe"
+          else app="$(ls -d "/Applications/Visual Studio Code.app/Contents/MacOS/"* | head -1)"; fi
+          export REHEARSAL_LOG="$(native "$RUNNER_TEMP/setup.log")" PICK_INDEX=2
+          status=0
+          "$app" --extensionDevelopmentPath="$(native "$RUNNER_TEMP/dev")" --extensionTestsPath="$(native "$RUNNER_TEMP/dev/test.js")" \
+            --skip-welcome --skip-release-notes "$(native "$RUNNER_TEMP/empty")" || status=$?
+          cat "$RUNNER_TEMP/setup.log"
+          exit $status
+      - name: Check the setup
+        if: always()
+        timeout-minutes: 5
+        run: |
+          ext="$(ls -d "$HOME"/.vscode/extensions/cez.job-finder-* | head -1)"
+          node -e 'console.log(require(process.argv[1]).join("\n"))' "$([ "$RUNNER_OS" = Windows ] && cygpath -m "$ext" || echo "$ext")/program-files.json" > "$RUNNER_TEMP/program.txt"
+          bash .github/clean-install/check.sh "$HOME/jobs" "$RUNNER_TEMP/program.txt"
+      - name: Same setup steps outside the window, Claude picked
+        if: always()
+        timeout-minutes: 8
+        run: |
+          native() { if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$1"; else echo "$1"; fi; }
+          ext="$(ls -d "$HOME"/.vscode/extensions/cez.job-finder-* | head -1)"
+          node app/docs/app-window/measure/8-setup-rehearsal.js "$(native "$ext")" "$(native "$HOME/jobs-second")" "" "$(native "$HOME")" "$(native "$CODE_BIN")"
+
+  tests:
+    name: tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Extension tests
+        run: node --test app/vscode/test/*.test.js
+        shell: bash
+      - name: Program tests
+        if: always()
+        timeout-minutes: 12
+        run: uv run pytest -q
