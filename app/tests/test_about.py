@@ -75,7 +75,7 @@ def test_page_shows_every_store_with_use_who_and_how_to_change(home):
     for want in ("Looking for: warehouse jobs", "Allowed to work in the US without restriction: yes",
                  "Can hold a US security clearance: not asked yet", "Riverton, Ohio, 45000",
                  "Voluntary answer - protected veteran: no", '"Notice period?" -> 2 weeks',
-                 "Resume details: 2 jobs, 1 schools", "Resume file you gave: My Resume/Original resume.docx",
+                 "Resume details: 2 jobs, 1 school, ", "Resume file you gave: My Resume/Original resume.docx",
                  "1. My old employer's name change (2026-10-06)", "30 days by default"):
         assert want in page
     assert "asked at" not in page and "fill on forms" not in page
@@ -111,3 +111,26 @@ def test_never_terms_whole_word_case_blind():
     notes = {"never_mention": [{"said": 'never "Acme"'}]}
     assert about.never_check("Worked at acme.", notes=notes)[0]
     assert about.never_check("Acmeville", notes=notes) == ([], [])
+
+
+def test_a_line_typed_into_the_file_by_hand_is_a_note(home):
+    about.FILE.parent.mkdir(parents=True, exist_ok=True)
+    about.FILE.write_text("goals:\n  - Lead a team\n  -\nnever_mention:\n  - the old job\n", encoding="utf-8")
+    assert about.read("goals") == ["1. Lead a team"]
+    assert "1. Lead a team\n" in about.page(cfg.load_or_defaults(), about.load(), date(2026, 12, 29)).replace("\r", "")
+    assert about.never_short_notes() == [("the old job", "the old job")]
+    assert about.forget("goals", 1) == "Lead a team"
+    about.FILE.write_text("values:\n  - Note: no night shifts\n", encoding="utf-8")
+    about.add("values", "Small teams", TODAY)
+    assert about.read("values") == ["1. Note: no night shifts", "2. Small teams"]
+    about.FILE.write_text("goals: Lead a team\nnever_mention:\n  - said:\n  - said: 2019\n", encoding="utf-8")
+    assert about.read("goals") == ["1. Lead a team"]
+    assert about.never_short_notes() == [("2019", "2019")] and about.never_terms() == []
+    about.FILE.write_text("Lead a team\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="fix it by hand"):
+        about.load()
+
+
+@pytest.mark.parametrize("n, said", [(0, "0 jobs"), (1, "1 job"), (2, "2 jobs")])
+def test_a_count_of_one_is_singular(n, said):
+    assert about.counted([{}] * n, "job") == said

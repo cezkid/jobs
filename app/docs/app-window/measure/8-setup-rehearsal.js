@@ -28,8 +28,18 @@ function exec(command, args, { cwd, env: childEnv, timeout, windowsVerbatimArgum
   });
 }
 
+// the extension asks VS Code itself; outside a window the `code` command does it
+async function addExtension(id) {
+  const code = path.join(codeBin, process.platform === "win32" ? "code.cmd" : "code");
+  const scratch = vscodeDir ? ["--user-data-dir", path.join(vscodeDir, "data"), "--extensions-dir", path.join(vscodeDir, "ext"),
+    "--shared-data-dir", path.join(vscodeDir, "shared")] : [];
+  const plan = install.spawnPlan(process.platform, env, code, [...scratch, "--install-extension", id, "--force"]);
+  const result = await exec(plan.command, plan.args, { env, ...plan.options });
+  if (result.code !== 0) throw new Error(`${id} is not here`);
+}
+
 install.setUp({
-  ai: "claude", env, home, fs, codeBin, exec,
+  ai: "claude", env, home, fs, codeBin, exec, addExtension,
   programDir: path.join(extensionDir, "program"),
   download: (url, { timeout }) => install.fetchBytes(https.get, url, { timeout: Math.min(timeout || DOWNLOAD_LIMIT_MS, DOWNLOAD_LIMIT_MS) }),
   say: (line) => console.log(`${seconds()}s  ${line}`),

@@ -112,7 +112,7 @@ let lists = null;
 function listDesk(context) {
   return {
     folder: () => sideFolder, refusal, ai: currentAi, keeper: keeperOf, openLink, redrawToday, showSide: showSideView, pickResume,
-    open: openPath, place: placeOf,
+    open: openPath, place: placeOf, canShow,
     say: (root, words, ui) => sayFromSide(root, words, { ...ui, context }),
     run: (root, args) => {
       const uv = programUv(root);

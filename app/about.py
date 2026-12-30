@@ -51,8 +51,22 @@ def load() -> dict:
     try:
         notes = yaml.safe_load(FILE.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError:
-        raise SystemExit(f"{FILE} can't be read - fix it by hand or ask the chat to") from None
-    return {k: v for k, v in notes.items() if k in KINDS and isinstance(v, list)}
+        notes = None
+    if not isinstance(notes, dict):
+        raise SystemExit(f"{FILE} can't be read - fix it by hand or ask the chat to")
+    # typed by hand, a kind can hold one line in place of a list
+    return {k: [as_note(item) for item in (v if isinstance(v, list) else [v]) if item is not None]
+            for k, v in notes.items() if k in KINDS and v is not None}
+
+
+def as_note(item) -> dict:
+    """A line the user typed into the file by hand is a note too."""
+    if not isinstance(item, dict):
+        return {"said": str(item)}
+    # a typed "Note: no night shifts" parses as a mapping: keep the words as typed
+    if "said" not in item:
+        return {"said": ", ".join(f"{k}: {v}" for k, v in item.items())}
+    return {**item, "said": "" if item["said"] is None else str(item["said"])}
 
 
 def write(notes: dict) -> None:
@@ -106,7 +120,7 @@ def never_terms(notes: dict | None = None) -> list[tuple[str, str]]:
     items = (load() if notes is None else notes).get("never_mention") or []
     out = []
     for item in items:
-        said = item["said"] if isinstance(item, dict) else str(item)
+        said = item["said"]
         out += [(" ".join((m[1] or m[2]).split()), said) for m in QUOTED.finditer(said)
                 if (m[1] or m[2]).strip()]
     return out
@@ -116,7 +130,7 @@ def never_short_notes(notes: dict | None = None) -> list[tuple[str, str]]:
     """(term, note) for a short never_mention note with no quotes: the whole note is the term.
     Warn-only - the user may have meant a topic, not a word."""
     items = (load() if notes is None else notes).get("never_mention") or []
-    said = [item["said"] if isinstance(item, dict) else str(item) for item in items]
+    said = [item["said"] for item in items]
     return [(s.strip().rstrip("."), s) for s in said
             if s.strip() and not QUOTED.search(s) and len(s.split()) <= SHORT_NOTE_WORDS]
 
@@ -161,6 +175,11 @@ def section(title: str, lines: list[str], used: str, who: str, change: str) -> l
     return out
 
 
+def counted(items, one: str) -> str:
+    n = len(items or [])
+    return f"{n} {one}" if n == 1 else f"{n} {one}s"
+
+
 def resume_lines(config: dict) -> list[str]:
     lines = []
     master = cfg.resume_path(config, "master")
@@ -169,9 +188,9 @@ def resume_lines(config: dict) -> list[str]:
             facts = yaml.safe_load(master.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError:
             facts = {}
-        lines.append(f"Resume details: {len(facts.get('roles') or [])} jobs, "
-                     f"{len(facts.get('education') or [])} schools, {len(facts.get('certifications') or [])} "
-                     f"certifications - in My Resume/{master.name}")
+        held_facts = ", ".join((counted(facts.get("roles"), "job"), counted(facts.get("education"), "school"),
+                                counted(facts.get("certifications"), "certification")))
+        lines.append(f"Resume details: {held_facts} - in My Resume/{master.name}")
     original = cfg.resume_path(config, "input_pdf")
     lines += [f"Resume file you gave: My Resume/{p.name}" for p in sorted(original.parent.glob(f"{original.stem}.*"))]
     return lines
@@ -220,7 +239,7 @@ def saved_answer_lines(config: dict) -> list[str]:
 
 
 def note_lines(notes: dict, kind: str) -> list[str]:
-    return [f"{i}. {item['said']} ({item.get('on', '')})" for i, item in enumerate(notes.get(kind) or [], 1)]
+    return [f"{i}. {item['said']}" + (f" ({item['on']})" if item.get("on") else "") for i, item in enumerate(notes.get(kind) or [], 1)]
 
 
 def page(config: dict, notes: dict, today: date) -> str:
