@@ -132,7 +132,11 @@ function register(context, desk) {
 
   // the editor area opens a dragged row from these links only: it does not read resourceUri
   const dragged = (rows, data) => {
-    const links = rows.filter((row) => FILE_ROWS.includes(row.kind)).map((row) => uriOf(desk.folder(), row.rel).toString());
+    const root = desk.folder();
+    const files = rows.filter((row) => FILE_ROWS.includes(row.kind));
+    if (files.some((row) => row.kind === "file" && row.rel.startsWith(`${views.SETTINGS}/`))) warnCopilot(root);
+    // no link for a file that no tab can show: a chat still takes its row
+    const links = files.filter((row) => desk.canShow(row.rel)).map((row) => uriOf(root, row.rel).toString());
     if (links.length) data.set(DROPPED_LINKS, new vscode.DataTransferItem(links.join("\r\n")));
   };
 

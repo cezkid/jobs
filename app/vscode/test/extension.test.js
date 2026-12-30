@@ -888,6 +888,11 @@ test("a file row: shown in the file manager, its path copied, dragged as the fil
   const [resume] = await jobs.getChildren(job);
   assert.deepStrictEqual(dragged([resume]), [["text/uri-list", jobs.getTreeItem(resume).resourceUri.toString()]]);
   assert.deepStrictEqual([dragged([stage]), dragged([job])], [[], []], "a group or a job is no file");
+  assert.deepStrictEqual(dragged([{ kind: "file", rel: "My Resume/Original resume.docx" }]), [], "a tab shows a Word file as unreadable characters");
+  seen.bar = [];
+  fs.writeFileSync(path.join(folder, ".data", "ai"), "copilot");
+  dragged([{ kind: "file", rel: "My Settings/About me.yml" }]);
+  assert.ok(seen.bar.some((line) => /Copilot can read an open tab/.test(line)), "the notes opened by a drag with no word about Copilot");
   seen.messages = [];
   await seen.trees[views.VIEWS.resume].options.dragAndDropController.handleDrop(null, dataTransfer(droppedFile(file)));
   assert.ok(seen.messages.length === 1 && /Job Finder made/.test(seen.messages[0][0]) && !fs.existsSync(path.join(folder, "My Resume", "Your_Name_Resume.pdf")), "a job's own resume became the user's resume");

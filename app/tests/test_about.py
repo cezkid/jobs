@@ -120,3 +120,6 @@ def test_a_line_typed_into_the_file_by_hand_is_a_note(home):
     assert "1. Lead a team\n" in about.page(cfg.load_or_defaults(), about.load(), date(2026, 12, 29)).replace("\r", "")
     assert about.never_short_notes() == [("the old job", "the old job")]
     assert about.forget("goals", 1) == "Lead a team"
+    about.FILE.write_text("values:\n  - Note: no night shifts\n", encoding="utf-8")
+    about.add("values", "Small teams", TODAY)
+    assert about.read("values") == ["1. Note: no night shifts", "2. Small teams"]

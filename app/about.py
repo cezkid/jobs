@@ -57,7 +57,10 @@ def load() -> dict:
 
 def as_note(item) -> dict:
     """A line the user typed into the file by hand is a note too."""
-    return item if isinstance(item, dict) and "said" in item else {"said": str(item)}
+    if not isinstance(item, dict):
+        return {"said": str(item)}
+    # a typed "Note: no night shifts" parses as a mapping: keep the words as typed
+    return item if "said" in item else {"said": ", ".join(f"{k}: {v}" for k, v in item.items())}
 
 
 def write(notes: dict) -> None:
