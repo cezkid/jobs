@@ -1599,3 +1599,25 @@ a:hover:not(.nope) { color: red; }
     assert "@media (min-width: 600px){.a{padding:0}}" in out
     assert "--used:red" in out and "--used2:blue" in out and "--chain:" in out  # read directly or through a token
     assert "--unused" not in out and "--dead-chain" not in out  # read only by a dropped rule, then by nothing
+
+
+def test_hand_page_dates_move_w_the_content_not_the_css(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "CNAME").write_text("example.test", encoding="utf-8")
+    text = '<link rel="canonical" href="https://example.test/"><style>a{}</style><p>one</p>'
+    (docs / "index.html").write_text(text, encoding="utf-8")
+    record = tmp_path / pages.DATES
+    record.parent.mkdir(parents=True)
+    record.write_text("{}", encoding="utf-8")
+    with pytest.raises(pages.SourceError):
+        pages.hand_dates(tmp_path)
+    pages.stamp_dates(tmp_path, "2026-01-01")
+    (docs / "index.html").write_text(text.replace("a{}", "b{}"), encoding="utf-8")
+    assert not pages.stamp_dates(tmp_path, "2026-02-02")
+    assert pages.hand_dates(tmp_path) == {"https://example.test/": "2026-01-01"}
+    (docs / "index.html").write_text(text.replace("one", "two"), encoding="utf-8")
+    with pytest.raises(pages.SourceError):
+        pages.hand_dates(tmp_path)
+    pages.stamp_dates(tmp_path, "2026-02-02")
+    assert pages.hand_dates(tmp_path) == {"https://example.test/": "2026-02-02"}

@@ -465,6 +465,7 @@ def test_sitemap_and_robots_point_search_at_the_indexed_pages_only():
     sitemap = (DOCS / "sitemap.xml").read_text(encoding="utf-8")
     locs = re.findall(r"<loc>(.+?)</loc>", sitemap)
     assert len(locs) == len(set(locs)) and set(locs) == set(INDEXED.values())
+    assert sitemap.count("<lastmod>") == len(locs)
     robots = (DOCS / "robots.txt").read_text(encoding="utf-8").splitlines()
     assert f"Sitemap: {SITE}sitemap.xml" in robots
     # /mac/ + /win/ are install scripts served as HTML => keep them out of search results
@@ -495,16 +496,24 @@ def test_readme_links_research_and_has_no_stale_tracking_line():
     assert "https://jobs.enrriquez.com/research/" in readme and "https://jobs.enrriquez.com/privacy.html" in readme
 
 
-def test_home_page_describes_the_site_not_an_app_or_faq():
-    # SoftwareApplication wants ratings + price, FAQPage rich results are limited to gov/health
-    # sites since 2023 => both only draw warnings; WebSite gives the site name in results
+def test_home_page_data_names_the_app_w_only_what_the_page_says():
     head = page("index.html")
-    blocks = [json.loads(b) for b in head.text["application/ld+json"]]
-    assert len(blocks) == 1
-    assert blocks[0]["@type"] == "WebSite"
-    assert blocks[0]["url"] == SITE and blocks[0]["name"] == head.meta("og:site_name")
+    (block,) = head.text["application/ld+json"]
+    graph = {node["@type"]: node for node in json.loads(block)["@graph"]}
+    assert set(graph) == {"WebSite", "SoftwareApplication"}
+    app = graph["SoftwareApplication"]
+    assert graph["WebSite"]["url"] == app["url"] == SITE
+    assert graph["WebSite"]["name"] == app["name"] == head.meta("og:site_name")
+    assert app["offers"] == {"@type": "Offer", "price": 0}
+    assert not {"aggregateRating", "review"} & set(app)  # none exist: never invent one
     raw = (DOCS / "index.html").read_text(encoding="utf-8")
-    assert "SoftwareApplication" not in raw and "FAQPage" not in raw
+    body = re.sub(r"<(script|style)[ >].*?</(script|style)>|<[^>]+>", " ", raw, flags=re.S)
+    shown = " ".join(body.replace("&nbsp;", " ").split())
+    assert app["name"] in shown and app["author"]["name"] in shown and "The app is free" in shown
+    assert app["operatingSystem"] == "Windows 10, Windows 11, macOS" and "Windows 10 or 11 PC or a Mac" in shown
+    lede = re.search(r'<p class="lede">(.*?)</p>', raw, re.S).group(1)
+    assert re.sub(r"<[^>]+>", "", lede).startswith(app["name"] + " ")
+    assert "FAQPage" not in raw
 
 
 def test_home_h1_is_the_literal_answer_to_is_this_a_website():

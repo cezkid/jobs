@@ -13,7 +13,8 @@ it writes is generated and committed - never hand-edit those files; change this 
 In the hand-written pages edit anything but those blocks (their source: app/web/css/). A test (test_site.py) fails when a committed file is
 stale, missing, or left over in docs/research/ or docs/about/ (orphan) - rerun to fix.
 
-Output is deterministic: no clock, sorted order, UTF-8, LF. Dates read from sources, spelled with
+Output is deterministic: sorted order, UTF-8, LF, and the build reads no clock: only a write run gives a changed
+hand-written page a date (DATES). Dates read from sources, spelled with
 MONTHS (strftime %B follows the computer's language, %-d breaks on Windows).
 
 Citations: [@id], [@id, p. 12], [@a; @b] in a source -> (Author year, p. 12) linking a Sources list at
@@ -44,6 +45,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+from datetime import date
 from functools import lru_cache
 from html import escape, unescape
 from html.parser import HTMLParser
@@ -91,6 +93,7 @@ FEED = "research/feed.xml"  # Atom: published articles, linked (autodiscovery) f
 FEED_TITLE = "CEZ Job Finder Research"
 CARD_ALT = ("CEZ Job Finder Research - AI and resumes: what the evidence says. A page with one claim"
             " marked in yellow, linked to its list of sources.")
+DATES = Path("app") / "web" / "page-dates.json"  # hand-written page -> content hash + the day it last changed
 REPO = "https://github.com/cezkid/jobs/blob/main/"
 ISSUES = "https://github.com/cezkid/jobs/issues"  # body links may go here: readers report corrections
 KEYS = {"title", "description", "published", "modified", "status", "og_title", "uncited", "data", "license", "card"}
@@ -194,10 +197,62 @@ def listed(docs: Path) -> list[str]:
                   if p.is_file() and not any(part.startswith(".") for part in p.relative_to(docs).parts))
 
 
+def content_hash(text: str) -> str:
+    # <style> left out: a CSS change is not a new version of the page to a search engine
+    text = re.sub(r"<style>.*?</style>", "", text.replace("\r\n", "\n"), flags=re.S)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def hand_pages(docs: Path) -> dict[str, str]:
+    """The hand-written pages: docs-relative path -> text."""
+    return {rel: (docs / rel).read_text(encoding="utf-8") for rel in listed(docs)
+            if rel.endswith(".html") and rel.split("/")[0] not in (*OWNED, *NOT_PAGES)}
+
+
+def undated(head: Head) -> bool:
+    return bool(head.canonical) and not head.noindex and not head.modified
+
+
+def hand_dates(root: Path) -> dict[str, str]:
+    """Canonical -> lastmod of the hand-written pages, from DATES. A page changed since its date = SourceError."""
+    path = root / DATES
+    if not path.is_file():
+        return {}
+    record = json.loads(path.read_text(encoding="utf-8"))
+    out, errors = {}, []
+    for rel, text in hand_pages(root / "docs").items():
+        head, entry = Head(text), record.get(rel)
+        if not undated(head):
+            continue
+        if not entry or entry["hash"] != content_hash(text):
+            errors.append(f"docs/{rel}:1: changed since its date in {DATES.as_posix()} - run uv run app/web/pages.py")
+        else:
+            out[head.canonical] = entry["date"]
+    if errors:
+        raise SourceError("\n".join(errors))
+    return out
+
+
+def stamp_dates(root: Path, today: str) -> list[str]:
+    """Give each new or changed hand-written page today's date in DATES. Returns what changed."""
+    path = root / DATES
+    if not path.is_file():
+        return []
+    old = json.loads(path.read_text(encoding="utf-8"))
+    new = {}
+    for rel, text in hand_pages(root / "docs").items():
+        if undated(Head(text)):
+            digest, entry = content_hash(text), old.get(rel)
+            new[rel] = entry if entry and entry["hash"] == digest else {"date": today, "hash": digest}
+    if new == old:
+        return []
+    path.write_bytes((json.dumps(new, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    return [f"wrote: {DATES.as_posix()}"]
+
+
 def sitemap(root: Path, pages: dict[str, str], lastmod: dict[str, str] | None = None) -> str:
     """Canonical URL of every indexed page, home first then sorted; once each. <lastmod> = the page's
-    article:modified_time, or the one in lastmod (about + hub: no such meta); dated pages only: Google uses
-    lastmod only while it's always accurate, so hand-written pages stay without."""
+    article:modified_time, or the one in lastmod (about, hub, hand-written pages: no such meta)."""
     home = site(root)
     urls: dict[str, str | None] = {}
     for text in pages.values():
@@ -1844,6 +1899,7 @@ def build(root: Path, warnings: list[str] | None = None) -> dict[str, str]:
     # hand-written pages: only their built-in CSS blocks are this script's (from app/web/css/)
     out |= {rel: restyle(root, text) for rel, text in hand.items() if CSS_BLOCK.search(text)}
     hand |= {rel: text for rel, text in out.items() if rel in hand}
+    lastmod |= hand_dates(root)
     out["sitemap.xml"] = sitemap(root, {**hand, **{k: v for k, v in out.items() if k.endswith(".html")}}, lastmod)
     return dict(sorted(out.items()))
 
@@ -2069,6 +2125,7 @@ def main():
     if args.links is not None:  # a path given is read from where you are; none = the repo's sources.yml
         sys.exit(links(ROOT, Path(args.links).resolve() if args.links else None))
     warnings: list[str] = []
+    stamped = [] if args.check else stamp_dates(ROOT, date.today().isoformat())
     try:
         built = build(ROOT, warnings)
     except SourceError as e:
@@ -2080,7 +2137,7 @@ def main():
         found = problems(ROOT, built)
         print("\n".join(found) if found else "docs/ up to date")
         sys.exit(1 if found else 0)
-    changed = write(ROOT, built)
+    changed = stamped + write(ROOT, built)
     print("\n".join(changed) if changed else "docs/ up to date")
 
 
