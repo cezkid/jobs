@@ -136,7 +136,7 @@ def structured_data(docs: Path, site: str) -> list[str]:
     URLs each shown on the page; hub lastmod >= every article's dateModified. Every article links the
     methods page's "How is AI used?" under the byline and never says "approved". A data page (Dataset +
     BreadcrumbList) holds the same rules with name / creator for headline / author, and its download is a
-    file in docs/. Home keeps one block: WebSite + SoftwareApplication.
+    file in docs/. Home keeps one block that holds WebSite and SoftwareApplication.
     """
     import json
 
@@ -149,7 +149,7 @@ def structured_data(docs: Path, site: str) -> list[str]:
     lastmod = dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", sitemap))
     problems = []
     home = Head((docs / "index.html").read_text(encoding="utf-8")).text.get("application/ld+json", [])
-    kinds = [sorted(n.get("@type") for n in json.loads(b).get("@graph", [])) for b in home]
+    kinds = [sorted(str(n.get("@type")) for n in json.loads(b).get("@graph", [])) for b in home]
     if kinds != [["SoftwareApplication", "WebSite"]]:
         problems.append("index.html: needs one block holding WebSite + SoftwareApplication")
     person, authors, modified = None, [], []

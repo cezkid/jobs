@@ -27,6 +27,7 @@ def make_site(root):
     (docs / "404.html").write_text('<meta name="robots" content="noindex">\n', encoding="utf-8")
     (docs / "mac").mkdir()
     (docs / "mac" / "index.html").write_text("echo install\n", encoding="utf-8")
+    pages.stamp_dates(root, "2026-01-02")
     return docs
 
 
@@ -35,9 +36,9 @@ def test_sitemap_lists_indexed_pages_home_first_then_sorted(tmp_path):
     assert pages.build(tmp_path)["sitemap.xml"] == (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        "  <url><loc>https://example.test/</loc></url>\n"
-        "  <url><loc>https://example.test/a.html</loc></url>\n"
-        "  <url><loc>https://example.test/b.html</loc></url>\n"
+        "  <url><loc>https://example.test/</loc><lastmod>2026-01-02</lastmod></url>\n"
+        "  <url><loc>https://example.test/a.html</loc><lastmod>2026-01-02</lastmod></url>\n"
+        "  <url><loc>https://example.test/b.html</loc><lastmod>2026-01-02</lastmod></url>\n"
         "</urlset>\n")
 
 
@@ -222,6 +223,7 @@ def site_template() -> Path:
                     ignore=lambda d, names: [n for n in names if n.startswith(".") or
                                              (d == str(cfg.ROOT / "docs") and n in ("research", "about", "sitemap.xml"))])
     shutil.copytree(cfg.ROOT / "app" / "web" / "css", root / "app" / "web" / "css")
+    shutil.copy(cfg.ROOT / pages.DATES, root / pages.DATES)
     (root / "app" / "docs").mkdir()
     (root / "app" / "docs" / "site.md").write_text("# Site\n\n## Look\n", encoding="utf-8")
     # repo links must name a file git tracks
@@ -909,8 +911,9 @@ def test_structured_data_and_sitemap_lastmod(tmp_path):
     sitemap = (docs / "sitemap.xml").read_text(encoding="utf-8")
     assert "<url><loc>https://jobs.enrriquez.com/research/ats-myth/</loc><lastmod>2026-09-20</lastmod></url>" in sitemap
     assert "<url><loc>https://jobs.enrriquez.com/research/ai-bias/</loc><lastmod>2026-09-10</lastmod></url>" in sitemap
-    # hand-written pages: no lastmod (Google drops lastmod for a site once it's seen wrong)
-    assert "<url><loc>https://jobs.enrriquez.com/</loc></url>" in sitemap
+    # hand-written pages: lastmod from the record
+    home = json.loads((tmp_path / pages.DATES).read_text(encoding="utf-8"))["index.html"]["date"]
+    assert f"<url><loc>https://jobs.enrriquez.com/</loc><lastmod>{home}</lastmod></url>" in sitemap
     # C7: about = about.md modified (== ProfilePage dateModified); hub = max(index.md, newest article modified)
     assert "<url><loc>https://jobs.enrriquez.com/about/</loc><lastmod>2026-09-01</lastmod></url>" in sitemap
     assert "<url><loc>https://jobs.enrriquez.com/research/</loc><lastmod>2026-09-20</lastmod></url>" in sitemap
@@ -1607,10 +1610,7 @@ def test_hand_page_dates_move_w_the_content_not_the_css(tmp_path):
     (docs / "CNAME").write_text("example.test", encoding="utf-8")
     text = '<link rel="canonical" href="https://example.test/"><style>a{}</style><p>one</p>'
     (docs / "index.html").write_text(text, encoding="utf-8")
-    record = tmp_path / pages.DATES
-    record.parent.mkdir(parents=True)
-    record.write_text("{}", encoding="utf-8")
-    with pytest.raises(pages.SourceError):
+    with pytest.raises(pages.SourceError, match="no date"):
         pages.hand_dates(tmp_path)
     pages.stamp_dates(tmp_path, "2026-01-01")
     (docs / "index.html").write_text(text.replace("a{}", "b{}"), encoding="utf-8")
@@ -1621,3 +1621,6 @@ def test_hand_page_dates_move_w_the_content_not_the_css(tmp_path):
         pages.hand_dates(tmp_path)
     pages.stamp_dates(tmp_path, "2026-02-02")
     assert pages.hand_dates(tmp_path) == {"https://example.test/": "2026-02-02"}
+    (tmp_path / pages.DATES).write_text('{"index.html": {"date": "soon"}}', encoding="utf-8")
+    with pytest.raises(pages.SourceError, match="bad record"):
+        pages.hand_dates(tmp_path)

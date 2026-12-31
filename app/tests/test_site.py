@@ -505,7 +505,7 @@ def test_home_page_data_names_the_app_w_only_what_the_page_says():
     assert graph["WebSite"]["url"] == app["url"] == SITE
     assert graph["WebSite"]["name"] == app["name"] == head.meta("og:site_name")
     assert app["offers"] == {"@type": "Offer", "price": 0}
-    assert not {"aggregateRating", "review"} & set(app)  # none exist: never invent one
+    assert not {"aggregateRating", "review"} & set(app)  # the site has no ratings or reviews
     raw = (DOCS / "index.html").read_text(encoding="utf-8")
     body = re.sub(r"<(script|style)[ >].*?</(script|style)>|<[^>]+>", " ", raw, flags=re.S)
     shown = " ".join(body.replace("&nbsp;", " ").split())
@@ -514,6 +514,9 @@ def test_home_page_data_names_the_app_w_only_what_the_page_says():
     lede = re.search(r'<p class="lede">(.*?)</p>', raw, re.S).group(1)
     assert re.sub(r"<[^>]+>", "", lede).startswith(app["name"] + " ")
     assert "FAQPage" not in raw
+    (about,) = page("about/index.html").text["application/ld+json"]
+    person = json.loads(about)["@graph"][0]["mainEntity"]
+    assert app["author"] == {key: person[key] for key in app["author"]}
 
 
 def test_home_h1_is_the_literal_answer_to_is_this_a_website():
