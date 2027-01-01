@@ -41,7 +41,7 @@
       {"value": "local_first", "label": "Near me first, remote too"},
       {"value": "local_only", "label": "Near me only"}
      ]},
-    {"id": "city", "type": "text", "short": "Town or city", "from_resume": "my town or city", "label": "Your town or city", "max": 100, "hint": "Students: add your school town, and your hometown if you work there in summer."},
+    {"id": "city", "type": "text", "short": "Town or city", "from_resume": "my town or city", "label": "Your town or city", "max": 100, "hint": "For jobs near you. Students: add your school town, and your hometown if you want summer work there."},
     {"id": "pay", "type": "pay", "short": "Lowest pay", "label": "The lowest pay you accept", "max": 12,
      "hint": "Job Finder hides jobs below this pay, but not jobs with no pay listed.",
      "units": [
@@ -61,19 +61,19 @@
       {"value": "citizen_or_green_card", "label": "US citizen or green card holder"},
       {"value": "other_no_sponsorship", "label": "Other status that never needs sponsorship (refugee, asylee)"},
       {"value": "f1_student", "label": "International student (F-1): CPT or OPT now, a work visa later"},
-      {"value": "visa_sponsorship_later", "label": "I can work now on an employer's visa. I need sponsorship later (H-1B)"},
+      {"value": "visa_sponsorship_later", "label": "I can work now on an employer's visa and need sponsorship later (H-1B)"},
       {"value": "needs_sponsorship", "label": "I need sponsorship to start"},
       {"value": "ask_each_time", "label": "Ask me on each application"}
      ]},
     {"id": "languages", "type": "text", "short": "Other languages", "from_resume": "my languages", "label": "Other languages you speak, and how well", "max": 200, "hint": "For example: Spanish (fluent)."},
-    {"id": "browser", "type": "choice", "short": "Open applications in", "label": "Which browser do you use for applications?",
-     "hint": "Job Finder cannot fill forms in Firefox or Safari.",
+    {"id": "browser", "type": "choice", "short": "Open applications in", "label": "Which browser do you want for applications?",
+     "hint": "Choose one that you have. Job Finder cannot fill forms in Firefox or Safari.",
      "options": [
       {"value": "chrome", "label": "Chrome"},
       {"value": "brave", "label": "Brave"},
       {"value": "edge", "label": "Edge"}
      ]},
-    {"id": "news", "type": "choice", "short": "New jobs", "label": "Job Finder checks for new jobs each morning. How do you want the news?",
+    {"id": "news", "type": "choice", "short": "New jobs", "label": "Job Finder checks for new jobs each morning. How do you want to know?",
      "options": [
       {"value": "popup", "label": "A pop-up on this computer"},
       {"value": "email", "label": "Email too (the chat helps you set it up)"}

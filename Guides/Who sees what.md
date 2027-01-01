@@ -21,14 +21,14 @@ me?" to see it all on one page.
 | What you type on a Dover application (name, email, phone, answers) and your resume's file name | PostHog, Dover's analytics company, as you type - before you click Apply; Dover's page records every visit |
 | Your visit to a Jobvite application (what the requests hold isn't measured; nothing you type is in their address) | Google, through the employer's Analytics tag, as the page loads and as you fill boxes; on some forms also LinkedIn and Google's reCAPTCHA, as the page loads |
 | Which companies are on your job list (just their names on the job search, nothing about you) | freehire.me, at each job check (every 2 hours through the day), to find each company's website and whether it's a staffing firm |
-| Which add-on to fetch: the name of the CEZ Job Finder add-on, plus what VS Code sends with every add-on request (nothing about your resume, search or jobs) | The Visual Studio Marketplace (Microsoft), at setup, each time you start it from its Desktop icon (on Windows, also from the Start menu or the morning notification), and when VS Code checks add-ons on its own schedule |
-| A download of the program `uv` (nothing about you), only when your computer has none | GitHub, one time, when the add-on sets CEZ Job Finder up |
+| Which extension to fetch: the name of the CEZ Job Finder extension, plus what VS Code sends with every extension request (nothing about your resume, search or jobs) | The Visual Studio Marketplace (Microsoft), at setup, each time you start it from its Desktop icon (on Windows, also from the Start menu or the morning notification), and when VS Code checks extensions on its own schedule |
+| A download of the program `uv` (nothing about you), only when your computer has none | GitHub, one time, when the extension sets CEZ Job Finder up |
 | A follow-up email you send | The person you send it to, from your own email |
 
-**Removing CEZ Job Finder:** the CEZ Job Finder add-on, and the sign-ins from job and company pages, stay in
+**Removing CEZ Job Finder:** the CEZ Job Finder extension, and the sign-ins from job and company pages, stay in
 VS Code after the folder is deleted. Say "Remove CEZ Job Finder" in the chat first: it turns off the
-daily check and removes the add-on from VS Code, with the small `job-finder` skill it gave Claude. Then
-delete the folder. If you deleted the folder first, remove the add-on yourself in VS Code's Extensions list.
+daily check and removes the extension from VS Code, with the small `job-finder` skill it gave Claude. Then
+delete the folder. If you deleted the folder first, remove the extension yourself in VS Code's Extensions list.
 To clear the sign-ins, press Ctrl+Shift+P (on a Mac, Cmd+Shift+P), type Clear Storage and choose
 "Browser: Clear Storage (Global)". This signs you out of every page in VS Code's browser. If you set VS Code
 to keep browser data for each folder, choose "(Workspace)" in that window.
@@ -37,11 +37,11 @@ to keep browser data for each folder, choose "(Workspace)" in that window.
 your computer as you can open them, including saved form answers and the email app password.
 
 **Updates:** each time you start it from its Desktop icon (on Windows, also from the Start menu or the morning notification), CEZ Job Finder asks the Visual Studio Marketplace
-(Microsoft) for the newest CEZ Job Finder add-on. VS Code also asks on its own schedule. The program comes inside the
-add-on. An open side tab changes to a newer add-on by itself. Nothing restarts.
+(Microsoft) for the newest CEZ Job Finder extension. VS Code also asks on its own schedule. The program comes inside the
+extension. An open side bar changes to a newer extension by itself. Nothing restarts.
 The installer scripts download the program from GitHub once, at install time.
 
-**Settings Sync:** if you turned it on in VS Code, VS Code can install the add-on on your other
+**Settings Sync:** if you turned it on in VS Code, VS Code can install the extension on your other
 computers. There, it shows its icon and offers to set up, one time.
 
 **VS Code's own usage reports to Microsoft:** on unless you turn them off - in VS Code's Settings, search

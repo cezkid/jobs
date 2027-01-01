@@ -161,7 +161,7 @@ const SHOW_ICON_KEY = "cezJobFinder.showIcon";
 // finished; the home view steps aside then
 const SIDE_VIEW = "cezJobFinder.side";
 const READY_KEY = "cezJobFinder.ready";
-// this add-on's id in an install made before the Marketplace listing (launch.py RETIRED_EXTENSION_ID).
+// this extension's id in an install made before the Marketplace listing (launch.py RETIRED_EXTENSION_ID).
 // A window that runs that copy holds the same commands and pages: this one registers nothing there
 const RETIRED_EXTENSION_ID = "cez-job-finder.window";
 const SETUP_ASKED = "cez-job-finder.setup-asked";

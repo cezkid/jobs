@@ -109,13 +109,13 @@ for entry in "$staging"/jobs-main/* "$staging"/jobs-main/.[!.]*; do
   mv "$entry" "$DIR/"
 done
 rm -rf "$staging"
-echo "$ai" >"$DIR/.data/ai"  # private, kept by updates; the side tab + `jobs.py ai` read it
+echo "$ai" >"$DIR/.data/ai"  # private, kept by updates; the side bar + `jobs.py ai` read it
 
 step 4 "getting CEZ Job Finder ready..."
 (cd "$DIR" && uv sync --quiet) || fail "could not get CEZ Job Finder ready."
 
 step 5 "adding the AI panel to VS Code..."
-# AI panel, Job Finder's side tab (plain lines). Fails => the AI panel alone
+# AI panel, Job Finder's side bar (plain lines). Fails => the AI panel alone
 if ! (cd "$DIR" && uv run app/jobs.py window-setup); then
   if [ -n "$ai_extension" ]; then
     code --install-extension "$ai_extension" --force >/dev/null 2>&1 || fail "could not add the AI panel to VS Code."

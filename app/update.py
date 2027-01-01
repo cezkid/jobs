@@ -33,7 +33,7 @@ SKIPPED = Path(".data") / "update-skipped"
 SKIPPED_DIGEST = "digest: "
 # digest of the file set as last swapped in: the window extension compares it with the one it carries
 DIGEST = Path(".data") / "program-digest"
-# The start script and a side tab can both update. One swap runs at a time.
+# The start script and a side bar can both update. One swap runs at a time.
 SWAP_LOCK = Path(".data") / "update.lock"
 SWAP_LOCK_WAIT_S = 120
 BUSY = "Another update is running; continuing."

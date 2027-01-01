@@ -112,7 +112,7 @@ try {
         Move-Item $_.FullName $dest
     }
     Remove-Item $staging -Recurse -Force
-    # private, kept by updates; the side tab + `jobs.py ai` read it
+    # private, kept by updates; the side bar + `jobs.py ai` read it
     Set-Content -Path (Join-Path $Dir '.data\ai') -Value $Ai -Encoding ascii
 
     Step 4 'getting CEZ Job Finder ready...'
@@ -127,7 +127,7 @@ try {
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
 
     Step 5 'adding the AI panel to VS Code...'
-    # AI panel, Job Finder's side tab (plain lines). Fails => the AI panel alone
+    # AI panel, Job Finder's side bar (plain lines). Fails => the AI panel alone
     Push-Location $Dir
     uv run app/jobs.py window-setup
     $setupFailed = $LASTEXITCODE

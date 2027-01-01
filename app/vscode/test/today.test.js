@@ -308,7 +308,7 @@ test("yellow only on Waiting on you; status changes outline, closing quietest; p
   const waiting = FULL.sections.find((s) => s.id === "waiting").cards.length;
   // one per waiting job, nothing else
   assert.equal(yellow(page), waiting);
-  assert.match(page, /<button type="button" data-a="\d+" data-k="13:heard_back" title="This saves here without the chat. You can undo it." aria-label="I heard back, Job 13">I heard back</);
+  assert.match(page, /<button type="button" data-a="\d+" data-k="13:heard_back" title="This saves the status without the chat. You can undo it." aria-label="I heard back, Job 13">I heard back</);
   assert.match(page, /class="quiet"[^>]*>It is closed</);
   assert.match(page, /<span class="meta"><button[^>]*class="link"[^>]*>Folder<\/button><\/span>/);
   // the title opens the posting now: no separate Posting link (plan-ejf.1.28)
@@ -736,7 +736,7 @@ test("page: second chat button while one opens isn't marked; extension's answer 
   assert.equal(resume.textContent, "Apply");
   assert.equal(resume.disabled, false);
   w.msg({ type: "status", text: today.STILL_OPENING });
-  assert.equal(w.status.textContent, "Wait a moment. The last chat still opens.");
+  assert.equal(w.status.textContent, "Wait a moment. The last chat is not open yet.");
   w.msg({ type: "busy", on: true, label: "The chat opens..." });
   assert.equal(apply.textContent, "The chat opens...");
 });
@@ -854,7 +854,7 @@ test("status buttons: recorded here, outlined, named w/ the job, never busy, no 
   assert.equal(m.actions[all.find((b) => b.id === "had_interview").action].type, "say");
   for (const mode of ["new", "fill", "copy"]) {
     const page = html(m, mode);
-    assert.match(page, /<button type="button" data-a="\d+" data-k="5:sent" title="This saves here without the chat. You can undo it." aria-label="I sent it, Job 5">I sent it</);
+    assert.match(page, /<button type="button" data-a="\d+" data-k="5:sent" title="This saves the status without the chat. You can undo it." aria-label="I sent it, Job 5">I sent it</);
     assert.doesNotMatch(page, /data-k="\d+:(sent|heard_back|closed)"[^>]*(data-busy|class="go")/);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(today.STATUS_SET).map(([k, v]) => [k, v.state])),
@@ -869,7 +869,7 @@ test("a change made in My Jobs: its own line, another change of the same job cou
   await k.set(12, "interview", "", true);
   await k.undo(12, "interview");
   assert.deepEqual(runs, ["status set 12 closed", "status set 12 interview", "status undo 12 --from interview"]);
-  assert.deepEqual(told.map(([text]) => text), ["Job 12 is marked as closed.", "Job 12 is saved. You have an interview.", "Job 12 is back where it was."]);
+  assert.deepEqual(told.map(([text]) => text), ["Job 12 is marked as closed.", "Job 12 is marked as an interview.", "Job 12 is back where it was."]);
   await k.set(13, "sent");
   await k.set(13, "closed");
   assert.equal(runs.length, 4, "Today took a second click on a job that is leaving the page");
@@ -924,7 +924,7 @@ test("statusKeeper: job leaves at the click, before the save; Undo within 10 s t
   assert.deepEqual(s.runs, ["status set 13 applied", "status undo 13 --from applied", "status set 14 closed"]);
   assert.equal(today.statusLine("heard_back", 7), "Job 7 is marked as heard back.");
   assert.equal(today.statusLine("closed", 7), "Job 7 is removed and marked as closed.");
-  assert.equal(today.statusLine("not_sending", 7), "Job 7 is removed as not interested.");
+  assert.equal(today.statusLine("not_sending", 7), "Job 7 is removed. You are not interested.");
 });
 
 // several cleared in a row: a refused click read as frozen (owner 2026-12-21)
@@ -1008,7 +1008,7 @@ test("busy label + starting line honest: Starting Claude only while it isn't run
   assert.equal(today.startingLine("claude", true), "The chat opens. Wait a moment.");
   const warm = today.render(today.model(RAW, say), { mode: "new", ai: "claude", nonce: "n", ready: true });
   assert.match(warm, /data-k="12:apply" data-busy="The chat opens..."/);
-  assert.equal(today.STILL_OPENING, "Wait a moment. The last chat still opens.");
+  assert.equal(today.STILL_OPENING, "Wait a moment. The last chat is not open yet.");
 });
 
 // "Show more new jobs: New since last check" (now "Show more jobs") read twice the same thing; Apply says what it does
@@ -1231,7 +1231,7 @@ test("side view: tasks start in this window's chat, one button starts a free req
   const apply = page.match(/<button[^>]*class="go"[^>]*>Apply</)[0];
   assert.ok(apply.includes('data-busy="Claude starts..."') && apply.includes("This opens a new chat with these words"), apply);
   const sent = page.match(/<button[^>]*>I sent it</)[0];
-  assert.ok(!sent.includes("data-busy") && sent.includes("This saves here without the chat"), sent);
+  assert.ok(!sent.includes("data-busy") && sent.includes("This saves the status without the chat"), sent);
   assert.ok(page.includes(`data-a="${today.ASK}"`) && page.includes(">Ask Job Finder<"));
   assert.match(page, /<body [^>]*data-side="1"/);
   assert.doesNotMatch(page, /CEZ Job Finder window|hand it the words/);

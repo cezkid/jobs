@@ -53,7 +53,7 @@ LITERATA_FILES = {"Literata[opsz,wght].ttf": ("literata.woff2", {"wght": (400, 7
 # 18 KB; the full axis cost 77 KB (past the 100 KB first load), a 600-700 range 30 KB, opsz 36-72 32 KB
 LITERATA_DISPLAY = ("Literata[opsz,wght].ttf", "literata-display.woff2", {"wght": 700, "opsz": 60})
 DISPLAY_FEATURES = ["kern", "liga", "lnum"]  # a headline sets no fractions, old-style or table figures
-# the side tab's copy (Today, setup form - app/vscode/media/fonts): same face +
+# the side bar's copy (Today, setup form - app/vscode/media/fonts): same face +
 # optical size as the site, so site and app read as one; read off the computer, so no first-load budget: italic keeps
 # every weight (Guides set bold italic) and Latin reaches past Western Europe (company names, people's names)
 APP_FONTS = ROOT / "app" / "vscode" / "media" / "fonts"
@@ -77,6 +77,9 @@ DISC = '<circle class="disc" cx="16" cy="16" r="16"/>'
 PUPIL = '<circle cx="156" cy="36" r="5.5" fill="#000000"/>\n'  # icon.svg's, dropped under the 128 px icon
 INK = "#0c0c0e"  # outer stop of the app tile's ink gradient: plate under full-bleed icons
 CARDS = [(WEB / "og.html", DOCS / "og.png"), (WEB / "og-research.html", DOCS / "og-research.png")]
+# Chrome draws a card's text with no smooth edges on a computer that has font smoothing off.
+# The card is drawn larger, then scaled down: the same edges on each computer.
+CARD_SUPERSAMPLE = 3
 CARD_SYNC = WEB / "card-sync.json"  # per-article cards: name -> spec hash (pages.card_hash) + PNG hashes
 CARD_SMALL = (240, 126)  # Keep reading thumbnail file (pages.THUMB at 2x)
 SUPPLEMENTAL = Path("/System/Library/Fonts/Supplemental")
@@ -419,7 +422,7 @@ def render_card(template, out, fill=None, small=None):
         browser = p.chromium.launch(channel="chrome")
         try:
             page = browser.new_page(
-                viewport={"width": 1200, "height": 630}, device_scale_factor=1, color_scheme="light"
+                viewport={"width": 1200, "height": 630}, device_scale_factor=CARD_SUPERSAMPLE, color_scheme="light"
             )
             page.set_content(html)
             page.evaluate("document.fonts.ready")
@@ -432,14 +435,19 @@ def render_card(template, out, fill=None, small=None):
             overflow = page.evaluate(OVERFLOW_JS)
             if overflow:
                 raise SystemExit(f"og: {name}: outside the card or its bottom 90px: " + "; ".join(overflow))
-            png = page.screenshot(clip={"x": 0, "y": 0, "width": 1200, "height": 630})
+            drawn = base64.b64encode(page.screenshot(clip={"x": 0, "y": 0, "width": 1200, "height": 630})).decode()
+
+            def scaled(w, h):
+                to = browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=1, color_scheme="light")
+                to.set_content(f'<body style="margin:0"><img style="display:block;width:{w}px;height:{h}px"'
+                               f' src="data:image/png;base64,{drawn}"></body>')
+                to.wait_for_function("document.images[0].complete")
+                return to.screenshot(clip={"x": 0, "y": 0, "width": w, "height": h})
+
+            png = scaled(1200, 630)
             if small:
                 path, w, h = small
-                page.set_viewport_size({"width": w, "height": h})
-                page.set_content(f'<body style="margin:0"><img style="display:block;width:{w}px;height:{h}px"'
-                                 f' src="data:image/png;base64,{base64.b64encode(png).decode()}"></body>')
-                page.wait_for_function("document.images[0].complete")
-                path.write_bytes(page.screenshot(clip={"x": 0, "y": 0, "width": w, "height": h}))
+                path.write_bytes(scaled(w, h))
         finally:
             browser.close()
     out.write_bytes(png)

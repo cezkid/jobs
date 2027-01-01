@@ -70,7 +70,7 @@ const FAIL = {
   system: "CEZ Job Finder runs on Windows and on a Mac only.",
   notFolder: (dir) => `${dir} is a file, not a folder. Move it, then try again.`,
   folderBusy: (dir) => `The folder ${dir} already has other files. Move them or choose an empty folder, then try again.`,
-  folderCharacter: (dir, character) => `The name of the folder ${dir} has ${character}. CEZ Job Finder cannot use it. Choose a folder without that character.`,
+  folderCharacter: (dir, character) => `The path ${dir} has ${character}. CEZ Job Finder cannot use it. Choose a folder without that character, then try again.`,
   deadLink: (dir) => `${dir} is a link to something that is gone. Remove the link, then try again.`,
   otherDisk: (data) => `${data} is a link to a different disk, and CEZ Job Finder cannot use it. Remove the link, then try again.`,
   folderWrite: (dir) => `Setup could not make the folder ${dir}. Check that you can write there, then try again.`,
@@ -80,7 +80,7 @@ const FAIL = {
   program: "Setup could not copy CEZ Job Finder to its folder. Try again.",
   otherWindow: "A different VS Code window runs the setup now. Wait until it is done, then try again.",
   ready: "Setup could not make CEZ Job Finder ready. Try again.",
-  chat: "Setup could not add your AI's chat to VS Code. Check your internet connection and try again. If VS Code asks about the chat publisher, answer yes.",
+  chat: "Setup could not add your AI's chat to VS Code. Check your internet connection and try again. If VS Code asks if you trust the chat publisher, setup needs your approval.",
 };
 
 class SetupError extends Error {}

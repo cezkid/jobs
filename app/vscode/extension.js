@@ -1,4 +1,4 @@
-// CEZ Job Finder's side tab. Plain JS, no build step, no npm deps.
+// CEZ Job Finder's side bar. Plain JS, no build step, no npm deps.
 // Never reads files from app/ at runtime: Windows locks them during an update. All it needs is
 // inside the vsix (app/vscode_ext.py builds it).
 const vscode = require("vscode");
@@ -139,7 +139,7 @@ function setIconViewKeys() {
   return ready;
 }
 
-// the palette shows the command once it is registered here (package.json `when`), so never beside the retired add-on;
+// the palette shows the command once it is registered here (package.json `when`), so never beside the retired extension;
 // the notice shows once per profile, in a trusted window
 function offerSetup(context) {
   context.subscriptions.push(vscode.commands.registerCommand(start.SETUP_COMMAND, () => runSetupCommand(context)));
@@ -269,7 +269,7 @@ async function within(promise, ms) {
   }
 }
 
-// an install from before the side tab has its chat in another profile
+// an install from before the side bar has its chat in another profile
 async function addChatWhenMissing(ai) {
   const id = install.AI_EXTENSIONS[ai];
   if (!id) return;
@@ -601,7 +601,7 @@ function saveAnswers(root, answers, resume) {
 // never read here or sent; no uv => copied into My Resume. {rel} = its path inside the folder
 const RESUME_MAX_BYTES = 30 * 1024 * 1024;
 const RESUME_NOT_COPIED = "CEZ Job Finder could not copy that file. Try again.";
-const RESUME_UNREADABLE = "CEZ Job Finder could not read the text in that file. It can be a picture of a resume. Choose a PDF saved from Word or Google Docs";
+const RESUME_UNREADABLE = "CEZ Job Finder could not read the text in that file. It is possibly a picture of a resume. Choose a PDF saved from Word or Google Docs";
 // how each place that takes a resume says what to do next
 const FROM_FORM = { choose: "choose that file here.", orElse: ", or click I do not have one yet. The chat can help." };
 const FROM_LIST = { choose: "click + at the top of My Resume and choose it.", orElse: " with + at the top of My Resume." };
@@ -726,7 +726,7 @@ function drawWelcome(root, panel, fonts, context) {
       // on file at once: "set me up" typed by hand (no button) still finds it
       try { saveAnswers(root, setup.clean(savedAnswers(root), setupForm), resume); } catch {}
       panel.webview.postMessage({ type: "resume", name: path.basename(resume) });
-      return ui.tell(`CEZ Job Finder read ${path.basename(resume)}. The copy is in My Resume, on this computer only.`);
+      return ui.tell(`CEZ Job Finder has read ${path.basename(resume)}. The copy is in My Resume, on this computer only.`);
     }
     const guide = today.WELCOME_GUIDES.find((g) => g.action === index);
     if (guide) return doAction(root, { type: "open", path: guide.path, how: "file" }, ui);
@@ -868,7 +868,7 @@ async function takeRequest(file) {
   if (req.url) await openLink(req.url);
 }
 
-// the editors for a PDF, VS Code's own first; none in a VS Code before its own one, with no add-on for it
+// the editors for a PDF, VS Code's own first; none in a VS Code before its own one, with no extension for it
 function pdfViewers() {
   const own = (ext) => Boolean((ext.packageJSON || {}).isBuiltin);
   return [...vscode.extensions.all].sort((a, b) => own(b) - own(a))

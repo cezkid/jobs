@@ -76,7 +76,7 @@ if "--reuse-window" in args and entries:
 
 def install_fake_code(bin_dir: Path) -> Path:
     """A `code` on PATH that appends its arguments, as JSON, one call per line, keeps the default profile's list of
-    extensions as VS Code does, and shows the side tab when that list names the extension."""
+    extensions as VS Code does, and shows the side bar when that list names the extension."""
     bin_dir.mkdir()
     recorder = bin_dir / "record.py"
     recorder.write_text(RECORDER.format(log=CODE_LOG_ENV, listing=PROFILE_LIST_ENV, window=WINDOW_ID, entry=NEW_ENTRY_ENV),
@@ -158,7 +158,7 @@ def test_old_install_moves_to_the_extension_carried_program(tmp_path):
         assert (root / rel).read_text(encoding="utf-8") == text
 
     # step 2: the start script goes on with the new program, in child processes: `window-update`, then `launch`
-    # adds the extension by id to the user's own profile and shows the side tab there
+    # adds the extension by id to the user's own profile and shows the side bar there
     new_folder = scratch / "ext" / f"{WINDOW_ID}-{version}"
     new_files = {**head_files, "app/bridge-next.txt": b"new in this release"}
     lay_out(new_folder / "program", new_files)

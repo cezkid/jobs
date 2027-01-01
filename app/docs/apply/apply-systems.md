@@ -5,7 +5,7 @@ upload, work permit, a few employer ones). Shared logic in one place, each syste
 small plug-in.
 
 Job Finder's own Chrome (`apply/browser.py`) stays open between forms. One open ~6 h (Chrome 156,
-Claude in Chrome add-on in its profile, 2026-10-29) still answered its port but refused Playwright's
+Claude in Chrome extension in its profile, 2026-10-29) still answered its port but refused Playwright's
 attach ("Browser context management is not supported"): `page_at` now closes it and starts a fresh
 one, saying so in one line. Sign-ins stay (they live in the profile); a form left open there unsent
 is lost - only a window no fill could reach anyway.

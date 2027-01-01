@@ -51,7 +51,7 @@ No job file (a stray note, a half-copied folder) => not a job: never counted, nu
 |---|---|
 | `status set N <state>` | that job's folder; prints `folder: <path>` |
 | `tailor prepare` | new job -> `1 To apply`; a closed one reopens (saved) -> `1 To apply`; filed before any path is printed, so the task file's answer path stays good |
-| a status click in the side tab, a start from the Desktop icon | every folder not where its status says, before the Today page is built |
+| a status click in the side bar, a start from the Desktop icon | every folder not where its status says, before the Today page is built |
 | `status sort` | same, on demand |
 
 Never from the chat-start hook, a plain `today` rebuild, the morning check or a reading command.

@@ -1,4 +1,4 @@
-// The sign that a start runs, on a Mac: on screen from the double-click until the side tab is up.
+// The sign that a start runs, on a Mac: on screen from the double-click until the side bar is up.
 // osascript -l JavaScript starting-mac.js <root folder> [--dry]   (start-mac.sh runs it beside the start)
 // Closes when <root>/.data/start-done is as new as this process (app/launch.py START_DONE), after CAP_S, or
 // on a click. --dry: builds the window, never shows it, waits 1 s at most, prints what happened as JSON.
@@ -26,7 +26,7 @@ function run(argv) {
   var app = $.NSApplication.sharedApplication;
   app.setActivationPolicy(ACCESSORY_POLICY);  // no Dock icon
   var win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(0, 0, WIDTH, HEIGHT), BORDERLESS, BACKING_BUFFERED, false);
-  win.level = FLOATING_LEVEL;  // a VS Code window that opens would cover it before the side tab shows
+  win.level = FLOATING_LEVEL;  // a VS Code window that opens would cover it before the side bar shows
   win.releasedWhenClosed = false;
   win.hasShadow = true;
   win.center;

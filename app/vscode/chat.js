@@ -42,7 +42,7 @@ function skillText({ root, platform }) {
   const quoted = (text) => JSON.stringify(text);
   return `---
 name: ${SKILL_NAME}
-description: CEZ Job Finder, the user's own job search program on this computer. Its side tab calls this skill.
+description: CEZ Job Finder, the user's own job search program on this computer. Its side bar calls this skill.
 disable-model-invocation: true
 hooks:
   PreToolUse:

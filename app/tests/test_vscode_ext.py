@@ -253,7 +253,7 @@ def test_the_lists_read_the_job_number_from_the_folder_name_that_the_program_giv
 def test_the_yaml_add_on_gets_the_schema_by_the_whole_name_of_the_resume_details(tmp_path):
     from urllib.parse import unquote
     [rule] = vscode_ext.manifest()["contributes"]["yamlValidation"]
-    # the released add-on compares the encoded path, its next one the plain path
+    # the released extension compares the encoded path, its next one the plain path
     assert {unquote(pattern) for pattern in rule["fileMatch"]} == {vscode_ext.cfg.defaults()["resume"]["master"]}
     assert len(rule["fileMatch"]) == 2 and not any("*" in pattern for pattern in rule["fileMatch"])
     with zipfile.ZipFile(vscode_ext.build(tmp_path)) as z:

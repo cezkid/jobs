@@ -152,16 +152,16 @@ def schedule_program(env: Env) -> Result:
 def window_extension(env: Env) -> Result:
     name = "Job Finder in VS Code"
     if env.retired_add_on_listed():
-        # both ids in one list: the new add-on stands down
-        return Result(name, False, "VS Code still holds the older Job Finder add-on beside the new one, so the new one stays off.",
+        # both ids in one list: the new extension stands down
+        return Result(name, False, "VS Code still holds the older Job Finder extension beside the new one, so the new one stays off.",
                       "Tell the user to close every VS Code window, then open CEZ Job Finder from the Desktop icon: that start "
-                      "takes the older add-on out. Still here after that: run `uv run app/jobs.py remove-extension`; if it says "
-                      "it is not sure, they remove both CEZ Job Finder add-ons in VS Code's Extensions list. Then the Desktop "
-                      "icon again: that start adds the new add-on.")
+                      "takes the older extension out. Still here after that: run `uv run app/jobs.py remove-extension`; if it says "
+                      "it is not sure, they remove both CEZ Job Finder extensions in VS Code's Extensions list. Then the Desktop "
+                      "icon again: that start adds the new extension.")
     if not env.add_on_listed():
-        return Result(name, False, "The Job Finder add-on is not in VS Code, so its icon on the left is missing.",
+        return Result(name, False, "The Job Finder extension is not in VS Code, so its icon on the left is missing.",
                       "Tell the user to open CEZ Job Finder from the Desktop icon: that start adds it.")
-    return Result(name, True, "One add-on, the current one.")
+    return Result(name, True, "One extension, the current one.")
 
 
 def updates(env: Env) -> Result:
@@ -178,7 +178,7 @@ def updates(env: Env) -> Result:
                       ", ".join(files))
     if env.copy_is_unusable():
         return Result(name, False, "The copy of the program that VS Code downloaded is damaged, so this computer stays on the version it has.",
-                      "No repair is needed: the next version of the add-on arrives as a new copy, and the start after it "
+                      "No repair is needed: the next version of the extension arrives as a new copy, and the start after it "
                       "updates. Tell the user that updates wait until then, and that no date is known. "
                       "`remove-extension` does not repair it.")
     return Result(name, True, "Nothing held back.")
@@ -192,7 +192,7 @@ def chosen_ai(env: Env) -> Result:
         return Result(name, False, "No AI is recorded for this program.",
                       "Ask the user which AI they chat with (Claude, ChatGPT or GitHub Copilot) and save it with the ai command.")
     if not env.ai_extension(word):
-        return Result(name, False, f"{ai.NAMES[word]} is chosen but its chat add-on is not in VS Code.",
+        return Result(name, False, f"{ai.NAMES[word]} is chosen but its chat extension is not in VS Code.",
                       "Run `uv run app/jobs.py window-setup` to add it.")
     return Result(name, True, f"{ai.NAMES[word]}.")
 

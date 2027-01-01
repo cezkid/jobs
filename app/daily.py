@@ -50,7 +50,7 @@ def check(config: dict, send: Sender | None) -> None:
 
 
 def refresh_today(config: dict) -> None:
-    """Today page rebuilt after each check, so a side tab left open for days shows this morning's jobs. Jobs were found either
+    """Today page rebuilt after each check, so a side bar left open for days shows this morning's jobs. Jobs were found either
     way: a page that fails to write is logged, never reported as a failed check."""
     try:
         today.write(config)

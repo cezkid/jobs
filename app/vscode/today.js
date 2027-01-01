@@ -55,11 +55,11 @@ const FONTS = { normal: "literata.woff2", italic: "literata-italic.woff2" };
 const STATUS_SET = {
   sent: { state: "applied", done: "is marked as sent" },
   heard_back: { state: "heard_back", done: "is marked as heard back" },
-  interview: { state: "interview", done: "is saved. You have an interview" },
-  offer: { state: "offer", done: "is saved. You got an offer" },
-  said_no: { state: "no", done: "is saved. They said no" },
+  interview: { state: "interview", done: "is marked as an interview" },
+  offer: { state: "offer", done: "is marked as an offer" },
+  said_no: { state: "no", done: "is marked as a no" },
   closed: { state: "closed", done: "is removed and marked as closed", inList: "is marked as closed" },
-  not_sending: { state: "not_sending", done: "is removed as not interested", inList: "is marked as not interested" },
+  not_sending: { state: "not_sending", done: "is removed. You are not interested", inList: "is marked as not interested" },
 };
 const UNDO_MS = 10000;
 
@@ -256,7 +256,7 @@ function sayText(button) {
 const APPLY_TITLE = "This makes your resume for this job and fills the employer's form. You check the page and click Submit. ";
 
 function sayTitle(button, mode) {
-  if (button.status) return "This saves here without the chat. You can undo it.";
+  if (button.status) return "This saves the status without the chat. You can undo it.";
   if (button.id === "apply") return (APPLY_TITLE + sayTitle({ ...button, id: null }, mode)).trim();
   if (mode === "fill") return `This puts "${button.words}" in the chat box.`;
   if (mode === "new") return "This opens a new chat with these words. Press Enter to start.";
@@ -320,7 +320,7 @@ const UPDATING_LINE = "CEZ Job Finder updates first. This can take a minute.";
 
 // a 2nd chat button while one is opening: said, never silently dropped
 const NOT_STARTED = "The chat did not open. Click the button again.";
-const STILL_OPENING = "Wait a moment. The last chat still opens.";
+const STILL_OPENING = "Wait a moment. The last chat is not open yet.";
 
 // status line once a click recorded it / took it back / failed
 function statusLine(id, num, inList = false) {
@@ -915,7 +915,7 @@ function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
       if (d.done && pressed) { state.done = { key: pressed, label: String(d.done) }; save(); }
       mark();
     }
-    // label = the extension's word for it (Claude already running => no "Claude starts")
+    // label = the extension's word for it (Claude already running => no "Claude starts...")
     if (d.type === "busy" && d.on && d.label) {
       for (const b of doc.querySelectorAll("button[aria-busy]")) label(b, String(d.label));
     }
@@ -1192,10 +1192,10 @@ function afterStart(platform = "darwin") {
       : `<p class="after-steps">${h(r.steps[0])}</p>`;
     const or = r.or ? `<p class="after-or">${h(r.or).replace("Enter", "<kbd>Enter</kbd>")}</p>` : "";
     // sent already => never "again" (a 2nd setup in the same chat)
-    const again = kind === "send" ? "" : ' · <button type="submit" class="link again">Put my answers in again</button>';
+    const again = kind === "send" ? "" : ' <button type="submit" class="link again">Put my answers in again</button>';
     return `<div class="after" data-after="${kind}" hidden tabindex="-1"><p class="after-title">${h(r.title)}<span class="arrow" aria-hidden="true">→</span></p>`
       + `${box}${steps}${or}`
-      + `<p class="after-help">If you cannot see the chat, click <button type="button" class="link" data-a="${SHOW_CHAT}">Show me the chat</button>${again}</p></div>`;
+      + `<p class="after-help">If you cannot see the chat, click <button type="button" class="link" data-a="${SHOW_CHAT}">Show me the chat</button>.${again}</p></div>`;
   }).join("");
 }
 

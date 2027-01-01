@@ -259,7 +259,7 @@ their first tier searches remote). One kind only => one "Best to apply next" lis
 `rank --best --where remote|nearby` = one list (its "Show more" words). Today shows 20 of each, the rest in the chat
 (owner 2026-11-03: "20 for remote and 20 for nearby for everybody"; was 10); a list short of 20 widens its age limit
 (`rank.age_min_jobs`), jobs already acted on and titles naming an avoided skill not counted. Fewer only when the search holds fewer.
-Side tab's Today page (2026-10-29, owner: "combine into one section ... tabs all | remote | nearby"): the two
+Side bar's Today page (2026-10-29, owner: "combine into one section ... tabs all | remote | nearby"): the two
 lists drawn as one "Best jobs" section, tabs All · Remote · Nearby stuck to the view's top while the list
 scrolls (`app/vscode/today.js` bestTabs). All = the two lists in turn, the where-first one leading - no new
 order, each list's own kept; each tab its own "more" line (All: "show me more jobs to apply to"). Tab picked
@@ -367,7 +367,7 @@ Tried, not kept:
 
 ## Shown
 
-Today page (the side tab draws it): `today.BEST_MAX` per list. Chat brief: `today.BRIEF_MAX` per list. Morning email: up to `alert.DIGEST_CAP`. The rest: "show me more
+Today page (the side bar draws it): `today.BEST_MAX` per list. Chat brief: `today.BRIEF_MAX` per list. Morning email: up to `alert.DIGEST_CAP`. The rest: "show me more
 jobs to apply to".
 
 ## Read from career-ops (2026-11-02)

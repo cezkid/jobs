@@ -1,6 +1,6 @@
 # What you can ask
 
-CEZ Job Finder is a side tab in your VS Code: click its icon on the left. Type in your AI's chat,
+CEZ Job Finder is a side bar in your VS Code: click its icon on the left. Type in your AI's chat,
 in your own words: click the empty box at the bottom of the chat, type, press Enter. To start
 a chat that knows Job Finder, click **Ask Job Finder** or any button that starts a task (on the
 setup page: **Show me the chat**), even when a chat is already open. You never type commands or edit
@@ -31,7 +31,7 @@ files.
 - **Anything:** "Who can see my information?" · "Why?"
 - **Light or dark:** CEZ Job Finder looks as your VS Code does. To change it: the gear at the bottom left, Themes
 - **Leaving:** "Remove CEZ Job Finder" - turns off the morning check and removes the CEZ Job
-  Finder add-on from VS Code; then you delete the folder
+  Finder extension from VS Code; then you delete the folder
 - **Students:** "I'm looking for a summer internship" · "Add my GPA" · "Add a class project to my
   resume" · "Add the club I'm treasurer of" · "I graduated" - internships, part-time jobs, your
   first job and F-1 questions: **[For students](For%20students.md)**
@@ -45,7 +45,7 @@ Job numbers stay the same everywhere: the chat, the Today page and the morning e
 **freehire.me** - a free public list of job postings, gathered from companies' own hiring pages
 and job boards. Each job links to the real posting. New ones checked every 2 hours through the day; you hear about them once, each morning.
 
-## In the side tab
+## In the side bar
 
 **Today** is on top: what's waiting on you and the newest jobs. Under it are four lists. Click a
 list's name to open it.
@@ -83,10 +83,10 @@ list's name to open it.
 
 Click the **CEZ Job Finder** icon on the left of VS Code, or double-click **CEZ Job Finder** on your
 Desktop (on Windows, clicking the morning notification works too). From the Desktop, a small
-"Opening CEZ Job Finder..." picture shows at once, then the side tab.
+"Opening CEZ Job Finder..." picture shows at once, then the side bar.
 
 - Click a job's title on Today to read the posting, or its company to see the company's website
-  (when it's known). Each opens as a tab, and the side tab stays. A page that won't work there (some
+  (when it's known). Each opens as a tab, and the side bar stays. A page that won't work there (some
   sign-ins): choose **Open in External Browser** in the "..." at the end of its address bar, or ask
   in the chat, such as "Open job 3's posting in my browser".
 - A job under Best jobs or Waiting on you that you don't want, or that stopped taking applications:

@@ -151,12 +151,16 @@ function register(context, desk) {
       getTreeItem: (row) => itemOf(row, view, saving, desk.folder()),
       getChildren: async (row) => {
         if (row) return childrenOf(row);
-        const root = desk.folder();
-        if (!root || desk.refusal(root)) return [];
-        watch(root, view);
-        const rows = await rowsOf[view](root);
-        vscode.commands.executeCommand("setContext", emptyKey(view), rows.length === 0);
-        return rows;
+        let rows = [];
+        try {
+          const root = desk.folder();
+          if (!root || desk.refusal(root)) return rows;
+          watch(root, view);
+          rows = await rowsOf[view](root);
+          return rows;
+        } finally {
+          vscode.commands.executeCommand("setContext", emptyKey(view), rows.length === 0);
+        }
       },
     };
     const dragAndDropController = { dragMimeTypes: [DROPPED_LINKS], dropMimeTypes: [], handleDrag: dragged };

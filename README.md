@@ -23,13 +23,13 @@ gets the newest version and keeps your files. Installing means you accept the
 ## Everyday
 
 Click the **CEZ Job Finder** icon on the left of VS Code, double-click **CEZ Job Finder** on your
-Desktop, or (Windows) click the morning notification. A side tab shows the **Today** page (on first run: a welcome
+Desktop, or (Windows) click the morning notification. A side bar shows the **Today** page (on first run: a welcome
 page - sign in, a short form, Start setup), with lists under it: My Jobs, My Resume, Guides,
 Settings. Click **Ask Job Finder**, then ask: "any new jobs?", "apply to job 3".
 
 ## Private
 
-Your files (My Jobs, My Resume, My Settings) stay on your computer; the side tab lists them. Program = public, open
+Your files (My Jobs, My Resume, My Settings) stay on your computer; the side bar lists them. Program = public, open
 source. `Guides/Who sees what.md` lists what leaves and when. Resume is read in user's own AI chat;
 setup offers to switch off AI training on their account (`Guides/Keep your chats out of AI training.md`).
 
@@ -51,7 +51,7 @@ Every command: `uv run app/jobs.py <command>`; bare call lists them.
 Tests: `uv run pytest` (parallel, ~5 min; live gates hit freehire API); `--changed` only what a change
 reaches, `--app` / `--site` / `--touched` one part of the suite.
 Search settings merge over `app/defaults.yml`. Tests set `JOBS_PRIVATE_ROOT=<folder>`: the program's reads and writes of
-the user's files (My Settings, My Resume, My Jobs, `.data`, `Today.md`) go there. Tests only: the side tab and the start
+the user's files (My Settings, My Resume, My Jobs, `.data`, `Today.md`) go there. Tests only: the side bar and the start
 scripts always use the program folder.
 All code under `app/`; root = user folders, `Guides/`, `docs/` (install page, GitHub Pages).
 
@@ -62,7 +62,7 @@ All code under `app/`; root = user folders, `Guides/`, `docs/` (install page, Gi
 - `app/docs/jobs/freehire.md` - API facts, filter pitfalls, filters vs rank boosts
 - `app/docs/resume/bullets.md` / `typeface.md` / `page-format.md` - bullet rules, font + page gates
 - `app/skills/` - skill bodies; stubs in `.claude/skills/` + `.agents/skills/`
-- `app/vscode/` - the VS Code extension (side tab: setup form, Today, the lists under it), plain JS, no
+- `app/vscode/` - the VS Code extension (side bar: setup form, Today, the lists under it), plain JS, no
   npm. `uv run app/vscode_ext.py` packs it into `.data/vscode/*.vsix` (launch installs it); content change => bump `version` in `package.json` = a release
   (the vsix also carries the program). JS tests: `node --test app/vscode/test/*.test.js` (pytest runs them too). Try
   it live w/o touching your own VS Code: `uv run python app/tests/demo.py`, then

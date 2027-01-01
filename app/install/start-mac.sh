@@ -2,7 +2,7 @@
 cd "$(dirname "$0")/../.."
 # Desktop app starts with the system's bare PATH => uv and VS Code's code need adding
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-# the sign that the start runs, until the side tab is up
+# the sign that the start runs, until the side bar is up
 osascript -l JavaScript app/install/starting-mac.js "$PWD" >/dev/null 2>&1 &
 uv run app/jobs.py launch
 launched=$?

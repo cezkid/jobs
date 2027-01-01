@@ -188,7 +188,7 @@ def test_all_set_said_only_once_the_window_is_on_its_way(name, launch):
     assert "Done." not in body
     signs = [l for l in body.splitlines() if 'click "Show me the chat". The chat opens on the right.' in l]
     assert len(signs) == 3 and not any("press Enter" in l for l in signs), signs
-    # a new VS Code covers its window with a GitHub Copilot sign-in, before the side tab (measured 2026-12-29)
+    # a new VS Code covers its window with a GitHub Copilot sign-in, before the side bar (measured 2026-12-29)
     assert all('If a "Welcome to VS Code" box is in front,' in l for l in signs), signs
     assert sum('Click "Continue without Signing In"' in l for l in signs) == 2, signs
     # a repeat install after setup shows Today: the form's buttons are not there

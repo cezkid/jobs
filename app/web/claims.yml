@@ -63,7 +63,7 @@ home-ai:
     - '| Text + screenshots of pages Copilot reads in VS Code (its browser tools: pages it opens itself, or you share when VS Code asks) | this AI chat (GitHub Copilot) | User''s own GitHub account (may be shared with Microsoft), each time Copilot reads the page; personal plans may train on it unless switched off |'
 privacy-freehire:
   page: privacy.html
-  text: 'freehire.meYour search words and filters (the city or area, remote or on-site, job type), with your IP address. The company names on your job list and which jobs are on it. It also gets which job from your list you make a resume for or ask about, or apply to. The title of a posting that you pasted. Not your resume.To find jobs, to get the whole posting and to see if it is still open. To find the posting of the employer for a copy on a job board. At each job check (every 2 hours in the day), the app also asks for the website of each listed company. It asks if the company is a staffing firm. It asks if each older job on your list is still open.'
+  text: 'freehire.meYour search words and filters (the city or area, remote or on-site, job type), with your IP address. The company names on your job list and which jobs are on it. It also gets which job from your list you make a resume for or ask about, or apply to. The title of a posting that you pasted. Not your resume.To find jobs, to get the whole posting and to see if it is still open. To find the posting of the employer for a copy on a job board. At each job check (in the morning, then every 2 hours until 22:00), the app also asks for the website of each listed company. It asks if the company is a staffing firm. It asks if each older job on your list is still open.'
   why: 'privacy table: what freehire gets'
   rests_on:
   - file: AGENTS.md
@@ -74,7 +74,7 @@ privacy-freehire:
     - '| Companies + jobs on your job list (their listing names + ids, nothing about you) | freehire.me job search | At each job check (morning, then every 2 hours until 22:00), to find each company''s website and whether it''s a staffing firm, each job''s own link when the search sent none, and whether each job the newest search no longer returns is still open |'
 privacy-ai:
   page: privacy.html
-  text: 'Your AI (Claude, ChatGPT or GitHub Copilot)Your resume, the postings you work on and what you tell it, on your own account. It gets a note that you saved about yourself only when it uses the note. Claude also gets the job titles and companies on your Today page. It gets them when a chat opens in the app folder, or when you use Ask Job Finder and add no request. Claude also gets the words and screenshots of pages that it reads in your Chrome for a Workday application. It gets the titles and addresses of your open Chrome tabs. GitHub Copilot gets the words and screenshots of pages that it opens in VS Code, or that you share with it there. If you ask which jobs you sent, your AI gets what the browser history on this computer shows for those jobs. If you turn on email alerts, the app password that you type also goes through the chat. Your AI can read files in your Downloads, Desktop and Documents folders to find your resume. It can open web pages that you give it. What it reads goes to your AI account. Claude reads those files and does not ask each time. Claude asks before it opens a web page, unless the chat works in the app folder.While you chat. Personal plans may train on chats unless you switch it off.'
+  text: 'Your AI (Claude, ChatGPT or GitHub Copilot)Your resume, the postings you work on and what you tell it, on your own account. It gets a note that you saved about yourself only when a task uses the note. Claude also gets the job titles and companies on your Today page. It gets them when a chat opens in the app folder, or when you use Ask Job Finder and add no request. Claude also gets the words and screenshots of pages that it reads in your Chrome for a Workday application. It gets the titles and addresses of your open Chrome tabs. GitHub Copilot gets the words and screenshots of pages that it opens in VS Code, or that you share with it there. If you ask which jobs you sent, your AI gets what the browser history on this computer shows for those jobs. If you turn on email alerts, the app password that you type also goes through the chat. Your AI can read files in your Downloads, Desktop and Documents folders to find your resume. It can open web pages that you give it. What it reads goes to your AI account. Claude reads those files and does not ask each time. Claude asks before it opens a web page, unless the chat works in the app folder.While you chat. Personal plans may train on chats unless you switch it off.'
   why: 'privacy table: what the AI account gets'
   rests_on:
   - file: AGENTS.md
@@ -170,7 +170,7 @@ privacy-maintainer:
     - '| Code fix only, after user says yes | maintainer | Everyone who uses CEZ Job Finder; public on GitHub under the user''s own GitHub account name |'
 home-marketplace:
   page: index.html
-  text: 'Visual Studio Marketplace (Microsoft) What they get: The name of the add-on. Nothing about your resume, search or jobs. When: At setup and each start from its Desktop icon (on Windows, also from the Start menu or the morning notification), to get the newest add-on. VS Code also checks for add-ons.'
+  text: 'Visual Studio Marketplace (Microsoft) What they get: The name of the extension. Nothing about your resume, search or jobs. When: At setup and each start from its Desktop icon (on Windows, also from the Start menu or the morning notification), to get the newest extension. VS Code also checks for extensions.'
   why: same as privacy-marketplace, short
   rests_on: &marketplace
   - file: AGENTS.md
@@ -181,7 +181,7 @@ home-marketplace:
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
 home-uv:
   page: index.html
-  text: 'GitHub (the program uv) What they get: A download of the program uv. Nothing about you. When: At setup, only if you have no uv.'
+  text: 'GitHub (the program uv) What they get: A download of the program uv. Nothing about you. When: One time, at setup, only if you have no uv.'
   why: same as privacy-uv, short
   rests_on: &uv
   - file: AGENTS.md
@@ -192,7 +192,7 @@ home-uv:
     contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
 privacy-marketplace:
   page: privacy.html
-  text: 'Visual Studio Marketplace (Microsoft)The name of the CEZ Job Finder add-on and what VS Code sends with each add-on request. Nothing about your resume, search or jobs.At setup, and each time you start the app from its Desktop icon, to get the newest add-on. On Windows, also each time you start it from the Start menu or the morning notification. VS Code also checks add-ons on its own schedule.'
+  text: 'Visual Studio Marketplace (Microsoft)The name of the CEZ Job Finder extension and what VS Code sends with each extension request. Nothing about your resume, search or jobs.At setup, and each time you start the app from its Desktop icon, to get the newest extension. On Windows, also each time you start it from the Start menu or the morning notification. VS Code also checks extensions on its own schedule.'
   why: 'privacy table: each start from the Desktop icon asks the Marketplace for the newest extension; the program comes inside it'
   rests_on:
   - file: AGENTS.md
@@ -203,7 +203,7 @@ privacy-marketplace:
     contains: '["--install-extension", vscode_ext.extension_id(), "--force"]'
 privacy-uv:
   page: privacy.html
-  text: 'GitHub (the program uv)A download of the program uv. Nothing about you.One time, when the add-on sets up the app, only if your computer has no uv.'
+  text: 'GitHub (the program uv)A download of the program uv. Nothing about you.One time, when the extension sets up the app, only if your computer has no uv.'
   why: 'privacy table: setup from the extension downloads uv from GitHub, pinned, only when the computer has none'
   rests_on:
   - file: AGENTS.md
@@ -214,7 +214,7 @@ privacy-uv:
     contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
 privacy-updates:
   page: privacy.html
-  text: 'Setup and updates download from GitHub, Microsoft, Astral and the Python Package Index. They see your IP address. Each time you start the app from its Desktop icon, it gets the newest add-on from the Visual Studio Marketplace. The program is inside the add-on. On Windows, this also occurs when you start it from the Start menu or the morning notification. The app is in the side bar of your own VS Code. It has no VS Code window of its own. The side bar shows Today and the lists My Jobs, My Resume, Guides and Settings.'
+  text: 'Setup and updates download from GitHub, Microsoft, Astral and the Python Package Index. They see your IP address. Each time you start the app from its Desktop icon, it gets the newest extension from the Visual Studio Marketplace. The program is inside the extension. On Windows, this also occurs when you start it from the Start menu or the morning notification. The app is in the side bar of your own VS Code. It has no VS Code window of its own. The side bar shows Today and the lists My Jobs, My Resume, Guides and Settings.'
   why: 'setup + each start from the Desktop icon get the extension (with the program) from the Marketplace; uv from GitHub'
   rests_on:
   - file: app/vscode/package.json
@@ -261,8 +261,8 @@ vscode-usage-data:
     contains: 'no setting written'
 privacy-delete:
   page: privacy.html
-  text: 'Ask the chat to turn off the daily check and remove the CEZ Job Finder add-on from VS Code. Then delete the CEZ Job Finder folder.'
-  why: remove-extension takes the add-on and the Claude skill out; the sign-ins stay (privacy-delete-side)
+  text: 'Ask the chat to turn off the daily check and remove the CEZ Job Finder extension from VS Code. Then delete the CEZ Job Finder folder.'
+  why: remove-extension takes the extension and the Claude skill out; the sign-ins stay (privacy-delete-side)
   rests_on: &remove-steps
   - file: AGENTS.md
     contains: '`uv run app/jobs.py autorun off`, then `uv run app/jobs.py remove-extension`'
@@ -272,7 +272,7 @@ privacy-delete:
     contains: '"--uninstall-extension"'
 home-remove:
   page: index.html
-  text: 'Ask the chat to turn off the daily check and remove the add-on. Then delete the CEZ Job Finder folder. VS Code keeps your sign-ins: how to clear them.'
+  text: 'Ask the chat to turn off the daily check and remove the extension. Then delete the CEZ Job Finder folder. VS Code keeps your sign-ins: how to clear them.'
   why: same as privacy-delete, short
   rests_on: *remove-steps
 privacy-delete-side:
@@ -316,7 +316,7 @@ privacy-claude-skill:
 privacy-delete-later:
   page: privacy.html
   text: 'Did you use the app when it still had a window of its own? If you did, VS Code keeps the sign-ins of that window apart. Paste %APPDATA%\Code\User\workspaceStorage into the address bar of File Explorer. On a Mac, paste ~/Library/Application Support/Code/User/workspaceStorage into Go to Folder in Finder (Shift-Cmd-G). Delete the folder in it whose workspace.json names your CEZ Job Finder folder. A VS Code profile named CEZ Job Finder also stays. You can delete it in VS Code.'
-  why: where VS Code keeps the sign-ins of the window from before the side tab - VS Code's data paths + the measured layout (probe s)
+  why: where VS Code keeps the sign-ins of the window from before the side bar - VS Code's data paths + the measured layout (probe s)
   rests_on:
   - file: app/launch.py
     contains: data = Path(os.environ.get("APPDATA", home)) / "Code"
@@ -360,7 +360,7 @@ terms-jobs-source:
     contains: Polls freehire's keyless job API
 terms-updates:
   page: terms.html
-  text: 'The app is in the side bar of your own VS Code. It has no VS Code window of its own. The side bar shows Today and the lists My Jobs, My Resume, Guides and Settings. The app updates itself when you start it from its Desktop icon. On Windows, this also occurs from the Start menu or the morning notification. After VS Code updates the add-on, the next button that starts a task also updates the app. An update replaces the program and its guides. It never replaces your resume, jobs, settings or job list.'
+  text: 'The app is in the side bar of your own VS Code. It has no VS Code window of its own. The side bar shows Today and the lists My Jobs, My Resume, Guides and Settings. The app updates itself when you start it from its Desktop icon. On Windows, this also occurs from the Start menu or the morning notification. After VS Code updates the extension, the next button that starts a task also updates the app. An update replaces the program and its guides. It never replaces your resume, jobs, settings or job list.'
   why: start scripts run jobs.py update (newest extension's program) after launch; a task button runs it when the window's extension is newer; private folders never swapped
   rests_on:
   - file: app/vscode/package.json
@@ -417,8 +417,8 @@ terms-ai-writes:
     contains: No other program writes resume content.
 terms-install:
   page: terms.html
-  text: 'You install VS Code (Microsoft) yourself. Setup then adds what CEZ Job Finder needs: uv (Astral), Python and its packages, and add-ons for VS Code. The add-ons include the chat of your AI, unless it is Copilot. Each one has the license of its maker.'
-  why: setup from the extension - uv, uv sync, window-setup's add-ons; VS Code is there before it
+  text: 'You install VS Code (Microsoft) yourself. Setup then adds what CEZ Job Finder needs: uv (Astral), Python and its packages, and extensions for VS Code. The extensions include the chat of your AI, unless it is Copilot. Each one has the license of its maker.'
+  why: setup from the extension - uv, uv sync, window-setup's extensions; VS Code is there before it
   rests_on: &setup-adds
   - file: app/vscode/install.js
     contains: 'const UV_URL = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/`;'
@@ -479,7 +479,7 @@ first-window:
     contains: '>Show me the chat</button>'
 set-me-up:
   page: index.html
-  text: 'Put the form in that chat. Your first jobs come in about 10 minutes.'
+  text: 'Put your answers in that chat with the yellow button. Your first jobs come in about 10 minutes.'
   why: welcome page - sign in, the setup form, its button putting the answers in their AI's chat
   rests_on:
   - file: app/vscode/today.js

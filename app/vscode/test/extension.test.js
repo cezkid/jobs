@@ -595,7 +595,7 @@ test("a side view brings a newer program in before the words go to the chat", as
   assert.strictEqual(seen.ran.filter(([name]) => name === "workbench.action.chat.open").length, 1);
 });
 
-// a developer checkout, or a folder from before the side tab: its own jobs, not those of the default folder
+// a developer checkout, or a folder from before the side bar: its own jobs, not those of the default folder
 test("a window on a trusted Job Finder folder shows that folder, any other window the default one", (t) => {
   const own = jobFinderFolder(t).folder;
   const other = jobFinderFolder(t).folder;
@@ -705,7 +705,7 @@ function withLists(t, state = {}, options = {}) {
 }
 
 test("a look at the lists draws them from the folders, and starts no program", async (t) => {
-  const { provider, programs, folder } = withLists(t);
+  const { provider, programs, folder, put } = withLists(t);
   assert.ok(!seen.watchers.some((w) => w.pattern.pattern === "**"), "a window that never showed the list must watch no folder");
   const jobs = provider(views.VIEWS.jobs);
   const stages = await jobs.getChildren();
@@ -732,8 +732,11 @@ test("a look at the lists draws them from the folders, and starts no program", a
   assert.deepStrictEqual([await jobs.getChildren(), isEmpty(views.VIEWS.jobs)], [[], true]);
   const welcome = Object.fromEntries(manifest.contributes.viewsWelcome.map((w) => [w.view, w.when]));
   for (const id of [views.VIEWS.jobs, views.VIEWS.resume, views.VIEWS.guides]) assert.strictEqual(welcome[id], `${id}.empty`);
+  // a list that the gate refuses shows its words and its button: a click says why
+  put(`${JOB_12}/Job posting.md`);
+  assert.strictEqual((await jobs.getChildren()).length > 0 && isEmpty(views.VIEWS.jobs), false);
   world.trusted = false;
-  assert.deepStrictEqual(await jobs.getChildren(), [], "a window that is not trusted must show no job");
+  assert.deepStrictEqual([await jobs.getChildren(), isEmpty(views.VIEWS.jobs)], [[], true], "a window that is not trusted must show no job");
 });
 
 test("each click of a list passes the gate, and opens only what is inside its own folders", async (t) => {
@@ -775,12 +778,12 @@ test("each click of a list passes the gate, and opens only what is inside its ow
 // the two Undo buttons, on Today and in the message, are one Undo
 test("a status from My Jobs is saved as Today's own: one queue, one Undo, and the job leaves Today", async (t) => {
   let answers;
-  const { copy, programs } = withLists(t, { answer: (text) => (text === "Job 12 is saved. You have an interview." ? new Promise((ok) => { answers = ok; }) : Promise.resolve()) });
+  const { copy, programs } = withLists(t, { answer: (text) => (text === "Job 12 is marked as an interview." ? new Promise((ok) => { answers = ok; }) : Promise.resolve()) });
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
   await seen.commands["cezJobFinder.job.interview"]({ rel: JOB_12 });
   assert.deepStrictEqual(programs(), ["status set 12 interview"]);
-  assert.deepStrictEqual(seen.messages, [["Job 12 is saved. You have an interview.", "Undo"]]);
+  assert.deepStrictEqual(seen.messages, [["Job 12 is marked as an interview.", "Undo"]]);
   assert.ok(view.posted.some((msg) => msg.leave === 12 && msg.undo), JSON.stringify(view.posted));
   assert.strictEqual(copy.swappable(), false, "a newer copy would take the Undo away");
   answers("Undo");

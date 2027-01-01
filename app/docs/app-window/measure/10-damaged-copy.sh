@@ -1,5 +1,5 @@
 #!/bin/bash
-# Measures a damaged program copy in the installed add-on, setup's program step and the add-on's activation time.
+# Measures a damaged program copy in the installed extension, setup's program step and the extension's activation time.
 # usage: 10-damaged-copy.sh <scratch dir> <repo root>
 M=$1; REPO=$2
 [ -n "$M" ] && [ -n "$REPO" ] || exit 1
@@ -28,13 +28,13 @@ echo "## the whole copy of the listing, read by the doctor of this build"
 echo "## the digest file is damaged"
 printf x > "$(EXT)/program-digest.json"
 (cd jobs && uv run --quiet app/update.py 2>&1 | tail -1 && uv run --quiet app/jobs.py doctor 2>&1 | grep -A1 "Program updates")
-echo "## the add-on is removed, then the update installs it again"
+echo "## the extension is removed, then the update installs it again"
 (cd jobs && uv run --quiet app/jobs.py remove-extension 2>&1 | tail -2)
-echo "  add-on folders: $(ls vs/ext | tr '\n' ' ')"
+echo "  extension folders: $(ls vs/ext | tr '\n' ' ')"
 (cd jobs && uv run --quiet app/update.py 2>&1 | tail -1)
-echo "  add-on folders: $(ls vs/ext | tr '\n' ' ')"
+echo "  extension folders: $(ls vs/ext | tr '\n' ' ')"
 (cd jobs && uv run --quiet app/jobs.py doctor 2>&1 | grep "Program updates")
-echo "## a window of the default list: start of the extension host, then the add-on's activation"
+echo "## a window of the default list: start of the extension host, then the extension's activation"
 code $A --install-extension cez.job-finder --force 2>&1 | tail -1
 code $A --new-window "$M/empty" --disable-workspace-trust >/dev/null 2>&1 &
 for i in $(seq 40); do [ -f vs/data/code.lock ] && break; sleep 1; done; sleep 25

@@ -1,6 +1,6 @@
 # Desktop icon
 
-What the user double-clicks to show Job Finder's side tab in VS Code. Art = `app/install/icon.svg` (master, 64 px up)
+What the user double-clicks to show Job Finder's side bar in VS Code. Art = `app/install/icon.svg` (master, 64 px up)
 + `icon-32.svg`, `icon-16.svg` (hand-tuned on whole pixels: master blurs there).
 
 - "Blackbird on ink" (owner pick 2026-10-04: bird picked from 8 site concepts, tile kept from
@@ -20,10 +20,10 @@ What the user double-clicks to show Job Finder's side tab in VS Code. Art = `app
   `assets.card_art` on the 48 px share-card bird).
 - Bare bird: `app/install/mark.svg` (master, 256 grid) + `mark-32.svg` (small cut, whole pixels
   at 32 + 16 px). One home w/ the tile art => `icon-sync.json` guards both.
-- Tie (owner 2026-12-24, every cut since 2027-01-01): a hole in the body path, so the ground shows through it -
-  no shape or class of its own. `icon-32.svg`: a paper line 1 px wide. `icon-16.svg`: none (too small, as the eye).
+- Tie: a hole in the body path (`fill-rule="evenodd"`), so the ground shows through it - no shape or class of
+  its own. `icon-32.svg`: a paper line 1 px wide. `icon-16.svg`: none (too small, as the eye).
 - VS Code's left icon: `app/vscode/media/activity.svg`, `mark.svg`'s body, legs + whole bill in one colour (VS
-  Code paints it as a mask), eye ring as a hole.
+  Code paints it as a mask), eye ring as a second hole beside the tie.
   `test_vscode_ext.py` fails when its shapes leave `mark.svg`'s.
 - Art contract (generators read it; each file's `<desc>` repeats its part):
   - `mark-32.svg`: `viewBox="0 0 32 32"`; shapes (`path`, `circle`, `rect`, `ellipse` or
@@ -60,7 +60,7 @@ What the user double-clicks to show Job Finder's side tab in VS Code. Art = `app
 - Mac margin: body 824 of 1024 px (macOS 11+ grid) => same size as other Desktop apps. Windows:
   master cropped to `viewBox 70 70 884 884` (tile ~93%), small rungs' tile 1 px from the edge -
   a Mac margin makes the shortcut look smaller than its neighbours.
-- A double-click shows a small picture until the side tab is up (`app-window.md` #The Desktop icon).
+- A double-click shows a small picture until the side bar is up (`app-window.md` #The Desktop icon).
 - Windows: installer's Desktop shortcut -> `start-windows.bat` (kept: Smart App Control work hooks
   it; uvw/pythonw fail silently when SAC blocks Python), `IconLocation` = `app\install\icon.ico`,
   `WindowStyle` 7 = console minimized to the taskbar during launch + update, never over the screen.

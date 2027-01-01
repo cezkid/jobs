@@ -5,7 +5,7 @@ Read `app/docs/jobs/freehire.md` first: geography, null-facet and `q=` rules bel
 
 ## 0. Setup form - read it first
 
-The welcome page (first page before setup, in the side tab): sign in (+ the AI-training question), the resume (a file,
+The welcome page (first page before setup, in the side bar): sign in (+ the AI-training question), the resume (a file,
 or "I do not have one yet"), the rest of a short form; its yellow button ("Put my answers in Claude's chat", per AI)
 saves the answers to `.data/setup-form.json`, then puts them in the chat in plain words, starting
 "Set me up with my answers:" (the user sees what they send). Read that file before anything else
@@ -419,7 +419,7 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
 
 ## 3. Resume
 
-- "Import my resume" from the side tab = the file is already in My Resume: use the newest one there (not the made
+- "Import my resume" from the side bar = the file is already in My Resume: use the newest one there (not the made
   `First_Last_Resume.pdf`), never ask for it. Resume details exist -> it is a re-import (`--force`).
 - Ask for their resume - PDF or Word file (open the My Resume folder for them, they drag it in; `AGENTS.md`
   #User), then `uv run app/jobs.py resume-import prepare --file "<path>"` (`--force` if
