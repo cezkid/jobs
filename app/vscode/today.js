@@ -194,15 +194,12 @@ function model(raw, sayJson) {
     })),
     todo: (Array.isArray(raw.todo) ? raw.todo : []).map(line).filter(Boolean),
     empty: line(raw.empty),
-    // words w/o a job number => a button; "job 12" ones stay example text (job 12 may not exist)
+    // words w/o a job number => a button; "job 12" ones are for Today.md only (job 12 may not exist)
     asks: [],
-    examples: [],
-    guides: (Array.isArray(raw.guides) ? raw.guides : []).map((g) => (g ? guideLink(g) : null)).filter(Boolean),
   };
   for (const ex of Array.isArray(raw.examples) ? raw.examples : []) {
     const said = (Array.isArray(ex) ? ex : []).filter((w) => templateFor(w, tpls)).map((w) => str(w, 100));
     if (said.length && said.every((w) => !/[0-9]/.test(w))) m.asks.push(...said.map(sayButton));
-    else if (said.length) m.examples.push(said);
   }
   // best-next jobs past BEST_SHOWN: the rest in the chat, even when the data's own list fit
   for (const best of m.sections.filter((x) => isBest(x.id))) {
@@ -267,9 +264,9 @@ function sayTitle(button, mode) {
 }
 
 function howLine(mode) {
-  if (mode === "fill") return "Buttons put the words in the chat box. Nothing is sent until you press Enter.";
-  if (mode === "new") return "Buttons open a new chat with the words typed in. Nothing is sent until you press Enter.";
-  return "Buttons copy the words. Paste them in the chat box and press Enter.";
+  if (mode === "fill") return "A button puts its words in the chat box. Press Enter to send them.";
+  if (mode === "new") return "A button opens a new chat with its words. Press Enter to send them.";
+  return "A button copies its words. Paste them in the chat box, then press Enter.";
 }
 
 // job the words name ("apply to job 12" => 12), null for plain asks
@@ -542,7 +539,7 @@ h2, h3, b, strong { font-weight: 600; }
 .skip:focus-within { position: static; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
 .sub { color: var(--text-2); margin: 0 0 2px; }
 .top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
-.how { color: var(--text-2); font-size: 0.92rem; margin: 10px 0 20px; }
+.how { margin: 12px 0 0; }
 section { margin: 32px 0 0; }
 section > h2, .fold > summary h2 { font-size: 1.2rem; margin: 0; padding: 0 0 6px; border-bottom: 1px solid var(--text); }
 /* folded section: the heading is the toggle, a triangle before it turns when open */
@@ -578,7 +575,7 @@ section > h2, .fold > summary h2 { font-size: 1.2rem; margin: 0; padding: 0 0 6p
 .rows li + li { border-top: 1px solid var(--line); }
 .rows .what { min-width: 0; flex: 1 1 18rem; overflow-wrap: anywhere; }
 .rows .meta { margin-left: 4px; }
-.rows .detail { display: inline-block; }
+.rows .detail { display: block; }
 .rows .acts { padding-top: 0; }
 .rows h3 { display: inline; font: inherit; margin: 0; }
 .rows h3 b { font-weight: 600; }
@@ -605,8 +602,6 @@ body.vscode-high-contrast .tabs button[aria-selected="true"] { border-bottom-col
 .more { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .later { font-size: 0.92rem; color: var(--text-2); }
 .later .acts { padding-top: 12px; }
-.says { color: var(--text-2); margin: 12px 0 0; }
-.says q { color: var(--text); font-weight: 600; }
 .later h3 { font-size: 0.92rem; color: var(--text); margin: 18px 0 0; }
 .guides { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
 button { font: inherit; font-size: 0.92rem; font-weight: 600; line-height: 1.3; cursor: pointer; border-radius: 6px;
@@ -991,7 +986,7 @@ function render(m, { mode, nonce, ai = null, fonts = null, ready = false, held =
   // one line a job where it fits: number, title, company, detail/why + its buttons + links
   // pre: a job shown in two tabs (All + its own) keeps each heading id its own
   const row = (c, lead, pre = "") => `<li data-job="${c.num}"><div class="what"><h3 id="${pre}j-${c.num}"><b>Job ${c.num}</b> - ${title(c)}`
-    + `${c.company ? `, ${company(c)}` : ""}</h3>${facts(c) ? ` <span class="detail">- ${h(facts(c))}</span>` : ""}</div>`
+    + `${c.company ? `, ${company(c)}` : ""}</h3>${facts(c) ? `<span class="detail">${h(facts(c))}</span>` : ""}</div>`
     + `<span class="acts">${acts(c, lead)}${meta(c)}${menu(c, pre)}</span></li>`;
   // a line w/ one button: the button's description = the line's own words ("Turn it on" - what?)
   let lines = 0;
@@ -1072,22 +1067,16 @@ function render(m, { mode, nonce, ai = null, fonts = null, ready = false, held =
   // nothing else on the page => its one button leads
   const empty = m.empty ? `<section aria-label="Nothing new"><ul class="list">${line(m.empty, true)}</ul></section>` : "";
   jumps.push(["s-say", "What you can say"]);
-  const asks = m.asks.length ? `<div class="acts">${m.asks.map((b) => say(b, false)).join("")}</div>` : "";
   // the window's chat follows Job Finder only when a button of this page starts it
-  const ask = `<p class="says">Want something else? Start here, then type it in the chat.</p>
-<div class="acts">${btn(ASK_LABEL, ASK, { busy: busyLabel(ai, ready), key: ":ask" })}</div>`;
-  const examples = m.examples.length
-    ? `<p class="says">For example: ${m.examples.map((ex) => ex.map((w) => `<q>${h(w)}</q>`).join(" or ")).join(" · ")}</p>` : "";
-  const guides = m.guides.length
-    ? `<h3>Guides</h3><ul class="guides">${m.guides.map((g) => `<li>${guideBtn(g, `Open the guide ${g.title}`)}</li>`).join("")}</ul>` : "";
+  const asks = `<div class="acts">${m.asks.map((b) => say(b, false)).join("")}`
+    + `${btn(ASK_LABEL, ASK, { busy: busyLabel(ai, ready), key: ":ask", title: ASK_TITLE })}</div>`;
   // keyboard: skip past the header to any section (shown once focused; Tab order = reading order)
   const skip = `<nav class="skip" aria-label="Jump to">${jumps.map(([id, title], i) =>
     `<button type="button" class="link" data-jump="${h(id)}">${i ? "" : "Skip to "}${h(title)}</button>`).join("")}</nav>`;
   return `${head(nonce, fonts)}
 <body data-day="${h(m.date)}" data-side="1">${skip}<main><div class="top"><div><h1>Today</h1><p class="sub">${h(m.date)}</p>${held ? `<p class="note held">${h(held)}</p>` : ""}${tiles}</div></div>
-<p class="how" id="how">${h(howLine(mode))}</p>
 ${setup}${sections}${todo}${empty}
-<section class="later" aria-labelledby="s-say">${heading("s-say", "What you can say")}${asks}${ask}${examples}${guides}</section>
+<section class="later" aria-labelledby="s-say">${heading("s-say", "What you can say")}${asks}<p class="how" id="how">${h(howLine(mode))}</p></section>
 ${BAR}</main>
 <script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
@@ -1122,6 +1111,7 @@ const CHOOSE_RESUME = -6;
 // the side view's button for a request of the user's own: Job Finder's chat with no words yet
 const ASK = -10;
 const ASK_LABEL = "Ask Job Finder";
+const ASK_TITLE = "Opens the chat. Type your request there.";
 const WELCOME_GUIDES = [
   { action: -7, title: "What you can ask", path: "Guides/What you can ask.md" },
   { action: -8, title: "Who sees what", path: "Guides/Who sees what.md" },

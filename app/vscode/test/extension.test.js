@@ -274,13 +274,13 @@ const say = require("../say.json");
 
 const RESUME = "My Jobs/1 To apply/12 - Example Co/Your_Name_Resume.pdf";
 const NOT_A_RESUME = "My Jobs/1 To apply/13 - Example Co/start-me.cmd";
+const GUIDE = "Guides/Who sees what.md";
 const LIST = {
   version: 1, date: "Tuesday, September 29", progress: "", tiles: [], todo: [], empty: null, examples: [],
-  sections: [{ id: "waiting", title: "Waiting on you", note: null, more: null, cards: [{
+  sections: [{ id: "waiting", title: "Waiting on you", note: null, more: null, guide: { title: "Who sees what", path: GUIDE }, cards: [{
     num: 12, title: "Financial Analyst", company: "Example Co", company_url: "https://example.com/", detail: "Ready to send", url: "https://jobs.example.com/a?x=1",
     resume: RESUME, folder: "My Jobs/1 To apply/12 - Example Co", say: ["apply to job 12", "I sent job 12"] }, {
     num: 13, title: "Budget Analyst", company: "Example Co", detail: "Ready to send", resume: NOT_A_RESUME, say: [] }] }],
-  guides: [{ title: "Who sees what", path: "Guides/Who sees what.md" }],
 };
 const SETTINGS = "My Settings/Search settings.yml";
 
@@ -299,7 +299,7 @@ function jobFinderFolder(t, { settings = true, ai = "copilot" } = {}) {
   put("Today.md", "Today");
   put(RESUME);
   put(NOT_A_RESUME);
-  put(LIST.guides[0].path);
+  put(GUIDE);
   if (settings) put(SETTINGS);
   return { folder, put };
 }
@@ -405,7 +405,7 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   await view.click({ action: file(NOT_A_RESUME) });
   await view.click({ action: index((a) => a.type === "open" && a.path.endsWith(".md")) });
   assert.deepStrictEqual(seen.ran.map(([name, uri]) => [name, path.basename(uri.fsPath)]),
-    [["vscode.open", path.basename(RESUME)], ["vscode.open", path.basename(NOT_A_RESUME)], ["vscode.openWith", path.basename(LIST.guides[0].path)]]);
+    [["vscode.open", path.basename(RESUME)], ["vscode.open", path.basename(NOT_A_RESUME)], ["vscode.openWith", path.basename(GUIDE)]]);
   // the file manager marks a file of the job folder, so it shows that folder itself
   seen.ran = [];
   await view.click({ action: index((a) => a.type === "open" && a.how === "folder") });
@@ -1090,15 +1090,15 @@ test("a top folder that is a link to another place opens nothing, from a list or
   const { folder } = withLists(t);
   const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "not-job-finder-"));
   t.after(() => fs.rmSync(elsewhere, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(elsewhere, path.basename(LIST.guides[0].path)), "x");
+  fs.writeFileSync(path.join(elsewhere, path.basename(GUIDE)), "x");
   fs.rmSync(path.join(folder, "Guides"), { recursive: true, force: true });
   fs.symlinkSync(elsewhere, path.join(folder, "Guides"), "junction");
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
   seen.ran = [];
-  await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel: LIST.guides[0].path });
+  await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel: GUIDE });
   const m = today.model(LIST, say);
-  await view.click({ action: m.actions.findIndex((a) => a.type === "open" && a.path === LIST.guides[0].path) });
+  await view.click({ action: m.actions.findIndex((a) => a.type === "open" && a.path === GUIDE) });
   assert.deepStrictEqual(seen.ran, []);
   assert.strictEqual(said().length, 1, "the list says it can't");
 });
@@ -1116,7 +1116,7 @@ test("Today opens a file only where the lists would, and only past the gate", as
   const { put } = withLists(t);
   put("My Jobs/x/.data/task.md");
   const list = JSON.parse(JSON.stringify(LIST));
-  list.guides[0].path = "My Jobs/x/.data/task.md";
+  list.sections[0].guide.path = "My Jobs/x/.data/task.md";
   put(".data/today.json", JSON.stringify(list));
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);

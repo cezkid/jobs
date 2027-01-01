@@ -197,7 +197,7 @@ test("button text honest per AI: Copilot fills, ChatGPT + untested Claude copy",
   assert.match(html(m, "fill"), /class="go"[^>]*>Apply</);
   assert.match(html(m, "copy"), /class="go"[^>]*>Apply</);
   assert.doesNotMatch(html(m, "copy"), />Copy: /);
-  assert.match(html(m, "copy"), /Paste them in the chat box and press Enter/);
+  assert.match(html(m, "copy"), /Paste them in the chat box, then press Enter/);
   assert.equal(today.readyLine("copy", null, "darwin"), "Copied - click the chat box, paste (Cmd+V), press Enter.");
   assert.equal(today.readyLine("copy", 12, "win32"), "Job 12: copied - click the chat box, paste (Ctrl+V), press Enter.");
   // claude-vscode.sidebar.open with no words writes claudeCode.preferredLocation into the user's own settings
@@ -217,7 +217,7 @@ test("Claude on a tested version: new sidebar chat w/ the words, not sent", () =
   const m = today.model(RAW, say);
   const page = html(m, "new");
   assert.match(page, /class="go" title="Makes your resume for this job and fills the employer&#39;s form with it - you check the page and click Submit\. Opens a new chat with these words typed in - press Enter to start" aria-label="Apply, Job 12">Apply</);
-  assert.match(page, /open a new chat with the words typed in\. Nothing is sent until you press Enter/);
+  assert.match(page, /A button opens a new chat with its words\. Press Enter to send them\./);
   assert.doesNotMatch(page, /Copy:/);
   assert.equal(today.readyLine("new", 12), "Job 12: new chat ready on the right - press Enter");
 });
@@ -321,7 +321,7 @@ test("best jobs: one-line rows, 20 shown, the rest in the chat", () => {
   const page = html(today.model(FULL, say), "new");
   const rows = page.split('aria-labelledby="s-best"')[1].split("</section>")[0];
   assert.equal((rows.match(/<li data-job="\d+"><div class="what">/g) || []).length, 20);
-  assert.match(rows, /<h3 id="j-100"><b>Job 100<\/b> - <button[^>]*>Role 100<\/button>, Example Co<\/h3> <span class="detail">- remote<\/span>/);
+  assert.match(rows, /<h3 id="j-100"><b>Job 100<\/b> - <button[^>]*>Role 100<\/button>, Example Co<\/h3><span class="detail">remote<\/span>/);
   // a decision needs its facts: every new row has its posting (re-critique P2)
   assert.equal((rows.match(/class="link named" title="Open the posting" aria-label="Open the posting for Job 1\d\d: Role 1\d\d">/g) || []).length, 20);
   assert.match(rows, /2 more jobs to apply to\.<\/span><button[^>]*>Show more jobs</);
@@ -341,7 +341,7 @@ test("best jobs carry their why; follow-up note one line + its guide; figures un
   const m = today.model(raw, say);
   const page = html(m, "new");
   const rows = page.split('aria-labelledby="s-best"')[1].split("</section>")[0];
-  assert.match(rows, /<b>Job 100<\/b> - <button[^>]*>Role 100<\/button>, Example Co<\/h3> <span class="detail">- Matches 8 of 10 asks · \$150k-190k \(meets your pay\) · remote · posted 2 days ago<\/span>/);
+  assert.match(rows, /<b>Job 100<\/b> - <button[^>]*>Role 100<\/button>, Example Co<\/h3><span class="detail">Matches 8 of 10 asks · \$150k-190k \(meets your pay\) · remote · posted 2 days ago<\/span>/);
   const note = page.split('aria-labelledby="s-follow_up"')[1].split("</p>")[0];
   assert.match(note, /<p class="note">[^<]+ <button[^>]*class="link" aria-label="Open the guide When to follow up">When to follow up<\/button>$/);
   assert.equal(m.actions[m.sections.find((s) => s.id === "follow_up").guide.open.action].path, "Guides/Following up.md");
@@ -349,7 +349,7 @@ test("best jobs carry their why; follow-up note one line + its guide; figures un
   raw.sections.find((s) => s.id === "follow_up").guide.path = "../app/x.md";
   assert.equal(today.model(raw, say).sections.find((s) => s.id === "follow_up").guide, null);
   // figures sit in the header under the date, not between the jobs
-  const top = page.split('<div class="top">')[1].split('<p class="how"')[0];
+  const top = page.split('<div class="top">')[1].split("</div>")[0];
   assert.match(top, /<p class="sub">[^<]*<\/p><ul class="figures" aria-label="So far">/);
   const css = page.match(/<style[^>]*>([\s\S]*?)<\/style>/)[1];
   assert.match(css, /\.num \{ display: block; font-size: 1rem; font-weight: 600; color: var\(--text\); \}/);
@@ -370,11 +370,13 @@ test("setup that blocks sits above the jobs; the rest stays last, quiet", () => 
 });
 
 // "job 12" as a button would act on a job that may not exist; plain asks work for everyone
-test("what you can say: plain asks are buttons, job-number ones example text", () => {
+test("what you can say: plain asks are buttons, a job-number example is not shown, the how line is last", () => {
   const page = html(today.model(RAW, say), "new");
   const part = page.split("What you can say</h2>")[1];
   assert.match(part, /<button[^>]*>Find new jobs</);
-  assert.match(part, /For example: <q>I sent job 12<\/q> or <q>I heard back from job 12<\/q>/);
+  assert.doesNotMatch(part, /job 12/);
+  assert.match(part, /Ask Job Finder<\/button><\/div><p class="how" id="how">/);
+  assert.doesNotMatch(page.split("What you can say</h2>")[0], /class="how"/);
   assert.doesNotMatch(part, /class="go"/);
 });
 
@@ -1230,7 +1232,7 @@ test("side view: tasks start in this window's chat, one button starts a free req
   assert.ok(apply.includes('data-busy="Starting Claude\u2026"') && apply.includes("Opens a new chat with these words typed in"), apply);
   const sent = page.match(/<button[^>]*>I sent it</)[0];
   assert.ok(!sent.includes("data-busy") && sent.includes("Saves it here, no chat"), sent);
-  assert.ok(page.includes(`data-a="${today.ASK}"`) && page.includes(">Ask Job Finder<") && page.includes("For example:"));
+  assert.ok(page.includes(`data-a="${today.ASK}"`) && page.includes(">Ask Job Finder<"));
   assert.match(page, /<body [^>]*data-side="1"/);
   assert.doesNotMatch(page, /CEZ Job Finder window|hand it the words/);
   assert.match(today.askLines("win32")("new").text, /type your request after the words there, then press Enter/);
