@@ -1,55 +1,55 @@
 # Keep your chats out of AI training
 
-Your resume and what you tell the AI are read in your own AI chat (Claude, ChatGPT or GitHub Copilot). On a
-personal plan, those chats can be used to train future AI models unless you switch that off.
-One switch, 30 seconds. Only you can change it; CEZ Job Finder can't do it for you.
+Your own AI chat (Claude, ChatGPT or GitHub Copilot) reads your resume and what you tell the AI. On a
+personal plan, the company can use those chats to train future AI models unless you turn that off.
+It is one switch and takes 30 seconds. Only you can change it. CEZ Job Finder cannot do it for you.
 
-Full version, with every source: https://jobs.enrriquez.com/research/keep-chats-out-of-ai-training/
+The full version, with each source: https://jobs.enrriquez.com/research/keep-chats-out-of-ai-training/
 
 ## Claude (Free, Pro or Max)
 
-1. Open **[claude.ai/settings/data-privacy-controls](https://claude.ai/settings/data-privacy-controls)**. Log in if asked.
+1. Open **[claude.ai/settings/data-privacy-controls](https://claude.ai/settings/data-privacy-controls)**. If the page asks, log in.
 2. Find **Help improve our AI models** (older screens say **Help improve Claude**).
-3. Switch it **off**.
+3. Set the switch to **off**.
 
-Covers this chat in VS Code too.
+This also covers this chat in VS Code.
 
 ## ChatGPT (Free, Go, Plus or Pro)
 
-1. Open **[chatgpt.com](https://chatgpt.com)**. Log in if asked.
+1. Open **[chatgpt.com](https://chatgpt.com)**. If the page asks, log in.
 2. Click your name, then **Settings**, then **Data controls**.
-3. Switch **Improve the model for everyone** **off**.
+3. Set **Improve the model for everyone** to **off**.
 
-Covers this chat in VS Code too.
+This also covers this chat in VS Code.
 
 ## GitHub Copilot
 
-1. Open **[github.com/settings/copilot](https://github.com/settings/copilot)**. Log in if asked.
+1. Open **[github.com/settings/copilot](https://github.com/settings/copilot)**. If the page asks, log in.
    (Or click your profile picture on github.com, then **Copilot settings**.)
 2. Find **Privacy**.
 3. Set **Allow GitHub to use my data for AI model training** to **Disabled**.
 
-Covers this chat in VS Code too. Copilot Student isn't used for training - nothing to do. Moved up
-from Copilot Student to Copilot Pro? Pro is a personal plan: switch it off as above. GitHub may share
-your Copilot chats with Microsoft, its parent company.
+This also covers this chat in VS Code. GitHub does not use Copilot Student for training, so you have nothing
+to do. If you moved from Copilot Student to Copilot Pro, Pro is a personal plan. Turn training off as above.
+GitHub may share your Copilot chats with Microsoft, its parent company.
 
 ## Work or school account?
 
-Claude Team or Enterprise, ChatGPT Business, Enterprise or Edu, Copilot Business or Enterprise:
-chats aren't used for training by default. Nothing to do. Same if you signed in to Claude or
-ChatGPT with a developer API key.
+These plans do not use chats for training by default, so you have nothing to do: Claude Team or Enterprise,
+ChatGPT Business, Enterprise or Edu, and Copilot Business or Enterprise. The same is true if you signed in to
+Claude or ChatGPT with a developer API key.
 
-A school account (ChatGPT Edu, Claude for Education) belongs to your school: what its admins can
-see is up to your school, and you may lose the account after you graduate.
+A school account (ChatGPT Edu, Claude for Education) belongs to your school. Your school decides what its
+admins can see, and you may lose the account after you graduate.
 
-## What the switch does and doesn't do
+## What the switch does and does not do
 
-- Stops future training on your chats, from the moment you switch it off. Training already done
-  can't be undone.
-- Chats stay in your history. Delete one there if you want it gone.
-- **Thumbs up, thumbs down or "send feedback" on a chat** lets them use that whole chat, even with
-  the switch off. Skip those on chats with your resume.
+- It stops future training on your chats from the moment you turn it off. Nobody can undo training that is
+  already done.
+- Chats stay in your history. If you want a chat gone, delete it there.
+- If you give **thumbs up, thumbs down or "send feedback"** on a chat, the company can use that whole chat,
+  even with the switch off. Do not use them on chats with your resume.
 - All three companies still check chats for safety and abuse.
-- Your name isn't hidden from the AI. Your jobs, schools and dates would identify you anyway.
+- The AI does not hide your name. Your jobs, schools and dates identify you anyway.
 
-Menus move. Can't find the switch? Ask in the chat: "help me turn off AI training".
+Menus move. If you cannot find the switch, ask in the chat: "help me turn off AI training".
