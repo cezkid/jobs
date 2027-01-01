@@ -46,12 +46,12 @@ More: [evidence](../app/docs/resume/bullets.md#tier-2---substance)
 
 ## 3. It fits the job
 
-- **Use the words of the posting, for what you really have.** Recruiters search for them. A missing item is a
+- **Use the words of the posting, for what you have.** Recruiters search for them. A missing item is a
   gap to know about, never a word to add. *Convention + help pages of hiring software.*
 - **Put the most relevant item first.** Readers always read the first line below each job. *Convention.*
 - **Show the last 10-15 years.** Make older jobs shorter and leave no hole in the middle. *Convention.*
 - **For a break of more than 6 months, you decide about a one-line reason.** For more than a year, use that
-  line and any recent work, study or volunteer work that you really did. In one survey, 48% of executives whose
+  line and any recent work, study or volunteer work that you did. In one survey, 48% of executives whose
   software ranks or filters applicants said it filters out breaks over 6 months, for middle-skill jobs. Longer
   breaks cost more. Studies disagree on the reason. One US study found that a health reason helps. One big UK
   study found no gain for childcare.

@@ -5,7 +5,7 @@ AI, in your own words. Click the empty box at the bottom of the chat, type and p
 that knows Job Finder, click **Ask Job Finder** or a button that starts a task. On the setup page, that button
 is **Show me the chat**. This works even when a chat is already open. You never type commands or edit files.
 
-## Just ask
+## What to ask
 
 - **Jobs:**
   - "Any new jobs?"
@@ -105,11 +105,11 @@ click its name.
 
 - Give Job Finder your resume as a PDF or Word file. Click **+** at the top of **My Resume**, not the chat box.
   If the list is empty, click **Add my resume**.
-- Job Finder reads the file and checks that nothing is lost. Your AI plan also lasts longer than if the AI
-  opens the file itself.
+- Job Finder reads the file and checks that nothing is lost. The allowance of your AI plan also lasts longer than
+  if the AI opens the file itself.
 - Your facts are in **Resume details.yml** in My Resume. Change a line, or tell the chat.
 - Job Finder makes nothing up. Employers, titles and dates stay as you gave them.
-- Job Finder makes one resume for each job, in **My Jobs**. You approve each new line first.
+- Job Finder makes one resume for each job, in **My Jobs**. You approve each reworded line first.
 - To learn why it writes that way, read **[What makes a good resume](What%20makes%20a%20good%20resume.md)**.
 
 ## To come back

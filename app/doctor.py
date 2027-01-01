@@ -142,7 +142,7 @@ def schedule_program(env: Env) -> Result:
     name = "Daily schedule"
     program = env.scheduled_program()
     if program is None:
-        return Result(name, True, "Nothing to check here.")
+        return Result(name, True, "There is no schedule to check here.")
     if program and Path(program).exists():
         return Result(name, True, "The program that the schedule starts is there.")
     return Result(name, False, "The daily schedule points to a program that is not there. Thus the morning check cannot start.",
@@ -161,7 +161,7 @@ def window_extension(env: Env) -> Result:
     if not env.add_on_listed():
         return Result(name, False, "The Job Finder extension is not in VS Code. Thus its icon on the left is not there.",
                       "Tell the user to open CEZ Job Finder from the Desktop icon. That start adds it.")
-    return Result(name, True, "One extension, the current one.")
+    return Result(name, True, "VS Code has one extension, the current one.")
 
 
 def updates(env: Env) -> Result:
@@ -194,7 +194,7 @@ def chosen_ai(env: Env) -> Result:
     if not env.ai_extension(word):
         return Result(name, False, f"Your AI is {ai.NAMES[word]}, but its chat extension is not in VS Code.",
                       "Run `uv run app/jobs.py window-setup` to add it.")
-    return Result(name, True, f"{ai.NAMES[word]}.")
+    return Result(name, True, f"Your AI is {ai.NAMES[word]}.")
 
 
 def loads(name: str, path: Path, missing: str, load: Callable[[Path], object]) -> Result:
@@ -210,14 +210,14 @@ def loads(name: str, path: Path, missing: str, load: Callable[[Path], object]) -
 
 
 def search_settings(env: Env) -> Result:
-    return loads("Search settings", env.settings_path(), "No search settings yet.", cfg.load)
+    return loads("Search settings", env.settings_path(), "There are no search settings yet.", cfg.load)
 
 
 def resume_details(env: Env) -> Result:
     def load(path: Path) -> object:
         from resume import schema
         return schema.load(path)
-    return loads("Resume details", env.resume_path, "No resume details yet.", load)
+    return loads("Resume details", env.resume_path, "There are no resume details yet.", load)
 
 
 def fonts(env: Env) -> Result:

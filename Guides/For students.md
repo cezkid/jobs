@@ -1,7 +1,7 @@
 # For students
 
-Do you want an internship, a co-op, a part-time job during classes or your first full-time job? Tell the
-chat, in your own words. "I am a student and I am looking for a summer internship" is enough.
+Do you want an internship, a co-op, a part-time job during classes or your first full-time job after you graduate?
+Tell the chat, in your own words. "I am a student and I am looking for a summer internship" is enough.
 
 ## How to find jobs
 

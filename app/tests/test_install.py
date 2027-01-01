@@ -157,7 +157,7 @@ def test_ai_panel_step_sets_up_vs_code_after_the_program_is_ready_and_falls_back
     # launcher output goes nowhere (start-mac.sh, no Windows console) => installs + their failures
     # belong in the installer's window; window-setup needs the program downloaded + synced first
     body = script(name)
-    step = re.search(r"(?i)step 5 [\"']add the AI panel to VS Code\.[\"']", body)
+    step = re.search(r"(?i)step 5 [\"']The installer adds the AI panel to VS Code\.[\"']", body)
     assert step and body.index("uv sync --quiet") < step.start() < body.index(setup) < body.index(fallback)
     assert body.count("--install-extension") == 1  # only the fallback: everything else via window-setup
     assert "--profile" not in body  # the AI panel lives in the VS Code profile the user works in

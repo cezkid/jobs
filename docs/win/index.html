@@ -76,7 +76,7 @@ try {
     # uv's installer refuses Windows' default policy (Restricted) => this window only, nothing saved
     try { Set-ExecutionPolicy Bypass -Scope Process -Force } catch {}
 
-    Step 1 'install uv. It runs CEZ Job Finder.'
+    Step 1 'The installer installs uv. uv runs CEZ Job Finder.'
     if (-not (Have 'uv')) {
         try { Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression *> $null } catch {}
         Refresh-Path
@@ -88,7 +88,7 @@ try {
     }
     if (-not (Have 'uv')) { throw 'The installer could not install uv.' }
 
-    Step 2 'install VS Code.'
+    Step 2 'The installer installs VS Code.'
     if (-not (Have 'code')) {
         $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
         $setup = Join-Path $env:TEMP 'VSCodeUserSetup.exe'
@@ -99,7 +99,7 @@ try {
     }
     if (-not (Have 'code')) { throw 'The installer could not install VS Code.' }
 
-    Step 3 "download CEZ Job Finder to $Dir."
+    Step 3 "The installer downloads CEZ Job Finder to $Dir."
     # staging under $Dir => Move-Item stays on one drive; My folders + .data never in zip
     $staging = Join-Path $Dir '.data\install'
     if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
@@ -115,7 +115,7 @@ try {
     # private, kept by updates; the side bar + `jobs.py ai` read it
     Set-Content -Path (Join-Path $Dir '.data\ai') -Value $Ai -Encoding ascii
 
-    Step 4 'set up CEZ Job Finder.'
+    Step 4 'The installer sets up CEZ Job Finder.'
     # .venv on python.org's signed Python first: Smart App Control blocked uv's own (os error 4551);
     # no signed one to be had => uv sync below makes it the usual way
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
@@ -126,7 +126,7 @@ try {
     # uv sync above may have made .venv => its launcher swapped for the signed one (no-op if done)
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
 
-    Step 5 'add the AI panel to VS Code.'
+    Step 5 'The installer adds the AI panel to VS Code.'
     # AI panel, Job Finder's side bar (plain lines). Fails => the AI panel alone
     Push-Location $Dir
     uv run app/jobs.py window-setup

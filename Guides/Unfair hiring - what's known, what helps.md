@@ -19,7 +19,7 @@ Each choice here is yours. Tell the chat one time, and your resume and forms fol
 
 ## Apply widely
 
-- **Bias differs a lot between employers.** Across 108 large US companies, one fifth of them caused nearly half
+- **Bias differs a lot between employers.** Across 108 large US companies, one fifth of them accounted for nearly half
   of the replies that Black applicants lost to race bias. Most showed mild bias. More applications reach more
   fair employers. That is our reading, not a test. *Big study (Kline, Rose and Walters 2022).*
 - **Your own resume is fine for quick applications.** Make a tailored one for the jobs you want most.
@@ -79,7 +79,7 @@ that does not ask for your legal name.
   - "A health matter, now resolved or well managed". Never name a condition.
   - "Full-time study"
   - "Role cut in a company-wide layoff", below your last job, when it is true.
-- **Over a year:** use that line, plus recent work, study or volunteer work that you really did. Do not pay for
+- **Over a year:** use that line, plus recent work, study or volunteer work that you did. Do not pay for
   a course only for this, because no US study backs it. *Small study (volunteer work, Belgium).*
 - **Return-to-work programs** ("returnships") hire people after a break. Path Forward and iRelaunch list them.
   You can also search "returnship" or "return to work".
@@ -91,7 +91,7 @@ A few words are enough. Never give a diagnosis. What you type in the chat goes t
 
 - **Answer only what a question asks, and only when it asks.** Read the exact words: a conviction or any
   arrest, and how many years back.
-- **Many states stop employers who ask about sealed, dismissed or juvenile records.** The rules differ by state.
+- **Many states do not let employers ask about sealed, dismissed or juvenile records.** The rules differ by state.
   Free legal aid can check yours. *Law.*
 - **Your resume does not need to mention it.** List real work, training or study that you did in custody under
   its real name. Do not call the time "personal leave", because background checks show the dates.
@@ -114,7 +114,7 @@ The chat needs no case details. What you type goes to your AI account.
   records of a real hiring tool.*
 - **Your rights:**
   - Colorado requires a notice. After an AI rejection, it also requires a plain description of the role of the
-    tool. The start date is not settled. A court stopped enforcement while a lawsuit continues (as of October 2026).
+    tool. The start date is not settled. A court paused enforcement while a lawsuit continues (as of October 2026).
   - California adds a notice and a way to ask how the tool worked, from January 2027.
   - Illinois bans AI that discriminates (since January 2026).
   - New York City requires yearly bias audits, but few employers posted theirs.
