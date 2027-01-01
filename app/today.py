@@ -32,14 +32,14 @@ SAY_FILE = cfg.APP / "vscode" / "say.json"
 TEMPLATES = {t["id"]: t["words"] for t in json.loads(SAY_FILE.read_text(encoding="utf-8"))["templates"]}
 WAITING_MAX, FOLLOW_UP_MAX, BEST_MAX = 5, 5, 20
 # no resume yet: the order can't weigh fit, said once under the section
-NO_RESUME_NOTE = "Add your resume for a better order: it then puts the jobs you fit best first."
+NO_RESUME_NOTE = "Add your resume to get a better order. Then the jobs that fit you best come first."
 # jobs per line in the chat brief: a few hundred tokens at most, the page holds the rest
 BRIEF_MAX = 3
 # where it stands -> how the follow-up item opens; the days come from settings `follow_up`
 # (app/docs/apply/follow-up.md: convention + thin measurements, said so on the page)
 STAGE_WORDS = {"applied": "Applied", "heard_back": "Heard back", "interview": "Interview"}
 # one line; when + why in the guide (critique 2026-10-04: a 3-line note at ~110 chars a line)
-FOLLOW_UP_NOTE = "No reply for a while. Many employers never write back."
+FOLLOW_UP_NOTE = "You had no reply for some time. Many employers never reply."
 FOLLOW_UP_GUIDE = {"title": "When to follow up", "path": "Guides/Following up.md"}
 # applied or further along: counted as progress on the page
 SENT = ("applied", "heard_back", "interview", "no", "offer")
@@ -73,7 +73,7 @@ def chip(words: str) -> str:
 
 
 def say(words: str, *more: str, tail: str = "") -> str:
-    """Say: `apply to job 12` - or `I sent job 12` if you already did."""
+    """Say: `apply to job 12` - or `I sent job 12` if you sent it already."""
     alts = f" - or {', '.join(map(chip, more))}" if more else ""
     return f"Say: {chip(words)}{alts}{tail}"
 
@@ -197,9 +197,9 @@ def waiting_section(conn, now: str, dirs: dict[str, Path] | None = None, root: P
         return None
     # no age: "made 8 days ago" reads as overdue (critique 2026-10-04); Follow up keeps its days
     cards = [card(conn, r, "Ready to send", [words("apply", r["num"]), words("sent", r["num"])],
-                  dirs, root, tail=" if you already did")
+                  dirs, root, tail=" if you sent it already")
              for r in status.numbered(conn, rows[:WAITING_MAX])]
-    more = {"text": "More in the chat.", "say": words("more_waiting")} if len(rows) > WAITING_MAX else None
+    more = {"text": "Ask the chat for more.", "say": words("more_waiting")} if len(rows) > WAITING_MAX else None
     return {"id": "waiting", "title": "Waiting on you", "note": None, "cards": cards, "more": more}
 
 
@@ -229,12 +229,12 @@ def follow_up_section(conn, now: str, days: dict[str, int], dirs: dict[str, Path
     for r in status.numbered(conn, rows[:FOLLOW_UP_MAX]):
         n = r["num"]
         if r["chased"]:
-            cards.append(card(conn, r, f"You followed up {days_ago(r['chased'], now)}, still no reply",
+            cards.append(card(conn, r, f"You followed up {days_ago(r['chased'], now)}. There is still no reply",
                               [words("closed", n), words("heard_back", n)], dirs, root))
         else:
-            cards.append(card(conn, r, f"{STAGE_WORDS[r['state']]} {days_ago(r['state_at'], now)}, no reply yet",
+            cards.append(card(conn, r, f"{STAGE_WORDS[r['state']]} {days_ago(r['state_at'], now)}. There is no reply yet",
                               [words("follow_up", n), words("heard_back", n), words("closed", n)], dirs, root))
-    more = {"text": "More in the chat.", "say": words("more_follow_up")} if len(rows) > FOLLOW_UP_MAX else None
+    more = {"text": "Ask the chat for more.", "say": words("more_follow_up")} if len(rows) > FOLLOW_UP_MAX else None
     return {"id": "follow_up", "title": "Follow up", "note": FOLLOW_UP_NOTE, "guide": FOLLOW_UP_GUIDE, "cards": cards,
             "more": more}
 
@@ -291,7 +291,7 @@ def best_section(conn, config: dict, rows: list[dict], has_resume: bool, which: 
     # form in one run (owner 2026-10-13, job-apply skill)
     cards = [card(conn, j, "", [words("apply", j["num"])], why=j["why"])
              for j in store.numbered(conn, rows[:BEST_MAX])]
-    more = ({"text": f"{len(rows) - BEST_MAX} more - ask the chat.", "say": words(more_words)}
+    more = ({"text": f"Ask the chat for {len(rows) - BEST_MAX} more.", "say": words(more_words)}
             if len(rows) > BEST_MAX else None)
     return {"id": sid, "title": title, "note": None if has_resume else NO_RESUME_NOTE,
             "cards": cards, "more": more, "total": len(rows)}
@@ -318,9 +318,9 @@ def unfinished(config: dict, data: Path | None = None, morning_check_on: bool | 
     started and left half done, never as a nudge to add it."""
     data, out = data or cfg.DATA, []
     if not cfg.resume_path(config, "master").exists():
-        out.append(f"Your resume isn't in yet. {say(words('import'))}")
+        out.append(f"Your resume is not in Job Finder yet. {say(words('import'))}")
     elif not (data / "gaps.json").exists():
-        out.append(f"Your resume lines could carry more of your own numbers. {say(words('gaps'))}")
+        out.append(f"Your resume lines can show more of your own numbers. {say(words('gaps'))}")
     live = morning_check_on is None
     if not (autorun.is_on() if live else morning_check_on):
         out.append(f"The morning job check is off. {say(words('morning'))}")
@@ -331,10 +331,10 @@ def unfinished(config: dict, data: Path | None = None, morning_check_on: bool | 
         if last_ok is not None:
             at = last_ok.astimezone()
             if (datetime.now(timezone.utc) if now is None else now.astimezone()) - at > timedelta(hours=48):
-                out.append(f"Your morning job check hasn't run since {at:%A, %B} {at.day}. {say('check my job search setup')}")
+                out.append(f"Your morning job check did not run after {at:%A, %B} {at.day}. {say('check my job search setup')}")
     email = data / "email.env"
     if email.exists() and not all(dotenv_values(email).get(k) for k in ("SMTP_USER", "SMTP_PASSWORD")):
-        out.append(f"Email alerts are half set up. {say(words('email'))}")
+        out.append(f"The setup for email alerts is not complete. {say(words('email'))}")
     return out
 
 
@@ -364,7 +364,7 @@ def model(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], ro
         "tiles": tiles(progress_counts(conn), len(new), next((s["id"] for s in sections if s["id"].startswith("best")), "best")),
         "sections": sections,
         "todo": [todo_item(t) for t in todo],
-        "empty": None if sections or todo else {"text": "Nothing new since the last check.", "say": words("find")},
+        "empty": None if sections or todo else {"text": "There is nothing new since the last check.", "say": words("find")},
         "examples": [list(s) for s in SAY],
     }
 
@@ -421,7 +421,7 @@ def brief(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str]) ->
         out.append(f"- New since last check: {new}")
     out += [f"- Not finished: {t.split(' Say: ')[0]}" for t in todo]
     if len(out) == 1:
-        out.append("- Nothing new since the last check.")
+        out.append("- There is nothing new since the last check.")
     return "\n".join(out)
 
 

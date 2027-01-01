@@ -17,12 +17,12 @@ PRIVATE = {*cfg.PRIVATE_DIRS, ".data", ".venv"}
 # user's own files inside program folder => carried into new copy: Claude's "don't ask again" answers, their
 # VS Code settings for this folder
 KEEP = (Path(".claude") / "settings.local.json", Path(".vscode") / "settings.json")
-OFFLINE = "Could not check for updates; continuing."
-IN_USE = "Could not update now (a program file is open); continuing with this version."
-UP_TO_DATE = "Up to date."
-BROKEN = "Could not update now (the downloaded copy cannot be used); continuing with this version."
-KEPT = ("Update skipped: {n} program {files} changed on this computer would be replaced ({first}). "
-        "Send the change to the maintainer, or ask your AI to undo it, and the next update goes through.")
+OFFLINE = "Job Finder could not check for updates. It continues with this version."
+IN_USE = "Job Finder could not update now because a program file is open. It continues with this version."
+UP_TO_DATE = "Job Finder is up to date."
+BROKEN = "Job Finder could not use the downloaded copy. It continues with this version."
+KEPT = ("Job Finder did not update. The update would replace {n} program {files} that changed on this computer ({first}). "
+        "Send the change to the maintainer, or ask your AI to undo it. Then the next update works.")
 # each shipped file's hash as last swapped in: a file differing from it AND from the new copy = an edit made
 # here that the swap would wipe (2026-10-29: a Today feature built + tested in an install vanished at the next
 # start; AGENTS.md "leave fix local" lost the same way). Runtime files (not in the program) never count
@@ -36,7 +36,7 @@ DIGEST = Path(".data") / "program-digest"
 # The start script and a side bar can both update. One swap runs at a time.
 SWAP_LOCK = Path(".data") / "update.lock"
 SWAP_LOCK_WAIT_S = 120
-BUSY = "Another update is running; continuing."
+BUSY = "A different update is in progress. Job Finder continues with this version."
 # app/vscode/extension.js passes its own program folder after it
 CARRIED_ENV = "JOBS_CARRIED_PROGRAM"
 

@@ -10,11 +10,11 @@ const RAW = {
   progress: "So far: 1 sent.",
   tiles: [{ label: "New since last check", value: 2 }, { label: "Sent so far", value: 1 }, { label: "Offers", value: 0 }],
   sections: [{
-    id: "waiting", title: "Waiting on you", note: null, more: { text: "More in the chat.", say: "what is waiting on me" },
+    id: "waiting", title: "Waiting on you", note: null, more: { text: "Ask the chat for more.", say: "what is waiting on me" },
     cards: [{
       num: 12, title: "Financial Analyst", company: "Example Co", detail: "Ready to send",
       url: "https://jobs.example.com/a(b)?x=1&y=%20", resume: "My Jobs/1 To apply/12 - Example Co/Your_Name_Resume.pdf",
-      folder: "My Jobs/1 To apply/12 - Example Co", say: ["apply to job 12", "I sent job 12"], tail: " if you already did",
+      folder: "My Jobs/1 To apply/12 - Example Co", say: ["apply to job 12", "I sent job 12"], tail: " if you sent it already",
     }],
   }],
   todo: [{ text: "The morning job check is off.", say: "turn on the morning job check" }],
@@ -259,13 +259,13 @@ const FULL = {
     { label: "Interviews", value: 1, section: "interviews" }],
   sections: [
     sec("waiting", [3, 5].map((n) => job(n, [`apply to job ${n}`, `I sent job ${n}`]))),
-    sec("interviews", [job(46, ["practise my interview for job 46", "I had the interview for job 46"])]),
+    sec("interviews", [job(46, ["practice my interview for job 46", "I had the interview for job 46"])]),
     sec("follow_up", [job(13, ["write a follow-up for job 13", "I heard back from job 13", "job 13 is closed"])]),
     { ...sec("best", Array.from({ length: 20 }, (_, i) => job(100 + i, [`apply to job ${100 + i}`])),
-      { text: "2 more - ask the chat.", say: "show me more jobs to apply to" }), total: 22 },
+      { text: "Ask the chat for 2 more.", say: "show me more jobs to apply to" }), total: 22 },
   ],
-  todo: [{ text: "Your resume isn't in yet.", say: "import my resume" },
-    { text: "Your resume lines could carry more of your own numbers.", say: "ask me about my resume numbers" }],
+  todo: [{ text: "Your resume is not in Job Finder yet.", say: "import my resume" },
+    { text: "Your resume lines can show more of your own numbers.", say: "ask me about my resume numbers" }],
 };
 const drop = (raw, ...ids) => ({ ...raw, sections: raw.sections.filter((s) => !ids.includes(s.id)) });
 
@@ -336,7 +336,7 @@ test("best jobs carry their why; follow-up note one line + its guide; figures un
   const raw = structuredClone(FULL);
   const best = raw.sections.find((s) => s.id === "best");
   best.cards = best.cards.map((c) => ({ ...c, detail: "", why: "Matches 8 of 10 asks · $150k-190k (meets your pay) · remote · posted 2 days ago" }));
-  Object.assign(raw.sections.find((s) => s.id === "follow_up"), { note: "No reply for a while. Many employers never write back.",
+  Object.assign(raw.sections.find((s) => s.id === "follow_up"), { note: "You had no reply for some time. Many employers never reply.",
     guide: { title: "When to follow up", path: "Guides/Following up.md" } });
   const m = today.model(raw, say);
   const page = html(m, "new");
@@ -773,7 +773,7 @@ test("every button's name is its own; job buttons carry the job; headings h1 > h
   assert.match(page, /<article class="card" aria-labelledby="j-46" data-job="46"><h3 id="j-46">/);
   // every section named; a line's button described by the line ("Turn it on" - what?)
   assert.equal((page.match(/<section(?![^>]*aria-label)/g) || []).length, 0);
-  assert.match(page, /<span id="(l-\d+)">Your resume lines could carry more of your own numbers\.<\/span><button[^>]*aria-describedby="\1"/);
+  assert.match(page, /<span id="(l-\d+)">Your resume lines can show more of your own numbers\.<\/span><button[^>]*aria-describedby="\1"/);
 });
 
 // keyboard users tab through every card to reach setup or the list (52 stops, critique)
@@ -883,7 +883,7 @@ test("... menu: every best + waiting job can be removed, recorded here; none whe
     for (const c of s.cards) {
       assert.deepEqual(c.menu.map((b) => m.actions[b.action]), has
         ? [{ type: "status", id: "closed", num: c.num, words: `job ${c.num} is closed` },
-          { type: "status", id: "not_sending", num: c.num, words: `I'm not interested in job ${c.num}` }] : []);
+          { type: "status", id: "not_sending", num: c.num, words: `I am not interested in job ${c.num}` }] : []);
     }
   }
   assert.match(html(m, "new"), /class="dots" popovertarget="m-100"/);
@@ -1149,7 +1149,7 @@ test("Apply's tooltip says it makes the resume + fills the form; other buttons k
 // Nearby (owner 2026-10-29); each tab its own "more" line
 test("two best-next lists: one tabbed section, own more line each", () => {
   const list = (id, from, words) => ({ ...sec(id, Array.from({ length: 10 }, (_, i) => job(from + i, [`apply to job ${from + i}`])),
-    { text: "2 more - ask the chat.", say: words }), title: id, total: 12 });
+    { text: "Ask the chat for 2 more.", say: words }), title: id, total: 12 });
   const raw = { ...drop(FULL, "interviews", "waiting", "follow_up"), todo: [],
     sections: [list("best_nearby", 200, "show me more jobs near me to apply to"), list("best_remote", 300, "show me more remote jobs to apply to")] };
   const m = today.model(raw, say);

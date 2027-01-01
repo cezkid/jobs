@@ -40,7 +40,7 @@ def test_doctor_names_a_schedule_another_copy_runs(tmp_path):
     # a scratch copy's launch took the schedule: checks ran in /tmp, doctor said "Worked on" off the last ok here
     log(tmp_path, f"ok {(NOW - timedelta(hours=5)).isoformat()} 10 jobs")
     result = doctor.morning_check(env(tmp_path, autorun_on=lambda: False, schedule_elsewhere=lambda: tmp_path / "copy"))
-    assert not result.ok and "another copy" in result.say and "autorun on" in result.fix
+    assert not result.ok and "a different copy" in result.say and "autorun on" in result.fix
     assert str(tmp_path / "copy") not in result.say
 
 
@@ -54,15 +54,15 @@ def test_doctor_last_ok_from_store_with_z(tmp_path):
     conn.commit()
     conn.close()
     r = doctor.morning_check(env(tmp_path))
-    assert r.ok and "Worked on" in r.say
+    assert r.ok and "and it worked" in r.say
     old = doctor.morning_check(env(tmp_path, now=lambda: NOW + timedelta(days=9)))
-    assert not old.ok and "hasn't run since" in old.say
+    assert not old.ok and "The morning check did not run after" in old.say
 
 
 def test_doctor_morning_check_stale_names_failure(tmp_path):
     log(tmp_path, f"ok {(NOW - timedelta(days=4)).isoformat()} 10 jobs", "failed 2026-10-14T07:00:00 timed out")
     r = doctor.morning_check(env(tmp_path))
-    assert not r.ok and "hasn't run since" in r.say and "timed out" not in r.say and r.fix
+    assert not r.ok and "The morning check did not run after" in r.say and "timed out" not in r.say and r.fix
     assert "Wednesday 14 October" in r.say and "timed out" in r.detail
 
 
@@ -136,7 +136,7 @@ def test_doctor_settings_and_resume(tmp_path):
     bad = tmp_path / "bad.yml"
     bad.write_text("passes: [not, a, pass]\n", encoding="utf-8")
     r = doctor.search_settings(env(tmp_path, settings_path=lambda: bad))
-    assert not r.ok and "can't be read" in r.say
+    assert not r.ok and "cannot read it" in r.say
     assert not doctor.resume_details(env(tmp_path, resume_path=bad)).ok
 
 

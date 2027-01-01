@@ -38,7 +38,7 @@ def test_installed_extension_program_replaces_program_keeps_private_folders(tmp_
     extension(tmp_path, monkeypatch, {"app/jobs.py": "new", "README.md": "new", "My Settings/Search settings.yml": "theirs",
                                       "my resume/Resume details.yml": "theirs"})
 
-    assert update.update(tmp_path) == "Up to date."
+    assert update.update(tmp_path) == "Job Finder is up to date."
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "new"
     assert not (tmp_path / "app" / "gone.py").exists()
     assert (tmp_path / "README.md").read_text(encoding="utf-8") == "new"
@@ -62,7 +62,7 @@ def test_git_checkout_pulls_instead(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(update.subprocess, "run", lambda args, check: calls.append(args) or type("R", (), {"returncode": 0}))
     monkeypatch.setattr(update.launch, "install_newest_window_extension", lambda: (_ for _ in ()).throw(AssertionError("no install for git checkout")))
-    assert update.update(tmp_path) == "Up to date."
+    assert update.update(tmp_path) == "Job Finder is up to date."
     assert calls == [["git", "-C", str(tmp_path), "pull", "--ff-only", "-q"]]
 
 
@@ -71,7 +71,7 @@ def test_claude_dont_ask_again_answers_survive_update(tmp_path, monkeypatch):
     write(tmp_path / ".claude" / "settings.local.json", "mine")
     extension(tmp_path, monkeypatch, {".claude/settings.json": "new", "app/jobs.py": "new"})
 
-    assert update.update(tmp_path) == "Up to date."
+    assert update.update(tmp_path) == "Job Finder is up to date."
     assert (tmp_path / ".claude" / "settings.json").read_text(encoding="utf-8") == "new"
     assert (tmp_path / ".claude" / "settings.local.json").read_text(encoding="utf-8") == "mine"
 
@@ -100,10 +100,10 @@ def test_vscode_settings_survive_update(tmp_path, monkeypatch):
     # gone from an open window => VS Code's own chat back over Claude/ChatGPT, or Copilot shut mid-chat
     write(tmp_path / ".vscode" / "settings.json", "mine")
     extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
-    assert update.update(tmp_path) == "Up to date."
+    assert update.update(tmp_path) == "Job Finder is up to date."
     assert (tmp_path / ".vscode" / "settings.json").read_text(encoding="utf-8") == "mine"
     extension(tmp_path, monkeypatch, {".vscode/extensions.json": "new", "app/jobs.py": "new"})
-    assert update.update(tmp_path) == "Up to date."
+    assert update.update(tmp_path) == "Job Finder is up to date."
     assert (tmp_path / ".vscode" / "settings.json").read_text(encoding="utf-8") == "mine"
     assert Path(".vscode") / "settings.json" in update.KEEP
 
@@ -301,7 +301,7 @@ def test_update_skips_when_it_would_wipe_an_edit_made_here(tmp_path, monkeypatch
     write(tmp_path / "app" / "__pycache__" / "x.pyc", "runtime")
     extension(tmp_path, monkeypatch, {"app/jobs.py": "v2", "app/today.js": "v2", "README.md": "v2"})
     said = update.update(tmp_path)
-    assert said.startswith("Update skipped: 1 program file changed on this computer would be replaced (app/today.js).")
+    assert said.startswith("Job Finder did not update. The update would replace 1 program file that changed on this computer (app/today.js).")
     assert (tmp_path / "app" / "today.js").read_text(encoding="utf-8") == "edited here"
     assert (tmp_path / "app" / "jobs.py").read_text(encoding="utf-8") == "v1"
     held_back = update.vscode_ext.program_digest(update.shipped(tmp_path.with_name(tmp_path.name + "-ext") / "program"))

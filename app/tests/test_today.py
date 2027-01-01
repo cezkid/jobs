@@ -41,19 +41,19 @@ Tuesday, September 29. So far: 1 sent.
 - **Job 1** - [Data Analyst](<https://jobs.lever.co/globex/1>), Globex
   - Ready to send
   - [Open the resume](Globex%20-%20Data%20Analyst/Your_Name_Resume.pdf)
-  - Say: `apply to job 1` - or `I sent job 1` if you already did
+  - Say: `apply to job 1` - or `I sent job 1` if you sent it already
 
 ## Follow up
 
-No reply for a while. Many employers never write back. [When to follow up](Guides/Following%20up.md)
+You had no reply for some time. Many employers never reply. [When to follow up](Guides/Following%20up.md)
 
 - **Job 2** - [Senior Vue Engineer old](<https://boards.greenhouse.io/acme/jobs/old>), Acme
-  - Applied 29 days ago, no reply yet
+  - Applied 29 days ago. There is no reply yet
   - Say: `write a follow-up for job 2` - or `I heard back from job 2`, `job 2 is closed`
 
 ## Best to apply next
 
-Add your resume for a better order: it then puts the jobs you fit best first.
+Add your resume to get a better order. Then the jobs that fit you best come first.
 
 - **Job 3** - [Senior Vue Engineer paid](<https://boards.greenhouse.io/acme/jobs/paid>), Acme
   - Why: $150k-190k (meets your pay) · remote · posted 1 day ago
@@ -72,7 +72,7 @@ Add your resume for a better order: it then puts the jobs you fit best first.
 - `apply to job 12`
 - `I sent job 12` / `I heard back from job 12`
 - `is job 12 still open?`
-- `change what I'm looking for`
+- `change what I am looking for`
 
 Guides:
 
@@ -181,7 +181,7 @@ def dashboard_model(root: Path) -> dict:
 def test_every_section_hides_when_empty(conn, tmp_path):
     text = page(conn, tmp_path)
     assert "##" not in text.split("## What you can say")[0]
-    assert "Nothing new since the last check. Say: `find new jobs`" in text
+    assert "There is nothing new since the last check. Say: `find new jobs`" in text
     assert "So far" not in text
 
 
@@ -226,7 +226,7 @@ def test_best_capped_with_rest_in_the_chat(conn, tmp_path, monkeypatch):
     store.upsert(conn, [job(f"j{i}") for i in range(5)], CHECK)
     text = page(conn, tmp_path)
     assert text.count("Say: `apply to job") == 2
-    assert "- 3 more - ask the chat. Say: `show me more jobs to apply to`" in text
+    assert "- Ask the chat for 3 more. Say: `show me more jobs to apply to`" in text
 
 
 def test_same_number_as_the_chat_list(conn, tmp_path):
@@ -241,8 +241,8 @@ def test_waiting_never_counts_what_is_left(conn, tmp_path, monkeypatch):
         make_folder(tmp_path, f"Globex - Role {i}", f"https://jobs.lever.co/globex/{i}", "Globex", f"Role {i}", None)
     text = page(conn, tmp_path)
     assert text.count("Ready to send") == 1
-    assert "- More in the chat. Say: `what is waiting on me`" in text
-    assert not any(ch.isdigit() for ch in text.split("More in the chat")[1].splitlines()[0])
+    assert "- Ask the chat for more. Say: `what is waiting on me`" in text
+    assert not any(ch.isdigit() for ch in text.split("Ask the chat for more")[1].splitlines()[0])
 
 
 def test_follow_up_after_three_weeks_only(conn, tmp_path):
@@ -280,9 +280,9 @@ def test_today_morning_check_stale(conn, tmp_path):
     now = datetime(2026, 10, 15, 9, 0).astimezone()
     stale = now - timedelta(days=5)
     todo = today.unfinished(config, tmp_path, morning_check_on=True, last_ok=stale, now=now)
-    assert len(todo) == 1 and "hasn't run since" in todo[0] and f"{stale:%A, %B} {stale.day}" in todo[0]
+    assert len(todo) == 1 and "morning job check did not run after" in todo[0] and f"{stale:%A, %B} {stale.day}" in todo[0]
     assert "`check my job search setup`" in todo[0]
-    assert "hasn't run since" in today.brief(conn, config, tmp_path, now, todo)
+    assert "morning job check did not run after" in today.brief(conn, config, tmp_path, now, todo)
     fresh = today.unfinished(config, tmp_path, morning_check_on=True, last_ok=now - timedelta(hours=20), now=now)
     assert fresh == []
     assert today.unfinished(config, tmp_path, morning_check_on=False, last_ok=stale, now=now)[0].startswith(
@@ -294,7 +294,7 @@ def test_not_finished_only_when_true(tmp_path, monkeypatch):
     config = cfg.merge(CONFIG, {"resume": {"master": str(resume)}})
     monkeypatch.setattr(cfg, "PRIVATE", Path("/"))
     todo = today.unfinished(config, tmp_path, morning_check_on=False)
-    assert [t.split(".")[0] for t in todo] == ["Your resume isn't in yet", "The morning job check is off"]
+    assert [t.split(".")[0] for t in todo] == ["Your resume is not in Job Finder yet", "The morning job check is off"]
     resume.write_text("x", encoding="utf-8")
     assert "own numbers" in today.unfinished(config, tmp_path, morning_check_on=True)[0]
     (tmp_path / "gaps.json").write_text("{}", encoding="utf-8")
@@ -302,7 +302,7 @@ def test_not_finished_only_when_true(tmp_path, monkeypatch):
     # email is optional: never set up = nothing to finish; started, no password = half done
     (tmp_path / "email.env").write_text("SMTP_USER=a@b.c\n", encoding="utf-8")
     assert today.unfinished(config, tmp_path, morning_check_on=True) == [
-        "Email alerts are half set up. Say: `finish setting up email`"]
+        "The setup for email alerts is not complete. Say: `finish setting up email`"]
     (tmp_path / "email.env").write_text("SMTP_USER=a@b.c\nSMTP_PASSWORD=x\n", encoding="utf-8")
     assert today.unfinished(config, tmp_path, morning_check_on=True) == []
 
@@ -320,7 +320,7 @@ def test_builds_under_a_second_on_a_full_list(conn, tmp_path):
     # every age kept: the full list is what's timed
     text = today.build(conn, cfg.merge(CONFIG, {"rank": {"max_age_days": None}}), tmp_path, NOW, [], root=tmp_path)
     assert time.perf_counter() - start < 1
-    assert "372 more - ask the chat" in text
+    assert "Ask the chat for 1372 more" in text
 
 
 def test_write_is_whole_and_locked(conn, tmp_path, monkeypatch):
@@ -384,7 +384,7 @@ def test_chat_brief_never_reads_resume_or_settings(conn, tmp_path):
     source = (ROOT / "app" / "today.py").read_text(encoding="utf-8")
     body = source.split("def brief(")[1].split("\ndef lock(")[0]
     assert "resume_path(config, \"master\")" not in body and "read_text" not in body and "yaml" not in body
-    assert "Nothing new since the last check." in today.brief(conn, CONFIG, tmp_path, NOW, [])
+    assert "There is nothing new since the last check." in today.brief(conn, CONFIG, tmp_path, NOW, [])
 
 
 def test_chat_brief_starts_setup_before_setup_silent_on_failure(tmp_path, monkeypatch, capsys):
@@ -427,7 +427,7 @@ def test_follow_up_quiet_one_stretch_after_logged_then_suggests_closing(conn, tm
     rows = today.follow_up_rows(conn, "2026-10-12T12:00:00Z", CONFIG["follow_up"])
     assert rows[0]["chased"] == "2026-09-20T12:00:00Z"
     text = "\n".join(today.follow_up(conn, "2026-10-12T12:00:00Z", CONFIG["follow_up"]))
-    assert "You followed up 22 days ago, still no reply" in text and "Say: `job 1 is closed`" in text
+    assert "You followed up 22 days ago. There is still no reply" in text and "Say: `job 1 is closed`" in text
     assert status.get(conn, key)["state"] == "applied"  # a follow-up is never a status
 
 
@@ -435,10 +435,10 @@ def test_interview_section_until_a_follow_up_is_due(conn, tmp_path):
     store.upsert(conn, [job("talk")], CHECK)
     status.set_state(conn, status.resolve(conn, Path("/nowhere"), "talk"), "interview", "2026-09-25T12:00:00Z")
     text = page(conn, tmp_path)
-    assert "Say: `practise my interview for job 1` - or `I had the interview for job 1`" in text.split("## Interviews")[1]
+    assert "Say: `practice my interview for job 1` - or `I had the interview for job 1`" in text.split("## Interviews")[1]
     status.set_state(conn, status.resolve(conn, Path("/nowhere"), "talk"), "interview", "2026-09-10T12:00:00Z")
     text = page(conn, tmp_path)
-    assert "## Interviews" not in text and "Interview 19 days ago, no reply yet" in text.split("## Follow up")[1]
+    assert "## Interviews" not in text and "Interview 19 days ago. There is no reply yet" in text.split("## Follow up")[1]
 
 
 def test_every_job_has_link_text_and_a_say_chip(conn, tmp_path):

@@ -19,7 +19,7 @@ function Refresh-Path {
     $env:Path = @([Environment]::GetEnvironmentVariable('Path', 'Machine'),
         [Environment]::GetEnvironmentVariable('Path', 'User'), "$HOME\.local\bin", $VsCodeBin) -join ';'
 }
-function Check($what) { if ($LASTEXITCODE) { throw "Could not $what." } }
+function Check($what) { if ($LASTEXITCODE) { throw "The installer could not $what." } }
 # 1|claude 2|chatgpt 3|copilot, any case => the word; anything else => $null (asked again)
 function Ai-Word($text) {
     switch ("$text".Trim().ToLower()) {
@@ -41,27 +41,27 @@ function Pick-Ai {
         elseif ($have -contains 'openai.chatgpt') { $word = 'chatgpt' }
         # AI found, so no question below: still one keypress that accepts the terms (clickwrap, not just a notice)
         if ($word -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
-            [void](Read-Host 'Press Enter to accept the terms and install, or close this window to stop')
+            [void](Read-Host 'To stop, close this window. To accept the terms and install, press Enter')
         }
     }
     if ($word) { return $word }
     if (-not [Environment]::UserInteractive -or [Console]::IsInputRedirected) {
-        throw 'Could not ask which AI you use. Open PowerShell, paste the install line there and press Enter.'
+        throw 'The installer could not ask which AI you use. Open PowerShell. Paste the install line there. Then press Enter.'
     }
     Write-Host "`nWhich AI do you use?" -ForegroundColor Cyan
     Write-Host '  1 = Claude (Pro or Max)'
     Write-Host '  2 = ChatGPT (Plus or Pro)'
     Write-Host '  3 = GitHub Copilot Pro ($10 a month)'
     while ($true) {
-        $word = Ai-Word (Read-Host 'Type 1, 2 or 3, then press Enter (this accepts the terms above)')
+        $word = Ai-Word (Read-Host 'Your answer accepts the terms above. Type 1, 2 or 3. Then press Enter')
         if ($word) { return $word }
     }
 }
 
 try {
-    Write-Host "`nInstalling CEZ Job Finder. This takes about 5 minutes - keep this window open." -ForegroundColor Cyan
+    Write-Host "`nThe installer now installs CEZ Job Finder. This takes about 5 minutes. Keep this window open." -ForegroundColor Cyan
     # Windows 10's console pauses the script while text is selected: a stray click looked like a hang
-    Write-Host 'A click inside this window pauses it - press Esc if it seems stuck.'
+    Write-Host 'If you click inside this window, it pauses. If it seems to stop, press Esc.'
     Write-Host 'Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html'
     Refresh-Path
     $Ai = Pick-Ai
@@ -76,7 +76,7 @@ try {
     # uv's installer refuses Windows' default policy (Restricted) => this window only, nothing saved
     try { Set-ExecutionPolicy Bypass -Scope Process -Force } catch {}
 
-    Step 1 'installing uv (runs CEZ Job Finder)...'
+    Step 1 'The installer installs uv, the tool that runs CEZ Job Finder.'
     if (-not (Have 'uv')) {
         try { Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression *> $null } catch {}
         Refresh-Path
@@ -86,9 +86,9 @@ try {
         winget install --id astral-sh.uv -e --silent --scope user --accept-package-agreements --accept-source-agreements
         Refresh-Path
     }
-    if (-not (Have 'uv')) { throw 'Could not install uv.' }
+    if (-not (Have 'uv')) { throw 'The installer could not install uv.' }
 
-    Step 2 'installing VS Code...'
+    Step 2 'The installer installs VS Code.'
     if (-not (Have 'code')) {
         $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
         $setup = Join-Path $env:TEMP 'VSCodeUserSetup.exe'
@@ -97,9 +97,9 @@ try {
         Start-Process $setup -ArgumentList '/VERYSILENT', '/NORESTART', '/MERGETASKS=!runcode' -Wait
         Refresh-Path
     }
-    if (-not (Have 'code')) { throw 'Could not install VS Code.' }
+    if (-not (Have 'code')) { throw 'The installer could not install VS Code.' }
 
-    Step 3 "downloading CEZ Job Finder to $Dir..."
+    Step 3 "The installer downloads CEZ Job Finder to $Dir."
     # staging under $Dir => Move-Item stays on one drive; My folders + .data never in zip
     $staging = Join-Path $Dir '.data\install'
     if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
@@ -115,18 +115,18 @@ try {
     # private, kept by updates; the side bar + `jobs.py ai` read it
     Set-Content -Path (Join-Path $Dir '.data\ai') -Value $Ai -Encoding ascii
 
-    Step 4 'getting CEZ Job Finder ready...'
+    Step 4 'The installer sets up CEZ Job Finder.'
     # .venv on python.org's signed Python first: Smart App Control blocked uv's own (os error 4551);
     # no signed one to be had => uv sync below makes it the usual way
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
     Push-Location $Dir
     uv sync --quiet
     Pop-Location
-    Check 'get CEZ Job Finder ready'
+    Check 'set up CEZ Job Finder'
     # uv sync above may have made .venv => its launcher swapped for the signed one (no-op if done)
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
 
-    Step 5 'adding the AI panel to VS Code...'
+    Step 5 'The installer adds the AI panel to VS Code.'
     # AI panel, Job Finder's side bar (plain lines). Fails => the AI panel alone
     Push-Location $Dir
     uv run app/jobs.py window-setup
@@ -144,21 +144,21 @@ try {
     uv run app/jobs.py desktop-icon
     $iconFailed = $LASTEXITCODE
     Pop-Location
-    if ($iconFailed) { throw 'Could not put the CEZ Job Finder icon on your Desktop.' }
+    if ($iconFailed) { throw 'The installer could not put the CEZ Job Finder icon on your Desktop.' }
 
     # "Done" only once the window is on its way: closing this window earlier stopped the start
-    Write-Host "`nOpening CEZ Job Finder - keep this window open until it appears." -ForegroundColor Cyan
+    Write-Host "`nCEZ Job Finder now opens. Keep this window open until it shows." -ForegroundColor Cyan
     if (-not $env:JOBS_NO_LAUNCH) { & $start }
-    Write-Host "`nAll set. You can close this window." -ForegroundColor Green
+    Write-Host "`nThe installation is complete. You can close this window." -ForegroundColor Green
     if (-not (Test-Path (Join-Path $Dir 'My Settings\Search settings.yml'))) {  # set up before => no form, no such buttons
         Write-Host 'CEZ Job Finder is on the left of VS Code:'
         Write-Host "  1. $SignIn"
-        Write-Host '  2. Fill in the page on the left, then click its yellow button to put your answers in the chat.'
+        Write-Host '  2. Fill in the page on the left. Then click its yellow button to put your answers in the chat.'
     }
     Write-Host 'Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.'
 } catch {
     Write-Host "`nInstall stopped: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host 'Run the same steps again. If it fails twice, send a photo of this window to whoever shared CEZ Job Finder with you.'
+    Write-Host 'Do the same steps again. If it fails two times, send a photo of this window to the person who gave you CEZ Job Finder.'
     if ([Console]::IsInputRedirected) { exit 1 }  # no window to keep open
-    Read-Host 'Press Enter to close'
+    Read-Host 'Press Enter to close this window'
 }
