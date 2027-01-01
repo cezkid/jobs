@@ -101,14 +101,17 @@
       },
       {
         "view": "cezJobFinder.myJobs",
+        "when": "cezJobFinder.myJobs.empty",
         "contents": "No jobs yet. A job shows here after you make a resume for it.\n[Find new jobs](command:cezJobFinder.jobs.find)"
       },
       {
         "view": "cezJobFinder.myResume",
+        "when": "cezJobFinder.myResume.empty",
         "contents": "No resume yet.\n[Add my resume](command:cezJobFinder.resume.add)"
       },
       {
         "view": "cezJobFinder.guides",
+        "when": "cezJobFinder.guides.empty",
         "contents": "The guides come with the next update.\n[Look again](command:cezJobFinder.refresh)"
       }
     ],

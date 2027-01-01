@@ -1195,7 +1195,7 @@ function afterStart(platform = "darwin") {
     const again = kind === "send" ? "" : ' · <button type="submit" class="link again">Put my answers in again</button>';
     return `<div class="after" data-after="${kind}" hidden tabindex="-1"><p class="after-title">${h(r.title)}<span class="arrow" aria-hidden="true">→</span></p>`
       + `${box}${steps}${or}`
-      + `<p class="after-help">You cannot see the chat? <button type="button" class="link" data-a="${SHOW_CHAT}">Show me the chat</button>${again}</p></div>`;
+      + `<p class="after-help">If you cannot see the chat, click <button type="button" class="link" data-a="${SHOW_CHAT}">Show me the chat</button>${again}</p></div>`;
   }).join("");
 }
 
