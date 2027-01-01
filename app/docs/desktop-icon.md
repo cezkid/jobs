@@ -20,8 +20,10 @@ What the user double-clicks to show Job Finder's side tab in VS Code. Art = `app
   `assets.card_art` on the 48 px share-card bird).
 - Bare bird: `app/install/mark.svg` (master, 256 grid) + `mark-32.svg` (small cut, whole pixels
   at 32 + 16 px). One home w/ the tile art => `icon-sync.json` guards both.
+- Tie (owner 2026-12-24, every cut since 2027-01-01): a hole in the body path, so the ground shows through it -
+  no shape or class of its own. `icon-32.svg`: a paper line 1 px wide. `icon-16.svg`: none (too small, as the eye).
 - VS Code's left icon: `app/vscode/media/activity.svg`, `mark.svg`'s body, legs + whole bill in one colour (VS
-  Code paints it as a mask), eye ring + a small tie as holes (tie: owner 2026-12-24, this icon only).
+  Code paints it as a mask), eye ring as a hole.
   `test_vscode_ext.py` fails when its shapes leave `mark.svg`'s.
 - Art contract (generators read it; each file's `<desc>` repeats its part):
   - `mark-32.svg`: `viewBox="0 0 32 32"`; shapes (`path`, `circle`, `rect`, `ellipse` or
