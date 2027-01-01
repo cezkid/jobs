@@ -1,5 +1,5 @@
 ---
-reviewed: 2026-10-04
+reviewed: 2027-01-01
 verdict: publish
 reviewer: fresh AI session, bead plan-xsy.16 (no drafting context)
 ---
@@ -71,3 +71,11 @@ Every finding above fixed on the page or moved to a filed bead (named in its sta
 Added to the first paragraph: "CEZ = Cesar Enrriquez-Zuniga's initials." (audit D3: the page never
 said what CEZ means). Owner-stated fact, 2026-10-04 (plan-xsy.56.1 note); consistent with the
 app name CEZ Job Finder and the GitHub user cezkid. No other text changed. Verdict stays publish.
+
+## Re-review 2027-01-01: Simplified Technical English
+
+A fresh AI session (no drafting context) read the rewrite against the old text, methods.md and the home
+page. No new claim, no stronger wording. It asked for: the app named as the subject of the plan
+sentence, "in an article" + "report" on the correction link, "correct" for "holds up" (not "has
+evidence"), "How we make the articles" as the heading, "review" for "check". All five applied.
+Verdict stays publish.
