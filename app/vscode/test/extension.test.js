@@ -768,12 +768,12 @@ test("each click of a list passes the gate, and opens only what is inside its ow
 // the two Undo buttons, on Today and in the message, are one Undo
 test("a status from My Jobs is saved as Today's own: one queue, one Undo, and the job leaves Today", async (t) => {
   let answers;
-  const { copy, programs } = withLists(t, { answer: (text) => (text === "Job 12 saved - you have an interview." ? new Promise((ok) => { answers = ok; }) : Promise.resolve()) });
+  const { copy, programs } = withLists(t, { answer: (text) => (text === "Job 12 is saved. You have an interview." ? new Promise((ok) => { answers = ok; }) : Promise.resolve()) });
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
   await seen.commands["cezJobFinder.job.interview"]({ rel: JOB_12 });
   assert.deepStrictEqual(programs(), ["status set 12 interview"]);
-  assert.deepStrictEqual(seen.messages, [["Job 12 saved - you have an interview.", "Undo"]]);
+  assert.deepStrictEqual(seen.messages, [["Job 12 is saved. You have an interview.", "Undo"]]);
   assert.ok(view.posted.some((msg) => msg.leave === 12 && msg.undo), JSON.stringify(view.posted));
   assert.strictEqual(copy.swappable(), false, "a newer copy would take the Undo away");
   answers("Undo");
@@ -1050,7 +1050,7 @@ test("a resume the list cannot read gets a line that names no button of the form
   t.mock.method(childProcess, "execFile", importRuns(folder, [], "boom\n"));
   world.file = path.join(folder, "elsewhere", "scan.pdf");
   await seen.commands["cezJobFinder.resume.add"]();
-  assert.match(said()[0], /scan or a picture.*\+ at the top of My Resume/);
+  assert.match(said()[0], /picture of a resume.*\+ at the top of My Resume/);
   assert.doesNotMatch(said()[0], /have one yet/);
 });
 
@@ -1109,7 +1109,7 @@ test("a file a click cannot open says so", async (t) => {
   await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel });
   await seen.commands["cezJobFinder.file.copyPath"]({ kind: "file", rel });
   assert.strictEqual(said().length, 2);
-  assert.match(said()[0], /can't open that one/i);
+  assert.match(said()[0], /cannot open that file/i);
 });
 
 test("Today opens a file only where the lists would, and only past the gate", async (t) => {
@@ -1149,7 +1149,7 @@ test("a job row says Saving while its status is on the way", async (t) => {
   const [row] = await jobs.getChildren(stage);
   const saved = seen.commands["cezJobFinder.job.interview"]({ rel: JOB_12 });
   await until(() => !!save);
-  assert.deepStrictEqual([jobs.getTreeItem(row).description, jobs.getTreeItem(row).contextValue], ["Saving\u2026", "cezJobFinder:saving"]);
+  assert.deepStrictEqual([jobs.getTreeItem(row).description, jobs.getTreeItem(row).contextValue], ["Save in progress...", "cezJobFinder:saving"]);
   save(null, "", "");
   await saved;
   assert.notStrictEqual(jobs.getTreeItem(row).contextValue, "cezJobFinder:saving");

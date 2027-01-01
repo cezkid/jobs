@@ -107,7 +107,7 @@ def rel(path: Path | None, root: Path) -> str | None:
 def resume_link(rel_pdf: str | None) -> str:
     """Opens the PDF as a tab from the preview (measured: file link -> vscode.open). Relative to the page, spaces %20:
     the preview reads no raw spaces."""
-    return f"[Open its resume]({quote(rel_pdf)})" if rel_pdf else ""
+    return f"[Open the resume]({quote(rel_pdf)})" if rel_pdf else ""
 
 
 def job_folders(conn, jobs_dir: Path) -> dict[str, Path]:

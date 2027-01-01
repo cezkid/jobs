@@ -198,8 +198,8 @@ Status = saved, resume made, applied, heard back, interview, no, offer, not send
 - User says it in passing ("applied to Acme", "got an interview") -> `status set` by number,
   link or `--company C --title T`, confirm in one line. Never a count of unsent resumes. An
   interview -> offer practice once (`job-interview` skill); Today lists it under Interviews.
-- Today's "I sent it" / "I heard back" / "It's closed" buttons + the "..." menu on Best jobs +
-  Waiting on you (Remove: no longer accepting applications -> closed, not interested -> not sending) record it themselves (their click =
+- Today's "I sent it" / "I heard back" / "It is closed" buttons + the "..." menu on Best jobs +
+  Waiting on you (Remove: applications are closed -> closed, not interested -> not sending) record it themselves (their click =
   their record, Undo 10 s) - no chat; `status show` reads it.
 - Unsure what they sent ("which did I apply to?"): `status sent` - reads browser history on this
   computer (nothing fetched; what it finds goes to this chat - say so), each job not marked sent -> sent / likely not sent /
@@ -388,7 +388,7 @@ maintainer or other users - git ignores them, `/report-defect` gates check it.
   Claude's new chats in this folder get the same line (`today --brief`).
 - `Today.md` - generated (`today`): waiting on you, follow up, best to apply next - two lists, remote + near them, each its own order (side tab: one "Best jobs" section, tabs All / Remote / Nearby; `app/docs/jobs/best-next.md`;
   same lists in the brief; email one order), not finished; each item ends w/ the words to say (side tab: a button, from `.data/today.json`;
-  in the file: highlighted, user types them) + "Open its resume"; job title opens the posting, company its website (job search's record, cached 30 d, `app/companies.py`), none on record = plain name; employer text inert, no other links from it. Rebuilt after each job check, each status click + at a start from the Desktop icon (every 2 hours, 08:00-22:00 by default; only the day's first sends the email / pop-up).
+  in the file: highlighted, user types them) + "Open the resume"; job title opens the posting, company its website (job search's record, cached 30 d, `app/companies.py`), none on record = plain name; employer text inert, no other links from it. Rebuilt after each job check, each status click + at a start from the Desktop icon (every 2 hours, 08:00-22:00 by default; only the day's first sends the email / pop-up).
   Private, gitignored; never edit by hand. A new Claude chat in this folder gets it in a few lines (`today
   --brief`, session-start hook in `.claude/settings.json`) => a plain "hi" gets what's next;
   no resume text. Other AIs have no hook - they keep the page.

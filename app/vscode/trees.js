@@ -8,24 +8,24 @@ const today = require("./today");
 const views = require("./views");
 const say = require("./say.json");
 
-const NO_JOBS_LINE = "No job here is ready for that yet.";
-const MOVED_LINE = "That one has moved. The list shows where it is now - click it again.";
+const NO_JOBS_LINE = "No job is ready for that step yet.";
+const MOVED_LINE = "That job moved. Click it again in its new place.";
 const NO_FOLDER_LINE = "That folder is not here yet.";
-const FAILED_LINE = "That didn't work. Try again, or ask in the chat.";
+const FAILED_LINE = "CEZ Job Finder could not do that. Try again, or ask in the chat.";
 const FORM_LINE = "Choose your resume in the form at the top of the side bar.";
-const ONE_FILE_LINE = "Drop one resume file, a PDF or a Word file.";
-const NO_FILE_LINE = "Couldn't read what you dropped. Click + at the top of My Resume and choose the file.";
-const OWN_FILE_LINE = "That file is in Job Finder already. To use it, click + at the top of My Resume and choose it.";
-const MADE_FILE_LINE = "That is a resume Job Finder made. Choose the resume file you wrote yourself.";
-const CANT_OPEN_LINE = "Can't open that one from here. Look for it in its folder.";
-const FORM_LINE_SEARCH = "Your search is not set up yet. Answer the form at the top of the side bar first.";
-const NO_NOTES_LINE = "No notes about you yet. Tell the chat something to remember, and it asks before it saves.";
-const COPILOT_TAB_LINE = "Copilot can read an open tab with your next message. Close this one first if you don't want that.";
+const ONE_FILE_LINE = "Drop only one resume file (PDF or Word).";
+const NO_FILE_LINE = "CEZ Job Finder could not read that. Click + at the top of My Resume and choose the file.";
+const OWN_FILE_LINE = "CEZ Job Finder already has that file. To use it, click + at the top of My Resume and choose it.";
+const MADE_FILE_LINE = "CEZ Job Finder made that resume. Choose the resume file that you wrote.";
+const CANT_OPEN_LINE = "CEZ Job Finder cannot open that file here. Look for it in its folder.";
+const FORM_LINE_SEARCH = "Your search is not ready. First, answer the form at the top of the side bar.";
+const NO_NOTES_LINE = "There are no notes about you yet. Tell the chat a fact to keep. It asks before it saves.";
+const COPILOT_TAB_LINE = "Copilot can read an open tab with your next message. If you do not want that, close this tab first.";
 const OPEN_ROW = "cezJobFinder.openRow";
-const PATH_COPIED_LINE = "Copied where the file is.";
-const NO_GUIDE_LINE = "No guides here yet. They come with the next update of CEZ Job Finder.";
-const SAVING = "Saving\u2026";
-const READING = "Reading your resume\u2026";
+const PATH_COPIED_LINE = "The file location is copied.";
+const NO_GUIDE_LINE = "There are no guides yet. They come with the next update.";
+const SAVING = "Save in progress...";
+const READING = "CEZ Job Finder reads your resume...";
 const MORE_TITLE = "What do you want to do?";
 
 const CHANGES_SETTLE_MS = 300;
@@ -323,7 +323,7 @@ function register(context, desk) {
   async function chooseAi(root) {
     const now = desk.ai(root);
     const pick = await vscode.window.showQuickPick(start.SETUP_AIS.map(({ ai, label }) => ({ label, ai, description: ai === now ? "in use now" : "" })),
-      { title: "Which AI do you use?", placeHolder: "Job Finder's buttons use its chat" });
+      { title: "Which AI do you use?", placeHolder: "CEZ Job Finder's buttons use its chat" });
     if (!pick || pick.ai === now) return;
     await inView(views.VIEWS.settings, () => desk.run(root, ["ai", pick.ai]));
     refresh(views.VIEWS.settings);

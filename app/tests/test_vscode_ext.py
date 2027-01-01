@@ -476,7 +476,7 @@ def test_dashboard_sent_click_moves_the_folder_and_undo_moves_it_back(tmp_path):
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     assert out["sent"] == ["2 Applied"] and out["back"] == ["1 To apply"], out
-    assert out["told"] == [[f"Job {num} marked as sent.", True], [f"Undone - Job {num} is back where it was.", False]]
+    assert out["told"] == [[f"Job {num} is marked as sent.", True], [f"Job {num} is back where it was.", False]]
     assert [d.name for d in (jobs / "1 To apply").iterdir()] == [made.name]
 
 
