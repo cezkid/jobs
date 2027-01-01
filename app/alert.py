@@ -50,7 +50,7 @@ def build_message(ranked: list[dict], config: dict, now: datetime | None = None)
             )
         markup.append("</ul>")
     if len(ranked) > DIGEST_CAP:
-        more = f"{len(ranked) - DIGEST_CAP} more - ask the chat to see them"
+        more = f"To see {len(ranked) - DIGEST_CAP} more jobs, ask the chat."
         text.append(more)
         markup.append(f"<p>{html.escape(more)}</p>")
     msg = EmailMessage()
@@ -148,24 +148,24 @@ def main() -> None:
         print(f"{len(ranked)} new (dry run)")
         user, password = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASSWORD")
         if not (user and password):
-            print(f"email not set up ({cfg.EMAIL_ENV} missing SMTP_USER/SMTP_PASSWORD); "
-                  "daily run notifies on this computer instead")
+            print(f"Email is not set up. SMTP_USER or SMTP_PASSWORD is not in {cfg.EMAIL_ENV}. "
+                  "The daily run shows a notification on this computer instead.")
             return
         try:
             check_login(config, user, password)
         except Exception as exc:
-            sys.exit(f"email sign-in failed: {exc}\nFix SMTP_USER/SMTP_PASSWORD in {cfg.EMAIL_ENV} "
-                     "(Gmail needs an app password, not the account password).")
+            sys.exit(f"The email sign-in failed: {exc}\nCorrect SMTP_USER and SMTP_PASSWORD in {cfg.EMAIL_ENV}. "
+                     "Gmail requires an app password, not the account password.")
         print(f"email sign-in ok: {user} -> {os.environ.get('ALERT_TO') or user}")
         return
     missing = [k for k in ("SMTP_USER", "SMTP_PASSWORD") if not os.environ.get(k)]
     if missing:
-        sys.exit(f"{', '.join(missing)} not set. Put them in {cfg.EMAIL_ENV} (see app/email.env.example).")
+        sys.exit(f"These values are not set: {', '.join(missing)}. Put them in {cfg.EMAIL_ENV} (see app/email.env.example).")
     user = os.environ["SMTP_USER"]
     to = os.environ.get("ALERT_TO") or user
     with lock(args.db or cfg.db_path(config)):
         new = run(conn, config, smtp_sender(config, user, os.environ["SMTP_PASSWORD"], to))
-    print(f"{new} new, emailed to {to}" if new else "0 new, nothing sent")
+    print(f"{new} new. Job Finder sent the email to {to}." if new else "0 new. Job Finder sent no email.")
 
 
 if __name__ == "__main__":

@@ -63,7 +63,7 @@ def test_digest_caps_at_top_25_and_counts_the_rest():
     assert msg["Subject"] == "31 new finance jobs (30 Remote US, 1 Springfield area)"
     body = plain(msg)
     assert body.count("https://boards.greenhouse.io/") == 25
-    assert "6 more - ask the chat to see them" in body
+    assert "To see 6 more jobs, ask the chat." in body
     assert "== Springfield area ==" not in body
     assert "6 more" in markup(msg)
 

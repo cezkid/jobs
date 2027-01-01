@@ -25,7 +25,7 @@ def test_demo_fills_every_today_section(tmp_path, monkeypatch):
     # each best row's why: match + pay + where + age (resume read => no "add your resume" line)
     best = page.split("## Best remote jobs to apply to")[1].split("## Not finished")[0]
     assert "Matches " in best and "posted " in best and ("remote" in best or "Springfield" in best)
-    assert "Add your resume for a better order" not in best
+    assert "Add your resume to get a better order" not in best
     demo.fill(tmp_path)  # rerun = same demo, nothing refused
 
 

@@ -66,5 +66,5 @@ def test_update_keeps_saved_ai(tmp_path, monkeypatch):
     write(tmp_path / ".data" / "ai", "copilot\n")
     write(tmp_path / "app" / "jobs.py", "old")
     fake_extension(tmp_path, monkeypatch, {"app/jobs.py": "new"})
-    assert update.update(tmp_path) == "Up to date."
+    assert update.update(tmp_path) == "Job Finder is up to date."
     assert (tmp_path / ".data" / "ai").read_text(encoding="utf-8") == "copilot\n"

@@ -268,7 +268,7 @@ def create_desktop_icon() -> None:
         made = app.is_dir()
         target = paths.desktop if scratch_dir() else "your Desktop"
     else:
-        sys.exit(f"{cfg.NAME} makes its icon on Windows and on a Mac only.")
+        sys.exit(f"{cfg.NAME} makes its icon only on Windows and on a Mac.")
     if not made:
         sys.exit(f"{cfg.NAME} could not put its icon on {target}.")
     print(f"The {cfg.NAME} icon is on {target}.")
@@ -347,10 +347,10 @@ def code(args: list[str], quiet: bool = False, timeout: float | None = None) -> 
     try:
         command = code_command(args)
     except ValueError:
-        sys.exit(f"{cfg.NAME} can't start VS Code: a folder or file name here holds a quote mark or a %NAME% "
-                 "that Windows can't pass on - rename it, then try again")
+        sys.exit(f"{cfg.NAME} cannot start VS Code. A folder name or file name here has a quote mark or a %NAME% "
+                 "that Windows cannot use. Change the name, then try again.")
     if not command:
-        sys.exit(f"VS Code not found; run the {cfg.NAME} installer again")
+        sys.exit(f"VS Code is not on this computer. Run the {cfg.NAME} installer again.")
     # VS Code started cold inherits console => launcher's terminal window stays up until VS Code
     # quits, and closing it can take VS Code down (measured 2026-09-28, Windows Terminal)
     own_hidden_console = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
@@ -474,12 +474,12 @@ def uninstall_window_extension() -> tuple[bool, str]:
     one profile only. (ok, plain line) from the lists after the calls; never raises. Scratch run: scratch dirs only."""
     holders = window_extension_holders()
     if not holders:
-        return True, f"nothing to remove: the {cfg.NAME} extension is not in VS Code"
+        return True, f"There is nothing to remove. The {cfg.NAME} extension is not in VS Code."
     uninstall_from(holders)
     if window_extension_holders():
-        return False, (f"not sure the {cfg.NAME} extension is removed from VS Code - close VS Code, then run this again, "
-                       "or remove it in VS Code's Extensions list")
-    return True, f"removed: the {cfg.NAME} extension from VS Code"
+        return False, (f"It is not sure that the {cfg.NAME} extension is out of VS Code. Close VS Code, then run this again. "
+                       "Or remove the extension in the VS Code Extensions list.")
+    return True, f"The {cfg.NAME} extension is now out of VS Code."
 
 
 # app/vscode/chat.js SKILL_NAME + SKILL_MARK: the extension writes the file, a file without the mark is the user's own
@@ -605,7 +605,7 @@ def window_setup() -> None:
     """Installer step: the extensions into VS Code, w/ plain progress lines."""
     cfg.ensure_private_dirs()
     if not ensure_extensions(missing_extensions(chosen_ai()), quiet=False):
-        sys.exit("Could not add everything to VS Code.")
+        sys.exit("Job Finder could not add all of its parts to VS Code.")
     print("VS Code is ready.")
 
 
@@ -665,7 +665,7 @@ def show_side_tab() -> None:
         return
     if not ask_for_side_tab([*default_profile_args(), "--new-window", *folder], SHOW_SIDE_COLD_WAIT):
         (cfg.DATA / SHOW_SIDE).unlink(missing_ok=True)
-        sys.exit(f"VS Code did not show {cfg.NAME}: click its icon on the left of VS Code")
+        sys.exit(f"VS Code did not show {cfg.NAME}. Click its icon on the left of VS Code.")
 
 
 # the picture that the start scripts show (app/install/starting-*) closes once this file is new
@@ -706,7 +706,7 @@ def refresh_today() -> None:
         import today
         today.refresh(cfg.load())
     except (Exception, SystemExit) as exc:
-        print(f"Today page not updated: {exc}")
+        print(f"Job Finder did not update the Today page: {exc}")
 
 
 if __name__ == "__main__":
