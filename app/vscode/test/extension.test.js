@@ -725,6 +725,13 @@ test("a look at the lists draws them from the folders, and starts no program", a
   assert.deepStrictEqual(seen.watchers.filter((w) => w.pattern.pattern === "**").map((w) => w.pattern.base.fsPath), [path.join(folder, "My Jobs")]);
   await seen.commands["cezJobFinder.refresh"]();
   assert.deepStrictEqual([programs(), seen.ran], [[], []]);
+  // the words for an empty list wait for a load that found no row
+  const isEmpty = (id) => seen.contexts.filter(([key]) => key === `${id}.empty`).map(([, value]) => value).pop();
+  assert.deepStrictEqual(Object.values(views.VIEWS).map(isEmpty), [false, false, false, false]);
+  fs.rmSync(path.join(folder, "My Jobs"), { recursive: true, force: true });
+  assert.deepStrictEqual([await jobs.getChildren(), isEmpty(views.VIEWS.jobs)], [[], true]);
+  const welcome = Object.fromEntries(manifest.contributes.viewsWelcome.map((w) => [w.view, w.when]));
+  for (const id of [views.VIEWS.jobs, views.VIEWS.resume, views.VIEWS.guides]) assert.strictEqual(welcome[id], `${id}.empty`);
   world.trusted = false;
   assert.deepStrictEqual(await jobs.getChildren(), [], "a window that is not trusted must show no job");
 });

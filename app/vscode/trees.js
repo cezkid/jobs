@@ -94,6 +94,10 @@ function itemOf(row, view, saving, root) {
   return item;
 }
 
+// A list's "nothing here" words show only after a load found no row: while the key is unset they would
+// show for a moment before the rows (the manifest's viewsWelcome `when`).
+const emptyKey = (view) => `${view}.empty`;
+
 // Commands and lists of one copy of the extension. Returns what extension.js asks of them
 function register(context, desk) {
   const tpls = today.templates(say);
@@ -150,7 +154,9 @@ function register(context, desk) {
         const root = desk.folder();
         if (!root || desk.refusal(root)) return [];
         watch(root, view);
-        return rowsOf[view](root);
+        const rows = await rowsOf[view](root);
+        vscode.commands.executeCommand("setContext", emptyKey(view), rows.length === 0);
+        return rows;
       },
     };
     const dragAndDropController = { dragMimeTypes: [DROPPED_LINKS], dropMimeTypes: [], handleDrag: dragged };
