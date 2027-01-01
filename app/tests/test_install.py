@@ -133,7 +133,7 @@ def test_unknown_answer_asks_again_and_no_window_stops():
     body = script("install-windows.ps1")
     pick = body[body.index("function Pick-Ai"):body.index("try {")]
     assert "while ($true)" in pick and "if ($word) { return $word }" in pick
-    assert "throw 'Could not ask which AI you use." in pick
+    assert "throw 'The installer could not ask which AI you use." in pick
     assert "Set-Content -Path (Join-Path $Dir '.data\\ai') -Value $Ai" in body
 
 
@@ -157,7 +157,7 @@ def test_ai_panel_step_sets_up_vs_code_after_the_program_is_ready_and_falls_back
     # launcher output goes nowhere (start-mac.sh, no Windows console) => installs + their failures
     # belong in the installer's window; window-setup needs the program downloaded + synced first
     body = script(name)
-    step = re.search(r"(?i)step 5 [\"']adding the AI panel to VS Code\.\.\.[\"']", body)
+    step = re.search(r"(?i)step 5 [\"']add the AI panel to VS Code\.[\"']", body)
     assert step and body.index("uv sync --quiet") < step.start() < body.index(setup) < body.index(fallback)
     assert body.count("--install-extension") == 1  # only the fallback: everything else via window-setup
     assert "--profile" not in body  # the AI panel lives in the VS Code profile the user works in
@@ -183,8 +183,8 @@ def test_all_set_said_only_once_the_window_is_on_its_way(name, launch):
     # "Done" came before update + launch: a user who closed the window there never saw the app open.
     # Sign-in lines ended "then press Enter" with nothing waiting for it (adversarial review 2026-10-08)
     body = script(name)
-    opening = body.index("Opening CEZ Job Finder - keep this window open until it appears.")
-    assert opening < body.index(launch) < body.index("All set. You can close this window.")
+    opening = body.index("CEZ Job Finder now opens. Keep this window open until it shows.")
+    assert opening < body.index(launch) < body.index("The installation is complete. You can close this window.")
     assert "Done." not in body
     signs = [l for l in body.splitlines() if 'click "Show me the chat". The chat opens on the right.' in l]
     assert len(signs) == 3 and not any("press Enter" in l for l in signs), signs
@@ -194,7 +194,7 @@ def test_all_set_said_only_once_the_window_is_on_its_way(name, launch):
     # a repeat install after setup shows Today: the form's buttons are not there
     only_before_setup = body.index("Search settings.yml", opening)
     assert only_before_setup < body.index("CEZ Job Finder is on the left of VS Code:")
-    assert only_before_setup < body.index("Fill in the page on the left, then click its yellow button to put your answers in the chat.")
+    assert only_before_setup < body.index("Fill in the page on the left. Then click its yellow button to put your answers in the chat.")
     assert 'Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.' in body
 
 
@@ -203,7 +203,7 @@ def test_mac_promises_the_desktop_icon_only_when_it_is_there():
     # install there before, silently, the window never opened)
     body = script("install-mac.sh")
     assert 'bash "$DIR/app/install/make-icon-mac.sh" || true' in body
-    check = body[body.index('if [ -d "$HOME/Desktop/CEZ Job Finder.app" ]; then'):body.index("Opening CEZ Job Finder")]
+    check = body[body.index('if [ -d "$HOME/Desktop/CEZ Job Finder.app" ]; then'):body.index("CEZ Job Finder now opens")]
     assert "double-click" in check and "click the CEZ Job Finder icon on its left" in check
 
 

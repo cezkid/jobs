@@ -10,4 +10,4 @@ launched=$?
 [ $launched -eq 0 ] || { mkdir -p .data && touch .data/start-done; }
 # before the message: it waits for a click, and an update can repair the start
 uv run app/jobs.py update
-[ $launched -eq 0 ] || osascript -e 'display alert "CEZ Job Finder could not open VS Code" message "Open VS Code, then click the CEZ Job Finder icon on its left."'
+[ $launched -eq 0 ] || osascript -e 'display alert "CEZ Job Finder could not open VS Code" message "Open VS Code. Then click the CEZ Job Finder icon on its left."'
