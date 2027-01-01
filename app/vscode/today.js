@@ -41,8 +41,8 @@ const FOLDED = new Set(["waiting", "follow_up"]);
 const QUIET = new Set(["closed"]);
 // "..." menu on a job (owner 2026-12-21: a listing that stopped taking applications had no way off the
 // page): say.json id -> item text. Only in sections whose rows carry no closing button of their own
-const REMOVE_ITEMS = [{ id: "closed", label: "Remove - no longer accepting applications" },
-  { id: "not_sending", label: "Remove - not interested" }];
+const REMOVE_ITEMS = [{ id: "closed", label: "Remove: applications are closed" },
+  { id: "not_sending", label: "Remove: not interested" }];
 const hasRemoveMenu = (sectionId) => sectionId === "waiting" || isBest(sectionId);
 // Literata = the install site's face (the resume keeps Caladea), shipped in
 // the vsix (OFL, media/fonts/OFL-literata.txt; built by app/web/assets.py): the webview may load only from
@@ -53,13 +53,13 @@ const FONTS = { normal: "literata.woff2", italic: "literata-italic.woff2" };
 // status set; the status line then offers Undo for UNDO_MS. The user's click = their own record.
 // inList = the line for a click in My Jobs, where the job stays in sight
 const STATUS_SET = {
-  sent: { state: "applied", done: "marked as sent" },
-  heard_back: { state: "heard_back", done: "marked as heard back" },
-  interview: { state: "interview", done: "saved - you have an interview" },
-  offer: { state: "offer", done: "saved - you got an offer" },
-  said_no: { state: "no", done: "saved - they said no" },
-  closed: { state: "closed", done: "removed - marked as closed", inList: "marked as closed" },
-  not_sending: { state: "not_sending", done: "removed - not interested", inList: "marked as not interested" },
+  sent: { state: "applied", done: "is marked as sent" },
+  heard_back: { state: "heard_back", done: "is marked as heard back" },
+  interview: { state: "interview", done: "is saved. You have an interview" },
+  offer: { state: "offer", done: "is saved. You got an offer" },
+  said_no: { state: "no", done: "is saved. They said no" },
+  closed: { state: "closed", done: "is removed and marked as closed", inList: "is marked as closed" },
+  not_sending: { state: "not_sending", done: "is removed as not interested", inList: "is marked as not interested" },
 };
 const UNDO_MS = 10000;
 
@@ -253,13 +253,13 @@ function sayText(button) {
 
 // Apply = resume + form in one run, the resume uploaded w/o another ask when they chose that
 // (job-apply skill, owner 2026-10-13): said before the click, not after
-const APPLY_TITLE = "Makes your resume for this job and fills the employer's form with it - you check the page and click Submit. ";
+const APPLY_TITLE = "This makes your resume for this job and fills the employer's form. You check the page and click Submit. ";
 
 function sayTitle(button, mode) {
-  if (button.status) return "Saves it here, no chat - you can undo it";
+  if (button.status) return "This saves here without the chat. You can undo it.";
   if (button.id === "apply") return (APPLY_TITLE + sayTitle({ ...button, id: null }, mode)).trim();
-  if (mode === "fill") return `Puts "${button.words}" in the chat box`;
-  if (mode === "new") return "Opens a new chat with these words typed in - press Enter to start";
+  if (mode === "fill") return `This puts "${button.words}" in the chat box.`;
+  if (mode === "new") return "This opens a new chat with these words. Press Enter to start.";
   return "";
 }
 
@@ -279,23 +279,23 @@ function jobOf(words) {
 // CLEAR_MS on the page; the button pressed keeps doneLabel until the next press
 function readyLine(mode, num = null, platform = "darwin") {
   const keys = platform === "darwin" ? "Cmd+V" : "Ctrl+V";
-  const line = mode === "fill" ? "the words are in the chat box - press Enter to send them."
-    : mode === "new" ? "new chat ready on the right - press Enter"
-      : `copied - click the chat box, paste (${keys}), press Enter.`;
+  const line = mode === "fill" ? "the words are in the chat box. Press Enter."
+    : mode === "new" ? "the new chat is ready on the right. Press Enter."
+      : `the words are copied. Click the chat box, press ${keys}, then press Enter.`;
   return num ? `Job ${num}: ${line}` : line[0].toUpperCase() + line.slice(1);
 }
 
 // the same for ASK: the chat waits for the user's own words
 function askLines(platform) {
   return (mode) => ({
-    text: mode === "copy" ? `Copied - click the chat box, paste (${platform === "darwin" ? "Cmd+V" : "Ctrl+V"}), add your request, press Enter.`
-      : "The chat is ready on the right - type your request after the words there, then press Enter.",
+    text: mode === "copy" ? `The words are copied. Click the chat box and press ${platform === "darwin" ? "Cmd+V" : "Ctrl+V"}. Type your request. Press Enter.`
+      : "The chat is ready on the right. Type your request after the words. Press Enter.",
     done: doneLabel(mode),
   });
 }
 
 function doneLabel(mode) {
-  return mode === "fill" ? "In the chat box" : mode === "new" ? "Ready in chat" : "Copied";
+  return mode === "fill" ? "In the chat box" : mode === "new" ? "Ready in the chat" : "Copied";
 }
 
 const CLEAR_MS = 8000;
@@ -304,23 +304,23 @@ const CLEAR_MS = 8000;
 // status line once it's slower than SLOW_MS (owner 2026-10-03: "takes long time to load")
 const SLOW_MS = 400;
 
-// ready = the chat extension already running: "Starting Claude"
+// ready = the chat extension already running: "Claude starts"
 // only when it really is starting (re-critique 2026-10-04)
 function busyLabel(ai, ready = false) {
-  return ai === "claude" && !ready ? "Starting Claude\u2026" : "Opening the chat\u2026";
+  return ai === "claude" && !ready ? "Claude starts..." : "The chat opens...";
 }
 
 function startingLine(ai, ready = false) {
-  return ai === "claude" && !ready ? "Starting Claude - the first time takes a few seconds" : "Opening the chat - one moment";
+  return ai === "claude" && !ready ? "Claude starts. The first time takes a few seconds." : "The chat opens. Wait a moment.";
 }
 
 // a side view's task waits for the newer program that the extension carries
-const UPDATING = "Updating\u2026";
-const UPDATING_LINE = "Updating CEZ Job Finder first - this can take a minute";
+const UPDATING = "Update in progress...";
+const UPDATING_LINE = "CEZ Job Finder updates first. This can take a minute.";
 
 // a 2nd chat button while one is opening: said, never silently dropped
-const NOT_STARTED = "The chat didn't open. Click the button again.";
-const STILL_OPENING = "One moment - the last one is still opening.";
+const NOT_STARTED = "The chat did not open. Click the button again.";
+const STILL_OPENING = "Wait a moment. The last chat still opens.";
 
 // status line once a click recorded it / took it back / failed
 function statusLine(id, num, inList = false) {
@@ -329,18 +329,18 @@ function statusLine(id, num, inList = false) {
 }
 
 function undoneLine(num) {
-  return `Undone - Job ${num} is back where it was.`;
+  return `Job ${num} is back where it was.`;
 }
 
 function undoLate(num) {
-  return `Too late to undo that here - tell the chat where Job ${num} stands.`;
+  return `It is too late to undo that here. Tell the chat where Job ${num} stands.`;
 }
 
 function statusFailed(id, num, words) {
-  return `Couldn't save that for Job ${num}. Try again, or say "${words}" in the chat.`;
+  return `CEZ Job Finder could not save Job ${num}. Try again, or say "${words}" in the chat.`;
 }
 
-const UNDO_FAILED = "Couldn't undo that - tell the chat where the job really stands.";
+const UNDO_FAILED = "CEZ Job Finder could not undo that. Tell the chat where the job stands.";
 
 // one-click status, no chat. The job leaves the page at the click; saving and the list's rebuild (seconds:
 // every job is sorted again) run behind it (owner 2026-12-21: "seems like it's just frozen then removes").
@@ -690,7 +690,7 @@ function head(nonce, fonts, title = "Today", css = "") {
 // retainContextWhenHidden, which keeps the whole page alive while hidden)
 function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
   const state = Object.assign({ y: 0, status: "", until: 0, done: null, undo: false, day: "", last: "" }, vscode.getState() || {});
-  // kept for Today's own day only: "Ready in chat" from yesterday would read as still waiting
+  // kept for Today's own day only: "Ready in the chat" from yesterday would read as still waiting
   const day = (doc.body && doc.body.dataset.day) || "";
   // (fallback page: no day => nothing reset)
   const save = () => vscode.setState(state);
@@ -729,7 +729,7 @@ function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
     b.textContent = text;
     if (b.dataset.name) b.setAttribute("aria-label", text + b.dataset.name.slice(b.dataset.text.length));
   };
-  // done state: the pressed button reads e.g. "Ready in chat" - plain text, not a button to press
+  // done state: the pressed button reads e.g. "Ready in the chat" - plain text, not a button to press
   // again (a 2nd press = a 2nd chat) - until its status line clears or another button is pressed
   const mark = () => {
     for (const b of doc.querySelectorAll("button[data-k]")) {
@@ -915,7 +915,7 @@ function page(vscode, doc, win, clearMs, undoMs, now = () => Date.now()) {
       if (d.done && pressed) { state.done = { key: pressed, label: String(d.done) }; save(); }
       mark();
     }
-    // label = the extension's word for it (Claude already running => no "Starting Claude")
+    // label = the extension's word for it (Claude already running => no "Claude starts")
     if (d.type === "busy" && d.on && d.label) {
       for (const b of doc.querySelectorAll("button[aria-busy]")) label(b, String(d.label));
     }
@@ -1002,7 +1002,7 @@ function render(m, { mode, nonce, ai = null, fonts = null, ready = false, held =
     const shown = s.cards.slice(0, BEST_SHOWN);
     return { shown, left: Math.max(0, (s.total || s.cards.length) - shown.length) };
   };
-  const moreLine = (more, left) => (more && left > 0 ? { ...more, text: `${left} more ${left === 1 ? "job" : "jobs"} to apply to.` } : null);
+  const moreLine = (more, left) => (more && left > 0 ? { ...more, text: `${left} more ${left === 1 ? "job" : "jobs"}.` } : null);
   const bests = m.sections.filter((s) => isBest(s.id));
   const tabbed = bests.length > 1;
   const bestTabs = () => {
@@ -1057,9 +1057,9 @@ function render(m, { mode, nonce, ai = null, fonts = null, ready = false, held =
     ? `<ul class="figures" aria-label="So far">${m.tiles.map((t) => `<li><b>${t.value}</b><span>${h(t.label)}</span></li>`).join("")}</ul>` : "";
   const blocking = m.todo.filter((t) => t.blocks);
   const later = m.todo.filter((t) => !t.blocks);
-  if (blocking.length) jumps.push(["s-setup", "Finish setting up"]);
+  if (blocking.length) jumps.push(["s-setup", "Finish the setup"]);
   const setup = blocking.length
-    ? `<section aria-labelledby="s-setup">${heading("s-setup", "Finish setting up")}<ul class="list">${blocking.map((t) => line(t, false)).join("")}</ul></section>` : "";
+    ? `<section aria-labelledby="s-setup">${heading("s-setup", "Finish the setup")}<ul class="list">${blocking.map((t) => line(t, false)).join("")}</ul></section>` : "";
   const sections = m.sections.map(section).join("");
   if (later.length) jumps.push(["s-later", "Not finished"]);
   const todo = later.length
@@ -1086,9 +1086,9 @@ const BAR = `<div class="bar"><p id="status" role="status" aria-live="polite"></
 
 // why the dashboard can't show (extension.js decides): plain words, what happens next
 const FALLBACK = {
-  missing: "Today's list isn't made yet. Job Finder makes it after each job check and at each click on its Desktop icon.",
-  updating: "Today's list is being updated - this takes a few seconds.",
-  unreadable: "Today's list couldn't be read. Trying again usually fixes it.",
+  missing: "Today's list is not ready yet. CEZ Job Finder makes it after each job check and each Desktop icon click.",
+  updating: "CEZ Job Finder updates Today's list. This takes a few seconds.",
+  unreadable: "CEZ Job Finder could not read Today's list. Try again. This usually fixes it.",
 };
 
 // shown when today.json is missing, old or broken: Try again rebuilds it; the page view still has everything
@@ -1111,7 +1111,7 @@ const CHOOSE_RESUME = -6;
 // the side view's button for a request of the user's own: Job Finder's chat with no words yet
 const ASK = -10;
 const ASK_LABEL = "Ask Job Finder";
-const ASK_TITLE = "Opens the chat. Type your request there.";
+const ASK_TITLE = "This opens the chat. Type your request there.";
 const WELCOME_GUIDES = [
   { action: -7, title: "What you can ask", path: "Guides/What you can ask.md" },
   { action: -8, title: "Who sees what", path: "Guides/Who sees what.md" },
@@ -1126,11 +1126,11 @@ function guideAction(rel) {
 
 // where to sign in, per AI (.data/ai): each chat's own default place is the right side bar. Unknown AI => the plain line
 const SIGN_IN = {
-  claude: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.",
-  chatgpt: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.",
-  copilot: "Click Show me the chat: it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box.",
+  claude: "Click Show me the chat. The chat opens on the right. If it asks you to sign in, click Sign in and use your Claude Pro or Max account.",
+  chatgpt: "Click Show me the chat. The chat opens on the right. If it asks you to sign in, click Sign in and use your ChatGPT Plus or Pro account.",
+  copilot: "Click Show me the chat. The chat opens on the right. If it asks, click Sign in with your GitHub account. Then choose Claude Sonnet in the model list below the chat box.",
 };
-const SIGN_IN_ANY = "Click Show me the chat: it opens on the right. Asked to sign in there? Sign in with your AI account.";
+const SIGN_IN_ANY = "Click Show me the chat. The chat opens on the right. If it asks you to sign in, use your AI account.";
 
 // the start button's own words: what it really does, to which AI by name (owner 2026-10-08: "Set me up"
 // + a bare "set me up" in the chat box was "not clear or intuitive"; "Start setup in the chat" promised a
@@ -1153,8 +1153,8 @@ function startLabel(ai, mode) {
 // before the press: one short line (owner 2026-10-08: the drawing + several instructions were "not
 // intuitive at all" - one thing at a time). send = Copilot: it starts by itself
 function setupLine(mode) {
-  return mode === "send" ? "The chat opens on the right with your answers, and setup starts by itself."
-    : mode === "copy" ? "Your answers are copied and the chat opens on the right: paste them in its box."
+  return mode === "send" ? "The chat opens on the right with your answers. Then setup starts."
+    : mode === "copy" ? "The chat opens on the right. Paste your copied answers in its box."
       : "The chat opens on the right with your answers in its box.";
 }
 
@@ -1162,10 +1162,10 @@ function setupLine(mode) {
 // button's place turns into the one next step. text = the bottom status line (empty: the step says it)
 function setupReady(mode, platform = "darwin") {
   const keys = platform === "darwin" ? "Cmd and V" : "Ctrl and V";
-  if (mode === "send") return { text: "", done: "Started", title: "Setup has started in the chat", box: null, steps: ["Answer its questions there."] };
+  if (mode === "send") return { text: "", done: "Started", title: "Setup started in the chat", box: null, steps: ["Answer its questions there."] };
   if (mode === "copy") {
     return { text: "", done: "Copied", title: "Your answers are copied", box: "empty",
-      steps: ["Click in that box.", `Paste: press ${keys} together.`, "Click the send button at the right end of the box."], or: "Or press Enter instead of the send button." };
+      steps: ["Click in that box.", `To paste, press ${keys} together.`, "Click the send button at the right end of the box."], or: "Or press Enter." };
   }
   // one click, no keyboard: the new chat opens w/o the keyboard in it (focus stays on this page, #j), so
   // Enter alone would land here; Claude's box has its own send button (its label: "Send message", 2.1.292)
@@ -1195,7 +1195,7 @@ function afterStart(platform = "darwin") {
     const again = kind === "send" ? "" : ' · <button type="submit" class="link again">Put my answers in again</button>';
     return `<div class="after" data-after="${kind}" hidden tabindex="-1"><p class="after-title">${h(r.title)}<span class="arrow" aria-hidden="true">→</span></p>`
       + `${box}${steps}${or}`
-      + `<p class="after-help">Can't see the chat? <button type="button" class="link" data-a="${SHOW_CHAT}">Show me the chat</button>${again}</p></div>`;
+      + `<p class="after-help">You cannot see the chat? <button type="button" class="link" data-a="${SHOW_CHAT}">Show me the chat</button>${again}</p></div>`;
   }).join("");
 }
 
@@ -1272,22 +1272,22 @@ function welcome({ mode, nonce, ai = null, fonts = null, ready = false, platform
   const none = saved.no_resume === true && !resume;
   return `${head(nonce, fonts, "Welcome", FORM_CSS)}
 <body data-side="1"><main><h1>Welcome to CEZ Job Finder</h1>
-<p class="sub">Four short steps, about 3 minutes. Then the chat checks how many jobs match and shows your first jobs. Skip anything you like - the chat asks about it.</p>
+<p class="sub">4 steps, about 3 minutes. You can skip a question. The chat asks it later.</p>
 <form id="setup" novalidate data-resume="${resume ? "picked" : none ? "none" : ""}"><ol class="steps">
 <li><h2>Sign in to your AI</h2><p>${h(SIGN_IN[ai] || SIGN_IN_ANY)}</p>
 <div class="acts"><button type="button" data-a="${SHOW_CHAT}">Show me the chat</button></div>${aiPart}</li>
-<li><h2>Your resume</h2><p>A PDF or Word file. A copy goes in My Resume, on this computer only. With it, you can skip the questions it answers.</p>
+<li><h2>Your resume</h2><p>Choose a PDF or Word file. A copy goes in My Resume, on this computer only.</p>
 <div class="acts resume"><button type="button" class="go" data-a="${CHOOSE_RESUME}">Choose my resume file</button>
-<button type="button" id="no-resume" aria-pressed="${none}">I don't have one yet</button>
+<button type="button" id="no-resume" aria-pressed="${none}">I do not have one yet</button>
 <p id="resume-name" role="status" data-name="${h(resume)}">${resume ? `Added: ${h(resume)}` : ""}</p></div></li>
-<li><h2>What you want</h2>${rest}</li>
+<li><h2>Your answers</h2>${rest}</li>
 <li><h2>Start setup</h2><div id="start"><p id="how">${h(setupLine(mode))}</p>
 <div class="acts"><button type="submit" id="go" class="go big" aria-describedby="how" data-busy="${h(busyLabel(ai, ready))}">${h(startLabel(ai, mode))}</button></div>
 <details class="peek"><summary>See what goes in the chat</summary><p class="preview" id="preview">${h(setup.summary(saved, f, resume))}</p></details></div>
 ${afterStart(platform)}</li>
 </ol></form>
 <section class="later" aria-labelledby="s-after"><h2 id="s-after">After that</h2>
-<p class="note">Next time, open CEZ Job Finder from its icon on the left of VS Code. This page becomes Today: your new jobs each morning, with buttons for what to do next.</p>
+<p class="note">Next time, click the Job Finder icon on the left of VS Code. This page becomes Today, with your new jobs each morning.</p>
 <h3>Guides</h3><ul class="guides">${guides}</ul></section>
 ${BAR}</main>
 <script nonce="${nonce}">const cezApi = acquireVsCodeApi();

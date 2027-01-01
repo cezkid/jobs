@@ -123,9 +123,9 @@ function summary(answers, form, resume) {
   }
   const file = plain(resume);
   const list = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-  if (file) said.push(`My resume: ${file}${unsaid.length ? ` - read ${list(unsaid)} from it` : ""}.`);
-  else if (a.no_resume === true || a.resume_state === "none") said.push("I don't have a resume yet - help me make one.");
-  if (!said.length) return "Set me up - I left the welcome page empty, so ask me.";
+  if (file) said.push(`My resume: ${file}${unsaid.length ? `. Read ${list(unsaid)} from it` : ""}.`);
+  else if (a.no_resume === true || a.resume_state === "none") said.push("I do not have a resume yet. Help me make one.");
+  if (!said.length) return "Set me up. I left the welcome page empty. Ask me.";
   return `Set me up with my answers: ${said.join(" ")}`;
 }
 
@@ -137,7 +137,7 @@ function render(form, { saved = {}, esc, guideAction, only = null }) {
   const field = (f) => {
     const id = `f-${f.id}`;
     // shown once a resume is picked (CSS on the form's data-resume): skippable, said plainly
-    const rnote = f.from_resume ? `<p class="hint rnote" id="${id}-rnote">You can skip this - the chat reads it from your resume.</p>` : "";
+    const rnote = f.from_resume ? `<p class="hint rnote" id="${id}-rnote">You can skip this. The chat reads it from your resume.</p>` : "";
     const hint = (f.hint ? `<p class="hint" id="${id}-hint">${h(f.hint)}</p>` : "") + rnote;
     const about = f.hint || f.from_resume ? ` aria-describedby="${[f.hint ? `${id}-hint` : "", rnote ? `${id}-rnote` : ""].filter(Boolean).join(" ")}"` : "";
     if (f.type === "text") {

@@ -546,7 +546,7 @@ function drawToday(root, panel, fonts, { page, whenShown, context }) {
     if (refused) return tell(panel, refused, { hold: true });
     const started = !refreshing && refreshToday(root, draw);
     draw();
-    if (!started && !refreshing && !m) tell(panel, "Still not ready - it's made again at the next job check.");
+    if (!started && !refreshing && !m) tell(panel, "Today's list is not ready. The next job check makes it again.");
   };
   draw();
   const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(root), start.TODAY));
@@ -600,10 +600,10 @@ function saveAnswers(root, answers, resume) {
 // The picked resume goes to resume import's first step on this computer (app-window.md #The lists under Today),
 // never read here or sent; no uv => copied into My Resume. {rel} = its path inside the folder
 const RESUME_MAX_BYTES = 30 * 1024 * 1024;
-const RESUME_NOT_COPIED = "Couldn't copy that file. Try again.";
-const RESUME_UNREADABLE = "Couldn't read the words in that file - it may be a scan or a picture of a resume. Choose a PDF saved from Word or Google Docs";
+const RESUME_NOT_COPIED = "CEZ Job Finder could not copy that file. Try again.";
+const RESUME_UNREADABLE = "CEZ Job Finder could not read the text in that file. It can be a picture of a resume. Choose a PDF saved from Word or Google Docs";
 // how each place that takes a resume says what to do next
-const FROM_FORM = { choose: "choose that file here.", orElse: ", or click I don't have one yet - the chat can help." };
+const FROM_FORM = { choose: "choose that file here.", orElse: ", or click I do not have one yet. The chat can help." };
 const FROM_LIST = { choose: "click + at the top of My Resume and choose it.", orElse: " with + at the top of My Resume." };
 
 async function chooseResume(root, busy = () => {}) {
@@ -623,15 +623,15 @@ async function pickResume() {
 }
 
 async function takeResume(root, from, busy = () => {}, place = FROM_FORM) {
-  if (!setup.isResumeKind(from)) return { error: "That isn't a PDF or Word file - choose your resume as a PDF or Word file." };
-  if (fs.statSync(from).size > RESUME_MAX_BYTES) return { error: "That file is too big for a resume - choose your resume as a PDF or Word file." };
+  if (!setup.isResumeKind(from)) return { error: "That file is not a PDF or Word file. Choose a different file." };
+  if (fs.statSync(from).size > RESUME_MAX_BYTES) return { error: "That file is too big for a resume. Choose a different PDF or Word file." };
   // the chat reads the newest file there, and a copy keeps the date of its source
   const asNewest = (rel) => {
     fs.utimesSync(path.join(root, ...rel.split("/")), new Date(), new Date());
     return { rel };
   };
   if (mayRun(root) && programUv(root)) {
-    busy(true, "Reading your resume…");
+    busy(true, "CEZ Job Finder reads your resume...");
     try {
       const got = await readResume(root, from, place);
       return got.rel ? asNewest(got.rel) : got;
@@ -700,7 +700,7 @@ function drawWelcome(root, panel, fonts, context) {
         saveAnswers(root, answers, resume);
       } catch {
         ui.busy(false);
-        return ui.tell("Couldn't save your answers on this computer. Click the button again.", { hold: true });
+        return ui.tell("CEZ Job Finder could not save your answers on this computer. Click the button again.", { hold: true });
       }
       // the words rebuilt here from what was cleaned + saved, never the page's own text
       const words = setup.summary(answers, setupForm, resume ? path.basename(resume) : "");
@@ -718,7 +718,7 @@ function drawWelcome(root, panel, fonts, context) {
       try {
         got = await chooseResume(root, ui.busy);
       } catch {
-        got = { error: `${RESUME_NOT_COPIED.replace(/\.$/, "")}, or click I don't have one yet - the chat asks for it later.` };
+        got = { error: `${RESUME_NOT_COPIED.replace(/\.$/, "")}, or click I do not have one yet. The chat asks for it later.` };
       }
       if (got.error) return ui.tell(got.error, { hold: true });
       if (!got.rel) return;
@@ -726,7 +726,7 @@ function drawWelcome(root, panel, fonts, context) {
       // on file at once: "set me up" typed by hand (no button) still finds it
       try { saveAnswers(root, setup.clean(savedAnswers(root), setupForm), resume); } catch {}
       panel.webview.postMessage({ type: "resume", name: path.basename(resume) });
-      return ui.tell(`Resume read: ${path.basename(resume)} - in My Resume, on this computer only. You can skip the questions it answers.`);
+      return ui.tell(`CEZ Job Finder read ${path.basename(resume)}. The copy is in My Resume, on this computer only.`);
     }
     const guide = today.WELCOME_GUIDES.find((g) => g.action === index);
     if (guide) return doAction(root, { type: "open", path: guide.path, how: "file" }, ui);
@@ -941,7 +941,7 @@ function placeOf(root, rel, ui) {
     real = fs.realpathSync(file);
     top = path.join(fs.realpathSync(root), parts[0]);
   } catch {
-    ui.tell(ui.moved || "That file has moved - the page updates at the next check.");
+    ui.tell(ui.moved || "That file moved. The page updates at the next check.");
     return null;
   }
   if (real === top || real.startsWith(top + path.sep)) return file;
@@ -949,7 +949,7 @@ function placeOf(root, rel, ui) {
   return null;
 }
 
-const CANT_OPEN = "Can't open that one from here. Look for it in its folder.";
+const CANT_OPEN = "CEZ Job Finder cannot open that file here. Look for it in its folder.";
 
 // how: folder = the file manager with that folder open, mark = with that file marked, else a tab
 function openPath(root, rel, how, ui) {
@@ -1038,7 +1038,7 @@ function openOutside(root, file, ui) {
     (err) => { if (err) ui.tell(OPEN_FAILED); });
 }
 
-const OPEN_FAILED = "Couldn't open that file. Look for it in its folder.";
+const OPEN_FAILED = "CEZ Job Finder could not open that file. Look for it in its folder.";
 
 function sayModeNow(root) {
   const claude = vscode.extensions.getExtension(today.CLAUDE_ID);
@@ -1047,7 +1047,7 @@ function sayModeNow(root) {
 
 let saying = false;
 
-// chat extension already running => "Opening the chat", not "Starting Claude"; Copilot's chat is built in.
+// chat extension already running => "The chat opens", not "Claude starts"; Copilot's chat is built in.
 // Not installed => the copy path, nothing starts
 function chatWarm(ai) {
   const id = install.AI_EXTENSIONS[ai];

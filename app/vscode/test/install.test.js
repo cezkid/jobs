@@ -1050,7 +1050,7 @@ test("a % or another refused character in the folder path stops setup first, wit
   const got = await install.setUp(o);
   assert.deepStrictEqual(got, { ok: false, step: "folder", line: install.FAIL.folderCharacter(dir, "the character %") });
   assert.match(got.line, /%/);
-  assert.match(got.line, /Pick a folder without it/);
+  assert.match(got.line, /Choose a folder without that character/);
   assert.strictEqual(f.calls.length, 0);
   assert.ok(!fs.existsSync(dir));
   assert.equal(install.folderCharacterLine("darwin", dir), null);

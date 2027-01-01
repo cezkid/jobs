@@ -78,7 +78,7 @@ test("best jobs: more-line counts from the section's own total, not the new-sinc
   raw.todo = [];
   const page = html(today.model(raw, say), "new");
   // 40 scored - the 20 shown (FULL holds 20)
-  assert.match(page.split('aria-labelledby="s-best"')[1], /20 more jobs to apply to\.<\/span>/);
+  assert.match(page.split('aria-labelledby="s-best"')[1], /20 more jobs\.<\/span>/);
 });
 
 // a posting title is employer text: markup in it must show as words, never run or link
@@ -198,8 +198,8 @@ test("button text honest per AI: Copilot fills, ChatGPT + untested Claude copy",
   assert.match(html(m, "copy"), /class="go"[^>]*>Apply</);
   assert.doesNotMatch(html(m, "copy"), />Copy: /);
   assert.match(html(m, "copy"), /Paste them in the chat box, then press Enter/);
-  assert.equal(today.readyLine("copy", null, "darwin"), "Copied - click the chat box, paste (Cmd+V), press Enter.");
-  assert.equal(today.readyLine("copy", 12, "win32"), "Job 12: copied - click the chat box, paste (Ctrl+V), press Enter.");
+  assert.equal(today.readyLine("copy", null, "darwin"), "The words are copied. Click the chat box, press Cmd+V, then press Enter.");
+  assert.equal(today.readyLine("copy", 12, "win32"), "Job 12: the words are copied. Click the chat box, press Ctrl+V, then press Enter.");
   // claude-vscode.sidebar.open with no words writes claudeCode.preferredLocation into the user's own settings
   assert.deepEqual(today.CHAT_OPEN, { claude: "claudeVSCodeSidebarSecondary.focus", chatgpt: "chatgpt.openSidebar" });
 });
@@ -216,10 +216,10 @@ test("Claude on a tested version: new sidebar chat w/ the words, not sent", () =
   assert.equal(today.CLAUDE_NEW_CHAT, "claude-vscode.sidebar.open");
   const m = today.model(RAW, say);
   const page = html(m, "new");
-  assert.match(page, /class="go" title="Makes your resume for this job and fills the employer&#39;s form with it - you check the page and click Submit\. Opens a new chat with these words typed in - press Enter to start" aria-label="Apply, Job 12">Apply</);
+  assert.match(page, /class="go" title="This makes your resume for this job and fills the employer&#39;s form\. You check the page and click Submit\. This opens a new chat with these words\. Press Enter to start\." aria-label="Apply, Job 12">Apply</);
   assert.match(page, /A button opens a new chat with its words\. Press Enter to send them\./);
   assert.doesNotMatch(page, /Copy:/);
-  assert.equal(today.readyLine("new", 12), "Job 12: new chat ready on the right - press Enter");
+  assert.equal(today.readyLine("new", 12), "Job 12: the new chat is ready on the right. Press Enter.");
 });
 
 // an untested Claude could open the chat in a tab over Today, or drop the words => keep copy + open
@@ -308,8 +308,8 @@ test("yellow only on Waiting on you; status changes outline, closing quietest; p
   const waiting = FULL.sections.find((s) => s.id === "waiting").cards.length;
   // one per waiting job, nothing else
   assert.equal(yellow(page), waiting);
-  assert.match(page, /<button type="button" data-a="\d+" data-k="13:heard_back" title="Saves it here, no chat - you can undo it" aria-label="I heard back, Job 13">I heard back</);
-  assert.match(page, /class="quiet"[^>]*>It&#39;s closed</);
+  assert.match(page, /<button type="button" data-a="\d+" data-k="13:heard_back" title="This saves here without the chat. You can undo it." aria-label="I heard back, Job 13">I heard back</);
+  assert.match(page, /class="quiet"[^>]*>It is closed</);
   assert.match(page, /<span class="meta"><button[^>]*class="link"[^>]*>Folder<\/button><\/span>/);
   // the title opens the posting now: no separate Posting link (plan-ejf.1.28)
   assert.doesNotMatch(page, />Posting</);
@@ -324,11 +324,11 @@ test("best jobs: one-line rows, 20 shown, the rest in the chat", () => {
   assert.match(rows, /<h3 id="j-100"><b>Job 100<\/b> - <button[^>]*>Role 100<\/button>, Example Co<\/h3><span class="detail">remote<\/span>/);
   // a decision needs its facts: every new row has its posting (re-critique P2)
   assert.equal((rows.match(/class="link named" title="Open the posting" aria-label="Open the posting for Job 1\d\d: Role 1\d\d">/g) || []).length, 20);
-  assert.match(rows, /2 more jobs to apply to\.<\/span><button[^>]*>Show more jobs</);
+  assert.match(rows, /2 more jobs\.<\/span><button[^>]*>Show more jobs</);
   // fewer than 20 + nothing beyond => no "more" line
   const few = { ...drop(FULL, "interviews", "waiting", "follow_up"), todo: [], tiles: [] };
   few.sections = few.sections.map((s) => ({ ...s, cards: s.cards.slice(0, 3), more: null }));
-  assert.doesNotMatch(html(today.model(few, say), "new"), /more jobs? to apply/);
+  assert.doesNotMatch(html(today.model(few, say), "new"), /more jobs?\./);
 });
 
 // "Apply" w/o why the job is there = a decision w/o its facts (AGENTS.md: each job carries its why)
@@ -360,10 +360,10 @@ test("best jobs carry their why; follow-up note one line + its guide; figures un
 test("setup that blocks sits above the jobs; the rest stays last, quiet", () => {
   const raw = { ...FULL, todo: [...FULL.todo, { text: "The morning job check is off.", say: "turn on the morning job check" }] };
   const page = html(today.model(raw, say), "new");
-  const setup = page.indexOf("Finish setting up</h2>");
+  const setup = page.indexOf("Finish the setup</h2>");
   assert.ok(setup > 0 && setup < page.indexOf('id="s-waiting"'));
   // outlined: yellow leads only from Waiting on you
-  assert.match(page.split("Finish setting up</h2>")[1].split("</section>")[0], /<button[^>]*>Add my resume[\s\S]*<button[^>]*>Turn it on/);
+  assert.match(page.split("Finish the setup</h2>")[1].split("</section>")[0], /<button[^>]*>Add my resume[\s\S]*<button[^>]*>Turn it on/);
   const later = page.split("Not finished</h2>")[1].split("</section>")[0];
   assert.match(later, /numbers\.<\/span><button[^>]*>Add my numbers</);
   assert.doesNotMatch(later, /class="go"/);
@@ -416,12 +416,12 @@ function pressed({ ai = "claude", mode = "new", fail = false, ms = 0, typed = un
 
 // a click with nothing on screen for seconds reads as broken (owner 2026-10-03): busy at once
 test("button busy the moment it's pressed, labelled for the AI", () => {
-  assert.equal(today.busyLabel("claude"), "Starting Claude…");
-  assert.equal(today.busyLabel("copilot"), "Opening the chat…");
+  assert.equal(today.busyLabel("claude"), "Claude starts...");
+  assert.equal(today.busyLabel("copilot"), "The chat opens...");
   const page = html(today.model(RAW, say), "new").replace(/^[\s\S]*<body[^>]*>/, "");
-  assert.match(page, /data-busy="Opening the chat…" class="go"[^>]*>Apply</);
+  assert.match(page, /data-busy="The chat opens..." class="go"[^>]*>Apply</);
   const claude = today.render(today.model(RAW, say), { mode: "new", ai: "claude", nonce: "n" });
-  assert.match(claude, /data-a="0" data-k="12:apply" data-busy="Starting Claude…"/);
+  assert.match(claude, /data-a="0" data-k="12:apply" data-busy="Claude starts..."/);
   // open buttons don't wait on the chat => never busy
   assert.doesNotMatch(claude, /data-busy="[^"]*"[^>]*>Open the posting</);
   assert.equal(today.SLOW_MS, 400);
@@ -434,15 +434,15 @@ test("slow start: starting line after 400 ms, then ready, busy off", async () =>
   assert.deepEqual(timers.map((t) => t.delay), [today.SLOW_MS]);
   assert.deepEqual(seen, [
     ["busy", true], ["exec", today.CLAUDE_NEW_CHAT],
-    ["status", "Starting Claude - the first time takes a few seconds", { hold: true }],
-    ["status", "Job 12: new chat ready on the right - press Enter", { done: "Ready in chat" }], ["busy", false],
+    ["status", "Claude starts. The first time takes a few seconds.", { hold: true }],
+    ["status", "Job 12: the new chat is ready on the right. Press Enter.", { done: "Ready in the chat" }], ["busy", false],
   ]);
 });
 
 // a warm Claude answers at once: no "first time takes a few seconds" flash
 test("fast answer: no starting line, timer cleared", async () => {
   const { seen, timers } = await pressed({ ms: 100 });
-  assert.deepEqual(seen.filter(([k]) => k === "status"), [["status", "Job 12: new chat ready on the right - press Enter", { done: "Ready in chat" }]]);
+  assert.deepEqual(seen.filter(([k]) => k === "status"), [["status", "Job 12: the new chat is ready on the right. Press Enter.", { done: "Ready in the chat" }]]);
   assert.equal(timers[0].live, false);
   assert.deepEqual(seen.at(-1), ["busy", false]);
 });
@@ -453,9 +453,9 @@ test("chat fails: words copied, chat opened, copy line, busy off", async () => {
   assert.equal(mode, "copy");
   assert.deepEqual(seen, [
     ["busy", true], ["exec", today.CLAUDE_NEW_CHAT],
-    ["status", "Starting Claude - the first time takes a few seconds", { hold: true }],
+    ["status", "Claude starts. The first time takes a few seconds.", { hold: true }],
     ["copy", "apply to job 12"], ["exec", today.CHAT_OPEN.claude],
-    ["status", "Job 12: copied - click the chat box, paste (Cmd+V), press Enter.", { done: "Copied" }], ["busy", false],
+    ["status", "Job 12: the words are copied. Click the chat box, press Cmd+V, then press Enter.", { done: "Copied" }], ["busy", false],
   ]);
 });
 
@@ -464,7 +464,7 @@ test("typed words go in the chat, the lines name the job of the plain words", as
   const typed = "/job-finder apply to job 12";
   const { took, seen } = await pressed({ typed });
   assert.deepEqual(took, [{ prompt: typed }]);
-  assert.ok(seen.some(([k, v]) => k === "status" && v === "Job 12: new chat ready on the right - press Enter"));
+  assert.ok(seen.some(([k, v]) => k === "status" && v === "Job 12: the new chat is ready on the right. Press Enter."));
   assert.deepEqual((await pressed({ ai: "copilot", mode: "fill", typed })).took, [{ query: typed, isPartialQuery: true }]);
   assert.deepEqual((await pressed({ typed, fail: true })).seen.find(([k]) => k === "copy"), ["copy", typed]);
 });
@@ -479,18 +479,18 @@ test("Copilot fill: busy, filled line, busy off", async () => {
   const { mode, seen } = await pressed({ ai: "copilot", mode: "fill", ms: 0 });
   assert.equal(mode, "fill");
   assert.deepEqual(seen.map(([k, v]) => (k === "status" ? v : k)),
-    ["busy", "exec", "Job 12: the words are in the chat box - press Enter to send them.", "busy"]);
+    ["busy", "exec", "Job 12: the words are in the chat box. Press Enter.", "busy"]);
 });
 
 // "New chat ready" w/o a job: after 3 clicks the user can't tell which job's words are waiting
 test("status line names the job + where to look, per AI; button label after", () => {
   assert.equal(today.jobOf("resume for job 1123"), 1123);
   assert.equal(today.jobOf("find new jobs"), null);
-  assert.equal(today.readyLine("new", 1123), "Job 1123: new chat ready on the right - press Enter");
-  assert.equal(today.readyLine("fill", 3), "Job 3: the words are in the chat box - press Enter to send them.");
-  assert.equal(today.readyLine("copy", 3, "darwin"), "Job 3: copied - click the chat box, paste (Cmd+V), press Enter.");
-  assert.equal(today.readyLine("new", null), "New chat ready on the right - press Enter");
-  assert.deepEqual(["new", "fill", "copy"].map(today.doneLabel), ["Ready in chat", "In the chat box", "Copied"]);
+  assert.equal(today.readyLine("new", 1123), "Job 1123: the new chat is ready on the right. Press Enter.");
+  assert.equal(today.readyLine("fill", 3), "Job 3: the words are in the chat box. Press Enter.");
+  assert.equal(today.readyLine("copy", 3, "darwin"), "Job 3: the words are copied. Click the chat box, press Cmd+V, then press Enter.");
+  assert.equal(today.readyLine("new", null), "The new chat is ready on the right. Press Enter.");
+  assert.deepEqual(["new", "fill", "copy"].map(today.doneLabel), ["Ready in the chat", "In the chat box", "Copied"]);
   assert.equal(today.CLEAR_MS, 8000);
 });
 
@@ -524,8 +524,8 @@ function webview(store, day = "Tuesday, September 29") {
   store.clock = store.clock || { t: 1000 };
   const clock = { timers: [], get t() { return store.clock.t; }, set t(v) { store.clock.t = v; } };
   const buttons = [
-    fakeEl({ "data-a": "0", "data-k": "12:apply", "data-busy": "Starting Claude…", "aria-label": "Apply, Job 12" }, "Apply"),
-    fakeEl({ "data-a": "1", "data-k": "13:apply", "data-busy": "Starting Claude…", "aria-label": "Apply, Job 13" }, "Apply"),
+    fakeEl({ "data-a": "0", "data-k": "12:apply", "data-busy": "Claude starts...", "aria-label": "Apply, Job 12" }, "Apply"),
+    fakeEl({ "data-a": "1", "data-k": "13:apply", "data-busy": "Claude starts...", "aria-label": "Apply, Job 13" }, "Apply"),
     // status change: no data-busy (nothing to wait on in a chat)
     fakeEl({ "data-a": "2", "data-k": "12:sent", "aria-label": "I sent it, Job 12" }, "I sent it"),
   ];
@@ -568,27 +568,27 @@ function webview(store, day = "Tuesday, September 29") {
   };
 }
 
-// a status line that never clears reads as stale; "Ready in chat" still clickable = a 2nd chat w/ the same words
+// a status line that never clears reads as stale; "Ready in the chat" still clickable = a 2nd chat w/ the same words
 test("page: busy at once, then job status + inert done label; both clear after 8 s", () => {
   const w = webview({});
   const [apply, resume] = w.buttons;
   w.click(apply);
   assert.deepEqual(w.posted, [{ action: 0 }]);
-  assert.equal(apply.textContent, "Starting Claude…");
+  assert.equal(apply.textContent, "Claude starts...");
   assert.equal(apply.disabled, true);
-  w.msg({ type: "status", text: "Starting Claude - the first time takes a few seconds", hold: true });
+  w.msg({ type: "status", text: "Claude starts. The first time takes a few seconds.", hold: true });
   w.tick(20000);
-  assert.match(w.status.textContent, /^Starting Claude/, "hold line stays while Claude starts");
-  w.msg({ type: "status", text: "Job 12: new chat ready on the right - press Enter", done: "Ready in chat" });
+  assert.match(w.status.textContent, /^Claude starts/, "hold line stays while Claude starts");
+  w.msg({ type: "status", text: "Job 12: the new chat is ready on the right. Press Enter.", done: "Ready in the chat" });
   w.msg({ type: "busy", on: false });
-  assert.equal(apply.textContent, "Ready in chat");
-  assert.equal(apply.getAttribute("aria-label"), "Ready in chat, Job 12");
+  assert.equal(apply.textContent, "Ready in the chat");
+  assert.equal(apply.getAttribute("aria-label"), "Ready in the chat, Job 12");
   assert.equal(apply.getAttribute("aria-disabled"), "true");
   assert.ok(apply.classList.contains("done"), "plain text look, not a yellow button");
   // pressing it again sends nothing
   w.click(apply);
   assert.deepEqual(w.posted, [{ action: 0 }]);
-  assert.equal(w.status.textContent, "Job 12: new chat ready on the right - press Enter");
+  assert.equal(w.status.textContent, "Job 12: the new chat is ready on the right. Press Enter.");
   w.tick(today.CLEAR_MS - 1);
   assert.notEqual(w.status.textContent, "");
   w.tick(1);
@@ -597,7 +597,7 @@ test("page: busy at once, then job status + inert done label; both clear after 8
   assert.equal(apply.getAttribute("aria-disabled"), null);
   assert.ok(!apply.classList.contains("done"));
   w.click(resume);
-  assert.equal(resume.textContent, "Starting Claude…");
+  assert.equal(resume.textContent, "Claude starts...");
 });
 
 // a press elsewhere while a chat button shows done: the done one goes back to its own words
@@ -605,7 +605,7 @@ test("page: next press resets the done label", () => {
   const w = webview({});
   const [apply, resume] = w.buttons;
   w.click(apply);
-  w.msg({ type: "status", text: "Job 12: new chat ready on the right - press Enter", done: "Ready in chat" });
+  w.msg({ type: "status", text: "Job 12: the new chat is ready on the right. Press Enter.", done: "Ready in the chat" });
   w.msg({ type: "busy", on: false });
   w.click(resume);
   assert.equal(apply.textContent, "Apply");
@@ -619,13 +619,13 @@ test("page: redraw keeps scroll, a live status line (rest of its 8 s) and the do
   w.scroll(840);
   w.tick(100);
   w.click(w.buttons[1]);
-  w.msg({ type: "status", text: "Job 13: new chat ready on the right - press Enter", done: "Ready in chat" });
+  w.msg({ type: "status", text: "Job 13: the new chat is ready on the right. Press Enter.", done: "Ready in the chat" });
   w.msg({ type: "busy", on: false });
   w.tick(3000);
   const again = webview(store);  // html replaced: fresh DOM, same webview state
   assert.equal(again.win.scrolledTo, 840);
-  assert.equal(again.status.textContent, "Job 13: new chat ready on the right - press Enter");
-  assert.equal(again.buttons[1].textContent, "Ready in chat");
+  assert.equal(again.status.textContent, "Job 13: the new chat is ready on the right. Press Enter.");
+  assert.equal(again.buttons[1].textContent, "Ready in the chat");
   again.tick(today.CLEAR_MS);
   assert.equal(again.status.textContent, "");
   assert.equal(again.buttons[1].textContent, "Apply");
@@ -674,17 +674,17 @@ test("page: rewrap at the top of the page scrolls nothing", () => {
   assert.equal(w.win.scrollY, 0);
 });
 
-// "Ready in chat" from yesterday reads as words still waiting in a chat that's long gone
+// "Ready in the chat" from yesterday reads as words still waiting in a chat that's long gone
 test("page: a new day starts clean - no status, done label or scroll kept from Today's last date", () => {
   const store = {};
   const w = webview(store);
   w.scroll(500);
   w.tick(200);
   w.click(w.buttons[0]);
-  w.msg({ type: "status", text: "Job 12: new chat ready on the right - press Enter", done: "Ready in chat" });
+  w.msg({ type: "status", text: "Job 12: the new chat is ready on the right. Press Enter.", done: "Ready in the chat" });
   w.msg({ type: "busy", on: false });
   const same = webview(store);
-  assert.equal(same.buttons[0].textContent, "Ready in chat");
+  assert.equal(same.buttons[0].textContent, "Ready in the chat");
   const next = webview(store, "Wednesday, September 30");
   assert.equal(next.buttons[0].textContent, "Apply");
   assert.equal(next.status.textContent, "");
@@ -702,10 +702,10 @@ test("page: status line w/ Undo for 10 s; Undo click sends once + hides it; redr
   assert.equal(sent.disabled, false, "never busy: no chat to wait on");
   assert.equal(sent.textContent, "I sent it");
   assert.equal(w.undo.hidden, true);
-  w.msg({ type: "status", text: "Job 12 marked as sent.", undo: true });
-  assert.equal(w.status.textContent, "Job 12 marked as sent.");
+  w.msg({ type: "status", text: "Job 12 is marked as sent.", undo: true });
+  assert.equal(w.status.textContent, "Job 12 is marked as sent.");
   assert.equal(w.undo.hidden, false);
-  assert.equal(w.undo.getAttribute("aria-label"), "Undo: Job 12 marked as sent.");
+  assert.equal(w.undo.getAttribute("aria-label"), "Undo: Job 12 is marked as sent.");
   w.tick(4000);
   const again = webview(store);
   assert.equal(again.undo.hidden, false, "Undo survives the page redraw from the new list");
@@ -716,13 +716,13 @@ test("page: status line w/ Undo for 10 s; Undo click sends once + hides it; redr
   assert.equal(again.status.textContent, "");
   // click within the 10 s: one message, button gone at once, line stays until the answer
   const u = webview({});
-  u.msg({ type: "status", text: "Job 12 marked as sent.", undo: true });
+  u.msg({ type: "status", text: "Job 12 is marked as sent.", undo: true });
   u.click(u.undo);
   assert.deepEqual(u.posted, [{ undo: true }]);
   assert.equal(u.undo.hidden, true);
-  assert.equal(u.status.textContent, "Job 12 marked as sent.");
+  assert.equal(u.status.textContent, "Job 12 is marked as sent.");
   u.msg({ type: "status", text: today.undoneLine(12) });
-  assert.equal(u.status.textContent, "Undone - Job 12 is back where it was.");
+  assert.equal(u.status.textContent, "Job 12 is back where it was.");
   assert.equal(u.undo.hidden, true);
 });
 
@@ -736,9 +736,9 @@ test("page: second chat button while one opens isn't marked; extension's answer 
   assert.equal(resume.textContent, "Apply");
   assert.equal(resume.disabled, false);
   w.msg({ type: "status", text: today.STILL_OPENING });
-  assert.equal(w.status.textContent, "One moment - the last one is still opening.");
-  w.msg({ type: "busy", on: true, label: "Opening the chat…" });
-  assert.equal(apply.textContent, "Opening the chat…");
+  assert.equal(w.status.textContent, "Wait a moment. The last chat still opens.");
+  w.msg({ type: "busy", on: true, label: "The chat opens..." });
+  assert.equal(apply.textContent, "The chat opens...");
 });
 
 // "Getting today's list ready" forever with no reason or way out = a dead end (critique P2)
@@ -781,7 +781,7 @@ test("skip links first: Skip to the first section, then each section, each a hea
   const page = html(today.model(FULL, say), "new");
   const nav = page.match(/<body[^>]*><nav class="skip" aria-label="Jump to">([\s\S]*?)<\/nav>/)[1];
   const jumps = [...nav.matchAll(/data-jump="([^"]+)">([^<]+)</g)].map((x) => [x[1], x[2]]);
-  assert.deepEqual(jumps[0], ["s-setup", "Skip to Finish setting up"]);
+  assert.deepEqual(jumps[0], ["s-setup", "Skip to Finish the setup"]);
   for (const [id] of jumps) assert.match(page, new RegExp(`<h2 id="${id}" tabindex="-1">`));
   assert.deepEqual(jumps.map((j) => j[0]), ["s-setup", "s-waiting", "s-interviews", "s-follow_up", "s-best", "s-later", "s-say"]);
 });
@@ -854,7 +854,7 @@ test("status buttons: recorded here, outlined, named w/ the job, never busy, no 
   assert.equal(m.actions[all.find((b) => b.id === "had_interview").action].type, "say");
   for (const mode of ["new", "fill", "copy"]) {
     const page = html(m, mode);
-    assert.match(page, /<button type="button" data-a="\d+" data-k="5:sent" title="Saves it here, no chat - you can undo it" aria-label="I sent it, Job 5">I sent it</);
+    assert.match(page, /<button type="button" data-a="\d+" data-k="5:sent" title="This saves here without the chat. You can undo it." aria-label="I sent it, Job 5">I sent it</);
     assert.doesNotMatch(page, /data-k="\d+:(sent|heard_back|closed)"[^>]*(data-busy|class="go")/);
   }
   assert.deepEqual(Object.fromEntries(Object.entries(today.STATUS_SET).map(([k, v]) => [k, v.state])),
@@ -869,7 +869,7 @@ test("a change made in My Jobs: its own line, another change of the same job cou
   await k.set(12, "interview", "", true);
   await k.undo(12, "interview");
   assert.deepEqual(runs, ["status set 12 closed", "status set 12 interview", "status undo 12 --from interview"]);
-  assert.deepEqual(told.map(([text]) => text), ["Job 12 marked as closed.", "Job 12 saved - you have an interview.", "Undone - Job 12 is back where it was."]);
+  assert.deepEqual(told.map(([text]) => text), ["Job 12 is marked as closed.", "Job 12 is saved. You have an interview.", "Job 12 is back where it was."]);
   await k.set(13, "sent");
   await k.set(13, "closed");
   assert.equal(runs.length, 4, "Today took a second click on a job that is leaving the page");
@@ -904,12 +904,12 @@ test("statusKeeper: job leaves at the click, before the save; Undo within 10 s t
   const s = keeper({ slow: true });
   s.k.set(13, "sent", "I sent job 13");
   // nothing saved yet: line, Undo + the job off the page are there already
-  assert.deepEqual(s.told, [["Job 13 marked as sent.", { undo: true, leave: 13, state: "applied" }]]);
+  assert.deepEqual(s.told, [["Job 13 is marked as sent.", { undo: true, leave: 13, state: "applied" }]]);
   assert.deepEqual([...s.gone], [13]);
   await s.settle();
   s.clock.t = today.UNDO_MS;
   s.k.undo();
-  assert.deepEqual(s.told.at(-1), ["Undone - Job 13 is back where it was.", { back: 13 }]);
+  assert.deepEqual(s.told.at(-1), ["Job 13 is back where it was.", { back: 13 }]);
   assert.equal(s.gone.size, 0);
   assert.deepEqual(s.runs, ["status set 13 applied"], "undo waits for the save it takes back");
   await s.release();
@@ -922,9 +922,9 @@ test("statusKeeper: job leaves at the click, before the save; Undo within 10 s t
   s.clock.t += today.UNDO_MS + 1;
   s.k.undo();
   assert.deepEqual(s.runs, ["status set 13 applied", "status undo 13 --from applied", "status set 14 closed"]);
-  assert.equal(today.statusLine("heard_back", 7), "Job 7 marked as heard back.");
-  assert.equal(today.statusLine("closed", 7), "Job 7 removed - marked as closed.");
-  assert.equal(today.statusLine("not_sending", 7), "Job 7 removed - not interested.");
+  assert.equal(today.statusLine("heard_back", 7), "Job 7 is marked as heard back.");
+  assert.equal(today.statusLine("closed", 7), "Job 7 is removed and marked as closed.");
+  assert.equal(today.statusLine("not_sending", 7), "Job 7 is removed as not interested.");
 });
 
 // several cleared in a row: a refused click read as frozen (owner 2026-12-21)
@@ -960,7 +960,7 @@ test("statusKeeper: every click taken, saved in turn, one rebuild once Undo has 
 test("statusKeeper: a failed save or Undo puts the job where it really stands and says so; a failed rebuild keeps it off", async () => {
   const s = keeper({ fail: ["set"] });
   await s.k.set(13, "heard_back", "I heard back from job 13");
-  assert.deepEqual(s.told.at(-1), [`Couldn't save that for Job 13. Try again, or say "I heard back from job 13" in the chat.`, { back: 13 }]);
+  assert.deepEqual(s.told.at(-1), [`CEZ Job Finder could not save Job 13. Try again, or say "I heard back from job 13" in the chat.`, { back: 13 }]);
   assert.equal(s.gone.size, 0);
   await s.k.undo();
   assert.equal(s.runs.length, 1, "nothing to undo after a failed save");
@@ -1003,12 +1003,12 @@ test("without: a job acted on is off every list, its count too, until the rebuil
 });
 
 test("busy label + starting line honest: Starting Claude only while it isn't running yet", () => {
-  assert.equal(today.busyLabel("claude", false), "Starting Claude…");
-  assert.equal(today.busyLabel("claude", true), "Opening the chat…");
-  assert.equal(today.startingLine("claude", true), "Opening the chat - one moment");
+  assert.equal(today.busyLabel("claude", false), "Claude starts...");
+  assert.equal(today.busyLabel("claude", true), "The chat opens...");
+  assert.equal(today.startingLine("claude", true), "The chat opens. Wait a moment.");
   const warm = today.render(today.model(RAW, say), { mode: "new", ai: "claude", nonce: "n", ready: true });
-  assert.match(warm, /data-k="12:apply" data-busy="Opening the chat…"/);
-  assert.equal(today.STILL_OPENING, "One moment - the last one is still opening.");
+  assert.match(warm, /data-k="12:apply" data-busy="The chat opens..."/);
+  assert.equal(today.STILL_OPENING, "Wait a moment. The last chat still opens.");
 });
 
 // "Show more new jobs: New since last check" (now "Show more jobs") read twice the same thing; Apply says what it does
@@ -1037,13 +1037,13 @@ test("welcome: sign in, resume second, the form, then one button named for what 
     assert.ok(html.includes(today.SIGN_IN[ai]), ai);
     // steps in order (owner 2026-10-08: "2 should be resume upload or no resume")
     const steps = [...html.matchAll(/<li><h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
-    assert.deepStrictEqual(steps, ["Sign in to your AI", "Your resume", "What you want", "Start setup"]);
+    assert.deepStrictEqual(steps, ["Sign in to your AI", "Your resume", "Your answers", "Start setup"]);
     // yellow = a thing to do: the resume file, then the button that says what it does in their AI
     const yellow = [...html.matchAll(/<button[^>]*class="go[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]);
     assert.deepStrictEqual(yellow, ["Choose my resume file", label.replace("'", "&#39;")]);
-    assert.match(html, /<button type="button" id="no-resume" aria-pressed="false">I don't have one yet<\/button>/);
+    assert.match(html, /<button type="button" id="no-resume" aria-pressed="false">I do not have one yet<\/button>/);
     // before the press: one line + the button; the exact words one click away, never a bare "set me up"
-    assert.match(html, /<details class="peek"><summary>See what goes in the chat<\/summary><p class="preview" id="preview">Set me up - I left the welcome page empty, so ask me.<\/p><\/details>/);
+    assert.match(html, /<details class="peek"><summary>See what goes in the chat<\/summary><p class="preview" id="preview">Set me up. I left the welcome page empty. Ask me.<\/p><\/details>/);
     assert.doesNotMatch(html, /class="diagram"|id="to-chat"/);
     // after the press: one block per outcome, all hidden until the extension says which ran
     assert.deepStrictEqual([...html.matchAll(/data-after="(\w+)" hidden/g)].map((m) => m[1]), ["send", "words", "copy"]);
@@ -1058,7 +1058,7 @@ test("welcome: sign in, resume second, the form, then one button named for what 
   // a picked resume: marked on the form + named in what it sends; saved "none" comes back pressed
   const picked = today.welcome({ mode: "new", ai: "claude", nonce, form, resume: "Jane.pdf" });
   assert.match(picked, /<form id="setup" novalidate data-resume="picked">/);
-  assert.match(picked, /My resume: Jane.pdf - read the job, my career level, my town or city and my languages from it\./);
+  assert.match(picked, /My resume: Jane.pdf\. Read the job, my career level, my town or city and my languages from it\./);
   const none = today.welcome({ mode: "new", ai: "claude", nonce, form, saved: { no_resume: true } });
   assert.match(none, /data-resume="none"/);
   assert.match(none, /id="no-resume" aria-pressed="true"/);
@@ -1092,19 +1092,19 @@ test("after the press: one next step per outcome - Claude clicks send, ChatGPT p
   const copy = block("copy");
   assert.match(copy, /Your answers are copied/);
   assert.deepStrictEqual([...copy.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]),
-    ["Click in that box.", "Paste: press Cmd and V together.", "Click the send button at the right end of the box."]);
-  assert.match(today.afterStart("win32"), /Paste: press Ctrl and V together\./);
+    ["Click in that box.", "To paste, press Cmd and V together.", "Click the send button at the right end of the box."]);
+  assert.match(today.afterStart("win32"), /To paste, press Ctrl and V together\./);
   // Copilot: already sent - nothing to find, never "again" (a 2nd setup in the same chat)
   const send = block("send");
-  assert.match(send, /Setup has started in the chat/);
+  assert.match(send, /Setup started in the chat/);
   assert.doesNotMatch(send, /mock|again/);
   // every block points toward the chat + can bring it back
   for (const b of [words, copy, send]) {
     assert.match(b, /class="arrow" aria-hidden="true">→</);
     assert.ok(b.includes(`data-a="${today.SHOW_CHAT}"`));
   }
-  assert.equal(today.setupLine("send"), "The chat opens on the right with your answers, and setup starts by itself.");
-  assert.equal(today.setupLine("copy"), "Your answers are copied and the chat opens on the right: paste them in its box.");
+  assert.equal(today.setupLine("send"), "The chat opens on the right with your answers. Then setup starts.");
+  assert.equal(today.setupLine("copy"), "The chat opens on the right. Paste your copied answers in its box.");
   assert.equal(today.setupLine("new"), "The chat opens on the right with your answers in its box.");
 });
 
@@ -1140,8 +1140,8 @@ test("fixed actions never collide with Today's model actions or the fallback's",
 // Apply uploads the resume w/o another ask (when chosen): the button says what it does before the click
 test("Apply's tooltip says it makes the resume + fills the form; other buttons keep theirs", () => {
   const apply = { id: "apply", words: "apply to job 12", label: "Apply" };
-  assert.match(today.sayTitle(apply, "fill"), /^Makes your resume for this job and fills the employer's form with it - you check the page and click Submit\. Puts "apply to job 12" in the chat box$/);
-  assert.equal(today.sayTitle(apply, "copy"), "Makes your resume for this job and fills the employer's form with it - you check the page and click Submit.");
+  assert.match(today.sayTitle(apply, "fill"), /^This makes your resume for this job and fills the employer's form\. You check the page and click Submit\. This puts "apply to job 12" in the chat box\.$/);
+  assert.equal(today.sayTitle(apply, "copy"), "This makes your resume for this job and fills the employer's form. You check the page and click Submit.");
   assert.equal(today.sayTitle({ id: "find", words: "find new jobs" }, "copy"), "");
 });
 
@@ -1171,9 +1171,9 @@ test("two best-next lists: one tabbed section, own more line each", () => {
   // no heading id twice: All + its own tab both show a job
   const ids = [...best.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
   assert.equal(new Set(ids).size, ids.length);
-  assert.match(panel("nearby"), /2 more jobs to apply to\.<\/span><button[^>]*>Show more jobs near me</);
-  assert.match(panel("remote"), /2 more jobs to apply to\.<\/span><button[^>]*>Show more remote jobs</);
-  assert.match(panel("all"), /4 more jobs to apply to\.<\/span><button[^>]*>Show more jobs</);
+  assert.match(panel("nearby"), /2 more jobs\.<\/span><button[^>]*>Show more jobs near me</);
+  assert.match(panel("remote"), /2 more jobs\.<\/span><button[^>]*>Show more remote jobs</);
+  assert.match(panel("all"), /4 more jobs\.<\/span><button[^>]*>Show more jobs</);
   assert.equal(today.isBest("best_remote") && today.isBest("best") && !today.isBest("waiting"), true);
 });
 
@@ -1229,17 +1229,17 @@ test("side view: tasks start in this window's chat, one button starts a free req
   const m = today.model(RAW, say);
   const page = today.render(m, { mode: "new", nonce: "abc123", ai: "claude" });
   const apply = page.match(/<button[^>]*class="go"[^>]*>Apply</)[0];
-  assert.ok(apply.includes('data-busy="Starting Claude\u2026"') && apply.includes("Opens a new chat with these words typed in"), apply);
+  assert.ok(apply.includes('data-busy="Claude starts..."') && apply.includes("This opens a new chat with these words"), apply);
   const sent = page.match(/<button[^>]*>I sent it</)[0];
-  assert.ok(!sent.includes("data-busy") && sent.includes("Saves it here, no chat"), sent);
+  assert.ok(!sent.includes("data-busy") && sent.includes("This saves here without the chat"), sent);
   assert.ok(page.includes(`data-a="${today.ASK}"`) && page.includes(">Ask Job Finder<"));
   assert.match(page, /<body [^>]*data-side="1"/);
   assert.doesNotMatch(page, /CEZ Job Finder window|hand it the words/);
-  assert.match(today.askLines("win32")("new").text, /type your request after the words there, then press Enter/);
-  assert.match(today.askLines("win32")("copy").text, /paste \(Ctrl\+V\), add your request/);
+  assert.match(today.askLines("win32")("new").text, /Type your request after the words\. Press Enter\./);
+  assert.match(today.askLines("win32")("copy").text, /press Ctrl\+V\. Type your request/);
 });
 
 test("welcome: the side bar's own background, and the way back is the icon on the left", () => {
   const side = today.welcome({ mode: "new", nonce: "n1", ai: "claude" });
-  assert.ok(side.includes('<body data-side="1">') && side.includes("its icon on the left of VS Code") && !side.includes("Desktop"));
+  assert.ok(side.includes('<body data-side="1">') && side.includes("Job Finder icon on the left of VS Code") && !side.includes("Desktop"));
 });
