@@ -32,7 +32,7 @@ is **Show me the chat**. This works even when a chat is already open. You never 
   - "What does the application for job 3 ask?"
   - "Write a cover letter for job 3"
   - "Why did you change that?"
-  - "Ask me before you upload my resume" (if you chose that Apply uploads it without a question)
+  - "Ask me before you upload my resume" (use this if you let Apply upload your resume without a question)
 - **Several jobs:** "Make my resume for jobs 2, 5 and 7". One chat does them one after the other.
 - **Interviews:**
   - "Practice my interview for job 3"
@@ -58,7 +58,7 @@ is **Show me the chat**. This works even when a chat is already open. You never 
   - "Who can see my information?"
   - "Why?"
 - **Light or dark:** CEZ Job Finder looks as your VS Code does. To change it, use the gear at the bottom left, then Themes.
-- **To leave:** "Remove CEZ Job Finder". It turns off the morning check and removes the CEZ Job Finder
+- **Remove Job Finder:** "Remove CEZ Job Finder". It turns off the morning check and removes the CEZ Job Finder
   extension from VS Code. Then you delete the folder.
 - **Students:** internships, part-time jobs, your first job and F-1 questions are in **[For students](For%20students.md)**.
   - "I am looking for a summer internship"
@@ -92,14 +92,14 @@ click its name.
 - **"How do I see my resume?"** Open **My Resume** and click it.
 - **"How do I see the jobs I applied to?"** Open **My Jobs**, then **Applied**. Click a job to see its files.
   Jobs that got an answer are under **Heard back** or **Closed**.
-- A click opens a file as a tab in the same window. A guide or a posting shows with its format. A Word file
+- A click opens a file as a tab in the same window. A guide or a posting shows as a formatted page. A Word file
   opens in Word, or in the program of your computer for it.
 - Right-click a file to use **Show the file in its folder** or **Copy the file location**. You can also drag a
   file into the chat. To add your resume, use **+** (below).
 - To say where a job stands, right-click it or click its three dots. If you tell the chat what happened, its
   folder moves too.
 - If you move a folder by hand, Job Finder puts it back later. It does this when you change the status of a
-  job, or when you start it from the Desktop icon. Until then, the list shows the job where its folder is.
+  job, or when you start Job Finder from the Desktop icon. Until then, the list shows the job where its folder is.
 
 ## Your resume
 
@@ -112,7 +112,7 @@ click its name.
 - Job Finder makes one resume for each job, in **My Jobs**. You approve each reworded line first.
 - To learn why it writes that way, read **[What makes a good resume](What%20makes%20a%20good%20resume.md)**.
 
-## To come back
+## How to come back
 
 Click the **CEZ Job Finder** icon on the left of VS Code, or double-click **CEZ Job Finder** on your Desktop.
 On Windows, you can also click the morning notification. From the Desktop, a small "Opening CEZ Job Finder..."

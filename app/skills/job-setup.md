@@ -574,8 +574,8 @@ on application forms for you? You see each one named before you submit." Yes / N
 
 Tell them: click the Job Finder icon on the left of VS Code any time (or "CEZ Job Finder" on the Desktop) then **Ask Job Finder**, and say things like "any new jobs?",
 "make my resume for job 3", "stop showing jobs from <company>", "change my search" - and ask
-"why?" about anything it does. Same line for everyone: "Worried about bias - your name, age or
-a break? Ask any time." And: "Anything that matters to you in a workplace, or how you like to
+"why?" about anything it does. Same line for everyone: "If you worry about bias (your name, age or
+a break), ask at any time." And: "Anything that matters to you in a workplace, or how you like to
 sound - tell me and I can save it as a note. Ask 'what do you know about me?' to see it all."
 One line each, no question: "New jobs come at 8 in the morning as a pop-up (by email, when they
 chose it) - say another time, or 'email me too', to change it"; resume feedback said `Worth a look` on numbers or leadership -> "Say

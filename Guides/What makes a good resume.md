@@ -18,8 +18,8 @@ When rules clash, this order wins: **true > real results > fits the job > easy t
 
 ## 1. Each word is true
 
-- **Employer, title and dates match the records of the employer.** More than 3 in 4 businesses that a survey
-  asked found a mismatch in the past 12 months. The most common ones were undisclosed criminal records,
+- **Employer, title and dates match the records of the employer.** In a survey, more than 3 in 4 businesses
+  found a mismatch in the past 12 months. The most common ones were undisclosed criminal records,
   education and work history. Work history checks found mismatches most often in each region (72% of
   respondents in Asia-Pacific, 64% in Europe, the Middle East and Africa). *Vendor survey (HireRight 2025, a
   background-check company).*
@@ -28,7 +28,7 @@ When rules clash, this order wins: **true > real results > fits the job > easy t
   recruiters asked, 55% said they filter by job title. The often quoted "10.6x more interviews" is the figure of
   one company from its own users, with the method in one line. *Vendor survey (Jobscan 2025, which sells resume
   scanning).*
-- **You can explain each number.** Interviews ask about anything on the page. Job Finder adds nothing that you
+- **Use only numbers that you can explain.** Interviews ask about anything on the page. Job Finder adds nothing that you
   did not give. *Convention.*
 - **No self-praise** ("world-class"). The fact behind it says more. *Convention.*
 
@@ -53,7 +53,7 @@ More: [evidence](../app/docs/resume/bullets.md#tier-2---substance)
 - **For a break of more than 6 months, you decide about a one-line reason.** For more than a year, use that
   line and any recent work, study or volunteer work that you did. In one survey, 48% of executives whose
   software ranks or filters applicants said it filters out breaks over 6 months, for middle-skill jobs. Longer
-  breaks cost more. Studies disagree on the reason. One US study found that a health reason helps. One big UK
+  breaks cost more. Studies disagree on whether a reason helps. One US study found that a health reason helps. One big UK
   study found no gain for childcare.
   *Survey (2020) + big study across 7 countries; the effect of a reason is mixed.*
 

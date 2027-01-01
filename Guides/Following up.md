@@ -14,7 +14,7 @@ different wait, tell the chat.
 ## What to do
 
 - Say "write a follow-up for job 3". A short note appears in the folder of that job.
-- Send it yourself, from your own email, to the person you talked with. Job Finder sends nothing for you.
+- Send it yourself, from your own email, to the person who was your contact. Job Finder sends nothing for you.
 - Then say "I followed up on job 3". The job leaves the list for some time.
 
 Send one note for each silence. If there is still no reply after that, Today asks if the job is closed.

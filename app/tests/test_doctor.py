@@ -54,15 +54,15 @@ def test_doctor_last_ok_from_store_with_z(tmp_path):
     conn.commit()
     conn.close()
     r = doctor.morning_check(env(tmp_path))
-    assert r.ok and "The last check was on" in r.say
+    assert r.ok and "and it worked" in r.say
     old = doctor.morning_check(env(tmp_path, now=lambda: NOW + timedelta(days=9)))
-    assert not old.ok and "last morning check was on" in old.say
+    assert not old.ok and "The morning check did not run after" in old.say
 
 
 def test_doctor_morning_check_stale_names_failure(tmp_path):
     log(tmp_path, f"ok {(NOW - timedelta(days=4)).isoformat()} 10 jobs", "failed 2026-10-14T07:00:00 timed out")
     r = doctor.morning_check(env(tmp_path))
-    assert not r.ok and "last morning check was on" in r.say and "timed out" not in r.say and r.fix
+    assert not r.ok and "The morning check did not run after" in r.say and "timed out" not in r.say and r.fix
     assert "Wednesday 14 October" in r.say and "timed out" in r.detail
 
 

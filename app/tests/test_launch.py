@@ -1203,7 +1203,7 @@ def uninstall_setup(tmp_path, monkeypatch, with_profile=True, listed=(True, Fals
 def test_uninstall_window_extension_calls_both_profiles_and_says_removed(tmp_path, monkeypatch):
     # a call w/o --profile reaches the default profile only, one with it Job Finder's only (app-window.md #y)
     fake = FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch))
-    assert launch.uninstall_window_extension() == (True, f"The {cfg.NAME} extension is now out of VS Code.")
+    assert launch.uninstall_window_extension() == (True, f"The {cfg.NAME} extension is removed from VS Code.")
     extension = vscode_ext.extension_id()
     first, second = (c for c, _ in fake.calls)
     assert first[-4:] == ["--profile", cfg.NAME, "--uninstall-extension", extension]
@@ -1259,7 +1259,7 @@ def test_uninstall_window_extension_reaches_a_profile_the_user_made(tmp_path, mo
 
     monkeypatch.setattr(launch.shutil, "which", lambda name: "code")
     monkeypatch.setattr(launch.subprocess, "run", run)
-    assert launch.uninstall_window_extension() == (True, f"The {cfg.NAME} extension is now out of VS Code.")
+    assert launch.uninstall_window_extension() == (True, f"The {cfg.NAME} extension is removed from VS Code.")
     assert len(calls) == 1 and calls[0][-4:] == ["--profile", "Work", "--uninstall-extension", name]
 
 
@@ -1280,7 +1280,7 @@ def test_uninstall_window_extension_never_claims_a_removal_that_failed(tmp_path,
     # the result comes from the lists after the calls, not from an exit code or from words VS Code prints
     FakeUninstall(monkeypatch, uninstall_setup(tmp_path, monkeypatch), fails={True: answer})
     ok, line = launch.uninstall_window_extension()
-    assert ok is False and line.startswith("It is not sure that the CEZ Job Finder extension is out")
+    assert ok is False and line.startswith("Job Finder cannot confirm that the CEZ Job Finder extension is removed")
 
 
 def test_uninstall_window_extension_listed_but_no_code_command_never_says_removed(tmp_path, monkeypatch):

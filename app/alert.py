@@ -50,7 +50,7 @@ def build_message(ranked: list[dict], config: dict, now: datetime | None = None)
             )
         markup.append("</ul>")
     if len(ranked) > DIGEST_CAP:
-        more = f"To see {len(ranked) - DIGEST_CAP} more jobs, ask the chat."
+        more = f"To see {len(ranked) - DIGEST_CAP} more, ask the chat."
         text.append(more)
         markup.append(f"<p>{html.escape(more)}</p>")
     msg = EmailMessage()

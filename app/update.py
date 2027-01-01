@@ -17,7 +17,7 @@ PRIVATE = {*cfg.PRIVATE_DIRS, ".data", ".venv"}
 # user's own files inside program folder => carried into new copy: Claude's "don't ask again" answers, their
 # VS Code settings for this folder
 KEEP = (Path(".claude") / "settings.local.json", Path(".vscode") / "settings.json")
-OFFLINE = "Job Finder could not check for updates. It continues."
+OFFLINE = "Job Finder could not check for updates. It continues with this version."
 IN_USE = "Job Finder could not update now because a program file is open. It continues with this version."
 UP_TO_DATE = "Job Finder is up to date."
 BROKEN = "Job Finder could not use the downloaded copy. It continues with this version."
@@ -36,7 +36,7 @@ DIGEST = Path(".data") / "program-digest"
 # The start script and a side bar can both update. One swap runs at a time.
 SWAP_LOCK = Path(".data") / "update.lock"
 SWAP_LOCK_WAIT_S = 120
-BUSY = "A different update is in progress. Job Finder continues."
+BUSY = "A different update is in progress. Job Finder continues with this version."
 # app/vscode/extension.js passes its own program folder after it
 CARRIED_ENV = "JOBS_CARRIED_PROGRAM"
 

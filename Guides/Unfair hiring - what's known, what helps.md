@@ -54,16 +54,16 @@ that does not ask for your legal name.
 - **Your graduation year is the main clue.** *Big study.*
 - **No study tested the removal of only the year.** In one big study, a shorter job history changed nothing
   while the graduation year still showed. A long history also lets a reader guess your age.
-- So Job Finder offers one bundle. It removes graduation and certificate years, jobs that ended 15+ years ago
+- **Job Finder offers one bundle.** It covers graduation and certificate years, jobs that ended 15+ years ago
   and long counts such as "25 years of experience". It recommends this when your degree is 20+ years old.
   *The bundle and the 20-year line are our judgment.*
 - **It may have a small cost.** Some hiring managers like to see the full history. No US study measured the
   cost of a missing year. *Vendor survey.*
 - **Never use a false date.** You can leave a date off. In a required form box, answer truthfully. An optional
   box can stay blank.
-- **Some states limit when employers may ask** your age, birth date or graduation dates. California, Minnesota
-  and Pennsylvania do so before they hire. Oregon does so until the first interview. Colorado, Connecticut and
-  Delaware do so on the first application. The rule that applies depends on where the job is and the size of the
+- **Some states limit when employers may ask** your age, birth date or graduation dates. In California, Minnesota
+  and Pennsylvania, the limit applies before the employer hires you. In Oregon, it applies until the first
+  interview. In Colorado, Connecticut and Delaware, it applies on the first application. The rule that applies depends on where the job is and the size of the
   employer. *Law.*
 
 ## Work breaks
@@ -83,7 +83,7 @@ that does not ask for your legal name.
   a course only for this, because no US study backs it. *Small study (volunteer work, Belgium).*
 - **Return-to-work programs** ("returnships") hire people after a break. Path Forward and iRelaunch list them.
   You can also search "returnship" or "return to work".
-- **Do you still look for a job now?** That is not a break that you must explain.
+- **Are you in a job search now?** That is not a break that you must explain.
 
 A few words are enough. Never give a diagnosis. What you type in the chat goes to your AI account.
 
@@ -108,7 +108,7 @@ The chat needs no case details. What you type goes to your AI account.
 ## Software that screens with AI
 
 - **It can be biased, in either direction.** Studies disagree on which way, and it changes with each version.
-  If you leave your name off, your background does not become hidden from it. No study shows a resume trick
+  If you leave your name off, it can still read your background. No study shows a resume trick
   that beats it. What works is an accurate, relevant, readable resume, and many applications (our reading, not
   tested). *Lab studies, several not yet checked by other scientists (peer review), plus one study of the
   records of a real hiring tool.*

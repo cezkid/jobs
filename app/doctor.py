@@ -113,19 +113,19 @@ def morning_check(env: Env) -> Result:
     name = "Morning check"
     if other := env.schedule_elsewhere():
         # checked first: is_on is False then, which would read as "switched off"
-        return Result(name, False, "The daily check runs a different copy of Job Finder. Thus no new jobs come to this copy.",
+        return Result(name, False, "The daily check runs a different copy of Job Finder, so no new jobs come to this copy.",
                       "From this folder, set the daily check to on again: `uv run app/jobs.py autorun on`.", str(other))
     if not env.autorun_on():
-        return Result(name, True, "The daily check is off. You asked for no daily check, or nobody set it up.")
+        return Result(name, True, "The daily check is off. You asked for no daily check, or it was never set up.")
     import daily
     ran = daily.last_ok(env.data)  # timezone-aware UTC
     now = env.now().astimezone()  # naive = local time
     if ran:
         ran = ran.astimezone()
     if ran and now - ran <= STALE_AFTER:
-        return Result(name, True, f"The last check was on {day_word(ran)}.")
-    since = f"The last morning check was on {day_word(ran)}." if ran else "The morning check did not run yet."
-    say = f"{since} Your computer was possibly off, or the check fails."
+        return Result(name, True, f"The last check was on {day_word(ran)}, and it worked.")
+    since = f"The morning check did not run after {day_word(ran)}." if ran else "The morning check did not run yet."
+    say = f"{since} Possibly your computer was off, or the check did not work."
     detail = ""
     if failed := last_failed(env.data):
         when, raw = failed
@@ -145,7 +145,7 @@ def schedule_program(env: Env) -> Result:
         return Result(name, True, "There is no schedule to check here.")
     if program and Path(program).exists():
         return Result(name, True, "The program that the schedule starts is there.")
-    return Result(name, False, "The daily schedule points to a program that is not there. Thus the morning check cannot start.",
+    return Result(name, False, "The daily schedule points to a program that is not there, so the morning check cannot start.",
                   "Set the daily check to off, then to on again. It then points to the installed program.")
 
 
@@ -153,13 +153,13 @@ def window_extension(env: Env) -> Result:
     name = "Job Finder in VS Code"
     if env.retired_add_on_listed():
         # both ids in one list: the new extension stands down
-        return Result(name, False, "VS Code still has the older Job Finder extension and the new one. Thus the new one stays off.",
+        return Result(name, False, "VS Code still has the older Job Finder extension and the new one, so the new one stays off.",
                       "Tell the user to close each VS Code window. Then the user opens CEZ Job Finder from the Desktop icon. "
                       "That start removes the older extension. If it stays, run `uv run app/jobs.py remove-extension`. If the command "
-                      "says that it is not sure, the user removes the two CEZ Job Finder extensions in the VS Code Extensions list. "
+                      "says that it cannot confirm the removal, the user removes the two CEZ Job Finder extensions in the VS Code Extensions list. "
                       "Then the user uses the Desktop icon again. That start adds the new extension.")
     if not env.add_on_listed():
-        return Result(name, False, "The Job Finder extension is not in VS Code. Thus its icon on the left is not there.",
+        return Result(name, False, "The Job Finder extension is not in VS Code, so its icon on the left is not there.",
                       "Tell the user to open CEZ Job Finder from the Desktop icon. That start adds it.")
     return Result(name, True, "VS Code has one extension, the current one.")
 
@@ -173,11 +173,11 @@ def updates(env: Env) -> Result:
     except OSError:
         files = []
     if files:
-        return Result(name, False, "Updates are on hold. Someone changed program files on this computer, and an update would replace them.",
+        return Result(name, False, "Updates are on hold. Program files changed on this computer, and an update would replace them.",
                       "Send the fix to the maintainer (Framework defects). Or, if the user agrees, undo the change. The next update then works.",
                       ", ".join(files))
     if env.copy_is_unusable():
-        return Result(name, False, "VS Code downloaded a damaged copy of the program. Thus this computer keeps its current version.",
+        return Result(name, False, "VS Code downloaded a damaged copy of the program, so this computer keeps its current version.",
                       "No repair is necessary. The next version of the extension comes as a new copy. The start after it "
                       "does the update. Tell the user that updates wait until then, and that no date is known. "
                       "`remove-extension` does not repair it.")
@@ -246,7 +246,7 @@ def email(env: Env) -> Result:
     missing = [k for k in ("SMTP_USER", "SMTP_PASSWORD") if not values.get(k)]
     if missing:
         what = " and ".join("the email address" if k == "SMTP_USER" else "the app password" for k in missing)
-        return Result(name, False, f"Email is on, but {what} is not there.", "Ask the user for it and save it. Never show the password again.")
+        return Result(name, False, f"Email is on, but {what} {'are' if len(missing) > 1 else 'is'} not there.", "Ask the user for it and save it. Never write the password in the chat.")
     return Result(name, True, "The email settings are complete. This check is offline, thus it does not sign in.")
 
 

@@ -350,7 +350,7 @@ def code(args: list[str], quiet: bool = False, timeout: float | None = None) -> 
         sys.exit(f"{cfg.NAME} cannot start VS Code. A folder name or file name here has a quote mark or a %NAME% "
                  "that Windows cannot use. Change the name, then try again.")
     if not command:
-        sys.exit(f"VS Code is not on this computer. Run the {cfg.NAME} installer again.")
+        sys.exit(f"{cfg.NAME} could not find VS Code. Run its installer again.")
     # VS Code started cold inherits console => launcher's terminal window stays up until VS Code
     # quits, and closing it can take VS Code down (measured 2026-09-28, Windows Terminal)
     own_hidden_console = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
@@ -477,9 +477,9 @@ def uninstall_window_extension() -> tuple[bool, str]:
         return True, f"There is nothing to remove. The {cfg.NAME} extension is not in VS Code."
     uninstall_from(holders)
     if window_extension_holders():
-        return False, (f"It is not sure that the {cfg.NAME} extension is out of VS Code. Close VS Code, then run this again. "
+        return False, (f"Job Finder cannot confirm that the {cfg.NAME} extension is removed from VS Code. Close VS Code, then run this again. "
                        "Or remove the extension in the VS Code Extensions list.")
-    return True, f"The {cfg.NAME} extension is now out of VS Code."
+    return True, f"The {cfg.NAME} extension is removed from VS Code."
 
 
 # app/vscode/chat.js SKILL_NAME + SKILL_MARK: the extension writes the file, a file without the mark is the user's own

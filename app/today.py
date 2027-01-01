@@ -331,7 +331,7 @@ def unfinished(config: dict, data: Path | None = None, morning_check_on: bool | 
         if last_ok is not None:
             at = last_ok.astimezone()
             if (datetime.now(timezone.utc) if now is None else now.astimezone()) - at > timedelta(hours=48):
-                out.append(f"Your last morning job check was on {at:%A, %B} {at.day}. {say('check my job search setup')}")
+                out.append(f"Your morning job check did not run after {at:%A, %B} {at.day}. {say('check my job search setup')}")
     email = data / "email.env"
     if email.exists() and not all(dotenv_values(email).get(k) for k in ("SMTP_USER", "SMTP_PASSWORD")):
         out.append(f"The setup for email alerts is not complete. {say(words('email'))}")
@@ -364,7 +364,7 @@ def model(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], ro
         "tiles": tiles(progress_counts(conn), len(new), next((s["id"] for s in sections if s["id"].startswith("best")), "best")),
         "sections": sections,
         "todo": [todo_item(t) for t in todo],
-        "empty": None if sections or todo else {"text": "There is nothing new after the last check.", "say": words("find")},
+        "empty": None if sections or todo else {"text": "There is nothing new since the last check.", "say": words("find")},
         "examples": [list(s) for s in SAY],
     }
 
@@ -421,7 +421,7 @@ def brief(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str]) ->
         out.append(f"- New since last check: {new}")
     out += [f"- Not finished: {t.split(' Say: ')[0]}" for t in todo]
     if len(out) == 1:
-        out.append("- There is nothing new after the last check.")
+        out.append("- There is nothing new since the last check.")
     return "\n".join(out)
 
 

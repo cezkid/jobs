@@ -36,8 +36,8 @@ We checked this in October 2026.
 - **The rules screen before you start is the final word.** Pages disagree on details, for example if you may
   look up syntax online. Each employer also sets its own rules. *Maker's docs.*
 - **If you break a rule, you can lose your result.** CodeSignal reviews the recording within 1-3 business
-  days. A broken rule shows the employer "Proctoring Rejected" instead of a score. Common reasons are another
-  person in the room, that you leave the view of the camera, another device or a search online.
+  days. A broken rule shows the employer "Proctoring Rejected" instead of a score. Common reasons: another
+  person is in the room, you leave the view of the camera, you use another device, or you search online.
   *Maker's docs (CodeSignal).*
 - **Employers say the same.** Anthropic allows AI to prepare, not during a live interview or a take-home task
   unless they tell you otherwise. *Employer's own page (2025).* Reports say that Amazon warns that AI during
@@ -84,12 +84,12 @@ We checked this in October 2026.
   you half remember. *Maker's docs (what it is for); convention.*
 - **Check each answer with the tests.** Candidates found the helper slow (about 30 seconds an answer), unable
   to run code and sometimes wrong. *Candidate accounts.*
-- **Do not** ask it to solve a whole part, paste its code unread, or wait while it thinks. *Convention.*
-- **Only the built-in helper.** A helper inside the test does not make outside AI fair. *Maker's docs.*
+- **Do not** ask it to solve a whole part, paste its code unread, or stop work while it thinks. *Convention.*
+- **Only the built-in helper.** A helper inside the test does not make outside AI permitted. *Maker's docs.*
 
 ## Not during the real thing
 
-Job Finder does not help while a test is open, even with "just a hint". The help itself is what makes the site
-reject a result, whatever the chance that someone notices it.
+Job Finder does not help while a test is open, even with "just a hint". The help itself is what causes a
+rejected result, whatever the chance that someone notices it.
 
-About anything here, ask "why?". The chat names the source and how sure it is.
+You can ask "why?" about anything here. The chat names the source and how sure it is.

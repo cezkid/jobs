@@ -15,7 +15,7 @@ Tell the chat, in your own words. "I am a student and I am looking for a summer 
 - **Pay:** internships and part-time jobs usually pay by the hour. Give your lowest pay that way ("$17 an hour").
 - **The job board of your school** (Handshake, a career fair, a posting from a professor): paste the posting
   into the chat and say "make my resume for this job".
-- **Time:** big employers often fill summer internships months ahead. Many start in the fall. Your career
+- **When to apply:** big employers often fill summer internships months ahead. Many employers start to fill them in the fall. Your career
   center knows the calendar of your field.
 
 ## Your resume
@@ -32,7 +32,7 @@ Tell the chat, in your own words. "I am a student and I am looking for a summer 
   not count as a break.
 - **Clubs and groups:** you decide how each one shows. You can use its full name, a general description that
   you write ("Treasurer, 40-member student group"), or leave it off. Job Finder never renames one.
-- If you worry about bias, ask at any time, or read
+- **Bias:** If you worry about bias (your name, age or a break), ask at any time, or read
   [Unfair hiring - what's known, what helps](Unfair%20hiring%20-%20what's%20known,%20what%20helps.md).
 - **Email:** many schools close student email some time after you graduate. A personal address that you keep
   is safer on a resume (common advice, not a study).
@@ -59,15 +59,15 @@ Tell the chat, in your own words. "I am a student and I am looking for a summer 
   during. Some say that they may disqualify you for it.
 - Employers may ask **"Are you authorized to work in the US?"** and **"Will you need sponsorship?"**. Practice a
   short, true answer. For F-1, see below.
-- **Need a change for a disability** (extra time on a test, a sign language interpreter)? As soon as you know,
-  ask the employer, in writing or out loud, before you start the test. You decide how much you say. This is
+- **Need a change for a disability** (extra time on a test, a sign language interpreter)? You can ask the employer,
+  in writing or out loud, as soon as you know and before you start the test. You decide how much you say. This is
   general information, not legal advice. The EEOC or the agency of your state has the final word.
 - **Your questions for them:** have two ready, from the posting.
 - **Past pay:** many states and cities do not let employers ask. You can always say what you want instead.
 - **Thank-you note:** the chat can help you write a short one in your words. You send it yourself.
 - **Offer deadline too short?** The association of employers (NACE) calls 1 to 2 weeks common. You can ask for
   more time. After you accept, career centers often advise you to stop other interviews. Some schools have a
-  rule on how to back out, so ask yours.
+  rule about students who back out, so ask yours.
 - **Your career center** also runs practice interviews, usually free.
 
 ## International students (F-1)
@@ -103,7 +103,7 @@ information, not legal advice. For comparison, bachelor's-level interns averaged
 This is advice from the Federal Trade Commission:
 
 - An honest employer never asks you to pay to get a job.
-- If you must deposit a check and then send money back, it is a scam. The check bounces and you owe the bank.
+- If someone asks you to deposit a check and then send money back, it is a scam. The check bounces and you owe the bank.
 - Be careful about big pay for little work, or an offer with no application or interview.
 - If you lost money, call your bank or payment app at once. Then report it at ReportFraud.ftc.gov.
 
@@ -114,9 +114,9 @@ This is advice from the Federal Trade Commission:
   Copilot Pro ($10 a month) lets you choose a stronger AI and keeps the rest of the Student Pack. Turn off AI
   training on it:
   [Keep your chats out of AI training](Keep%20your%20chats%20out%20of%20AI%20training.md).
-- **A school AI account** (ChatGPT Edu, Claude for Education) belongs to your school. By default, no company
-  trains AI on it. Your school decides what its admins can see, and you may lose the account after you graduate.
+- **A school AI account** (ChatGPT Edu, Claude for Education) belongs to your school. By default, it is not used
+  for AI training. Your school decides what its admins can see, and you may lose the account after you graduate.
   It runs Job Finder only if your school turned on Codex (ChatGPT) or Claude Code. The IT help desk of your
   school can tell you.
 
-About anything here, ask "why?". The chat names the source and how sure it is.
+You can ask "why?" about anything here. The chat names the source and how sure it is.

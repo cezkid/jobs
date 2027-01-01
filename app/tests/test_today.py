@@ -181,7 +181,7 @@ def dashboard_model(root: Path) -> dict:
 def test_every_section_hides_when_empty(conn, tmp_path):
     text = page(conn, tmp_path)
     assert "##" not in text.split("## What you can say")[0]
-    assert "There is nothing new after the last check. Say: `find new jobs`" in text
+    assert "There is nothing new since the last check. Say: `find new jobs`" in text
     assert "So far" not in text
 
 
@@ -280,9 +280,9 @@ def test_today_morning_check_stale(conn, tmp_path):
     now = datetime(2026, 10, 15, 9, 0).astimezone()
     stale = now - timedelta(days=5)
     todo = today.unfinished(config, tmp_path, morning_check_on=True, last_ok=stale, now=now)
-    assert len(todo) == 1 and "last morning job check was on" in todo[0] and f"{stale:%A, %B} {stale.day}" in todo[0]
+    assert len(todo) == 1 and "morning job check did not run after" in todo[0] and f"{stale:%A, %B} {stale.day}" in todo[0]
     assert "`check my job search setup`" in todo[0]
-    assert "last morning job check was on" in today.brief(conn, config, tmp_path, now, todo)
+    assert "morning job check did not run after" in today.brief(conn, config, tmp_path, now, todo)
     fresh = today.unfinished(config, tmp_path, morning_check_on=True, last_ok=now - timedelta(hours=20), now=now)
     assert fresh == []
     assert today.unfinished(config, tmp_path, morning_check_on=False, last_ok=stale, now=now)[0].startswith(
@@ -384,7 +384,7 @@ def test_chat_brief_never_reads_resume_or_settings(conn, tmp_path):
     source = (ROOT / "app" / "today.py").read_text(encoding="utf-8")
     body = source.split("def brief(")[1].split("\ndef lock(")[0]
     assert "resume_path(config, \"master\")" not in body and "read_text" not in body and "yaml" not in body
-    assert "There is nothing new after the last check." in today.brief(conn, CONFIG, tmp_path, NOW, [])
+    assert "There is nothing new since the last check." in today.brief(conn, CONFIG, tmp_path, NOW, [])
 
 
 def test_chat_brief_starts_setup_before_setup_silent_on_failure(tmp_path, monkeypatch, capsys):

@@ -58,7 +58,7 @@ def script(name: str) -> str:
 def mac_pick(tmp_path, answer=None, env=None, extensions="", saved=None, arg=""):
     # mac installer's own ai_word + pick_ai, run in bash w/ a stub `code` and no real install
     body = script("install-mac.sh")
-    funcs = body[body.index("ai_word() {"):body.index("printf '\\n\\033[1mInstalling")]
+    funcs = body[body.index("ai_word() {"):body.index("printf '\\n\\033[1mThe installer now installs")]
     (tmp_path / "bin").mkdir(exist_ok=True)
     stub = tmp_path / "bin" / "code"
     stub.write_text(f"#!/bin/bash\nprintf '%s' '{extensions}'\n", encoding="utf-8")
@@ -127,7 +127,7 @@ def test_installer_three_way_choice_copilot_installs_nothing_choice_saved(name):
 
 def test_unknown_answer_asks_again_and_no_window_stops():
     body = script("install-mac.sh")
-    loop = body[body.index("  while true; do"):body.index("printf '\\n\\033[1mInstalling")]
+    loop = body[body.index("  while true; do"):body.index("printf '\\n\\033[1mThe installer now installs")]
     assert 'word=$(ai_word "$answer")' in loop and 'if [ -n "$word" ]; then echo "$word"; return; fi' in loop
     assert "ai=$(pick_ai \"${1:-}\") || exit 1" in body
     body = script("install-windows.ps1")
@@ -166,7 +166,7 @@ def test_ai_panel_step_sets_up_vs_code_after_the_program_is_ready_and_falls_back
 @pytest.mark.skipif(not shutil.which("bash") or os.name == "nt", reason="mac installer runs in bash")
 def test_mac_repair_keeps_the_ai_already_in_vs_code(tmp_path):
     body = script("install-mac.sh")
-    funcs = body[body.index("ai_word() {"):body.index("printf '\\n\\033[1mInstalling")]
+    funcs = body[body.index("ai_word() {"):body.index("printf '\\n\\033[1mThe installer now installs")]
     (tmp_path / "bin").mkdir()
     stub = tmp_path / "bin" / "code"
     stub.write_text('#!/bin/bash\n[ "$1" = "--list-extensions" ] && echo openai.chatgpt || true\n', encoding="utf-8")

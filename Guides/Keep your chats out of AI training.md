@@ -1,7 +1,7 @@
 # Keep your chats out of AI training
 
 Your own AI chat (Claude, ChatGPT or GitHub Copilot) reads your resume and what you tell the AI. On a
-personal plan, the company can use those chats to train future AI models unless you turn that off.
+personal plan, the AI company can use those chats to train future AI models unless you turn that off.
 It is one switch and takes 30 seconds. Only you can change it. CEZ Job Finder cannot do it for you.
 
 The full version, with each source: https://jobs.enrriquez.com/research/keep-chats-out-of-ai-training/
@@ -50,6 +50,6 @@ admins can see, and you may lose the account after you graduate.
 - If you give **thumbs up, thumbs down or "send feedback"** on a chat, the company can use that whole chat,
   even with the switch off. Do not use them on chats with your resume.
 - All three companies still check chats for safety and abuse.
-- The AI does not hide your name. Your jobs, schools and dates identify you anyway.
+- The AI still sees your name. Your jobs, schools and dates identify you anyway.
 
 Menus move. If you cannot find the switch, ask in the chat: "help me turn off AI training".

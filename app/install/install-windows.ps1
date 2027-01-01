@@ -41,7 +41,7 @@ function Pick-Ai {
         elseif ($have -contains 'openai.chatgpt') { $word = 'chatgpt' }
         # AI found, so no question below: still one keypress that accepts the terms (clickwrap, not just a notice)
         if ($word -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
-            [void](Read-Host 'To accept the terms and install, press Enter. To stop, close this window')
+            [void](Read-Host 'To stop, close this window. To accept the terms and install, press Enter')
         }
     }
     if ($word) { return $word }
@@ -53,13 +53,13 @@ function Pick-Ai {
     Write-Host '  2 = ChatGPT (Plus or Pro)'
     Write-Host '  3 = GitHub Copilot Pro ($10 a month)'
     while ($true) {
-        $word = Ai-Word (Read-Host 'Type 1, 2 or 3. Then press Enter. This accepts the terms above')
+        $word = Ai-Word (Read-Host 'Your answer accepts the terms above. Type 1, 2 or 3. Then press Enter')
         if ($word) { return $word }
     }
 }
 
 try {
-    Write-Host "`nInstalling CEZ Job Finder. This takes about 5 minutes. Keep this window open." -ForegroundColor Cyan
+    Write-Host "`nThe installer now installs CEZ Job Finder. This takes about 5 minutes. Keep this window open." -ForegroundColor Cyan
     # Windows 10's console pauses the script while text is selected: a stray click looked like a hang
     Write-Host 'If you click inside this window, it pauses. If it seems to stop, press Esc.'
     Write-Host 'Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html'
@@ -76,7 +76,7 @@ try {
     # uv's installer refuses Windows' default policy (Restricted) => this window only, nothing saved
     try { Set-ExecutionPolicy Bypass -Scope Process -Force } catch {}
 
-    Step 1 'The installer installs uv. uv runs CEZ Job Finder.'
+    Step 1 'The installer installs uv, the tool that runs CEZ Job Finder.'
     if (-not (Have 'uv')) {
         try { Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression *> $null } catch {}
         Refresh-Path

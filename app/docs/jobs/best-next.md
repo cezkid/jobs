@@ -113,7 +113,7 @@ while 19 went up in the last day) still holds: the lead 5 are the freshest. `fre
 every job in window order, as before.
 
 No resume yet, or a posting w/ no required asks listed => match neutral 0.5; Today says once
-"Add your resume for a better order".
+"Add your resume to get a better order".
 
 ## Why line
 

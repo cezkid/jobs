@@ -40,7 +40,7 @@ pick_ai() {
     elif grep -qx openai.chatgpt <<<"$have_ext"; then word=chatgpt; fi
     # AI found, so no question below: still one keypress that accepts the terms (clickwrap, not just a notice)
     if [ -n "$word" ] && { : >/dev/tty; } 2>/dev/null; then
-      printf 'To accept the terms and install, press Return. To stop, close this window: ' >/dev/tty
+      printf 'To stop, close this window. To accept the terms and install, press Return: ' >/dev/tty
       read -r _ </dev/tty || return 1
     fi
   fi
@@ -53,7 +53,7 @@ pick_ai() {
   printf '\n\033[1mWhich AI do you use?\033[0m\n  1 = Claude (Pro or Max)\n  2 = ChatGPT (Plus or Pro)\n  3 = GitHub Copilot Pro ($10 a month)\n' >/dev/tty
   local answer
   while true; do
-    printf 'Type 1, 2 or 3. Then press Return. This accepts the terms above: ' >/dev/tty
+    printf 'Your answer accepts the terms above. Type 1, 2 or 3. Then press Return: ' >/dev/tty
     if ! read -r answer </dev/tty; then
       printf '\n\033[31mInstall stopped: You did not tell the installer which AI you use.\033[0m\n' >&2
       echo "Open the Terminal app. Paste the install line there. Then press Return." >&2
@@ -64,7 +64,7 @@ pick_ai() {
   done
 }
 
-printf '\n\033[1mInstalling CEZ Job Finder. This takes about 5 minutes. Keep this window open.\033[0m\n'
+printf '\n\033[1mThe installer now installs CEZ Job Finder. This takes about 5 minutes. Keep this window open.\033[0m\n'
 echo 'Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html'
 ai=$(pick_ai "${1:-}") || exit 1
 # explicit per AI; copilot => none (Copilot Chat built into VS Code 1.140)
@@ -78,7 +78,7 @@ case "$ai" in
     sign_in='If a "Welcome to VS Code" box is in front, click "Continue with GitHub" in it. On the page on the left, click "Show me the chat". The chat opens on the right. If it asks, click Sign in with your GitHub account. Then choose Claude Sonnet in the model list below the chat box. No GitHub account? Make one with your Google or Apple account.' ;;
 esac
 
-step 1 "The installer installs uv. uv runs CEZ Job Finder."
+step 1 "The installer installs uv, the tool that runs CEZ Job Finder."
 have uv || curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null || fail "The installer could not install uv."
 have uv || fail "The installer could not install uv."
 

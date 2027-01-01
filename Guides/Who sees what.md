@@ -19,7 +19,7 @@
 | What you apply with | That employer, when you click Submit. Many sites get your resume as soon as you choose it. A few get other parts as you fill them (see below). On some, your email (on some also your name and phone) goes when you click Continue or Next on their first box, before the form. The AI tells you first |
 | Your name, email, phone and town, on a JazzHR application | Gainsight, the analytics company of JazzHR, when you click Submit. This is for about 1 in 100 applicants, whom the JazzHR page chooses |
 | What you type on a Dover application (name, email, phone, answers) and the file name of your resume | PostHog, the analytics company of Dover, as you type, before you click Apply. The Dover page records every visit |
-| Your visit to a Jobvite application. Nobody has measured what the requests hold. Their address has nothing that you type | Google, through the Analytics tag of the employer, as the page loads and as you fill boxes. On some forms also LinkedIn and Google's reCAPTCHA, as the page loads |
+| Your visit to a Jobvite application. We did not measure what the requests hold. Their address has nothing that you type | Google, through the Analytics tag of the employer, as the page loads and as you fill boxes. On some forms also LinkedIn and Google's reCAPTCHA, as the page loads |
 | Which companies are on your job list (only their names on the job search, nothing about you) | freehire.me, at each job check (every 2 hours through the day), to find the website of each company and if it is a staffing firm |
 | Which extension to get: the name of the CEZ Job Finder extension, and what VS Code sends with each extension request (nothing about your resume, search or jobs) | The Visual Studio Marketplace (Microsoft) gets this at setup. It also gets it each time you start it from its Desktop icon (on Windows, also from the Start menu or the morning notification). It also gets it when VS Code checks extensions on its own schedule |
 | A download of the program `uv` (nothing about you), only when your computer has none | GitHub, one time, when the extension sets CEZ Job Finder up |
@@ -41,7 +41,7 @@ you delete the folder.
   "Browser: Clear Storage (Global)". This signs you out of each page in the browser of VS Code.
 - If you set VS Code to keep browser data for each folder, choose "(Workspace)" in that window.
 
-**This computer keeps your files, and does not lock them.** They are plain files. Anyone who can sign in to
+**Your files are on this computer, and they are not locked.** They are plain files. Anyone who can sign in to
 your computer as you can open them, which includes saved form answers and the email app password.
 
 **Updates:** CEZ Job Finder asks the Visual Studio Marketplace (Microsoft) for the newest extension each time

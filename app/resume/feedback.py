@@ -199,7 +199,7 @@ def report_md(result: dict, moved: list[str]) -> str:
             out += ["", BUNDLE.format(years=lint.AGE_BUNDLE_YEARS, old=lint.OLD_GRADUATION_YEARS, jobs=jobs)]
         # the bias line answers breaks, age and personal details - a LinkedIn link alone raises none
         if personal or result["gaps"]:
-            out += ["", "Worried about bias - your name, age or a break? Ask any time, or read "
+            out += ["", "If you worry about bias (your name, age or a break), ask at any time, or read "
                         f"[Unfair hiring - what's known, what helps]({BIAS_GUIDE.replace(' ', '%20')})."]
     if result.get("unlisted"):
         out += ["", "## Tools your lines name, not in your Skills list", "",
