@@ -5,8 +5,8 @@ Read `app/docs/jobs/freehire.md` first: geography, null-facet and `q=` rules bel
 
 ## 0. Setup form - read it first
 
-The welcome page (first page before setup, in the side tab): sign in (+ the AI-training question), the resume (a file,
-or "I don't have one yet"), the rest of a short form; its yellow button ("Put my answers in Claude's chat", per AI)
+The welcome page (first page before setup, in the side bar): sign in (+ the AI-training question), the resume (a file,
+or "I do not have one yet"), the rest of a short form; its yellow button ("Put my answers in Claude's chat", per AI)
 saves the answers to `.data/setup-form.json`, then puts them in the chat in plain words, starting
 "Set me up with my answers:" (the user sees what they send). Read that file before anything else
 (no search settings yet, or the file newer than them) - it holds the exact values; the message is
@@ -51,7 +51,7 @@ their summary. Fields + values:
   passes added, #2); `where` -> `remote_first` (no town on the form or the resume -> ask
   the town: a remote-only search hides every on-site job); `pay` ->
   no floor; `news` -> `popup`. They change any of it by clicking "Change something".
-- `no_resume: true` ("I don't have a resume yet") -> build the search from the form; at #3, no file
+- `no_resume: true` ("I do not have a resume yet") -> build the search from the form; at #3, no file
   to ask for: offer to make one together - ONE question at a time (latest job or school first:
   name, title, dates, then what they did), their words only, never a skill or number they didn't
   say (`AGENTS.md` #Lead, Hold); write `My Resume/Resume details.yml` in the shape of
@@ -419,7 +419,7 @@ answer; [] for "doesn't matter"), `work_authorization`; decisive counts + date a
 
 ## 3. Resume
 
-- "Import my resume" from the side tab = the file is already in My Resume: use the newest one there (not the made
+- "Import my resume" from the side bar = the file is already in My Resume: use the newest one there (not the made
   `First_Last_Resume.pdf`), never ask for it. Resume details exist -> it is a re-import (`--force`).
 - Ask for their resume - PDF or Word file (open the My Resume folder for them, they drag it in; `AGENTS.md`
   #User), then `uv run app/jobs.py resume-import prepare --file "<path>"` (`--force` if

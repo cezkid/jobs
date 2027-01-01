@@ -71,11 +71,11 @@ ai=$(pick_ai "${1:-}") || exit 1
 # sign_in = what to do in the window, said once the install ends (nothing here waits for a key)
 case "$ai" in
   claude) ai_extension=anthropic.claude-code
-    sign_in='A "Welcome to VS Code" box in front? It is for GitHub Copilot: click "Continue without Signing In" in it. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.' ;;
+    sign_in='If a "Welcome to VS Code" box is in front, it is for GitHub Copilot. Click "Continue without Signing In" in it. On the page on the left, click "Show me the chat". The chat opens on the right. If it asks you to sign in, click Sign in and use your Claude Pro or Max account.' ;;
   chatgpt) ai_extension=openai.chatgpt
-    sign_in='A "Welcome to VS Code" box in front? It is for GitHub Copilot: click "Continue without Signing In" in it. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.' ;;
+    sign_in='If a "Welcome to VS Code" box is in front, it is for GitHub Copilot. Click "Continue without Signing In" in it. On the page on the left, click "Show me the chat". The chat opens on the right. If it asks you to sign in, click Sign in and use your ChatGPT Plus or Pro account.' ;;
   copilot) ai_extension=
-    sign_in='A "Welcome to VS Code" box in front? Click "Continue with GitHub" in it. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account.' ;;
+    sign_in='If a "Welcome to VS Code" box is in front, click "Continue with GitHub" in it. On the page on the left, click "Show me the chat". The chat opens on the right. If it asks, click Sign in with your GitHub account. Then choose Claude Sonnet in the model list below the chat box. No GitHub account? Make one with your Google or Apple account.' ;;
 esac
 
 step 1 "installing uv (runs CEZ Job Finder)..."
@@ -109,13 +109,13 @@ for entry in "$staging"/jobs-main/* "$staging"/jobs-main/.[!.]*; do
   mv "$entry" "$DIR/"
 done
 rm -rf "$staging"
-echo "$ai" >"$DIR/.data/ai"  # private, kept by updates; the side tab + `jobs.py ai` read it
+echo "$ai" >"$DIR/.data/ai"  # private, kept by updates; the side bar + `jobs.py ai` read it
 
 step 4 "getting CEZ Job Finder ready..."
 (cd "$DIR" && uv sync --quiet) || fail "could not get CEZ Job Finder ready."
 
 step 5 "adding the AI panel to VS Code..."
-# AI panel, Job Finder's side tab (plain lines). Fails => the AI panel alone
+# AI panel, Job Finder's side bar (plain lines). Fails => the AI panel alone
 if ! (cd "$DIR" && uv run app/jobs.py window-setup); then
   if [ -n "$ai_extension" ]; then
     code --install-extension "$ai_extension" --force >/dev/null 2>&1 || fail "could not add the AI panel to VS Code."

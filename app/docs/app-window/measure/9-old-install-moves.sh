@@ -29,7 +29,7 @@ LOG() { ls -d vs/data/logs/*/window1/exthost/exthost.log | tail -1; }
 ACT() { grep -n -e "_doActivateExtension cez" -e "Activating extension cez" -e "already" "$1" | cut -c1-230; }
 echo "## before"; lists
 if [ "$CASE" = open ]; then
-  echo "## window open on the old add-on, then the program's update"
+  echo "## window open on the old extension, then the program's update"
   code $A --profile "CEZ Job Finder" --new-window "$M/jobs" --disable-workspace-trust >/dev/null 2>&1 &
   for i in $(seq 40); do [ -f vs/data/code.lock ] && break; sleep 1; done; sleep 20
   ACT "$(LOG)"; cat jobs/.data/window-running.json 2>/dev/null | cut -c1-120; echo

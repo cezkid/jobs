@@ -116,7 +116,7 @@ def test_doctor_schedule_program(tmp_path):
 
 def test_doctor_window_extension(tmp_path):
     assert doctor.window_extension(env(tmp_path)).ok
-    # the older add-on beside the new one: a restart never clears it, so the fix names the removal
+    # the older extension beside the new one: a restart never clears it, so the fix names the removal
     both = doctor.window_extension(env(tmp_path, retired_add_on_listed=lambda: True))
     assert not both.ok and "remove-extension" in both.fix and "older" in both.say
     none = doctor.window_extension(env(tmp_path, add_on_listed=lambda: False))

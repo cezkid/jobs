@@ -10,7 +10,7 @@ employer; add yours as a new line.
 Fills contact boxes only (name, email, phone, LinkedIn). Employer's own questions - years of
 experience, free text, work permit Yes/No - always left empty. Users read this as "the ATS
 rejected my resume"; it didn't. Same resume's text read cleanly in two PDF readers. Outside
-autofill add-ons (Simplify, JobWizard) fill more but hold the resume on their servers.
+autofill extensions (Simplify, JobWizard) fill more but hold the resume on their servers.
 
 ## Form definition
 

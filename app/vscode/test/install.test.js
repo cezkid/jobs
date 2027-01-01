@@ -288,7 +288,7 @@ test("a setup that stopped leaves a folder that is not set up, and the next one 
   assert.strictEqual(install.isStartable(fs, s.dir, "win32"), true);
 });
 
-test("no chat add-on stops setup with a plain line; Copilot's chat is part of VS Code", async () => {
+test("no chat extension stops setup with a plain line; Copilot's chat is part of VS Code", async () => {
   const chat = opts(scratch(), { refuse: ["anthropic.claude-code"] });
   assert.deepStrictEqual(await install.setUp(chat.o), { ok: false, step: "extensions", line: install.FAIL.chat });
   assert.ok(!chat.f.calls.some((c) => c.label === "uv run desktop-icon"));
@@ -1050,7 +1050,7 @@ test("a % or another refused character in the folder path stops setup first, wit
   const got = await install.setUp(o);
   assert.deepStrictEqual(got, { ok: false, step: "folder", line: install.FAIL.folderCharacter(dir, "the character %") });
   assert.match(got.line, /%/);
-  assert.match(got.line, /Pick a folder without it/);
+  assert.match(got.line, /Choose a folder without that character/);
   assert.strictEqual(f.calls.length, 0);
   assert.ok(!fs.existsSync(dir));
   assert.equal(install.folderCharacterLine("darwin", dir), null);

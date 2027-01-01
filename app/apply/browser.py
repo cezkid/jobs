@@ -199,7 +199,7 @@ def running_port() -> int | None:
 def restart() -> None:
     """Close Job Finder's Chrome so the next tab starts a fresh one. Its port still answers but
     refuses Playwright's attach ("Browser context management is not supported" - seen 2026-10-29
-    on a Chrome 156 window open ~6 h with the Claude in Chrome add-on in its profile): no fill can
+    on a Chrome 156 window open ~6 h with the Claude in Chrome extension in its profile): no fill can
     reach it, and the user was left closing it by hand. A plain terminate lets Chrome save its
     session; sign-ins live in the profile and stay."""
     if not (found := running()):

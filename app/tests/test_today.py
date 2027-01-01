@@ -40,7 +40,7 @@ Tuesday, September 29. So far: 1 sent.
 
 - **Job 1** - [Data Analyst](<https://jobs.lever.co/globex/1>), Globex
   - Ready to send
-  - [Open its resume](Globex%20-%20Data%20Analyst/Your_Name_Resume.pdf)
+  - [Open the resume](Globex%20-%20Data%20Analyst/Your_Name_Resume.pdf)
   - Say: `apply to job 1` - or `I sent job 1` if you already did
 
 ## Follow up
@@ -461,7 +461,7 @@ def test_every_job_has_link_text_and_a_say_chip(conn, tmp_path):
     # url exact, never rebuilt; a ')' in it can't end the link
     assert "(<https://jobs.lever.co/globex/1?utm_source=x>)" in text
     assert "(<https://boards.greenhouse.io/acme/jobs/a(b)>)" in text
-    assert "[Open its resume](Globex%20-%20Data%20Analyst/Your_Name_Resume.pdf)" in text
+    assert "[Open the resume](Globex%20-%20Data%20Analyst/Your_Name_Resume.pdf)" in text
     assert not re.search(r'Say: "', text) and "- `find new jobs`" in text
 
 

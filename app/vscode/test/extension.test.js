@@ -274,13 +274,13 @@ const say = require("../say.json");
 
 const RESUME = "My Jobs/1 To apply/12 - Example Co/Your_Name_Resume.pdf";
 const NOT_A_RESUME = "My Jobs/1 To apply/13 - Example Co/start-me.cmd";
+const GUIDE = "Guides/Who sees what.md";
 const LIST = {
   version: 1, date: "Tuesday, September 29", progress: "", tiles: [], todo: [], empty: null, examples: [],
-  sections: [{ id: "waiting", title: "Waiting on you", note: null, more: null, cards: [{
+  sections: [{ id: "waiting", title: "Waiting on you", note: null, more: null, guide: { title: "Who sees what", path: GUIDE }, cards: [{
     num: 12, title: "Financial Analyst", company: "Example Co", company_url: "https://example.com/", detail: "Ready to send", url: "https://jobs.example.com/a?x=1",
     resume: RESUME, folder: "My Jobs/1 To apply/12 - Example Co", say: ["apply to job 12", "I sent job 12"] }, {
     num: 13, title: "Budget Analyst", company: "Example Co", detail: "Ready to send", resume: NOT_A_RESUME, say: [] }] }],
-  guides: [{ title: "Who sees what", path: "Guides/Who sees what.md" }],
 };
 const SETTINGS = "My Settings/Search settings.yml";
 
@@ -299,7 +299,7 @@ function jobFinderFolder(t, { settings = true, ai = "copilot" } = {}) {
   put("Today.md", "Today");
   put(RESUME);
   put(NOT_A_RESUME);
-  put(LIST.guides[0].path);
+  put(GUIDE);
   if (settings) put(SETTINGS);
   return { folder, put };
 }
@@ -405,7 +405,7 @@ test("a side view's clicks: links and files open as tabs of its window, a task g
   await view.click({ action: file(NOT_A_RESUME) });
   await view.click({ action: index((a) => a.type === "open" && a.path.endsWith(".md")) });
   assert.deepStrictEqual(seen.ran.map(([name, uri]) => [name, path.basename(uri.fsPath)]),
-    [["vscode.open", path.basename(RESUME)], ["vscode.open", path.basename(NOT_A_RESUME)], ["vscode.openWith", path.basename(LIST.guides[0].path)]]);
+    [["vscode.open", path.basename(RESUME)], ["vscode.open", path.basename(NOT_A_RESUME)], ["vscode.openWith", path.basename(GUIDE)]]);
   // the file manager marks a file of the job folder, so it shows that folder itself
   seen.ran = [];
   await view.click({ action: index((a) => a.type === "open" && a.how === "folder") });
@@ -595,7 +595,7 @@ test("a side view brings a newer program in before the words go to the chat", as
   assert.strictEqual(seen.ran.filter(([name]) => name === "workbench.action.chat.open").length, 1);
 });
 
-// a developer checkout, or a folder from before the side tab: its own jobs, not those of the default folder
+// a developer checkout, or a folder from before the side bar: its own jobs, not those of the default folder
 test("a window on a trusted Job Finder folder shows that folder, any other window the default one", (t) => {
   const own = jobFinderFolder(t).folder;
   const other = jobFinderFolder(t).folder;
@@ -705,7 +705,7 @@ function withLists(t, state = {}, options = {}) {
 }
 
 test("a look at the lists draws them from the folders, and starts no program", async (t) => {
-  const { provider, programs, folder } = withLists(t);
+  const { provider, programs, folder, put } = withLists(t);
   assert.ok(!seen.watchers.some((w) => w.pattern.pattern === "**"), "a window that never showed the list must watch no folder");
   const jobs = provider(views.VIEWS.jobs);
   const stages = await jobs.getChildren();
@@ -725,8 +725,18 @@ test("a look at the lists draws them from the folders, and starts no program", a
   assert.deepStrictEqual(seen.watchers.filter((w) => w.pattern.pattern === "**").map((w) => w.pattern.base.fsPath), [path.join(folder, "My Jobs")]);
   await seen.commands["cezJobFinder.refresh"]();
   assert.deepStrictEqual([programs(), seen.ran], [[], []]);
+  // the words for an empty list wait for a load that found no row
+  const isEmpty = (id) => seen.contexts.filter(([key]) => key === `${id}.empty`).map(([, value]) => value).pop();
+  assert.deepStrictEqual(Object.values(views.VIEWS).map(isEmpty), [false, false, false, false]);
+  fs.rmSync(path.join(folder, "My Jobs"), { recursive: true, force: true });
+  assert.deepStrictEqual([await jobs.getChildren(), isEmpty(views.VIEWS.jobs)], [[], true]);
+  const welcome = Object.fromEntries(manifest.contributes.viewsWelcome.map((w) => [w.view, w.when]));
+  for (const id of [views.VIEWS.jobs, views.VIEWS.resume, views.VIEWS.guides]) assert.strictEqual(welcome[id], `${id}.empty`);
+  // a list that the gate refuses shows its words and its button: a click says why
+  put(`${JOB_12}/Job posting.md`);
+  assert.strictEqual((await jobs.getChildren()).length > 0 && isEmpty(views.VIEWS.jobs), false);
   world.trusted = false;
-  assert.deepStrictEqual(await jobs.getChildren(), [], "a window that is not trusted must show no job");
+  assert.deepStrictEqual([await jobs.getChildren(), isEmpty(views.VIEWS.jobs)], [[], true], "a window that is not trusted must show no job");
 });
 
 test("each click of a list passes the gate, and opens only what is inside its own folders", async (t) => {
@@ -768,12 +778,12 @@ test("each click of a list passes the gate, and opens only what is inside its ow
 // the two Undo buttons, on Today and in the message, are one Undo
 test("a status from My Jobs is saved as Today's own: one queue, one Undo, and the job leaves Today", async (t) => {
   let answers;
-  const { copy, programs } = withLists(t, { answer: (text) => (text === "Job 12 saved - you have an interview." ? new Promise((ok) => { answers = ok; }) : Promise.resolve()) });
+  const { copy, programs } = withLists(t, { answer: (text) => (text === "Job 12 is marked as an interview." ? new Promise((ok) => { answers = ok; }) : Promise.resolve()) });
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
   await seen.commands["cezJobFinder.job.interview"]({ rel: JOB_12 });
   assert.deepStrictEqual(programs(), ["status set 12 interview"]);
-  assert.deepStrictEqual(seen.messages, [["Job 12 saved - you have an interview.", "Undo"]]);
+  assert.deepStrictEqual(seen.messages, [["Job 12 is marked as an interview.", "Undo"]]);
   assert.ok(view.posted.some((msg) => msg.leave === 12 && msg.undo), JSON.stringify(view.posted));
   assert.strictEqual(copy.swappable(), false, "a newer copy would take the Undo away");
   answers("Undo");
@@ -1050,7 +1060,7 @@ test("a resume the list cannot read gets a line that names no button of the form
   t.mock.method(childProcess, "execFile", importRuns(folder, [], "boom\n"));
   world.file = path.join(folder, "elsewhere", "scan.pdf");
   await seen.commands["cezJobFinder.resume.add"]();
-  assert.match(said()[0], /scan or a picture.*\+ at the top of My Resume/);
+  assert.match(said()[0], /picture of a resume.*\+ at the top of My Resume/);
   assert.doesNotMatch(said()[0], /have one yet/);
 });
 
@@ -1090,15 +1100,15 @@ test("a top folder that is a link to another place opens nothing, from a list or
   const { folder } = withLists(t);
   const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "not-job-finder-"));
   t.after(() => fs.rmSync(elsewhere, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(elsewhere, path.basename(LIST.guides[0].path)), "x");
+  fs.writeFileSync(path.join(elsewhere, path.basename(GUIDE)), "x");
   fs.rmSync(path.join(folder, "Guides"), { recursive: true, force: true });
   fs.symlinkSync(elsewhere, path.join(folder, "Guides"), "junction");
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
   seen.ran = [];
-  await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel: LIST.guides[0].path });
+  await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel: GUIDE });
   const m = today.model(LIST, say);
-  await view.click({ action: m.actions.findIndex((a) => a.type === "open" && a.path === LIST.guides[0].path) });
+  await view.click({ action: m.actions.findIndex((a) => a.type === "open" && a.path === GUIDE) });
   assert.deepStrictEqual(seen.ran, []);
   assert.strictEqual(said().length, 1, "the list says it can't");
 });
@@ -1109,14 +1119,14 @@ test("a file a click cannot open says so", async (t) => {
   await seen.commands["cezJobFinder.openRow"]({ kind: "file", rel });
   await seen.commands["cezJobFinder.file.copyPath"]({ kind: "file", rel });
   assert.strictEqual(said().length, 2);
-  assert.match(said()[0], /can't open that one/i);
+  assert.match(said()[0], /cannot open that file/i);
 });
 
 test("Today opens a file only where the lists would, and only past the gate", async (t) => {
   const { put } = withLists(t);
   put("My Jobs/x/.data/task.md");
   const list = JSON.parse(JSON.stringify(LIST));
-  list.guides[0].path = "My Jobs/x/.data/task.md";
+  list.sections[0].guide.path = "My Jobs/x/.data/task.md";
   put(".data/today.json", JSON.stringify(list));
   const view = sideView();
   seen.providers[start.SIDE_VIEW].resolveWebviewView(view);
@@ -1149,7 +1159,7 @@ test("a job row says Saving while its status is on the way", async (t) => {
   const [row] = await jobs.getChildren(stage);
   const saved = seen.commands["cezJobFinder.job.interview"]({ rel: JOB_12 });
   await until(() => !!save);
-  assert.deepStrictEqual([jobs.getTreeItem(row).description, jobs.getTreeItem(row).contextValue], ["Saving\u2026", "cezJobFinder:saving"]);
+  assert.deepStrictEqual([jobs.getTreeItem(row).description, jobs.getTreeItem(row).contextValue], ["Save in progress...", "cezJobFinder:saving"]);
   save(null, "", "");
   await saved;
   assert.notStrictEqual(jobs.getTreeItem(row).contextValue, "cezJobFinder:saving");

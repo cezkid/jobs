@@ -7,8 +7,8 @@ const SETTINGS = path.join("My Settings", "Search settings.yml");
 // which AI the user picked (app/ai.py): claude | chatgpt | copilot
 const AI_FILE = path.join(".data", "ai");
 // lines for a click that the gate refuses
-const UNTRUSTED_LINE = "VS Code does not trust the folder of this window, so Job Finder waits. Open a new window (File > New Window) and click its icon there.";
-const OTHER_FOLDER_LINE = "CEZ Job Finder is not in its folder any more. Close VS Code, open it again and click the icon on the left.";
+const UNTRUSTED_LINE = "VS Code does not trust the folder of this window. Open a new window (File > New Window). Click the CEZ Job Finder icon there.";
+const OTHER_FOLDER_LINE = "CEZ Job Finder is not in its folder now. Close VS Code, open it again and click the icon on the left.";
 // the Desktop icon's request for the side view (app/launch.py SHOW_SIDE). Older = a leftover of a start that failed
 const SHOW_SIDE = path.join(".data", "show-side");
 const SHOW_MAX_AGE_MS = 60 * 1000;
@@ -161,22 +161,22 @@ const SHOW_ICON_KEY = "cezJobFinder.showIcon";
 // finished; the home view steps aside then
 const SIDE_VIEW = "cezJobFinder.side";
 const READY_KEY = "cezJobFinder.ready";
-// this add-on's id in an install made before the Marketplace listing (launch.py RETIRED_EXTENSION_ID).
+// this extension's id in an install made before the Marketplace listing (launch.py RETIRED_EXTENSION_ID).
 // A window that runs that copy holds the same commands and pages: this one registers nothing there
 const RETIRED_EXTENSION_ID = "cez-job-finder.window";
 const SETUP_ASKED = "cez-job-finder.setup-asked";
 const SETUP_NOTICE = "Set up CEZ Job Finder on this computer?";
 const SETUP_BUTTON = "Set up";
 const SETUP_LATER = "Not now";
-const CLICK_ICON_LINE = "CEZ Job Finder is ready: click its icon on the left of VS Code.";
-const SETUP_UNSUPPORTED_LINE = "CEZ Job Finder runs on Windows and Mac computers. Open VS Code on your own Windows or Mac computer, not in a remote or Linux window, then run CEZ Job Finder: Set up there.";
+const CLICK_ICON_LINE = "CEZ Job Finder is ready. Click its icon on the left of VS Code.";
+const SETUP_UNSUPPORTED_LINE = "CEZ Job Finder runs only on Windows and Mac computers. Open VS Code on your own computer, not in a remote or Linux window. Run CEZ Job Finder: Set up there.";
 
 // the question before setup into a folder that holds a Job Finder program or files already
 function repairNotice(dir) {
-  return `This folder already holds CEZ Job Finder files:\n${dir}\nSet up CEZ Job Finder there? Your private folders stay as they are. A file of yours with the same name as a program file moves to a safe folder, and setup tells you where.`;
+  return `This folder already has CEZ Job Finder files:\n${dir}\nSet up Job Finder there? Your private folders stay the same. If your file has the name of a program file, setup moves it to a safe folder and tells you where.`;
 }
-const SETUP_TITLE = "Setting up CEZ Job Finder";
-const SETUP_UNTRUSTED_LINE = "This window is not allowed to run programs, so CEZ Job Finder cannot be set up here. Open a new window (File > New Window), then run CEZ Job Finder: Set up there.";
+const SETUP_TITLE = "CEZ Job Finder setup";
+const SETUP_UNTRUSTED_LINE = "VS Code does not let this window run programs. Open a new window (File > New Window). Then run CEZ Job Finder: Set up there.";
 const PROGRAM_FOLDER = "program";
 const SETUP_TERMS = "Free and open source, provided as is, with no warranty. Installing means you accept the terms: https://jobs.enrriquez.com/terms.html";
 const SETUP_AI_PROMPT = "Which AI do you use?";

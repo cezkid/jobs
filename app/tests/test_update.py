@@ -280,7 +280,7 @@ def test_second_updater_waits_its_turn_and_never_swaps_beside_the_first(tmp_path
 @pytest.mark.parametrize("carried", [None, "/ext/program"])
 @pytest.mark.parametrize("said", [update.UP_TO_DATE, update.OFFLINE, update.IN_USE])
 def test_each_update_lets_the_new_program_bring_the_computer_up_to_it(monkeypatch, capsys, said, carried):
-    # this process still holds the old modules; the side tab's update is the only one some users ever run
+    # this process still holds the old modules; the side bar's update is the only one some users ever run
     calls = []
     monkeypatch.setattr(update, "update", lambda root, carried=None: said)
     monkeypatch.setattr(update.subprocess, "run", lambda args, check: calls.append(args))

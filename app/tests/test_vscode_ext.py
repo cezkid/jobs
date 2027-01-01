@@ -253,7 +253,7 @@ def test_the_lists_read_the_job_number_from_the_folder_name_that_the_program_giv
 def test_the_yaml_add_on_gets_the_schema_by_the_whole_name_of_the_resume_details(tmp_path):
     from urllib.parse import unquote
     [rule] = vscode_ext.manifest()["contributes"]["yamlValidation"]
-    # the released add-on compares the encoded path, its next one the plain path
+    # the released extension compares the encoded path, its next one the plain path
     assert {unquote(pattern) for pattern in rule["fileMatch"]} == {vscode_ext.cfg.defaults()["resume"]["master"]}
     assert len(rule["fileMatch"]) == 2 and not any("*" in pattern for pattern in rule["fileMatch"])
     with zipfile.ZipFile(vscode_ext.build(tmp_path)) as z:
@@ -476,7 +476,7 @@ def test_dashboard_sent_click_moves_the_folder_and_undo_moves_it_back(tmp_path):
     assert run.returncode == 0, run.stderr
     out = json.loads(run.stdout)
     assert out["sent"] == ["2 Applied"] and out["back"] == ["1 To apply"], out
-    assert out["told"] == [[f"Job {num} marked as sent.", True], [f"Undone - Job {num} is back where it was.", False]]
+    assert out["told"] == [[f"Job {num} is marked as sent.", True], [f"Job {num} is back where it was.", False]]
     assert [d.name for d in (jobs / "1 To apply").iterdir()] == [made.name]
 
 

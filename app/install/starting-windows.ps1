@@ -1,4 +1,4 @@
-# The sign that a start runs: on screen from the double-click until the side tab is up.
+# The sign that a start runs: on screen from the double-click until the side bar is up.
 # start-windows.bat runs it beside the start, in the program's folder. Closes when .data\start-done is as new
 # as this process (app/launch.py START_DONE), after $CapS, or on a click. app/docs/app-window.md #The Desktop icon.
 # WPF, not WinForms: ShowActivated = $false shows it w/o taking the keyboard, which VS Code must get.

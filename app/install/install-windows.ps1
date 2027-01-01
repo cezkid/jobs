@@ -68,9 +68,9 @@ try {
     # explicit per AI; copilot => none (Copilot Chat built into VS Code 1.140)
     # SignIn = what to do in the window, said once the install ends (nothing here waits for a key)
     $AiExtension, $SignIn = switch ($Ai) {
-        'claude' { 'anthropic.claude-code', 'A "Welcome to VS Code" box in front? It is for GitHub Copilot: click "Continue without Signing In" in it. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your Claude Pro or Max account.' }
-        'chatgpt' { 'openai.chatgpt', 'A "Welcome to VS Code" box in front? It is for GitHub Copilot: click "Continue without Signing In" in it. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.' }
-        'copilot' { '', 'A "Welcome to VS Code" box in front? Click "Continue with GitHub" in it. On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in with your GitHub account, then pick Claude Sonnet in the model list under the chat box. No GitHub account? Make one with your Google or Apple account.' }
+        'claude' { 'anthropic.claude-code', 'If a "Welcome to VS Code" box is in front, it is for GitHub Copilot. Click "Continue without Signing In" in it. On the page on the left, click "Show me the chat". The chat opens on the right. If it asks you to sign in, click Sign in and use your Claude Pro or Max account.' }
+        'chatgpt' { 'openai.chatgpt', 'If a "Welcome to VS Code" box is in front, it is for GitHub Copilot. Click "Continue without Signing In" in it. On the page on the left, click "Show me the chat". The chat opens on the right. If it asks you to sign in, click Sign in and use your ChatGPT Plus or Pro account.' }
+        'copilot' { '', 'If a "Welcome to VS Code" box is in front, click "Continue with GitHub" in it. On the page on the left, click "Show me the chat". The chat opens on the right. If it asks, click Sign in with your GitHub account. Then choose Claude Sonnet in the model list below the chat box. No GitHub account? Make one with your Google or Apple account.' }
     }
 
     # uv's installer refuses Windows' default policy (Restricted) => this window only, nothing saved
@@ -112,7 +112,7 @@ try {
         Move-Item $_.FullName $dest
     }
     Remove-Item $staging -Recurse -Force
-    # private, kept by updates; the side tab + `jobs.py ai` read it
+    # private, kept by updates; the side bar + `jobs.py ai` read it
     Set-Content -Path (Join-Path $Dir '.data\ai') -Value $Ai -Encoding ascii
 
     Step 4 'getting CEZ Job Finder ready...'
@@ -127,7 +127,7 @@ try {
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dir 'app\install\venv-windows.ps1') $Dir
 
     Step 5 'adding the AI panel to VS Code...'
-    # AI panel, Job Finder's side tab (plain lines). Fails => the AI panel alone
+    # AI panel, Job Finder's side bar (plain lines). Fails => the AI panel alone
     Push-Location $Dir
     uv run app/jobs.py window-setup
     $setupFailed = $LASTEXITCODE

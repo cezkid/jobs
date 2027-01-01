@@ -1,14 +1,14 @@
 {
   "index.html": {
-    "date": "2026-12-31",
-    "hash": "11964d18b19902cf3e70f15d29f5545e3bbd36c23f683722403949c10415d047"
+    "date": "2027-01-01",
+    "hash": "247376a8f717c53a2bb68c87250253a0d3ebb25d49deef06ea9b1be1bfd45654"
   },
   "privacy.html": {
-    "date": "2026-12-29",
-    "hash": "41fd928c072710654829320e42981c7444da3f74c0dd4b97d87574258423fdd3"
+    "date": "2027-01-01",
+    "hash": "534d8b79605a7f37531eb128bc0e380095f5e7acc616cdf21bb1bf0e13dcf008"
   },
   "terms.html": {
-    "date": "2026-12-29",
-    "hash": "73a463c33dfb947552e40fefee7ce508da25a608f8e074e05d24660b9737b11a"
+    "date": "2027-01-01",
+    "hash": "8f090196922656dc3d714ace940a14c7009636391573875b5b45f996d8363b4b"
   }
 }

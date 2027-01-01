@@ -9,7 +9,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 
 from dotenv import dotenv_values
 
@@ -107,7 +107,7 @@ def rel(path: Path | None, root: Path) -> str | None:
 def resume_link(rel_pdf: str | None) -> str:
     """Opens the PDF as a tab from the preview (measured: file link -> vscode.open). Relative to the page, spaces %20:
     the preview reads no raw spaces."""
-    return f"[Open its resume]({quote(rel_pdf)})" if rel_pdf else ""
+    return f"[Open the resume]({quote(rel_pdf)})" if rel_pdf else ""
 
 
 def job_folders(conn, jobs_dir: Path) -> dict[str, Path]:
@@ -366,7 +366,6 @@ def model(conn, config: dict, jobs_dir: Path, now: datetime, todo: list[str], ro
         "todo": [todo_item(t) for t in todo],
         "empty": None if sections or todo else {"text": "Nothing new since the last check.", "say": words("find")},
         "examples": [list(s) for s in SAY],
-        "guides": [{"title": title, "path": unquote(link)} for title, link in GUIDES],
     }
 
 

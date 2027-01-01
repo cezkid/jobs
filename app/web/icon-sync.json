@@ -1,19 +1,19 @@
 {
   "source": {
-    "app/install/icon-16.svg": "ff887dda03f38a6c5c645826a8cb57aacaa1f04d08731cf028840aba24cc6e08",
-    "app/install/icon-32.svg": "bf1fe5510be8cc2becc45415921d3b135b352bdfe70b9a904848241fd1376d2c",
-    "app/install/icon.svg": "6d7e9d36df2576054c5290cb7bea5c578c2b92945c8edb1a92f6617970092431",
-    "app/install/mark-32.svg": "2a9a8e08ed61bdb1f645b45ea4885257c1fab6138976f8a3e3acd50f5323b51a",
-    "app/install/mark.svg": "3be7788a167b693e4fc97912c88be381d35a9ffe05cc4b4d3a57fced19539b41"
+    "app/install/icon-16.svg": "71763d36226dd0bfa15e1c42b138e634311393ef06b6198fabba9723469c6132",
+    "app/install/icon-32.svg": "f40690b5704d1f9dadd3a3e70d23af6b9e0ed7c4a539b3f8b6979460d4e4dfeb",
+    "app/install/icon.svg": "a918e95f523639fc16dac09cd9ace4907b0de0d0d123cf816a9e5c5c588c97ab",
+    "app/install/mark-32.svg": "29acdcfad6a3765d3cfc98ffb9cc2293446af22a470fdf3f77d5a126daa6f830",
+    "app/install/mark.svg": "2669132a1507e5f8bf3b4df6d293618d41e3057a1697361f934c0d78e85606d1"
   },
   "made": {
-    "docs/apple-touch-icon.png": "9493785d1ab31f27e93fb2777231f001c95b3c97e3d4309ceacd937ea892424a",
-    "docs/favicon.ico": "f85bd7ab79b919e723d4319e3e06f2c01047747ce76e2072adce3843d04ac0bd",
-    "docs/icon-192.png": "4111cc35bbe0a3c008913fb909c169b475ca5e0c356f7deda86931dec8314015",
-    "docs/icon-512.png": "40812ad4163f58efcf05e7a7e9a133c1988167dd3b8c970e120b161745af1ac1",
-    "docs/icon-maskable-512.png": "ab94f5add268982a8b3e1f0ca4cb0642bd5b89fbbb5c7fb6f0bf38c38cac907f",
-    "docs/icon.svg": "02f23fdc8c317f58e3bd724a7c3a5503839aaf840504466f5dbc3a6207f1e987",
-    "docs/og-research.png": "b33b5bf7f4db767e6cdb71bab9a24b1b805696a8dc496023a71127d01bdf7569",
-    "docs/og.png": "4f10b17e52191fffdd9821afa4aebe42edf4f4f19109746f128202901a81f647"
+    "docs/apple-touch-icon.png": "fa4506d422a841cfd500ed7708a7c7ef9d0062e74090d62bf2fc89f4cfec5e2b",
+    "docs/favicon.ico": "e0815308a1974f4988ac02806360b653db1ffcd75d5340d5c19da896f824dfad",
+    "docs/icon-192.png": "43494291a0eb2d0f07021adfd73a944921b80583ef4fe0dc062f2640597fcdf9",
+    "docs/icon-512.png": "b0c01bb7b6735a8bbf052f16e7ada3ff2fa8a7964034f91a3eb92c1c4213ef3d",
+    "docs/icon-maskable-512.png": "b88c02b5b5224bfa2dacb4d7892fb3c6f62fdb85d88204d6375a696df6836200",
+    "docs/icon.svg": "5b44a2ab4ef69d9a71efe200374b164ac6cf00cd180fd156f2e8689f5518a5b0",
+    "docs/og-research.png": "78900c54e7648bd08638dc66162e87a7d0da3b386c46b3a8a5676a6f7f688193",
+    "docs/og.png": "668cd51146ebc009288658017d9f501070deab2245b2c4932aa2177e325cf128"
   }
 }

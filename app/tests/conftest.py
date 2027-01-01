@@ -74,7 +74,7 @@ def no_real_vscode(request, monkeypatch, tmp_path_factory):
         monkeypatch.setenv(name, str(home))
     monkeypatch.setenv("APPDATA", str(home / "AppData" / "Roaming"))
     monkeypatch.delenv("JOBS_VSCODE_DIR", raising=False)
-    # a run started from the side tab's chat names its window: `open` in a test would reach it
+    # a run started from the side bar's chat names its window: `open` in a test would reach it
     monkeypatch.delenv("JOBS_WINDOW", raising=False)
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     opted_in = request.node.get_closest_marker("real_vscode") is not None

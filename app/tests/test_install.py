@@ -121,7 +121,7 @@ def test_installer_three_way_choice_copilot_installs_nothing_choice_saved(name):
     # the form's first button opens the chat, on the right (app-window.md #e)
     form = (INSTALL.parent / "vscode" / "today.js").read_text(encoding="utf-8")
     assert '<div class="acts"><button type="button" data-a="${SHOW_CHAT}">Show me the chat</button>' in form
-    assert 'On the page on the left, click "Show me the chat": it opens on the right. Asked to sign in there? Click Sign in and use your ChatGPT Plus or Pro account.' in body
+    assert 'On the page on the left, click "Show me the chat". The chat opens on the right. If it asks you to sign in, click Sign in and use your ChatGPT Plus or Pro account.' in body
     assert "top left" not in body
 
 
@@ -186,11 +186,11 @@ def test_all_set_said_only_once_the_window_is_on_its_way(name, launch):
     opening = body.index("Opening CEZ Job Finder - keep this window open until it appears.")
     assert opening < body.index(launch) < body.index("All set. You can close this window.")
     assert "Done." not in body
-    signs = [l for l in body.splitlines() if 'click "Show me the chat": it opens on the right.' in l]
+    signs = [l for l in body.splitlines() if 'click "Show me the chat". The chat opens on the right.' in l]
     assert len(signs) == 3 and not any("press Enter" in l for l in signs), signs
-    # a new VS Code covers its window with a GitHub Copilot sign-in, before the side tab (measured 2026-12-29)
-    assert all('A "Welcome to VS Code" box in front?' in l for l in signs), signs
-    assert sum('click "Continue without Signing In"' in l for l in signs) == 2, signs
+    # a new VS Code covers its window with a GitHub Copilot sign-in, before the side bar (measured 2026-12-29)
+    assert all('If a "Welcome to VS Code" box is in front,' in l for l in signs), signs
+    assert sum('Click "Continue without Signing In"' in l for l in signs) == 2, signs
     # a repeat install after setup shows Today: the form's buttons are not there
     only_before_setup = body.index("Search settings.yml", opening)
     assert only_before_setup < body.index("CEZ Job Finder is on the left of VS Code:")

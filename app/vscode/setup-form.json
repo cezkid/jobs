@@ -3,10 +3,10 @@
  "sections": [
   {
    "id": "privacy",
-   "title": "Before you start",
+   "title": "Your chats",
    "fields": [
-    {"id": "training", "type": "choice", "short": "AI training", "label": "Your answers and your resume are read by your AI. Keep your chats out of AI training?",
-     "guide": {"title": "Show me how - 30 seconds", "path": "Guides/Keep your chats out of AI training.md"},
+    {"id": "training", "type": "choice", "short": "AI training", "label": "Your AI reads your answers and your resume. Keep your chats out of AI training?",
+     "guide": {"title": "Show me how (30 seconds)", "path": "Guides/Keep your chats out of AI training.md"},
      "options": [
       {"value": "switched_off", "label": "I switched it off"},
       {"value": "already_off", "label": "Already off, or a work or school account"},
@@ -18,16 +18,16 @@
    "id": "search",
    "title": "The jobs you want",
    "fields": [
-    {"id": "work", "type": "text", "short": "Job", "from_resume": "the job", "label": "What job are you looking for?", "max": 200,
-     "hint": "In your own words - a summer internship in marketing, registered nurse, warehouse supervisor, VP of finance."},
+    {"id": "work", "type": "text", "short": "Job", "from_resume": "the job", "label": "What job do you want?", "max": 200,
+     "hint": "For example: summer marketing internship, registered nurse, VP of finance."},
     {"id": "level", "type": "choice", "short": "Career", "from_resume": "my career level", "label": "Where are you in your career?",
      "options": [
       {"value": "entry", "label": "Student, new graduate or first job"},
-      {"value": "mid", "label": "A few years in"},
+      {"value": "mid", "label": "A few years of work"},
       {"value": "senior", "label": "Senior or expert"},
       {"value": "leader", "label": "Manager, director or executive"}
      ]},
-    {"id": "hours", "type": "multi", "short": "Kind of job", "label": "What kind of job? Tick all that fit.",
+    {"id": "hours", "type": "multi", "short": "Kind of job", "label": "What kind of job? Choose all that apply.",
      "options": [
       {"value": "full_time", "label": "Full time"},
       {"value": "part_time", "label": "Part time"},
@@ -41,39 +41,39 @@
       {"value": "local_first", "label": "Near me first, remote too"},
       {"value": "local_only", "label": "Near me only"}
      ]},
-    {"id": "city", "type": "text", "short": "Town or city", "from_resume": "my town or city", "label": "Your town or city", "max": 100, "hint": "For jobs near you, and the right time zone. Student? Your school town - and your hometown too, if you'd work there in summer."},
-    {"id": "pay", "type": "pay", "short": "Lowest pay", "label": "Lowest pay you'd take", "max": 12,
-     "hint": "Jobs paying less are hidden; jobs with no pay listed stay. Leave it empty if it doesn't matter.",
+    {"id": "city", "type": "text", "short": "Town or city", "from_resume": "my town or city", "label": "Your town or city", "max": 100, "hint": "For jobs near you. Students: add your school town, and your hometown if you want summer work there."},
+    {"id": "pay", "type": "pay", "short": "Lowest pay", "label": "The lowest pay you accept", "max": 12,
+     "hint": "Job Finder hides jobs below this pay, but not jobs with no pay listed.",
      "units": [
       {"value": "year", "label": "a year"},
       {"value": "hour", "label": "an hour"}
      ]},
-    {"id": "avoid", "type": "text", "short": "Never show", "label": "Companies you never want to see", "max": 300, "hint": "Optional. Separate them with commas."}
+    {"id": "avoid", "type": "text", "short": "Never show", "label": "Companies you never want to see", "max": 300, "hint": "Separate them with commas."}
    ]
   },
   {
    "id": "about",
    "title": "About you",
-   "note": "Saved on this computer and read by your AI when you click Set me up. The job search never gets it. Each application form still shows your answer before you send it.",
+   "note": "Job Finder saves this on this computer. Your AI reads it when you start setup. The job search never gets it. You see each answer in the form before you send it.",
    "fields": [
     {"id": "work_permit", "type": "choice", "short": "Work in the US", "label": "Can you work in the US?",
      "options": [
       {"value": "citizen_or_green_card", "label": "US citizen or green card holder"},
-      {"value": "other_no_sponsorship", "label": "Other status, never need sponsorship (refugee, asylee)"},
+      {"value": "other_no_sponsorship", "label": "Other status that never needs sponsorship (refugee, asylee)"},
       {"value": "f1_student", "label": "International student (F-1): CPT or OPT now, a work visa later"},
-      {"value": "visa_sponsorship_later", "label": "Allowed now on an employer's visa, need sponsorship later (H-1B)"},
+      {"value": "visa_sponsorship_later", "label": "I can work now on an employer's visa and need sponsorship later (H-1B)"},
       {"value": "needs_sponsorship", "label": "I need sponsorship to start"},
       {"value": "ask_each_time", "label": "Ask me on each application"}
      ]},
-    {"id": "languages", "type": "text", "short": "Other languages", "from_resume": "my languages", "label": "Other languages you speak, and how well", "max": 200, "hint": "Optional. For example: Spanish - fluent."},
-    {"id": "browser", "type": "choice", "short": "Open applications in", "label": "Which browser should job applications open in?",
-     "hint": "Pick one you have. Job Finder fills the form there, in a window of its own. Firefox and Safari can't be filled.",
+    {"id": "languages", "type": "text", "short": "Other languages", "from_resume": "my languages", "label": "Other languages you speak, and how well", "max": 200, "hint": "For example: Spanish (fluent)."},
+    {"id": "browser", "type": "choice", "short": "Open applications in", "label": "Which browser do you want for applications?",
+     "hint": "Choose one that you have. Job Finder cannot fill forms in Firefox or Safari.",
      "options": [
       {"value": "chrome", "label": "Chrome"},
       {"value": "brave", "label": "Brave"},
       {"value": "edge", "label": "Edge"}
      ]},
-    {"id": "news", "type": "choice", "short": "New jobs", "label": "New jobs are checked each morning. How should we tell you?",
+    {"id": "news", "type": "choice", "short": "New jobs", "label": "Job Finder checks for new jobs each morning. How do you want to know?",
      "options": [
       {"value": "popup", "label": "A pop-up on this computer"},
       {"value": "email", "label": "Email too (the chat helps you set it up)"}

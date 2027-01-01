@@ -57,12 +57,12 @@ test("render: every field drawn, labelled, prefilled from saved answers, escaped
 });
 
 test("summary: their answers in plain words, by each question's short name; empty => ask me", () => {
-  assert.strictEqual(setup.summary({}, form, ""), "Set me up - I left the welcome page empty, so ask me.");
+  assert.strictEqual(setup.summary({}, form, ""), "Set me up. I left the welcome page empty. Ask me.");
   const got = setup.summary({ work: " registered <b>nurse</b> ", hours: ["full_time", "contract", "gig"], where: "remote_first",
     pay: { amount: "$60,000", per: "year" }, work_permit: "citizen_or_green_card", level: "nope" }, form, "Jane.pdf");
   assert.strictEqual(got, "Set me up with my answers: Job: registered b nurse /b. Kind of job: Full time, Contract. Where: Remote first, near me too. "
-    + "Lowest pay: $60,000 a year. Work in the US: US citizen or green card holder. My resume: Jane.pdf - read my career level, my town or city and my languages from it.");
-  assert.strictEqual(setup.summary({ no_resume: true }, form, ""), "Set me up with my answers: I don't have a resume yet - help me make one.");
+    + "Lowest pay: $60,000 a year. Work in the US: US citizen or green card holder. My resume: Jane.pdf. Read my career level, my town or city and my languages from it.");
+  assert.strictEqual(setup.summary({ no_resume: true }, form, ""), "Set me up with my answers: I do not have a resume yet. Help me make one.");
   // cleaned answers (numbers) read the same as the page's raw ones
   assert.strictEqual(setup.summary(setup.clean({ pay: { amount: "18", per: "hour" } }, form), form, ""), "Set me up with my answers: Lowest pay: $18 an hour.");
   // every field has its short name; a resume-answered one says what it reads
@@ -75,7 +75,7 @@ test("summary: their answers in plain words, by each question's short name; empt
 test("render: resume-answered questions carry their skip line; only draws the sections asked", () => {
   const html = setup.render(form, { esc: today.escapeHtml, guideAction: today.guideAction, only: ["search"] });
   assert.ok(!html.includes('name="training"') && !html.includes('name="work_permit"') && html.includes('name="work"'));
-  assert.match(html, /id="f-work-rnote">You can skip this - the chat reads it from your resume\./);
+  assert.match(html, /id="f-work-rnote">You can skip this\. The chat reads it from your resume\./);
   assert.match(html, /aria-describedby="f-work-hint f-work-rnote"/);
   assert.ok(!html.includes("f-pay-rnote"));
 });
@@ -105,7 +105,7 @@ function fakePage({ resumeName = "" } = {}) {
   ];
   elements["pay-per"] = elements[5];
   const attrs = (o) => ({ attrs: {}, getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { this.attrs[k] = v; }, ...o });
-  const go = attrs({ dataset: { busy: "Starting Claude…" }, textContent: "Start setup in the chat", disabled: false });
+  const go = attrs({ dataset: { busy: "Claude starts..." }, textContent: "Start setup in the chat", disabled: false });
   const preview = { textContent: "" };
   const noResume = attrs({});
   const line = { dataset: { name: resumeName }, textContent: "" };
@@ -132,7 +132,7 @@ test("page: preview follows the answers; the start button sends them all at once
   assert.ok(stopped);
   handlers.submit({ preventDefault() {} });
   assert.deepStrictEqual(posted, [{ form: { work: "nurse", where: "remote_only", hours: ["full_time"], pay: { amount: "30", per: "hour" } } }]);
-  assert.ok(go.disabled && go.textContent === "Starting Claude…");
+  assert.ok(go.disabled && go.textContent === "Claude starts...");
   handlers.submit({ preventDefault() {} });  // busy => never a 2nd send
   assert.strictEqual(posted.length, 1);
 });
@@ -143,12 +143,12 @@ test("page: resume choice - none toggles + is sent; a picked file wins, marks th
   handlers.click({ target: { closest: (sel) => (sel === "#no-resume" ? noResume : null) } });
   assert.strictEqual(box.dataset.resume, "none");
   assert.strictEqual(noResume.attrs["aria-pressed"], "true");
-  assert.match(preview.textContent, /I don't have a resume yet - help me make one\.$/);
+  assert.match(preview.textContent, /I do not have a resume yet\. Help me make one\.$/);
   winHandlers.message({ data: { type: "resume", name: "Original resume.pdf" } });
   assert.strictEqual(box.dataset.resume, "picked");
   assert.strictEqual(noResume.attrs["aria-pressed"], "false");
   assert.strictEqual(line.textContent, "Added: Original resume.pdf");
-  assert.match(preview.textContent, /My resume: Original resume\.pdf - read my career level, my town or city and my languages from it\.$/);
+  assert.match(preview.textContent, /My resume: Original resume\.pdf\. Read my career level, my town or city and my languages from it\.$/);
   handlers.submit({ preventDefault() {} });
   assert.ok(!("no_resume" in posted[0].form));
   // a resume already picked when the page was drawn counts from the start

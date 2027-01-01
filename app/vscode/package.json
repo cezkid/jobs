@@ -2,7 +2,7 @@
   "name": "job-finder",
   "publisher": "cez",
   "displayName": "CEZ Job Finder: AI Resume Tailor and Job Tracker",
-  "description": "Job search with your own AI: tailor your resume to each posting, write a cover letter, track applications and get a daily job summary. Free. Setup downloads uv and Python. Your search goes to freehire.me, your resume to your own AI account and to employers you apply to.",
+  "description": "Find jobs, tailor your resume and fill in applications with your own AI: Claude, ChatGPT or GitHub Copilot. Free. Setup downloads uv and Python. Your search goes to freehire.me. Your resume goes to your own AI account and to the employers that you apply to.",
   "version": "0.51.0",
   "icon": "media/icon.png",
   "repository": {
@@ -97,19 +97,22 @@
     "viewsWelcome": [
       {
         "view": "cezJobFinder.home",
-        "contents": "Find jobs, tailor your resume and fill applications with your AI. Setup takes about a minute.\n[Set up CEZ Job Finder](command:cezJobFinder.setup)"
+        "contents": "Find jobs, tailor your resume and fill in applications with your own AI.\n[Set up CEZ Job Finder](command:cezJobFinder.setup)"
       },
       {
         "view": "cezJobFinder.myJobs",
-        "contents": "Each job you make a resume for shows here, by where it stands.\n[Find new jobs](command:cezJobFinder.jobs.find)"
+        "when": "cezJobFinder.myJobs.empty",
+        "contents": "No jobs yet. A job shows here after you make a resume for it.\n[Find new jobs](command:cezJobFinder.jobs.find)"
       },
       {
         "view": "cezJobFinder.myResume",
-        "contents": "Your resume is not here yet.\n[Add my resume](command:cezJobFinder.resume.add)"
+        "when": "cezJobFinder.myResume.empty",
+        "contents": "No resume yet.\n[Add my resume](command:cezJobFinder.resume.add)"
       },
       {
         "view": "cezJobFinder.guides",
-        "contents": "The guides come with the next update of CEZ Job Finder.\n[Look again](command:cezJobFinder.refresh)"
+        "when": "cezJobFinder.guides.empty",
+        "contents": "The guides come with the next update.\n[Look again](command:cezJobFinder.refresh)"
       }
     ],
     "commands": [
@@ -123,7 +126,7 @@
       },
       {
         "command": "cezJobFinder.job.openResume",
-        "title": "Open its resume",
+        "title": "Open the resume",
         "category": "CEZ Job Finder",
         "icon": "$(file-pdf)"
       },
@@ -135,7 +138,7 @@
       },
       {
         "command": "cezJobFinder.job.showFolder",
-        "title": "Show its folder",
+        "title": "Show the folder",
         "category": "CEZ Job Finder",
         "icon": "$(folder-opened)"
       },
@@ -151,7 +154,7 @@
       },
       {
         "command": "cezJobFinder.job.practise",
-        "title": "Practise the interview",
+        "title": "Practice the interview",
         "category": "CEZ Job Finder"
       },
       {
@@ -186,7 +189,7 @@
       },
       {
         "command": "cezJobFinder.job.closed",
-        "title": "It's closed",
+        "title": "It is closed",
         "category": "CEZ Job Finder"
       },
       {
@@ -208,7 +211,7 @@
       },
       {
         "command": "cezJobFinder.resume.add",
-        "title": "Add or replace resume",
+        "title": "Add or replace the resume",
         "category": "CEZ Job Finder",
         "icon": "$(add)"
       },
@@ -261,12 +264,12 @@
       },
       {
         "command": "cezJobFinder.file.showInFolder",
-        "title": "Show it in its folder",
+        "title": "Show the file in its folder",
         "category": "CEZ Job Finder"
       },
       {
         "command": "cezJobFinder.file.copyPath",
-        "title": "Copy where it is",
+        "title": "Copy the file location",
         "category": "CEZ Job Finder"
       },
       {

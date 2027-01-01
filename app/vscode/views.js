@@ -175,9 +175,9 @@ async function settings(disk, ai) {
 // The row, its right-click menu, the "..." list and the palette follow this list (package.json names the same).
 // say = id in say.json; status = saved here with no chat; at = the stages that offer it, none named = all
 const ACTIONS = [
-  { id: "openResume", title: "Open its resume", needs: "resume" },
+  { id: "openResume", title: "Open the resume", needs: "resume" },
   { id: "openPosting", title: "Open the job posting", needs: "posting" },
-  { id: "showFolder", title: "Show its folder" },
+  { id: "showFolder", title: "Show the folder" },
   { id: "apply", say: "apply", needs: "number", at: ["apply", "loose"] },
   { id: "followUp", say: "follow_up", needs: "number", at: ["applied", "heard", "loose"] },
   { id: "practise", say: "practise", needs: "number", at: ["applied", "heard", "loose"] },
