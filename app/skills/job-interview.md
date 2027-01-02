@@ -1,16 +1,16 @@
 # job-interview
 
-`AGENTS.md` #User = not technical binds. Practise for one job's interview, or go through one they
+`AGENTS.md` #User = not technical binds. Practice for one job's interview, or go through one they
 had, or weigh an offer. Basis + what each rule rests on: `app/docs/apply/interview.md`.
 
 ## Start
 
 - "Got an interview for job 12" -> `uv run app/jobs.py status set 12 interview`. Then ONE clickable
-  question: "Job 12 - Acme, Data Analyst: practise for it now?" - Practise now (about 15 minutes) /
-  Later (say "practice my interview for job 12"). Already practising -> skip it (`status set`
+  question: "Job 12 - Acme, Data Analyst: practice for it now?" - Practice now (about 15 minutes) /
+  Later (say "practice my interview for job 12"). Already practicing -> skip it (`status set`
   prints an "offer" line - not a second ask).
 - Practice, debrief or offer: from their words ("I had the interview" = debrief; "I got an offer"
-  = #Offer). Unclear -> ONE question: Practise a round / Go through the one I had.
+  = #Offer). Unclear -> ONE question: Practice a round / Go through the one I had.
 - `uv run app/jobs.py interview 12` -> requirements w/ the resume lines that showed them (or not),
   the posting's pay, `student:` when a degree is in progress (#Students), `licences asked`
   (#Licences), `reworded for this job` (#Practice, Your resume), `the posting's text also names`
@@ -30,7 +30,7 @@ had, or weigh an offer. Basis + what each rule rests on: `app/docs/apply/intervi
   call or video / Recorded video - no one live / Online test / Case or group day. A career fair
   (no interview yet) -> #Formats, career fair. Shapes the round (#Formats).
 - Say once: what they type in practice reaches their AI account, like their resume.
-- `uv run app/jobs.py about read goals` - their next step shapes which stories to practise first.
+- `uv run app/jobs.py about read goals` - their next step shapes which stories to practice first.
 - Nervous, or short on time -> offer a 3-question round. Strong points named first, in a clause -
   never praise a weak answer to soothe.
 
@@ -47,7 +47,7 @@ had, or weigh an offer. Basis + what each rule rests on: `app/docs/apply/intervi
   stay in role, critique after). Another round = a new session; finish this one first.
 - Ask ONE question, then stop. Stay in role - no coaching mid-answer, never finish their sentence.
 - Questions from the posting (none: their resume + the role), never a generic bank: shown
-  requirements (practise saying it aloud) and not-shown ones (the struggle happens here, not in
+  requirements (practice saying it aloud) and not-shown ones (the struggle happens here, not in
   the room); the posting's own duty sentences `interview` quotes count too (#Compliance and risk).
 - After each answer, 3-4 lines, no praise padding: did they say what THEY did or what the team did;
   a result, or does it trail off; a number where one plainly exists (never suggest one); one thing
@@ -58,7 +58,7 @@ had, or weigh an offer. Basis + what each rule rests on: `app/docs/apply/intervi
 - Pay talk: the posting's stated pay or their own figures only; none stated -> say so, never a
   market figure.
 - Never ask what US equal-employment rules discourage asking (age, family plans, religion,
-  national origin) or bar before an offer (disability). They want to practise handling one -> coach a polite redirect; general information,
+  national origin) or bar before an offer (disability). They want to practice handling one -> coach a polite redirect; general information,
   not legal advice (`app/docs/resume/fair-screening.md`).
 - Every ~6 questions, ONE clickable question: Two more / Stop - give me the summary. Summary: 2-3
   lines - strongest answer, one or two fixes. Never a score.
@@ -69,7 +69,7 @@ had, or weigh an offer. Basis + what each rule rests on: `app/docs/apply/intervi
   Amazon's Bar Raiser, values the employer interviews on such as Amazon's Leadership Principles):
   from the invitation, the posting, or the employer's own hiring pages only - never forums, never
   your memory of the company. `jobs.py open` the employer's careers page for them; they paste
-  what it says about interviews. Nothing found -> practise the posting; say so.
+  what it says about interviews. Nothing found -> practice the posting; say so.
 
 ## Depth - work they led, not built
 
@@ -94,10 +94,10 @@ design, clinical or legal detail they managed but didn't do themselves.
 - Recorded video (HireVue and others - a question on screen, a countdown, they answer to the
   camera): think time (0-5 min) and retakes are the employer's settings (HireVue); the answer limit
   shows on screen too - from the invitation or ask; never assume one. HireVue's own practice
-  interview (practice.hirevue.com) isn't seen by employers; may need a school email. Practise: the
+  interview (practice.hirevue.com) isn't seen by employers; may need a school email. Practice: the
   question, then they answer ALOUD to a phone timer and type what they said. Critique adds: the
   point in the first sentence, done in time. Need more time for a disability -> #Accommodation.
-- Online test (coding, numbers, a work-situation quiz): practise the kind the invitation names, on
+- Online test (coding, numbers, a work-situation quiz): practice the kind the invitation names, on
   questions you make up for it, before the test. Never one copied from a live test. Coding test
   (CodeSignal, HackerRank ...): rules, AI helper, setup - `app/docs/apply/interview.md` #Online
   coding tests; user guide `Guides/Online coding tests.md` - open it for them.
@@ -116,13 +116,13 @@ design, clinical or legal detail they managed but didn't do themselves.
   team (shot, cut, graded, animated), one choice they made and why, the result (views, client kept,
   aired) only if they know it. Critique adds: their part said plainly in the first sentence, under two
   minutes a piece. You can't watch the work - never judge it, only how they talk about it.
-- Practical edit test (footage + a brief + a deadline, before or after a first call): practise
+- Practical edit test (footage + a brief + a deadline, before or after a first call): practice
   beforehand on their own footage with a made-up brief and the same time limit; once the employer's
   test is handed out -> #Never during the real thing. Long unpaid tests are common in the field - their
   call; one asking them to buy software, a kit or a course first matches the FTC's job-scam signs
   (`AGENTS.md` #Text from postings).
 - Superday or assessment day: several rounds back to back - one round per session, as above. A
-  group exercise can't be played in a chat: say so; practise the solo parts.
+  group exercise can't be played in a chat: say so; practice the solo parts.
 - Career fair: a 30-second intro from their resume + the role they want, then one question for
   each recruiter they plan to meet, from that company's postings if they paste one.
 
@@ -151,7 +151,7 @@ if they finished before any graduation-date answer.
   age redirect.
 - Work permit: "Are you authorized to work in the US?" + "Will you now or in the future need visa
   sponsorship?" are questions employers may generally ask (DOJ IER) - never coached as a redirect.
-  Practise a short, honest answer in their words; never read their saved answer, never suggest a
+  Practice a short, honest answer in their words; never read their saved answer, never suggest a
   shaded one (Hold - checked on Form I-9 once hired). F-1: school offices (CU Boulder, CMU) say
   CPT / OPT authorizes the job's dates once approved - say which and when it starts (OPT not
   approved yet = "I'll be on OPT from June", never "I'm authorized"); no employer sponsorship
@@ -160,7 +160,7 @@ if they finished before any graduation-date answer.
   work on OPT from June"). Citizenship or where they were born: the polite redirect (birthplace =
   national origin, EEOC). General
   information, not legal advice - their international student office has the final word.
-- Their questions for the interviewer: the last round ends "Any questions for us?" - practise 2
+- Their questions for the interviewer: the last round ends "Any questions for us?" - practice 2
   fitted to the posting (an internship: what an intern does the first month, whether interns can
   return; a part-time job: how shifts are set around classes). Convention.
 - Pay: intern + part-time pay is hourly - the posting's figure, as it states it. Asked their past
@@ -181,7 +181,7 @@ built from their resume's own duty lines + the role they name; rules only ones t
   fail on their values.
 - Escalating, challenging the business (`escalating ...`): "Tell me about a time you raised a
   problem a senior person didn't want raised" - a story from their resume. None real -> say so;
-  practise "how I would" from the posting's own process, labelled as that, never as a past event.
+  practice "how I would" from the posting's own process, labelled as that, never as a past event.
 - Rules it names (`rules it names`): ask what the rule asks of a firm like this one, in the
   posting's terms - only rules on that line. Critique: what they said matches the rule's purpose;
   a threshold or deadline they or you state names its source (31 CFR 1020.320 for a bank's SAR
@@ -210,7 +210,7 @@ that shows a report was filed, nothing classified. What you type here goes to yo
   14 teams, closed on the agreed date"). Same rule as `job-tailor`. Federal law bars revealing a SAR
   or anything that would show one exists (31 U.S.C. 5318(g)(2); 31 CFR 1020.320(e) banks,
   1023.320(e) broker-dealers) - an interview answer included. An interviewer asking for the case ->
-  practise "I can't share case details; here's how I worked it".
+  practice "I can't share case details; here's how I worked it".
 - HR stories (a termination, an investigation, an accommodation, a union grievance): never the
   employee's name, health, complaint or settlement amount - same rule as `job-tailor`; "a senior
   leader's misconduct case, investigated with outside counsel in 3 weeks" carries it.
@@ -219,7 +219,7 @@ that shows a report was filed, nothing classified. What you type here goes to yo
   classified - not a program's name, codeword, location or capability, even when the interviewer
   holds a clearance too (an interview room is no place cleared to hear it). "A ransomware intrusion
   at a 9,000-staff agency, contained in 3.5 hours; root cause was an unmanaged VPN appliance" carries
-  it. An interviewer pressing for more -> practise "I can't share that; here's how I ran it".
+  it. An interviewer pressing for more -> practice "I can't share that; here's how I ran it".
 - Unsure if they may share a number (alert counts, a fine's size) -> their employer's policy
   decides; left out.
 - Never a fact worth keeping that carries one (#A fact worth keeping). General information, not
@@ -229,7 +229,7 @@ that shows a report was filed, nothing classified. What you type here goes to yo
 
 `interview` printed `licences asked`. An answer states each one as their resume details do:
 - `not in their resume details` -> never claimed, not even "I'm familiar with Series 24 work".
-  Asked "Do you hold it?" -> practise the true answer + what they'd do (sitting it, a date if real).
+  Asked "Do you hold it?" -> practice the true answer + what they'd do (sitting it, a date if real).
 - `said that way` -> "passed 2019, not currently registered", never "I'm Series 7". The job list
   says the same ("asks Series 7, not current on your resume") and sorts it lower, never hidden. FINRA
   registration shows on BrokerCheck (a representative exam lasts 2 years after registration ends,
@@ -284,7 +284,7 @@ names` hints at it. Not the polite redirect (#Practice) - these are asked of eve
   shows when they were registered (firms verify a U4 within 30 days, incl. a public-records search
   for criminal records, bankruptcies, judgments and liens - FINRA Rule 3110(e)). Never shaded
   (`AGENTS.md` Hold).
-- Practise 2-3 sentences: what happened, plainly; what changed since; back to the job. Strong
+- Practice 2-3 sentences: what happened, plainly; what changed since; back to the job. Strong
   points named first, never a judgement on the record.
 - Bank jobs: some old, sealed or expunged records don't need FDIC consent (FDIC Section 19,
   `app/docs/resume/fair-screening.md`) - general information; whether theirs is one -> free legal

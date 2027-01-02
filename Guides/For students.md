@@ -5,7 +5,7 @@ Tell the chat, in your own words. "I am a student and I am looking for a summer 
 
 ## How to find jobs
 
-- **Internships and co-ops:** Job Finder reads the title of each job and the label of the job search. That
+- **Internships and co-ops:** Job Finder reads the title of each job and also the label of the job search. That
   label calls many summer internships "full time".
 - **First job after you graduate:** jobs that ask 3 or more years of experience sort lower on your list.
   Job Finder never hides them. You decide.

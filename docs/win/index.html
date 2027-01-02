@@ -157,7 +157,7 @@ try {
     }
     Write-Host 'Next time, click the CEZ Job Finder icon on the left of VS Code, or double-click "CEZ Job Finder" on your Desktop.'
 } catch {
-    Write-Host "`nInstall stopped: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "`nThe installation stopped. $($_.Exception.Message)" -ForegroundColor Red
     Write-Host 'Do the same steps again. If it fails two times, send a photo of this window to the person who gave you CEZ Job Finder.'
     if ([Console]::IsInputRedirected) { exit 1 }  # no window to keep open
     Read-Host 'Press Enter to close this window'

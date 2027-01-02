@@ -2,7 +2,7 @@
 
 1. Open VS Code and click the CEZ Job Finder icon on its left.
 2. The first time, fill in the short form there. Its yellow button puts your answers in the chat of your AI.
-3. After that, the same icon shows your **Today** page. It shows what waits for you, the newest jobs and a
+3. After that, the same icon shows your **Today** page. It shows the jobs in **Waiting on you**, the newest jobs and a
    button for each next step. Below it are **My Jobs**, **My Resume**, **Guides** and **Settings**.
 
 You never type commands or edit files.

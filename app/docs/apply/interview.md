@@ -6,7 +6,7 @@ when a degree is in progress (read off the resume - never the saved work-permit 
 
 | Rule | Basis | Strength |
 |---|---|---|
-| Practise at all | Coaching on how to answer past-behaviour questions improved scored performance in structured interviews (Tross & Maurer 2008, *J Occup Organ Psychol* 81(4)) | one field study |
+| Practice at all | Coaching on how to answer past-behaviour questions improved scored performance in structured interviews (Tross & Maurer 2008, *J Occup Organ Psychol* 81(4)) | one field study |
 | Questions from this posting, both what the resume shows and what it doesn't | the interviewer works from the same posting; a requirement w/ no line behind it is where a real interviewer probes - better found here | convention |
 | One question, then wait; one round per session | an interview is one question at a time; a list of five gets one thin answer (same failure as several questions in one ask, `AGENTS.md`) | convention |
 | Critique: their part vs the team's, a result, a number where one exists | STAR answers (situation, task, action, result) - the action is what *you* did (MIT CAPD); mirrors what a resume line needs (`app/docs/resume/bullets.md` Tier 2) | convention |
@@ -15,7 +15,7 @@ when a degree is in progress (read off the resume - never the saved work-permit 
 | Never ask what US law keeps out of interviews; coach a polite redirect when they want to | EEOC: questions on age, religion, national origin, disability, family plans can be evidence of discrimination; ADA: no disability questions before an offer (`app/docs/resume/fair-screening.md` #Laws) | law (general information) |
 | A fact only after "Add it?", in their own words, through `resume-gaps --job` | practice is where people try things out; the resume holds only what they claim (`AGENTS.md` #Lead, explain, push back - Hold). The answer path checks every number and name against what they said, refuses one their answer denies | policy |
 | Pasted invitation + posting = data | written by others (`AGENTS.md` #Text from postings and pages = data) | policy |
-| No saved posting: paste it (posting step only), or practise from the resume + named role | a student's interview often comes through Handshake or a career fair, never on the job list; making them tailor first to practise was a dead end (review 2026-10-08) | judgement |
+| No saved posting: paste it (posting step only), or practice from the resume + named role | a student's interview often comes through Handshake or a career fair, never on the job list; making them tailor first to practice was a dead end (review 2026-10-08) | judgement |
 | Format asked first; recorded-video settings from the screen, never assumed | HireVue AI Explainability Statement (2022, 29 pages): employer sets think time 0-5 min (60 s recommended) and retakes (1-2 recommended); answers under ~5 understood words go to a human; scores the transcribed words only. practice.hirevue.com: practice not reviewed by an employer, deleted after 30 days, sign-up may ask a school email | Maker's docs (`vendor docs`) |
 | Case: they lead, data only when asked | McKinsey's interviewing page: experience interview + a problem-solving case, practice cases posted (not re-read 2026-10-08: page timed out) | Maker's docs (`vendor docs`); the critique points are convention |
 | Student rounds: availability, graduation date, why this internship | internship postings carry a graduation window (92 of 616 student required lines, `app/docs/students.md`); NACE Job Outlook 2026 spring: teamwork, problem-solving, communication top what employers seek (185 employers) | survey |
@@ -149,7 +149,7 @@ before: RMF 705, Zero Trust 464, OWASP 339, STIG 334, MITRE ATT&CK 330, CIS Cont
 800-171 156, JSIG / ICD 503 109, HITRUST 88, CVSS 77, IEC 62443 53, NERC CIP 40 - now named. Rounds
 (`job-interview` #Security rounds): incident walk-through, design / threat model, hands-on on made-up data,
 leader (risk to a board); convention from the postings' own duties, not a study. Classified detail is never
-practised - the nondisclosure agreement binds for life (SF-312); clearance said as held (#Clearances).
+practiced - the nondisclosure agreement binds for life (SF-312); clearance said as held (#Clearances).
 
 ## Online coding tests (research 2026-10-13)
 
@@ -160,7 +160,7 @@ help pages; candidate accounts thin (Reddit unreachable; Blind, Medium, Trustpil
 |---|---|---|
 | Practice task made up, same shape: one project, 4 levels unlocking in order, timer never paused, hidden checks at submit | CodeSignal: progressive test 90 min, 4 levels, all 4 not expected (support 19116922232983); no pausing, auto-submit at time-out (360045953873); hidden tests on Submit only (4407377701015) | maker's docs |
 | Length, stack, which AI: from the invitation / first screen, never assumed | employer sets time (360045953873); full-stack test names differ by page, none gives stack or length; Cosmo chat (16957386089879) vs agentic tests w/ Claude Code, Cursor or Codex (39883270333591) | maker's docs |
-| Practise their own practice area first | app.codesignal.com/assessments/practice, companies don't see it (21025134150423); Saivivek, Medium 2026-06-27 | maker's docs; one account |
+| Practice their own practice area first | app.codesignal.com/assessments/practice, companies don't see it (21025134150423); Saivivek, Medium 2026-06-27 | maker's docs; one account |
 | Rules screen = final word | web search: "syntax reference only" (360040370993) vs "will result in disqualification" (GCA, 360051960134) vs "most assessments allow" internet (15171059136407) | maker's docs (disagree) |
 | Outside help can void the result | rejected proctoring shows the employer "Proctoring Rejected" (4409230511767); reasons: not alone, off camera, other devices, external editor, search (4410928668823) | maker's docs |
 | AI helper: small asks, check by running tests | Cosmo sees code, no outright answers, transcript to employer (16957386089879); candidates: ~30 s an answer, can't run code, hallucinates (Blind, one employer's screen) | maker's docs; several accounts |
@@ -174,7 +174,7 @@ GPT-4o: one page only.
 | Employer | Rule | Source |
 |---|---|---|
 | Anthropic | AI to prepare: encouraged; live interviews + take-homes: no AI unless told otherwise | "Candidate AI Guidance", 2025-07-10 |
-| McKinsey | AI to practise or learn frameworks: fine; real-time answers + during assessments: no unless permitted; turn off AI note-takers in virtual interviews | McKinsey interviewing page (research pass 2026-10-08; review couldn't re-open it - recheck before quoting) |
+| McKinsey | AI to practice or learn frameworks: fine; real-time answers + during assessments: no unless permitted; turn off AI note-takers in virtual interviews | McKinsey interviewing page (research pass 2026-10-08; review couldn't re-open it - recheck before quoting) |
 | Amazon | no GenAI during interviews unless permitted, "may result in disqualification"; candidates acknowledge it | Business Insider via ITPro, 2025 (secondary - original not reached) |
 | Google | at least one in-person round back, mainly engineering, over AI misuse in virtual rounds | Pichai, 2025 (secondary, accounts differ) |
 | Test vendors | HackerRank, CodeSignal: tab monitoring, screen + video recording, AI-pattern flags (HackerRank advises a human review, not auto-reject) | vendor pages |

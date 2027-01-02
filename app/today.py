@@ -229,10 +229,10 @@ def follow_up_section(conn, now: str, days: dict[str, int], dirs: dict[str, Path
     for r in status.numbered(conn, rows[:FOLLOW_UP_MAX]):
         n = r["num"]
         if r["chased"]:
-            cards.append(card(conn, r, f"You followed up {days_ago(r['chased'], now)}. There is still no reply",
+            cards.append(card(conn, r, f"You followed up {days_ago(r['chased'], now)}, and there is still no reply",
                               [words("closed", n), words("heard_back", n)], dirs, root))
         else:
-            cards.append(card(conn, r, f"{STAGE_WORDS[r['state']]} {days_ago(r['state_at'], now)}. There is no reply yet",
+            cards.append(card(conn, r, f"{STAGE_WORDS[r['state']]} {days_ago(r['state_at'], now)}, and there is no reply yet",
                               [words("follow_up", n), words("heard_back", n), words("closed", n)], dirs, root))
     more = {"text": "Ask the chat for more.", "say": words("more_follow_up")} if len(rows) > FOLLOW_UP_MAX else None
     return {"id": "follow_up", "title": "Follow up", "note": FOLLOW_UP_NOTE, "guide": FOLLOW_UP_GUIDE, "cards": cards,

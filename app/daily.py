@@ -17,8 +17,11 @@ import store
 import today
 from ingest import freehire
 
-FAILED = f"{cfg.NAME} couldn't check for jobs today"
-FAILED_HINT = f'Open {cfg.NAME} and ask: "why didn\'t today\'s job check work?"'
+FAILED = f"{cfg.NAME} could not check for jobs today"
+FAILED_HINT = f'Open {cfg.NAME} and ask: "why did the job check not work today?"'
+EMAILED = "Job Finder sent the email to {to}."
+NOTIFIED = "Job Finder showed the notification."
+NOT_SENT = "Job Finder sent no message."
 Sender = tuple[Callable[[EmailMessage], None], str]
 
 
@@ -28,8 +31,8 @@ def senders(config: dict) -> list[Sender]:
     user, password = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASSWORD")
     if user and password:
         to = os.environ.get("ALERT_TO") or user
-        out.append((alert.smtp_sender(config, user, password, to), f"emailed to {to}"))
-    return out + [(notify.sender(), "notified")]
+        out.append((alert.smtp_sender(config, user, password, to), EMAILED.format(to=to)))
+    return out + [(notify.sender(), NOTIFIED)]
 
 
 def check(config: dict, send: Sender | None) -> None:
@@ -40,11 +43,11 @@ def check(config: dict, send: Sender | None) -> None:
         with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
             freehire.check(config, conn, client)
         if send is None:
-            print("later check, nothing sent")
+            print(f"A later check. {NOT_SENT}")
             return
         with alert.lock(cfg.db_path(config)):
             new = alert.run(conn, config, send[0])
-        print(f"{new} new, {send[1]}" if new else "0 new, nothing sent")
+        print(f"{new} new. {send[1]}" if new else f"0 new. {NOT_SENT}")
     finally:
         conn.close()
 
@@ -54,9 +57,9 @@ def refresh_today(config: dict) -> None:
     way: a page that fails to write is logged, never reported as a failed check."""
     try:
         today.write(config)
-        print("Today page updated")
+        print("Job Finder updated the Today page.")
     except SystemExit as exc:  # a plain reason, such as another chat holding the page
-        print(f"Today page not updated: {exc}")
+        print(f"Job Finder did not update the Today page: {exc}")
     except Exception:
         traceback.print_exc()
 

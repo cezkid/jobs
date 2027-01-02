@@ -20,7 +20,7 @@ yet sent has nothing to chase.
 
 A logged follow-up never changes where the job stands (`application_log` event, not a status). The
 job leaves the list for one more stretch of its stage's days; still quiet after that, the page
-suggests closing it ("You followed up 22 days ago, still no reply"), never a second chase. Many
+suggests closing it ("You followed up 22 days ago, and there is still no reply"), never a second chase. Many
 employers never write back - the page says so, so silence reads as theirs, not the user's.
 
 ## What the draft says (`app/followup.py`, no AI step)

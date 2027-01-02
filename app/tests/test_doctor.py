@@ -37,7 +37,7 @@ def test_doctor_morning_check_ok_and_off(tmp_path):
 
 
 def test_doctor_names_a_schedule_another_copy_runs(tmp_path):
-    # a scratch copy's launch took the schedule: checks ran in /tmp, doctor said "Worked on" off the last ok here
+    # a scratch copy's launch took the schedule: checks ran in /tmp, doctor said "it worked" off the last ok here
     log(tmp_path, f"ok {(NOW - timedelta(hours=5)).isoformat()} 10 jobs")
     result = doctor.morning_check(env(tmp_path, autorun_on=lambda: False, schedule_elsewhere=lambda: tmp_path / "copy"))
     assert not result.ok and "a different copy" in result.say and "autorun on" in result.fix
