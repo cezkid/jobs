@@ -38,9 +38,9 @@ def test_success_sends_no_failure():
 def test_desktop_is_last_resort_after_email(monkeypatch):
     monkeypatch.setenv("SMTP_USER", "me@example.com")
     monkeypatch.setenv("SMTP_PASSWORD", "pw")
-    assert [label for _, label in daily.senders(daily.cfg.defaults())] == ["Job Finder sent the email to me@example.com.", daily.NOTIFIED]
+    assert [label for _, label in daily.senders(daily.cfg.defaults())] == ["Job Finder sent the email to me@example.com.", "Job Finder showed the notification."]
     monkeypatch.delenv("SMTP_PASSWORD")
-    assert [label for _, label in daily.senders(daily.cfg.defaults())] == [daily.NOTIFIED]
+    assert [label for _, label in daily.senders(daily.cfg.defaults())] == ["Job Finder showed the notification."]
 
 
 def test_today_page_rebuilt_after_each_check(monkeypatch):
@@ -162,8 +162,8 @@ def test_check_runs_the_whole_job_check_then_alerts_on_the_first_only(monkeypatc
     monkeypatch.setattr(daily.alert, "run", lambda conn, config, send: steps.append("alert") or 0)
     daily.check({"api": {"timeout_s": 5, "base": "x"}}, (lambda msg: None, "notified") if first else None)
     assert steps == (["check", "alert", "closed"] if first else ["check", "closed"])
-    if not first:
-        assert capsys.readouterr().out.strip() == "A later check. Job Finder sent no message."
+    said = "0 new. Job Finder sent no message." if first else "This is a later check. Job Finder sent no message."
+    assert capsys.readouterr().out.strip() == said
 
 
 def test_failure_reported_once_a_day(tmp_path, monkeypatch):

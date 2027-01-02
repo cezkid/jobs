@@ -513,7 +513,7 @@ question: 08:00 + a pop-up unless the form's `news` says email or they ask (#6 s
 Email set up BEFORE the first `uv run app/jobs.py daily`: that run marks every current match seen,
 so a later `email --dry-run` prints "0 new" and the user never sees their own digest. Order =
 write `.data/email.env` if they want email -> `email --dry-run` (real preview + sign-in) -> `daily`
--> `uv run app/jobs.py autorun status`; log tail must show "showed the notification" / "sent the email" or "0 new".
+-> `uv run app/jobs.py autorun status`; log tail must show "showed the notification" / "sent the email", "0 new" or "later check".
 Tail says notifications are off -> their own Windows setting: walk them through Settings >
 System > Notifications on, rerun `daily` (nothing marked seen while it failed).
 

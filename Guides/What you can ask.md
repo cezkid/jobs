@@ -79,8 +79,8 @@ day. It tells you about them one time, each morning.
 
 ## In the side bar
 
-**Today** is on top. It shows the jobs in **Waiting on you** and the newest jobs. Below it are four lists. To open a list,
-click its name.
+**Today** is on top. It shows the jobs that need an action from you and the newest jobs. Below it are four
+lists. To open a list, click its name.
 
 | List | What is in it |
 |---|---|

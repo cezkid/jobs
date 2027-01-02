@@ -35,9 +35,9 @@ GitHub may share your Copilot chats with Microsoft, its parent company.
 
 ## Work or school account?
 
-These plans do not use chats for training by default, so you have nothing to do. They are Claude Team or Enterprise,
-ChatGPT Business, Enterprise or Edu, and Copilot Business or Enterprise. The same is true if you signed in to
-Claude or ChatGPT with a developer API key.
+These plans do not use chats for training by default, so you have nothing to do. The plans are Claude Team or
+Enterprise, ChatGPT Business, Enterprise or Edu, and Copilot Business or Enterprise. The same is true if you
+signed in to Claude or ChatGPT with a developer API key.
 
 A school account (ChatGPT Edu, Claude for Education) belongs to your school. Your school decides what its
 admins can see, and you may lose the account after you graduate.

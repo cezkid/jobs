@@ -43,7 +43,7 @@ def check(config: dict, send: Sender | None) -> None:
         with httpx.Client(timeout=config["api"]["timeout_s"]) as client:
             freehire.check(config, conn, client)
         if send is None:
-            print(f"A later check. {NOT_SENT}")
+            print(f"This is a later check. {NOT_SENT}")
             return
         with alert.lock(cfg.db_path(config)):
             new = alert.run(conn, config, send[0])

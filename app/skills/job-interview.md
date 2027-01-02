@@ -6,7 +6,7 @@ had, or weigh an offer. Basis + what each rule rests on: `app/docs/apply/intervi
 ## Start
 
 - "Got an interview for job 12" -> `uv run app/jobs.py status set 12 interview`. Then ONE clickable
-  question: "Job 12 - Acme, Data Analyst: practice for it now?" - Practice now (about 15 minutes) /
+  question: "Job 12 - Acme, Data Analyst: do you want to practice for it now?" - Practice now (about 15 minutes) /
   Later (say "practice my interview for job 12"). Already practicing -> skip it (`status set`
   prints an "offer" line - not a second ask).
 - Practice, debrief or offer: from their words ("I had the interview" = debrief; "I got an offer"

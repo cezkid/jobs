@@ -74,7 +74,7 @@ def test_a_degree_in_progress_marks_a_student_and_a_finished_one_does_not(master
     assert out[2].startswith("pay:")
 
 
-def test_a_hidden_year_or_a_passed_date_is_never_practised_as_a_date(master):
+def test_a_hidden_year_or_a_passed_date_is_never_practiced_as_a_date(master):
     today = date(2026, 10, 8)
     master["education"][0].update(end="2027-05", expected=True, hide_year=True)
     assert interview.student(master, today) == "student: B.S., Computer Science, State University (in progress) (job-interview #Students)"
