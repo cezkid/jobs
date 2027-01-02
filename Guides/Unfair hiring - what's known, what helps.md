@@ -79,7 +79,7 @@ that does not ask for your legal name.
   - "A health matter, now resolved or well managed". Never name a condition.
   - "Full-time study"
   - "Role cut in a company-wide layoff", below your last job, when it is true.
-- **Over a year:** use that line, plus recent work, study or volunteer work that you did. Do not pay for
+- **Over a year:** use that line and any recent work, study or volunteer work. List only what you did. Do not pay for
   a course only for this, because no US study backs it. *Small study (volunteer work, Belgium).*
 - **Return-to-work programs** ("returnships") hire people after a break. Path Forward and iRelaunch list them.
   You can also search "returnship" or "return to work".

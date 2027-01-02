@@ -14,7 +14,7 @@ VSCODE_APP="/Applications/Visual Studio Code.app"
 
 step() { printf '\n\033[1mStep %s of %s: %s\033[0m\n' "$1" "$STEP_COUNT" "$2"; }
 fail() {
-  printf '\n\033[31mInstall stopped: %s\033[0m\n' "$1"
+  printf '\n\033[31mThe installation stopped. %s\033[0m\n' "$1"
   echo "Do the same steps again. If it fails two times, send a photo of this window to the person who gave you CEZ Job Finder."
   exit 1
 }
@@ -46,7 +46,7 @@ pick_ai() {
   fi
   if [ -n "$word" ]; then echo "$word"; return; fi
   if ! { : >/dev/tty; } 2>/dev/null; then
-    printf '\n\033[31mInstall stopped: The installer could not ask which AI you use.\033[0m\n' >&2
+    printf '\n\033[31mThe installation stopped. The installer could not ask which AI you use.\033[0m\n' >&2
     echo "Open the Terminal app. Paste the install line there. Then press Return." >&2
     return 1
   fi
@@ -55,7 +55,7 @@ pick_ai() {
   while true; do
     printf 'Your answer accepts the terms above. Type 1, 2 or 3. Then press Return: ' >/dev/tty
     if ! read -r answer </dev/tty; then
-      printf '\n\033[31mInstall stopped: You did not tell the installer which AI you use.\033[0m\n' >&2
+      printf '\n\033[31mThe installation stopped. You did not tell the installer which AI you use.\033[0m\n' >&2
       echo "Open the Terminal app. Paste the install line there. Then press Return." >&2
       return 1
     fi

@@ -42,7 +42,7 @@ We checked this in October 2026.
 - **Employers say the same.** Anthropic allows AI to prepare, not during a live interview or a take-home task
   unless they tell you otherwise. *Employer's own page (2025).* Reports say that Amazon warns that AI during
   interviews "may result in disqualification." *News report - we did not reach the original.*
-- **The site sees what you paste.** It marks pastes on the replay that the employer can watch. It can flag a
+- **The site knows when you paste.** It marks pastes on the replay that the employer can watch. It can flag a
   copy of the task text. A flag is not proof, and people review it. *Maker's docs (CodeSignal).*
 
 ## How to get ready

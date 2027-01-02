@@ -48,7 +48,7 @@ Tuesday, September 29. So far: 1 sent.
 You had no reply for some time. Many employers never reply. [When to follow up](Guides/Following%20up.md)
 
 - **Job 2** - [Senior Vue Engineer old](<https://boards.greenhouse.io/acme/jobs/old>), Acme
-  - Applied 29 days ago. There is no reply yet
+  - Applied 29 days ago, and there is no reply yet
   - Say: `write a follow-up for job 2` - or `I heard back from job 2`, `job 2 is closed`
 
 ## Best to apply next
@@ -427,7 +427,7 @@ def test_follow_up_quiet_one_stretch_after_logged_then_suggests_closing(conn, tm
     rows = today.follow_up_rows(conn, "2026-10-12T12:00:00Z", CONFIG["follow_up"])
     assert rows[0]["chased"] == "2026-09-20T12:00:00Z"
     text = "\n".join(today.follow_up(conn, "2026-10-12T12:00:00Z", CONFIG["follow_up"]))
-    assert "You followed up 22 days ago. There is still no reply" in text and "Say: `job 1 is closed`" in text
+    assert "You followed up 22 days ago, and there is still no reply" in text and "Say: `job 1 is closed`" in text
     assert status.get(conn, key)["state"] == "applied"  # a follow-up is never a status
 
 
@@ -438,7 +438,7 @@ def test_interview_section_until_a_follow_up_is_due(conn, tmp_path):
     assert "Say: `practice my interview for job 1` - or `I had the interview for job 1`" in text.split("## Interviews")[1]
     status.set_state(conn, status.resolve(conn, Path("/nowhere"), "talk"), "interview", "2026-09-10T12:00:00Z")
     text = page(conn, tmp_path)
-    assert "## Interviews" not in text and "Interview 19 days ago. There is no reply yet" in text.split("## Follow up")[1]
+    assert "## Interviews" not in text and "Interview 19 days ago, and there is no reply yet" in text.split("## Follow up")[1]
 
 
 def test_every_job_has_link_text_and_a_say_chip(conn, tmp_path):

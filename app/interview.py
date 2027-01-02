@@ -1,7 +1,7 @@
 """What the AI needs to run interview practice or a debrief for one job - printed, nothing written.
 
 Questions come from the posting, not a generic bank: what it asks for that the sent resume shows
-(practise saying it aloud) and what it shows nothing for (struggle here, not in the room). So this
+(practice saying it aloud) and what it shows nothing for (struggle here, not in the room). So this
 prints each requirement w/ its priority, whether the page showed it, the lines that did and how
 strongly - the same coverage the tailoring report read - then the lines reworded for this job, which
 they have never said aloud. Pay talk uses only the posting's stated
@@ -162,7 +162,7 @@ def licences(master: dict, job: dict) -> list[str]:
 def student(master: dict, today: date) -> str | None:
     """A degree still being earned, worded as letters + tailoring word it: stories may come from
     classes, clubs, campus jobs. Read off the resume, which the chat already has - never the
-    work-permit answer (asked in the chat, `job-interview`). A date gone by is asked, not practised."""
+    work-permit answer (asked in the chat, `job-interview`). A date gone by is asked, not practiced."""
     for school in master.get("education") or []:
         if schema.in_progress(school, today):
             passed = " - date passed: ask if they finished" if schema.expected_passed(school, today) else ""
